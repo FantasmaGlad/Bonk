@@ -1,23 +1,21 @@
 #!/usr/bin/env bash
+# Usage: demarrage-qemu.sh <bonk> <catalog image id> <mode> <work dir> <proof> [demarrage-qemu.py options]
 set -euo pipefail
 
 bonk=$1
-source=$2
+image=$2
 mode=$3
-travail=$4
-preuve=$5
+work=$4
+proof=$5
 shift 5
-mkdir -p "$travail"
-ici=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$work"
+here=$(cd "$(dirname "$0")" && pwd)
 
-empreinte=()
-if [ -n "${SHA256_FILE:-}" ]; then
-  empreinte=(--sha256-file "$SHA256_FILE" --cache-dir "$travail/cache")
-fi
-"$bonk" write --simulate "$travail/cle.img" "$source" "${empreinte[@]}" --yes --progress none
+# Link and hash come from the signed catalog, as for a user who picks the image in Bonk.
+"$bonk" write --simulate "$work/cle.img" --image "$image" --cache-dir "$work/cache" --yes --progress none
 
-chargeur=${CHARGEUR:-grub}
+loader=${CHARGEUR:-grub}
 if [ "$mode" = bios ]; then
-  chargeur=${CHARGEUR_BIOS:-$chargeur}
+  loader=${CHARGEUR_BIOS:-$loader}
 fi
-python3 "$ici/demarrage-qemu.py" "$travail/cle.img" "$mode" "$chargeur" "$preuve" "$travail" "$@"
+python3 "$here/demarrage-qemu.py" "$work/cle.img" "$mode" "$loader" "$proof" "$work" "$@"
