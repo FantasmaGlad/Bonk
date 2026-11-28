@@ -24,7 +24,7 @@ cargo deny check
 
 The BIOS boot code is edited in `boot/*.s`, then `boot/assemble.sh` regenerates `crates/bonk-core/src/boot/*.bin` and `boot/test-*.bin`, which are committed with it. Only the Rust toolchain is used.
 
-After a change to `crates/bonk/assets/bonk-logo.png`, `python3 .github/scripts/icones.py` (which needs Pillow) regenerates the icons, which are committed with it.
+After a change to `crates/bonk/assets/bonk-logo.png`, `python3 design/icons.py` (which needs Pillow) regenerates the icons, which are committed with it.
 
 Commits follow Conventional Commits, in lower case, with a scope: `fix(parser): reject truncated headers`.
 
