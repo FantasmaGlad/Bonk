@@ -441,10 +441,12 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           {
-            echo "Binaires construits par la CI, attestés (provenance Sigstore)."
+            echo "Built by CI and attested (Sigstore provenance)."
             echo
-            echo "Vérifier une archive : gh attestation verify <archive> --repo $GITHUB_REPOSITORY"
-            echo "Empreintes : SHA256SUMS, signé par la clé de release (SHA256SUMS.asc, bonk-release-key.asc). SBOM : bonk.cdx.json."
+            echo "Check a file: gh attestation verify <file> --repo $GITHUB_REPOSITORY"
+            echo "Hashes: SHA256SUMS, signed by the release key (SHA256SUMS.asc, bonk-release-key.asc). SBOM: bonk.cdx.json."
           } > notes.md
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$TAG" --notes-file notes.md \
+          # Version and release day, as the kernel names its releases; tag and package versions stay X.Y.Z.
+          title="Bonk ${TAG#v} ($(date -u +%F))"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$title" --notes-file notes.md \
             dist/*.tar.gz dist/*.zip dist/*.exe dist/*.dmg dist/*.deb dist/*.rpm dist/*.pkg.tar.zst dist/*.apk dist/bonk.cdx.json dist/SHA256SUMS

@@ -74,7 +74,7 @@ def main() -> None:
         liens.append({"name": fichier.name, "url": url, "link_type": "package"})
         print("envoyé", fichier.name)
     release = appel("POST", f"{API}/releases", json.dumps({
-        "tag_name": tag, "name": f"Bonk {version}",
+        "tag_name": tag, "name": os.environ["TITLE"],
         "description": notes(tag, os.environ["EMPREINTE"], os.environ["NOTES"]),
         "assets": {"links": liens}}).encode())
     print("release", release["tag_name"], release["_links"]["self"], len(release["assets"]["links"]), "fichiers")
