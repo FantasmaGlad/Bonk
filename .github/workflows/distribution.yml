@@ -121,5 +121,6 @@ jobs:
           EMPREINTE: ${{ steps.signer.outputs.empreinte }}
         run: |
           NOTES=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
-          export NOTES
+          TITLE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json name --jq .name)
+          export NOTES TITLE
           python3 .github/scripts/release-gitlab.py "$TAG" release
