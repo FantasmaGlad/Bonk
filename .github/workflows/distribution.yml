@@ -44,8 +44,6 @@ jobs:
   manifestes:
     name: manifestes
     if: github.event_name != 'pull_request'
-    # The release signing key lives in this environment, deployable from v*.*.* tags and main only.
-    environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -69,6 +67,8 @@ jobs:
     name: release GitLab signée
     if: github.event_name != 'pull_request'
     needs: manifestes
+    # The release signing key lives in this environment, deployable from v*.*.* tags and main only.
+    environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -124,3 +124,25 @@ jobs:
           TITLE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json name --jq .name)
           export NOTES TITLE
           python3 .github/scripts/release-gitlab.py "$TAG" release
+
+  # Each release adds deployment records to the release environment: only the latest is kept.
+  prune:
+    name: prune release deployments
+    if: github.event_name != 'pull_request'
+    needs: gitlab
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      deployments: write
+    steps:
+      - name: Keep the latest deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh api --paginate "repos/$GH_REPO/deployments?environment=release&per_page=100" --jq '.[].id' \
+            | tail -n +2 \
+            | while read -r id; do
+                gh api -X POST "repos/$GH_REPO/deployments/$id/statuses" -f state=inactive > /dev/null
+                gh api -X DELETE "repos/$GH_REPO/deployments/$id"
+              done
