@@ -8,7 +8,7 @@ Never test on a real disk you care about. Use `bonk write --simulate`, image fil
 
 Safety is not negotiable. A system disk is never offered or written, and a change must not weaken the filter or the identity check made before writing.
 
-A fixed bug keeps a test that failed before the fix. No test depends on the clock, the real network or a real disk. Say what you did not verify, such as a system, a version or a piece of hardware: a simulated run is not a real one.
+A new feature comes with the tests that prove it. A fixed bug keeps a test that failed before the fix. No test depends on the clock, the real network or a real disk. Say what you did not verify, such as a system, a version or a piece of hardware: a simulated run is not a real one.
 
 Error codes, exit codes, JSON schemas and the service protocol are stable contracts: they do not change without a version bump. A new dependency explains its need, the alternatives and its license, which must be compatible with MIT (`cargo deny check`).
 
