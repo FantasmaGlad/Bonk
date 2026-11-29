@@ -10,6 +10,14 @@ pub(crate) enum CatalogAction {
     List(ListArgs),
     /// Download an image into the cache and check its hash, without writing it
     Download(download::DownloadArgs),
+    /// Check an unsigned catalog file against the rules this Bonk reads it with, before it is signed
+    Check(CheckArgs),
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct CheckArgs {
+    /// Catalog file (`catalog.json`)
+    pub(super) file: PathBuf,
 }
 
 #[derive(Debug, Args)]

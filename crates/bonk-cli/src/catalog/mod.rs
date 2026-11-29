@@ -8,6 +8,7 @@ use crate::errors::{Code, report};
 
 mod access;
 mod args;
+mod check;
 pub(crate) mod download;
 mod query;
 mod report;
@@ -27,6 +28,7 @@ pub(crate) fn run(
     match action {
         CatalogAction::List(args) => run_list(args, out, err),
         CatalogAction::Download(args) => download::run(args, deps, quiet, out, err),
+        CatalogAction::Check(args) => check::run(args, out, err),
     }
 }
 

@@ -16,6 +16,7 @@ use crate::{Env, execute};
 use bonk_ops::job::Io;
 
 mod cache;
+mod catalog_check;
 mod compressed;
 mod devices;
 mod download;

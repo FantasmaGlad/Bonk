@@ -1,6 +1,7 @@
 use std::fmt;
 
 mod cache;
+mod check;
 mod grub;
 mod keys;
 mod load;
@@ -13,6 +14,7 @@ pub(crate) use cache::hash_matches;
 #[cfg(test)]
 pub(crate) use cache::hex;
 pub use cache::{FetchSized, asset_matches, asset_path, icon_path};
+pub use check::check_unsigned;
 pub use grub::{GrubFile, GrubRead};
 pub use keys::TRUSTED_KEYS;
 pub(crate) use load::replace;
