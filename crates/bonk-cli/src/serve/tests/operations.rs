@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn ecriture_avec_progression_puis_resultat() {
+fn write_with_progress_then_result() {
     let source = TempImage::new("ecriture", 9 << 20);
     let Fake { device, cfg } = fake(false, fixed());
     let small = TempImage::new("petite", 6 << 20);
@@ -30,7 +30,7 @@ fn ecriture_avec_progression_puis_resultat() {
 }
 
 #[test]
-fn les_garde_fous_de_la_cli_s_appliquent_au_service() {
+fn cli_safeguards_apply_to_the_service() {
     let source = TempImage::new("garde", 1 << 20);
     let path = source.0.display().to_string();
     let sans_yes = format!(
@@ -79,7 +79,7 @@ fn les_garde_fous_de_la_cli_s_appliquent_au_service() {
 }
 
 #[test]
-fn annulation_et_une_seule_operation_a_la_fois() {
+fn cancel_and_one_operation_at_a_time() {
     let source = TempImage::new("annule", 7 << 20);
     let path = source.0.display().to_string();
     let write = |id: u64| {
@@ -151,7 +151,7 @@ impl BufRead for KeptOpen {
 }
 
 #[test]
-fn un_signal_d_arret_annule_l_operation_et_rend_la_main() {
+fn stop_signal_cancels_the_operation_and_returns() {
     let source = TempImage::new("signal", 7 << 20);
     let path = source.0.display().to_string();
     let write = format!(
@@ -179,7 +179,7 @@ fn un_signal_d_arret_annule_l_operation_et_rend_la_main() {
 }
 
 #[test]
-fn fermer_l_entree_annule_l_operation_et_rend_la_main() {
+fn closing_input_cancels_the_operation_and_returns() {
     let source = TempImage::new("eof", 7 << 20);
     let path = source.0.display().to_string();
     let write = format!(
@@ -193,7 +193,7 @@ fn fermer_l_entree_annule_l_operation_et_rend_la_main() {
 }
 
 #[test]
-fn disk_write_exige_l_empreinte_d_une_adresse() {
+fn disk_write_requires_the_hash_of_a_url() {
     let write = r#"{"id":1,"method":"disk.write","params":{"target":"usb-a","source":"https://a.org/x.iso","yes":true}}"#;
     let f = fake(false, fixed());
     let buffer = Buffer(Arc::new(Mutex::new(Vec::new())));
@@ -208,7 +208,7 @@ fn disk_write_exige_l_empreinte_d_une_adresse() {
 }
 
 #[test]
-fn le_coffre_par_le_service() {
+fn vault_through_the_service() {
     use crate::job_tests::vault::{BASE, GRUB, served_catalog};
 
     let mut f = fake(false, fixed());
@@ -246,7 +246,7 @@ fn le_coffre_par_le_service() {
 }
 
 #[test]
-fn une_operation_qui_panique_donne_une_sortie_en_erreur() {
+fn panicking_operation_gives_an_error_output() {
     let job = |panics: bool| JobHandle {
         cancel: Arc::new(AtomicBool::new(false)),
         thread: std::thread::spawn(move || assert!(!panics, "panique simulée")),

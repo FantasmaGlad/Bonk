@@ -4,7 +4,7 @@ use super::hexdump::hexdump_lines;
 use super::*;
 
 #[test]
-fn nombres_decimaux_et_hexadecimaux() {
+fn decimal_and_hex_numbers() {
     assert_eq!(parse_number("512"), Ok(512));
     assert_eq!(parse_number("0x1BE"), Ok(0x1BE));
     assert_eq!(parse_number("0X10"), Ok(16));
@@ -41,7 +41,7 @@ fn texte(out: Vec<u8>) -> String {
 }
 
 #[test]
-fn layout_d_une_image_mbr() -> Result<(), Box<dyn std::error::Error>> {
+fn layout_of_an_mbr_image() -> Result<(), Box<dyn std::error::Error>> {
     let image = TempImage::mbr("layout")?;
     let mut out = Vec::new();
     let args = LayoutArgs {
@@ -77,7 +77,7 @@ fn layout_d_une_image_mbr() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn les_commandes_debug_ne_modifient_jamais_l_image() -> Result<(), Box<dyn std::error::Error>> {
+fn debug_commands_never_change_the_image() -> Result<(), Box<dyn std::error::Error>> {
     let image = TempImage::mbr("lecture-seule")?;
     let before = std::fs::read(&image.0)?;
     let mtime = std::fs::metadata(&image.0)?.modified()?;
@@ -113,7 +113,7 @@ fn les_commandes_debug_ne_modifient_jamais_l_image() -> Result<(), Box<dyn std::
 }
 
 #[test]
-fn hexdump_borne_et_signale_la_fin_de_l_image() -> Result<(), Box<dyn std::error::Error>> {
+fn hexdump_is_bounded_and_reports_the_image_end() -> Result<(), Box<dyn std::error::Error>> {
     let image = TempImage::mbr("hexdump")?;
     let hex = |offset, len| -> Result<(bool, String), io::Error> {
         let mut out = Vec::new();
@@ -147,7 +147,7 @@ fn hexdump_borne_et_signale_la_fin_de_l_image() -> Result<(), Box<dyn std::error
 }
 
 #[test]
-fn un_disque_reel_est_refuse_avec_une_explication() -> Result<(), io::Error> {
+fn real_disk_is_refused_with_an_explanation() -> Result<(), io::Error> {
     let mut out = Vec::new();
     let args = LayoutArgs {
         image: PathBuf::from("/dev/disque-qui-n-existe-pas"),
@@ -175,7 +175,7 @@ fn un_disque_reel_est_refuse_avec_une_explication() -> Result<(), io::Error> {
 }
 
 #[test]
-fn lignes_de_hexdump() {
+fn hexdump_lines_layout() {
     let lines = hexdump_lines(0x1b0, b"EFI PART\x00\x01\x02ABCDEFG");
     assert_eq!(lines.len(), 2);
     assert_eq!(
@@ -208,7 +208,7 @@ fn one_disk() -> Vec<bonk_hal::Disk> {
 }
 
 #[test]
-fn un_echec_d_enumeration_donne_son_code_et_sa_raison() {
+fn enumeration_failure_gives_its_code_and_reason() {
     let echec = layout::disk_named("usb-cle", || {
         Err(bonk_hal::EnumerateError::Malformed {
             what: "udev".to_owned(),
@@ -227,7 +227,7 @@ fn un_echec_d_enumeration_donne_son_code_et_sa_raison() {
 }
 
 #[test]
-fn un_disque_se_nomme_par_son_identifiant_ou_son_chemin() {
+fn disk_is_named_by_its_id_or_its_path() {
     assert!(matches!(
         layout::disk_named("usb-cle", || Ok(one_disk())),
         Ok(Some(_))

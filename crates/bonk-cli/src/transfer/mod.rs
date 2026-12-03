@@ -23,7 +23,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn quiet_retire_seulement_la_progression_automatique() {
+    fn quiet_removes_only_automatic_progress() {
         assert!(matches!(
             progress_mode(ProgressMode::Auto, true),
             ProgressMode::None

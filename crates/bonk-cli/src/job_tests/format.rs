@@ -20,7 +20,7 @@ fn usb_with_new_partition(fs: &str) -> Disk {
 }
 
 #[test]
-fn formater_une_cle_passe_par_tous_les_garde_fous_puis_relit() {
+fn formatting_a_key_goes_through_every_safeguard_then_reads_back() {
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&["format", "usb-a", "--label", "cle", "--yes", "--json"]);
     assert_eq!(code, 0, "{err}");
@@ -45,7 +45,7 @@ fn formater_une_cle_passe_par_tous_les_garde_fous_puis_relit() {
 }
 
 #[test]
-fn exfat_est_ecrit_par_bonk_sans_outil_de_l_hote() {
+fn exfat_is_written_by_bonk_without_a_host_tool() {
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&[
         "format", "usb-a", "--fs", "exfat", "--label", "Clé", "--yes", "--json",
@@ -63,7 +63,7 @@ fn exfat_est_ecrit_par_bonk_sans_outil_de_l_hote() {
 }
 
 #[test]
-fn formater_sans_confirmation_ou_en_plan_ne_touche_a_rien() {
+fn formatting_without_confirmation_or_as_a_plan_touches_nothing() {
     let scenario = Scenario::new();
     let (code, _, err) = scenario.run(&["format", "usb-a"]);
     assert_eq!(code, EXIT_USAGE, "{err}");
@@ -77,7 +77,7 @@ fn formater_sans_confirmation_ou_en_plan_ne_touche_a_rien() {
 }
 
 #[test]
-fn formater_un_disque_systeme_ou_interne_obeit_au_filtre_et_a_force() {
+fn formatting_a_system_or_internal_disk_obeys_the_filter_and_force() {
     let scenario = Scenario::new();
     let (code, _, err) = scenario.run(&["format", "nvme-sys", "--force", "--show-internal"]);
     assert_eq!(code, EXIT_TARGET_REFUSED, "{err}");
@@ -91,7 +91,7 @@ fn formater_un_disque_systeme_ou_interne_obeit_au_filtre_et_a_force() {
 }
 
 #[test]
-fn etiquette_invalide_refusee_avant_tout_geste() {
+fn invalid_label_refused_before_any_action() {
     let scenario = Scenario::new();
     let (code, _, err) = scenario.run(&[
         "format",
@@ -117,7 +117,7 @@ fn ntfs_capability(available: bool) -> Capability {
 }
 
 #[test]
-fn un_outil_absent_refuse_ntfs_sans_toucher_au_disque() {
+fn missing_tool_refuses_ntfs_without_touching_the_disk() {
     let mut scenario = Scenario::new();
     scenario.capabilities = vec![ntfs_capability(false)];
     let (code, _, err) = scenario.run(&["format", "usb-a", "--fs", "ntfs", "--yes"]);
@@ -128,7 +128,7 @@ fn un_outil_absent_refuse_ntfs_sans_toucher_au_disque() {
 }
 
 #[test]
-fn ntfs_ne_formate_jamais_l_ancienne_partition_encore_visible() {
+fn ntfs_never_formats_the_old_still_visible_partition() {
     let mut scenario = Scenario::new();
     scenario.capabilities = vec![ntfs_capability(true)];
     // The old table stays visible for a while: same path /dev/sdb1, another size. Seen on the real key.
@@ -152,7 +152,7 @@ fn ntfs_ne_formate_jamais_l_ancienne_partition_encore_visible() {
 }
 
 #[test]
-fn ntfs_ne_formate_pas_une_autre_cle_arrivee_entre_temps() {
+fn ntfs_does_not_format_another_key_that_arrived_meanwhile() {
     let mut scenario = Scenario::new();
     scenario.capabilities = vec![ntfs_capability(true)];
     let mut autre = usb_with_new_partition("");
@@ -176,7 +176,7 @@ fn ntfs_ne_formate_pas_une_autre_cle_arrivee_entre_temps() {
 }
 
 #[test]
-fn ntfs_sans_nouvelle_partition_ne_formate_rien() {
+fn ntfs_without_a_new_partition_formats_nothing() {
     let mut scenario = Scenario::new();
     scenario.capabilities = vec![ntfs_capability(true)];
     let (code, _, err) = scenario.run(&["format", "usb-a", "--fs", "ntfs", "--yes"]);
@@ -186,7 +186,7 @@ fn ntfs_sans_nouvelle_partition_ne_formate_rien() {
 }
 
 #[test]
-fn ntfs_que_le_systeme_ne_reconnait_pas_est_un_echec() {
+fn ntfs_the_system_does_not_recognize_is_a_failure() {
     let mut scenario = Scenario::new();
     scenario.capabilities = vec![ntfs_capability(true)];
     scenario.enumerations = vec![
@@ -200,7 +200,7 @@ fn ntfs_que_le_systeme_ne_reconnait_pas_est_un_echec() {
 }
 
 #[test]
-fn ntfs_s_annule_pendant_l_attente_du_systeme() {
+fn ntfs_cancels_while_waiting_for_the_system() {
     let mut scenario = Scenario::new();
     scenario.capabilities = vec![ntfs_capability(true)];
     scenario.cancel_on_host_format = true;
@@ -215,7 +215,7 @@ fn ntfs_s_annule_pendant_l_attente_du_systeme() {
 }
 
 #[test]
-fn capabilities_dit_le_pourquoi() {
+fn capabilities_says_why() {
     let mut scenario = Scenario::new();
     scenario.capabilities = vec![Capability::yes("write"), ntfs_capability(false)];
     let (code, out, _) = scenario.run(&["capabilities"]);
@@ -233,7 +233,7 @@ fn capabilities_dit_le_pourquoi() {
 }
 
 #[test]
-fn fat32_dit_sa_limite_par_fichier_et_propose_exfat() {
+fn fat32_states_its_per_file_limit_and_offers_exfat() {
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&["format", "usb-a", "--fs", "fat32", "--dry-run"]);
     assert_eq!((code, err.as_str()), (0, ""), "{out}");
@@ -279,7 +279,7 @@ fn cle_a_reparer() -> Scenario {
 }
 
 #[test]
-fn reparer_relit_la_table_sur_la_cle_et_par_le_systeme() {
+fn repair_reads_back_the_table_on_the_key_and_through_the_system() {
     let scenario = cle_a_reparer();
     let (code, out, err) = scenario.run(&["repair-gpt", "usb-a", "--yes", "--json"]);
     assert_eq!((code, err.as_str()), (0, ""), "{out}");
@@ -302,7 +302,7 @@ fn reparer_relit_la_table_sur_la_cle_et_par_le_systeme() {
 }
 
 #[test]
-fn une_reparation_que_la_cle_ne_garde_pas_echoue() {
+fn repair_the_key_does_not_keep_fails() {
     let mut scenario = cle_a_reparer();
     scenario.faults.lost_after = Some(32 << 20);
     let (code, _, err) = scenario.run(&["repair-gpt", "usb-a", "--yes"]);
@@ -311,7 +311,7 @@ fn une_reparation_que_la_cle_ne_garde_pas_echoue() {
 }
 
 #[test]
-fn reparer_s_annule_avant_d_ecrire() {
+fn repair_cancels_before_writing() {
     let mut scenario = Scenario::new();
     scenario.cancel = true;
     let (code, _, err) = scenario.run(&["repair-gpt", "usb-a", "--yes"]);

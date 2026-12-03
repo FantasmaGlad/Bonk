@@ -67,7 +67,7 @@ mod tests {
     const READ: &str = r#"{"path":"/proc/swaps","kind":"file","ok":true,"bytes":3,"error":null,"micros":1,"content":"x\n"}"#;
 
     #[test]
-    fn accepte_un_rapport_et_une_capture_seule() {
+    fn accepts_a_report_and_a_bare_capture() {
         let report = format!(r#"{{"schema_version":1,"capture":{{"reads":[{READ}]}}}}"#);
         assert_eq!(parse(&report).map(|r| r.len()), Ok(1));
         let bare = format!(r#"{{"reads":[{READ}]}}"#);
@@ -78,7 +78,7 @@ mod tests {
     }
 
     #[test]
-    fn refuse_ce_qui_n_est_pas_une_capture() {
+    fn refuses_what_is_not_a_capture() {
         assert!(parse("pas du json").is_err_and(|e| e.contains("unreadable JSON")));
         assert!(parse(r#"{"schema_version":1}"#).is_err_and(|e| e.contains("diagnose --capture")));
         assert!(parse(r#"{"reads":[]}"#).is_err_and(|e| e.contains("empty")));
@@ -86,7 +86,7 @@ mod tests {
     }
 
     #[test]
-    fn fichier_absent() {
+    fn missing_file() {
         assert!(load(Path::new("/n/existe/pas.json")).is_err_and(|e| e.contains("could not read")));
     }
 }

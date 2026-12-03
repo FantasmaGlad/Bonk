@@ -201,7 +201,7 @@ mod tests {
     }
 
     #[test]
-    fn une_image_conforme_est_gardee_avec_sa_taille() {
+    fn matching_image_is_kept_with_its_size() {
         let path = kept("ok", b"abc");
         let size = check(&path, ABC_SHA256, &mut |_| Control::Continue).expect("empreinte juste");
         assert_eq!(size, 3);
@@ -210,7 +210,7 @@ mod tests {
     }
 
     #[test]
-    fn une_image_alteree_est_refusee_et_retiree() {
+    fn altered_image_is_refused_and_removed() {
         let path = kept("alteree", b"abd");
         let error = check(&path, ABC_SHA256, &mut |_| Control::Continue).expect_err("refusée");
         assert_eq!(error.code, Code::SourceHashMismatch);

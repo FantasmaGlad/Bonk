@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn diagnose_ecrit_un_rapport_json_sur_la_sortie() -> Result<(), serde_json::Error> {
+fn diagnose_writes_a_json_report_to_stdout() -> Result<(), serde_json::Error> {
     let (code, out, _) = lancer(&["diagnose"], sample());
     assert_eq!(code, 0);
     let json: Value = serde_json::from_str(&out)?;
@@ -15,7 +15,7 @@ fn diagnose_ecrit_un_rapport_json_sur_la_sortie() -> Result<(), serde_json::Erro
 }
 
 #[test]
-fn diagnose_rapporte_un_echec_d_enumeration_avec_le_code_zero() -> Result<(), serde_json::Error> {
+fn diagnose_reports_an_enumeration_failure_with_code_zero() -> Result<(), serde_json::Error> {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = execute(
         ["bonk", "diagnose"],
@@ -33,7 +33,7 @@ fn diagnose_rapporte_un_echec_d_enumeration_avec_le_code_zero() -> Result<(), se
 }
 
 #[test]
-fn debug_filter_explique_un_disque_propose() {
+fn debug_filter_explains_an_offered_disk() {
     let (code, out, err) = lancer(&["debug", "filter", "usb-cle"], sample());
     assert_eq!((code, err.as_str()), (0, ""));
     assert!(out.contains("[VERDICT  ] bus"), "{out}");
@@ -43,7 +43,7 @@ fn debug_filter_explique_un_disque_propose() {
 }
 
 #[test]
-fn debug_filter_explique_un_refus_regle_par_regle() -> Result<(), serde_json::Error> {
+fn debug_filter_explains_a_refusal_rule_by_rule() -> Result<(), serde_json::Error> {
     let (code, out, _) = lancer(&["debug", "filter", "nvme-systeme"], sample());
     assert_eq!(code, 0);
     assert!(out.contains("[APPLIED  ] system_volume"), "{out}");
@@ -69,7 +69,7 @@ fn debug_filter_explique_un_refus_regle_par_regle() -> Result<(), serde_json::Er
 }
 
 #[test]
-fn debug_filter_suit_les_reglages_et_refuse_un_inconnu() {
+fn debug_filter_follows_settings_and_refuses_an_unknown() {
     let (_, out, _) = lancer(
         &["debug", "filter", "sata-libre", "--show-internal"],
         sample(),

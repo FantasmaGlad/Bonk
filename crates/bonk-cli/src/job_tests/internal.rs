@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn disque_interne_refuse_avec_yes_seul() {
+fn internal_disk_refused_with_yes_alone() {
     let source = TempSource::new("interne-yes", 4096);
     let scenario = with_internal();
     let (code, _, err) =
@@ -13,7 +13,7 @@ fn disque_interne_refuse_avec_yes_seul() {
 }
 
 #[test]
-fn disque_interne_ecrit_avec_force_sans_yes_ni_question() {
+fn internal_disk_written_with_force_without_yes_or_question() {
     let source = TempSource::new("interne-force", 4096);
     let scenario = with_internal();
     let (code, _, err) = scenario.run(&[
@@ -28,14 +28,14 @@ fn disque_interne_ecrit_avec_force_sans_yes_ni_question() {
 }
 
 #[test]
-fn force_tient_lieu_de_yes_sur_une_cle() {
+fn force_stands_for_yes_on_a_key() {
     let source = TempSource::new("force-cle", 4096);
     let (code, _, err) = Scenario::new().run(&["write", "usb-a", &source.arg(), "--force"]);
     assert_eq!(code, 0, "{err}");
 }
 
 #[test]
-fn force_n_ouvre_ni_un_disque_interne_cache_ni_un_disque_systeme() {
+fn force_opens_neither_a_hidden_internal_disk_nor_a_system_disk() {
     let source = TempSource::new("force-interdit", 4096);
     let scenario = with_internal();
     let (code, _, err) = scenario.run(&["write", "sata-x", &source.arg(), "--force"]);
@@ -55,7 +55,7 @@ fn force_n_ouvre_ni_un_disque_interne_cache_ni_un_disque_systeme() {
 }
 
 #[test]
-fn un_reglage_n_autorise_pas_a_ecrire_sur_un_disque_interne() {
+fn setting_does_not_allow_writing_to_an_internal_disk() {
     let source = TempSource::new("interne-reglage", 4096);
     let mut scenario = with_internal();
     scenario.vars = vec![("BONK_VIEW_SHOW_INTERNAL".to_owned(), "1".to_owned())];
@@ -69,7 +69,7 @@ fn un_reglage_n_autorise_pas_a_ecrire_sur_un_disque_interne() {
 }
 
 #[test]
-fn reparer_un_disque_interne_exige_aussi_force() {
+fn repairing_an_internal_disk_also_requires_force() {
     let scenario = with_internal();
     let (code, _, err) = scenario.run(&["repair-gpt", "sata-x", "--yes", "--show-internal"]);
     assert_eq!(code, EXIT_USAGE, "{err}");

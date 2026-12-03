@@ -3,7 +3,7 @@ use super::*;
 /// A stderr lock held while the window is open would block forever every other thread that logs (enumeration,
 /// timer) under `bonk -v`.
 #[test]
-fn un_autre_fil_peut_journaliser_pendant_que_la_fenetre_est_ouverte() {
+fn another_thread_can_log_while_the_window_is_open() {
     // Elevated (Windows runner), the window refuses to open before reaching what is tested here.
     if bonk_hal::platform::current().is_privileged() {
         return;
@@ -30,7 +30,7 @@ fn un_autre_fil_peut_journaliser_pendant_que_la_fenetre_est_ouverte() {
 }
 
 #[test]
-fn sans_commande_la_fenetre_s_ouvre() {
+fn without_a_command_the_window_opens() {
     let r = lancer_avec(&[], None, vec![], Ok(()));
     assert_eq!(r.code, 0);
     assert!(r.fenetre_ouverte && r.journal_installe);
@@ -38,7 +38,7 @@ fn sans_commande_la_fenetre_s_ouvre() {
 }
 
 #[test]
-fn verbeux_sans_commande_ouvre_la_fenetre_avec_le_journal() {
+fn verbose_without_a_command_opens_the_window_with_the_log() {
     for args in [&["-v"][..], &["-vv"], &["gui", "-v"]] {
         let r = lancer_avec(args, None, vec![], Ok(()));
         assert_eq!(r.code, 0, "{args:?}");
@@ -47,7 +47,7 @@ fn verbeux_sans_commande_ouvre_la_fenetre_avec_le_journal() {
 }
 
 #[test]
-fn l_echec_de_la_fenetre_renvoie_vers_la_ligne_de_commande() {
+fn window_failure_points_to_the_command_line() {
     let r = lancer_avec(&[], None, vec![], Err("aucun affichage".to_owned()));
     assert_eq!(r.code, EXIT_RUNTIME_ERROR);
     assert!(
@@ -60,7 +60,7 @@ fn l_echec_de_la_fenetre_renvoie_vers_la_ligne_de_commande() {
 }
 
 #[test]
-fn les_options_de_journal_sont_acceptees_apres_la_commande() {
+fn log_options_are_accepted_after_the_command() {
     let r = lancer_avec(
         &[
             "list",
@@ -79,7 +79,7 @@ fn les_options_de_journal_sont_acceptees_apres_la_commande() {
 }
 
 #[test]
-fn un_reglage_de_journal_invalide_est_une_erreur_d_usage() {
+fn invalid_log_setting_is_a_usage_error() {
     let r = lancer_avec(&["list"], Some("gui=bavard"), sample(), Ok(()));
     assert_eq!(r.code, EXIT_USAGE);
     assert!(r.err.contains("unknown log level"), "{}", r.err);
@@ -87,7 +87,7 @@ fn un_reglage_de_journal_invalide_est_une_erreur_d_usage() {
 }
 
 #[test]
-fn un_journal_impossible_a_installer_est_une_erreur_d_execution() {
+fn log_that_cannot_be_installed_is_a_runtime_error() {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = execute(
         ["bonk", "list"],
@@ -126,7 +126,7 @@ fn fenetre_demandee(args: &[&str]) -> (u8, Option<Option<String>>, String) {
 }
 
 #[test]
-fn la_fenetre_s_ouvre_sur_l_image_nommee_ou_sur_celle_d_un_lien() {
+fn window_opens_on_the_named_image_or_on_a_link_image() {
     let image = Some(Some("ubuntu-26.04-desktop-x86_64".to_owned()));
     assert_eq!(
         fenetre_demandee(&["gui", "--image", "ubuntu-26.04-desktop-x86_64"]).1,
@@ -146,7 +146,7 @@ fn la_fenetre_s_ouvre_sur_l_image_nommee_ou_sur_celle_d_un_lien() {
 }
 
 #[test]
-fn un_lien_qui_n_est_pas_une_image_du_catalogue_n_ouvre_rien() {
+fn link_that_is_not_a_catalog_image_opens_nothing() {
     for args in [
         &["gui", "--link", "https://example.org/x.iso"][..],
         &["gui", "--link", "bonk://install/ubuntu?disk=sda"],
@@ -166,7 +166,7 @@ fn un_lien_qui_n_est_pas_une_image_du_catalogue_n_ouvre_rien() {
 }
 
 #[test]
-fn sans_fenetre_et_sans_commande_l_aide_s_affiche() {
+fn without_window_or_command_help_shows() {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let env = Env {
         windowless: true,

@@ -408,7 +408,7 @@ mod tests {
     }
 
     #[test]
-    fn rapport_complet_et_versionne() -> Result<(), serde_json::Error> {
+    fn complete_versioned_report() -> Result<(), serde_json::Error> {
         let report = build(&args(false), &env(), &Ok(vec![disk()]))?;
         assert_eq!(report["schema_version"], 1);
         assert_eq!(report["generated_at"], "2023-11-14T22:13:20.000Z");
@@ -426,7 +426,7 @@ mod tests {
     }
 
     #[test]
-    fn serie_et_utilisateur_masques_partout_par_defaut() -> Result<(), serde_json::Error> {
+    fn serial_and_user_masked_everywhere_by_default() -> Result<(), serde_json::Error> {
         let report = build(&args(false), &env(), &Ok(vec![disk()]))?;
         let text = report.to_string();
         assert!(!text.contains("4C530001"), "{text}");
@@ -449,7 +449,7 @@ mod tests {
     }
 
     #[test]
-    fn include_serials_garde_tout() -> Result<(), serde_json::Error> {
+    fn include_serials_keeps_everything() -> Result<(), serde_json::Error> {
         let report = build(&args(true), &env(), &Ok(vec![disk()]))?;
         let text = report.to_string();
         assert!(
@@ -461,7 +461,7 @@ mod tests {
     }
 
     #[test]
-    fn le_nom_d_utilisateur_n_abime_pas_les_autres_mots() -> Result<(), serde_json::Error> {
+    fn user_name_does_not_spoil_other_words() -> Result<(), serde_json::Error> {
         let mut with_alias = disk();
         with_alias.model = "alice in wonderland".to_owned();
         with_alias.partitions[0].mount_points =
@@ -478,7 +478,7 @@ mod tests {
     }
 
     #[test]
-    fn un_nom_trop_court_n_est_pas_masque() -> Result<(), serde_json::Error> {
+    fn too_short_name_is_not_masked() -> Result<(), serde_json::Error> {
         let mut short = env();
         short.user = Some("al".to_owned());
         let report = build(&args(false), &short, &Ok(vec![disk()]))?;
@@ -487,7 +487,7 @@ mod tests {
     }
 
     #[test]
-    fn un_echec_d_enumeration_est_rapporte_sans_echouer() -> Result<(), serde_json::Error> {
+    fn enumeration_failure_is_reported_without_failing() -> Result<(), serde_json::Error> {
         let report = build(
             &args(false),
             &env(),
@@ -507,8 +507,7 @@ mod tests {
     }
 
     #[test]
-    fn le_rapport_ne_contient_aucune_valeur_de_variable_d_environnement()
-    -> Result<(), serde_json::Error> {
+    fn report_holds_no_environment_variable_value() -> Result<(), serde_json::Error> {
         let report = build(&args(false), &env(), &Ok(vec![]))?;
         assert!(
             report["graphics"]
@@ -531,8 +530,7 @@ mod tests {
     }
 
     #[test]
-    fn une_enumeration_en_echec_ne_laisse_pas_passer_de_numero_de_serie()
-    -> Result<(), serde_json::Error> {
+    fn failed_enumeration_leaks_no_serial_number() -> Result<(), serde_json::Error> {
         let reads = vec![
             udev_read("/sys/block/sda/device/serial", "S4X9NF0M123456\n"),
             udev_read(
@@ -549,7 +547,7 @@ mod tests {
     }
 
     #[test]
-    fn la_capture_masque_ce_qui_identifie_le_materiel_et_garde_ce_qui_sert_a_rejouer()
+    fn capture_masks_what_identifies_hardware_and_keeps_what_replay_needs()
     -> Result<(), serde_json::Error> {
         let udev = "S:disk/by-id/usb-SanDisk_Cruzer_4C530001-0:0\nS:disk/by-id/wwn-0x5000cca\nS:disk/by-uuid/1DCD-D51A\nS:disk/by-label/MA_CLE\nE:ID_SERIAL_SHORT=4C530001\nE:ID_WWN=0x5000cca\nE:ID_FS_UUID=1DCD-D51A\nE:ID_FS_LABEL=MA_CLE\nE:ID_FS_TYPE=vfat\nE:ID_BUS=usb\nE:ID_PART_ENTRY_TYPE=c12a7328\n";
         let reads = vec![
@@ -591,7 +589,7 @@ mod tests {
     }
 
     #[test]
-    fn ecriture_dans_un_fichier_sans_ecraser() -> Result<(), Box<dyn std::error::Error>> {
+    fn write_to_a_file_without_overwriting() -> Result<(), Box<dyn std::error::Error>> {
         let path = std::env::temp_dir().join(format!("bonk-diag-{}.json", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let with_file = DiagnoseArgs {

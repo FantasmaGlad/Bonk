@@ -14,7 +14,7 @@ fn solid_wim() -> Vec<u8> {
 }
 
 #[test]
-fn bonk_info_d_une_iso_windows_a_install_esd_solide_dit_le_refus_sans_echouer() {
+fn bonk_info_of_a_windows_iso_with_solid_install_esd_reports_the_refusal_without_failing() {
     use bonk_core::pe::testing::{X86_64, pe};
     let loader = pe(X86_64, &[]);
     let wim = solid_wim();

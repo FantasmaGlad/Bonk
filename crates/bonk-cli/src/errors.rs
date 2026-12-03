@@ -123,7 +123,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn identifiants_uniques_ordonnes_et_bien_formes() {
+    fn ids_unique_ordered_and_well_formed() {
         let ids: Vec<&str> = CATALOG.iter().map(|e| e.id).collect();
         let unique: BTreeSet<&str> = ids.iter().copied().collect();
         assert_eq!(ids.len(), unique.len(), "identifiant en double : {ids:?}");
@@ -139,7 +139,7 @@ mod tests {
     }
 
     #[test]
-    fn chaque_code_a_une_fiche_complete() {
+    fn every_code_has_a_complete_entry() {
         for entry in CATALOG {
             assert!(
                 !entry.title.is_empty() && !entry.remedy.is_empty(),
@@ -158,7 +158,7 @@ mod tests {
     }
 
     #[test]
-    fn codes_de_sortie_par_classe() {
+    fn exit_codes_per_class() {
         assert_eq!(Code::TargetRefused.exit(), 3);
         assert_eq!(Code::IdentityChanged.exit(), 3);
         assert_eq!(Code::VerifyMismatch.exit(), 4);
@@ -169,7 +169,7 @@ mod tests {
     }
 
     #[test]
-    fn le_code_termine_le_message() {
+    fn code_ends_the_message() {
         let mut err = Vec::new();
         let exit = report(&mut err, Code::DiskNotFound, "disk not found: 'x'");
         assert_eq!(exit, EXIT_RUNTIME_ERROR);
@@ -180,14 +180,14 @@ mod tests {
     }
 
     #[test]
-    fn recherche_insensible_a_la_casse() {
+    fn case_insensitive_search() {
         assert_eq!(lookup("e1003").map(|e| e.id), Some("E1003"));
         assert_eq!(lookup(" E4002 ").map(|e| e.id), Some("E4002"));
         assert!(lookup("E9999").is_none());
     }
 
     #[test]
-    fn explain_un_code_et_la_liste() -> io::Result<()> {
+    fn explain_a_code_and_the_list() -> io::Result<()> {
         let mut out = Vec::new();
         let args = ExplainArgs {
             code: Some("e2001".to_owned()),
@@ -236,7 +236,7 @@ mod tests {
     }
 
     #[test]
-    fn echec_d_enumeration_vers_le_bon_code() {
+    fn enumeration_failure_maps_to_the_right_code() {
         assert_eq!(
             Code::of_enumeration(&EnumerateError::Unsupported { os: "x" }),
             Code::EnumerationUnsupported
