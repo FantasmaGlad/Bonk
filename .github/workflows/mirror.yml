@@ -1,4 +1,4 @@
-name: miroir
+name: mirror
 
 # Pushes made with the workflow token start no workflow: the schedule catches them.
 on:
@@ -12,22 +12,22 @@ permissions:
   contents: read
 
 concurrency:
-  group: miroir
+  group: mirror
   cancel-in-progress: false
 
 jobs:
   gitlab:
-    name: copie vers GitLab
+    name: copy to GitLab
     if: github.repository_owner == 'FantasmaGlad' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       # A fresh clone of every branch and tag: the copy never depends on the ref that started the run.
-      - name: Copier les branches et les tags
+      - name: Copy branches and tags
         env:
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
-          DEPOT: ${{ github.event.repository.name }}
+          REPO_NAME: ${{ github.event.repository.name }}
         run: |
-          git clone --bare --quiet "https://github.com/${GITHUB_REPOSITORY}.git" depot.git
-          git -C depot.git push --prune "https://oauth2:${GITLAB_TOKEN}@gitlab.com/FantasmaGlad/${DEPOT}.git" \
+          git clone --bare --quiet "https://github.com/${GITHUB_REPOSITORY}.git" repo.git
+          git -C repo.git push --prune "https://oauth2:${GITLAB_TOKEN}@gitlab.com/FantasmaGlad/${REPO_NAME}.git" \
             '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
