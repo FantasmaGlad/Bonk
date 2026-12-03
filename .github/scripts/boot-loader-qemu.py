@@ -203,7 +203,7 @@ def written_by_bonk(bonk, tmp):
     (tree / "efi" / "boot" / "bootx64.efi").write_bytes(loader)
     (tree / "sources" / "install.wim").write_bytes(bytes(range(256)) * 800)
     (tree / "bootmgr").write_bytes(fake_bootmgr(473_364))
-    iso, key = Path(tmp, "win.iso"), Path(tmp, "cle.img")
+    iso, key = Path(tmp, "win.iso"), Path(tmp, "key.img")
     subprocess.run(["genisoimage", "-quiet", "-udf", "-R", "-J", "-o", str(iso), str(tree)], check=True)
     subprocess.run(
         [bonk, "write", "--simulate", str(key), str(iso), "--size", str(256 << 20),
@@ -221,42 +221,42 @@ def cases(vbr):
         ("partition 3 active", disk(2, vbr), "BONK: handover OK"),
         ("no active partition", disk(None, vbr), "Bonk: no active partition"),
         ("boot sector without signature", disk(0, unsigned), "Bonk: no boot sector"),
-        ("deux partitions actives", disk(0, vbr, flags=(0x80, 0, 0x80, 0)), "Bonk: invalid partition table"),
-        ("indicateur d'amorçage invalide", disk(0, vbr, flags=(0x80, 0x01, 0, 0)), "Bonk: invalid partition table"),
-        ("partition active au secteur 0", disk(0, vbr, first=0), "Bonk: invalid partition table"),
+        ("two active partitions", disk(0, vbr, flags=(0x80, 0, 0x80, 0)), "Bonk: invalid partition table"),
+        ("invalid boot indicator", disk(0, vbr, flags=(0x80, 0x01, 0, 0)), "Bonk: invalid partition table"),
+        ("active partition at sector 0", disk(0, vbr, first=0), "Bonk: invalid partition table"),
     ] + fat32_cases()
 
 
 def fat32_cases():
     return [
-        ("FAT32, BOOTMGR d'un secteur", fat32(1, fake_bootmgr(512)), "BONK: bootmgr OK"),
-        ("FAT32, BOOTMGR au-delà de 64 Kio", fat32(1, fake_bootmgr(70_000)), "BONK: bootmgr OK"),
-        ("FAT32, BOOTMGR de 470 Kio", fat32(8, fake_bootmgr(481_280)), "BONK: bootmgr OK"),
-        ("FAT32, clusters de 4 Kio, chaîne fragmentée", fat32(8, fake_bootmgr(200_000), fragmented=True), "BONK: bootmgr OK"),
-        ("FAT32, clusters de 32 Kio", fat32(64, fake_bootmgr(473_364)), "BONK: bootmgr OK"),
-        ("FAT32, clusters de 64 Kio", fat32(128, fake_bootmgr(473_364)), "BONK: bootmgr OK"),
-        ("FAT32, seconde FAT active, première abîmée", fat32(8, fake_bootmgr(200_000), fragmented=True, active_fat=1), "BONK: bootmgr OK"),
-        ("FAT32, BOOTMGR trop grand", fat32(8, fake_bootmgr(600_000)), "Bonk: BOOTMGR too large"),
-        ("FAT32, taille de 4 Gio sur une chaîne en boucle", fat32(8, fake_bootmgr(70_000), loop=True, size=0xFFFFFF00), "Bonk: BOOTMGR too large"),
-        ("FAT32, BOOTMGR absent", fat32(8, None), "Bonk: BOOTMGR missing"),
-        ("FAT32, BOOTMGR vide", fat32(8, b""), "Bonk: BOOTMGR missing"),
-        ("FAT32, chaîne tronquée", fat32(8, fake_bootmgr(200_000), truncated=True), "Bonk: BOOTMGR damaged"),
-        ("FAT32, BOOTMGR au cluster 0", fat32(8, fake_bootmgr(70_000), start=0), "Bonk: BOOTMGR damaged"),
-        ("FAT32, BOOTMGR hors du volume", fat32(8, fake_bootmgr(70_000), start=0x0FFFFF00), "Bonk: BOOTMGR damaged"),
-        ("FAT32, cluster défectueux dans la chaîne", fat32(8, fake_bootmgr(200_000), bad=True), "Bonk: BOOTMGR damaged"),
-        ("FAT32, répertoire chaîné vers un cluster libre", fat32(1, None, root_next=0), "Bonk: volume damaged"),
-        ("FAT32, second niveau absent", fat32(8, fake_bootmgr(70_000), no_stage2=True), "Bonk: second stage missing"),
-        ("FAT32, secteurs de 4096 octets annoncés", fat32(8, fake_bootmgr(70_000), bpb={0x0B: (4096, 2)}), "Bonk: unsupported volume"),
-        ("FAT32, 3 secteurs par cluster", fat32(8, fake_bootmgr(70_000), bpb={0x0D: (3, 1)}), "Bonk: unsupported volume"),
+        ("FAT32, one-sector BOOTMGR", fat32(1, fake_bootmgr(512)), "BONK: bootmgr OK"),
+        ("FAT32, BOOTMGR past 64 KiB", fat32(1, fake_bootmgr(70_000)), "BONK: bootmgr OK"),
+        ("FAT32, 470 KiB BOOTMGR", fat32(8, fake_bootmgr(481_280)), "BONK: bootmgr OK"),
+        ("FAT32, 4 KiB clusters, fragmented chain", fat32(8, fake_bootmgr(200_000), fragmented=True), "BONK: bootmgr OK"),
+        ("FAT32, 32 KiB clusters", fat32(64, fake_bootmgr(473_364)), "BONK: bootmgr OK"),
+        ("FAT32, 64 KiB clusters", fat32(128, fake_bootmgr(473_364)), "BONK: bootmgr OK"),
+        ("FAT32, second FAT active, first spoiled", fat32(8, fake_bootmgr(200_000), fragmented=True, active_fat=1), "BONK: bootmgr OK"),
+        ("FAT32, BOOTMGR too large", fat32(8, fake_bootmgr(600_000)), "Bonk: BOOTMGR too large"),
+        ("FAT32, 4 GiB size on a looping chain", fat32(8, fake_bootmgr(70_000), loop=True, size=0xFFFFFF00), "Bonk: BOOTMGR too large"),
+        ("FAT32, BOOTMGR missing", fat32(8, None), "Bonk: BOOTMGR missing"),
+        ("FAT32, empty BOOTMGR", fat32(8, b""), "Bonk: BOOTMGR missing"),
+        ("FAT32, truncated chain", fat32(8, fake_bootmgr(200_000), truncated=True), "Bonk: BOOTMGR damaged"),
+        ("FAT32, BOOTMGR at cluster 0", fat32(8, fake_bootmgr(70_000), start=0), "Bonk: BOOTMGR damaged"),
+        ("FAT32, BOOTMGR outside the volume", fat32(8, fake_bootmgr(70_000), start=0x0FFFFF00), "Bonk: BOOTMGR damaged"),
+        ("FAT32, bad cluster in the chain", fat32(8, fake_bootmgr(200_000), bad=True), "Bonk: BOOTMGR damaged"),
+        ("FAT32, directory chained to a free cluster", fat32(1, None, root_next=0), "Bonk: volume damaged"),
+        ("FAT32, second stage missing", fat32(8, fake_bootmgr(70_000), no_stage2=True), "Bonk: second stage missing"),
+        ("FAT32, 4096-byte sectors declared", fat32(8, fake_bootmgr(70_000), bpb={0x0B: (4096, 2)}), "Bonk: unsupported volume"),
+        ("FAT32, 3 sectors per cluster", fat32(8, fake_bootmgr(70_000), bpb={0x0D: (3, 1)}), "Bonk: unsupported volume"),
     ]
 
 
 def flaky_cases():
     image = fat32(8, fake_bootmgr(473_364), fragmented=True)
     return [
-        ("lecture ratée une fois : secteur d'amorçage", (image, (START,)), "BONK: bootmgr OK"),
-        ("lecture ratée une fois : second niveau", (image, (START + 9,)), "BONK: bootmgr OK"),
-        ("lecture ratée une fois : FAT et BOOTMGR", (image, (START + RESERVED, START + 4000)), "BONK: bootmgr OK"),
+        ("read failing once: boot sector", (image, (START,)), "BONK: bootmgr OK"),
+        ("read failing once: second stage", (image, (START + 9,)), "BONK: bootmgr OK"),
+        ("read failing once: FAT and BOOTMGR", (image, (START + RESERVED, START + 4000)), "BONK: bootmgr OK"),
     ]
 
 
@@ -265,13 +265,13 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         checks = cases(TEST_VBR.read_bytes()) + flaky_cases()
         if len(sys.argv) > 1:
-            checks.append(("clé écrite par bonk write --table mbr", written_by_bonk(sys.argv[1], tmp), "BONK: bootmgr OK"))
+            checks.append(("key written by bonk write --table mbr", written_by_bonk(sys.argv[1], tmp), "BONK: bootmgr OK"))
         for name, image, expected in checks:
             image, failing = image if isinstance(image, tuple) else (image, ())
             text = screen(image, tmp, failing)
             ok = expected in text
             failed += not ok
-            print(f"{'OK' if ok else 'ERREUR'} {name}: {expected}")
+            print(f"{'OK' if ok else 'ERROR'} {name}: {expected}")
             if not ok:
                 print(text.strip())
     return 1 if failed else 0

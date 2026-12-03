@@ -5,12 +5,12 @@ on:
     types: [published]
   pull_request:
     paths:
-      - ".github/scripts/manifestes.py"
+      - ".github/scripts/manifests.py"
       - ".github/workflows/distribution.yml"
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag de la release (vX.Y.Z)"
+        description: "Release tag (vX.Y.Z)"
         required: true
         type: string
 
@@ -18,31 +18,31 @@ permissions:
   contents: read
 
 jobs:
-  essai:
-    name: manifestes, essai sur la dernière release
+  dry-run:
+    name: manifests, dry run on the latest release
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Récupérer le code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Générer les manifestes de la dernière release, sans rien publier
+      - name: Generate the manifests of the latest release, publishing nothing
         run: |
           tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS
-          python3 .github/scripts/manifestes.py SHA256SUMS "$tag" manifestes
-          python3 -c 'import json; json.load(open("manifestes/bonk.json"))'
-          test -s manifestes/bonk.rb && test -s manifestes/bonk-cli.rb && test -s manifestes/bonkos-bin.PKGBUILD && test -s manifestes/bonkos-cli-bin.PKGBUILD
-          for f in manifestes/FantasmaGlad.Bonk*.yaml; do
-            head -n 1 "$f" | grep -q '^# yaml-language-server: [$]schema=https://aka[.]ms/winget-manifest[.]' || { echo "en-tête de schéma absent : $f"; exit 1; }
+          python3 .github/scripts/manifests.py SHA256SUMS "$tag" manifests
+          python3 -c 'import json; json.load(open("manifests/bonk.json"))'
+          test -s manifests/bonk.rb && test -s manifests/bonk-cli.rb && test -s manifests/bonkos-bin.PKGBUILD && test -s manifests/bonkos-cli-bin.PKGBUILD
+          for f in manifests/FantasmaGlad.Bonk*.yaml; do
+            head -n 1 "$f" | grep -q '^# yaml-language-server: [$]schema=https://aka[.]ms/winget-manifest[.]' || { echo "schema header missing: $f"; exit 1; }
           done
 
-  manifestes:
-    name: manifestes
+  manifests:
+    name: manifests
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -52,21 +52,21 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - name: Récupérer le code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Récupérer les empreintes de la release
+      - name: Download the release hashes
         run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS
-      - name: Générer les manifestes
-        run: python3 .github/scripts/manifestes.py SHA256SUMS "$TAG" manifestes
-      - name: Joindre à la release
-        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber manifestes/*
+      - name: Generate the manifests
+        run: python3 .github/scripts/manifests.py SHA256SUMS "$TAG" manifests
+      - name: Attach to the release
+        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber manifests/*
 
   gitlab:
-    name: release GitLab signée
+    name: signed GitLab release
     if: github.event_name != 'pull_request'
-    needs: manifestes
+    needs: manifests
     # The release signing key lives in this environment, deployable from v*.*.* tags and main only.
     environment: release
     runs-on: ubuntu-24.04
@@ -77,11 +77,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - name: Récupérer le code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Récupérer et contrôler la release
+      - name: Download and check the release
         run: |
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir release
           cd release
@@ -94,31 +94,31 @@ jobs:
           cat SHA256SUMS-distribution
       # A throwaway keyring: the private key lives only for this step. The published public key is the
       # versioned one, certified by the maintainer's key; the secret only signs.
-      - name: Signer les empreintes
-        id: signer
+      - name: Sign the hashes
+        id: sign
         env:
-          CLE: ${{ secrets.BONK_RELEASE_GPG_KEY }}
+          KEY: ${{ secrets.BONK_RELEASE_GPG_KEY }}
         run: |
           GNUPGHOME=$(mktemp -d)
           export GNUPGHOME
-          gpg --batch --quiet --import <<< "$CLE"
-          empreinte=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr/ {print $10; exit}')
+          gpg --batch --quiet --import <<< "$KEY"
+          fingerprint=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr/ {print $10; exit}')
           for f in SHA256SUMS SHA256SUMS-distribution; do
-            gpg --batch --yes --local-user "$empreinte" --digest-algo SHA512 --armor --detach-sign "release/$f"
+            gpg --batch --yes --local-user "$fingerprint" --digest-algo SHA512 --armor --detach-sign "release/$f"
             gpg --batch --verify "release/$f.asc" "release/$f"
           done
-          publiee=$(gpg --batch --with-colons --show-keys docs/security/bonk-release-key.asc | awk -F: '/^fpr/ {print $10; exit}')
-          test "$publiee" = "$empreinte"
+          published=$(gpg --batch --with-colons --show-keys docs/security/bonk-release-key.asc | awk -F: '/^fpr/ {print $10; exit}')
+          test "$published" = "$fingerprint"
           cp docs/security/bonk-release-key.asc release/bonk-release-key.asc
           rm -rf "$GNUPGHOME"
-          echo "empreinte=$empreinte" >> "$GITHUB_OUTPUT"
+          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
       # The install scripts check SHA256SUMS against this signature, on GitHub as on GitLab.
-      - name: Joindre la signature à la release GitHub
+      - name: Attach the signature to the GitHub release
         run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber release/SHA256SUMS.asc release/bonk-release-key.asc
-      - name: Publier sur GitLab
+      - name: Publish on GitLab
         env:
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
-          EMPREINTE: ${{ steps.signer.outputs.empreinte }}
+          FINGERPRINT: ${{ steps.sign.outputs.fingerprint }}
         run: |
           NOTES=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
           TITLE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json name --jq .name)

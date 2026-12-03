@@ -1,4 +1,4 @@
-name: binaires
+name: binaries
 
 # Built for a release, once a week and on demand, not at every merge: the full matrix is the costliest run.
 on:
@@ -7,9 +7,9 @@ on:
   # A workflow change is validated by its own PR (build without attestation).
   pull_request:
     paths:
-      - ".github/workflows/binaires.yml"
-      - ".github/workflows/paquets.yml"
-      - ".github/scripts/paquets-cli.sh"
+      - ".github/workflows/binaries.yml"
+      - ".github/workflows/packages.yml"
+      - ".github/scripts/cli-packages.sh"
       - ".github/pip/ziglang.txt"
   schedule:
     - cron: "17 5 * * 1"
@@ -29,8 +29,8 @@ env:
   RUST_BACKTRACE: "1"
 
 jobs:
-  analyse:
-    name: analyse
+  analysis:
+    name: analysis
     if: github.ref_type == 'tag'
     uses: ./.github/workflows/ci.yml
     permissions:
@@ -40,15 +40,15 @@ jobs:
   codeql:
     name: codeql
     if: github.ref_type == 'tag'
-    uses: ./.github/workflows/securite-code.yml
+    uses: ./.github/workflows/code-security.yml
     permissions:
       contents: read
       security-events: write
       id-token: write
 
-  construire:
-    name: ${{ matrix.nom }}
-    needs: [analyse, codeql]
+  build:
+    name: ${{ matrix.name }}
+    needs: [analysis, codeql]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
@@ -62,81 +62,81 @@ jobs:
       matrix:
         # `zigbuild` pins the minimum glibc (2.17); musl is static, hence without a window.
         include:
-          - { nom: linux-x86_64, os: ubuntu-24.04, target: x86_64-unknown-linux-gnu, outil: zigbuild, suffixe: ".2.17", fumee: true, glibc: true }
-          - { nom: linux-aarch64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, outil: zigbuild, suffixe: ".2.17", fumee: true, glibc: true }
-          - { nom: linux-i686, os: ubuntu-24.04, target: i686-unknown-linux-gnu, outil: zigbuild, suffixe: ".2.17", fumee: false, glibc: true }
-          - { nom: linux-x86_64-musl, os: ubuntu-24.04, target: x86_64-unknown-linux-musl, outil: zigbuild, suffixe: "", options: --no-default-features, fumee: true, glibc: false }
-          - { nom: linux-aarch64-musl, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, outil: zigbuild, suffixe: "", options: --no-default-features, fumee: true, glibc: false }
-          - { nom: linux-i686-musl, os: ubuntu-24.04, target: i686-unknown-linux-musl, outil: zigbuild, suffixe: "", options: --no-default-features, fumee: true, glibc: false }
-          - { nom: windows-x86_64, cli: true, os: windows-2025, target: x86_64-pc-windows-msvc, outil: build, suffixe: "", fumee: true, glibc: false, exe: ".exe" }
-          - { nom: windows-aarch64, cli: true, os: windows-11-arm, target: aarch64-pc-windows-msvc, outil: build, suffixe: "", fumee: true, glibc: false, exe: ".exe" }
-          - { nom: windows-i686, cli: true, os: windows-2025, target: i686-pc-windows-msvc, outil: build, suffixe: "", fumee: true, glibc: false, exe: ".exe" }
-          - { nom: macos-aarch64, cli: true, os: macos-latest, target: aarch64-apple-darwin, outil: build, suffixe: "", fumee: true, glibc: false, deploiement: "12.0" }
-          - { nom: macos-x86_64, cli: true, os: macos-15-intel, target: x86_64-apple-darwin, outil: build, suffixe: "", fumee: true, glibc: false, deploiement: "12.0" }
+          - { name: linux-x86_64, os: ubuntu-24.04, target: x86_64-unknown-linux-gnu, tool: zigbuild, suffix: ".2.17", smoke: true, glibc: true }
+          - { name: linux-aarch64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, tool: zigbuild, suffix: ".2.17", smoke: true, glibc: true }
+          - { name: linux-i686, os: ubuntu-24.04, target: i686-unknown-linux-gnu, tool: zigbuild, suffix: ".2.17", smoke: false, glibc: true }
+          - { name: linux-x86_64-musl, os: ubuntu-24.04, target: x86_64-unknown-linux-musl, tool: zigbuild, suffix: "", options: --no-default-features, smoke: true, glibc: false }
+          - { name: linux-aarch64-musl, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, tool: zigbuild, suffix: "", options: --no-default-features, smoke: true, glibc: false }
+          - { name: linux-i686-musl, os: ubuntu-24.04, target: i686-unknown-linux-musl, tool: zigbuild, suffix: "", options: --no-default-features, smoke: true, glibc: false }
+          - { name: windows-x86_64, cli: true, os: windows-2025, target: x86_64-pc-windows-msvc, tool: build, suffix: "", smoke: true, glibc: false, exe: ".exe" }
+          - { name: windows-aarch64, cli: true, os: windows-11-arm, target: aarch64-pc-windows-msvc, tool: build, suffix: "", smoke: true, glibc: false, exe: ".exe" }
+          - { name: windows-i686, cli: true, os: windows-2025, target: i686-pc-windows-msvc, tool: build, suffix: "", smoke: true, glibc: false, exe: ".exe" }
+          - { name: macos-aarch64, cli: true, os: macos-latest, target: aarch64-apple-darwin, tool: build, suffix: "", smoke: true, glibc: false, deployment: "12.0" }
+          - { name: macos-x86_64, cli: true, os: macos-15-intel, target: x86_64-apple-darwin, tool: build, suffix: "", smoke: true, glibc: false, deployment: "12.0" }
           # For Termux: bionic reads Android's DNS settings, a static musl binary would look for /etc/resolv.conf.
-          - { nom: android-aarch64, seule: true, os: ubuntu-24.04, target: aarch64-linux-android, outil: ndk, suffixe: "", options: --no-default-features, fumee: false, glibc: false }
-          - { nom: android-x86_64, seule: true, os: ubuntu-24.04, target: x86_64-linux-android, outil: ndk, suffixe: "", options: --no-default-features, fumee: false, glibc: false }
+          - { name: android-aarch64, standalone: true, os: ubuntu-24.04, target: aarch64-linux-android, tool: ndk, suffix: "", options: --no-default-features, smoke: false, glibc: false }
+          - { name: android-x86_64, standalone: true, os: ubuntu-24.04, target: x86_64-linux-android, tool: ndk, suffix: "", options: --no-default-features, smoke: false, glibc: false }
     env:
       TARGET: ${{ matrix.target }}
-      NOM: ${{ matrix.nom }}
+      NAME: ${{ matrix.name }}
       EXE: ${{ matrix.exe }}
-      SEULE: ${{ matrix.seule }}
+      STANDALONE: ${{ matrix.standalone }}
     steps:
-      - name: Récupérer le code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Installer la chaîne Rust du dépôt et la cible
+      - name: Install the repository's Rust toolchain and the target
         run: |
           rustup toolchain install
           rustup target add "$TARGET"
         shell: bash
       # No cache: a poisoned cache has no place in a release.
-      - name: Installer zig et cargo-zigbuild
-        if: matrix.outil == 'zigbuild'
+      - name: Install zig and cargo-zigbuild
+        if: matrix.tool == 'zigbuild'
         run: |
           python3 -m venv "$RUNNER_TEMP/zig"
           "$RUNNER_TEMP/zig/bin/pip" install --quiet --require-hashes -r .github/pip/ziglang.txt
           echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
           cargo install --locked --version 0.24.0 cargo-zigbuild
-      - name: Construire
+      - name: Build
         env:
-          OUTIL: ${{ matrix.outil }}
-          SUFFIXE: ${{ matrix.suffixe }}
-          DEPLOIEMENT: ${{ matrix.deploiement }}
+          TOOL: ${{ matrix.tool }}
+          SUFFIX: ${{ matrix.suffix }}
+          DEPLOYMENT: ${{ matrix.deployment }}
           OPTIONS: ${{ matrix.options }}
         run: |
-          if [ -n "$DEPLOIEMENT" ]; then export MACOSX_DEPLOYMENT_TARGET="$DEPLOIEMENT"; fi
+          if [ -n "$DEPLOYMENT" ]; then export MACOSX_DEPLOYMENT_TARGET="$DEPLOYMENT"; fi
           # API level 26, the APK's minSdk.
-          if [ "$OUTIL" = ndk ]; then
+          if [ "$TOOL" = ndk ]; then
             ndk=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
             bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
             variable=$(echo "$TARGET" | tr '[:lower:]-' '[:upper:]_')
             export "CARGO_TARGET_${variable}_LINKER=$bin/${TARGET}26-clang"
             export "CC_${TARGET//-/_}=$bin/${TARGET}26-clang"
             export "AR_${TARGET//-/_}=$bin/llvm-ar"
-            OUTIL=build
+            TOOL=build
           fi
           # shellcheck disable=SC2086
-          cargo "$OUTIL" --release --locked -p bonk $OPTIONS --target "$TARGET$SUFFIXE"
+          cargo "$TOOL" --release --locked -p bonk $OPTIONS --target "$TARGET$SUFFIX"
         shell: bash
       # A glibc symbol newer than 2.17 would break the binary on older distributions.
-      - name: Vérifier la version minimale de la glibc
+      - name: Check the minimum glibc version
         if: matrix.glibc
         run: |
           max=$(objdump -T "target/$TARGET/release/bonk" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -n 1)
-          echo "glibc maximale exigée : $max"
+          echo "highest glibc required: $max"
           test "$(printf '%s\n2.17\n' "$max" | sort -V | tail -n 1)" = "2.17"
       # The published file carries its name and version: without resources Windows shows nothing.
-      - name: Vérifier les informations de l'exécutable
+      - name: Check the executable's information
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $info = (Get-Item "target\$env:TARGET\release\bonk.exe").VersionInfo
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
-          Write-Output "$($info.ProductName) $($info.ProductVersion) : $($info.FileDescription)"
+          Write-Output "$($info.ProductName) $($info.ProductVersion): $($info.FileDescription)"
           if ($info.ProductName -ne 'Bonk' -or $info.ProductVersion -ne $version) { exit 1 }
-      - name: Vérifier que l'exécutable se passe du runtime Visual C++
+      - name: Check that the executable needs no Visual C++ runtime
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -145,17 +145,17 @@ jobs:
           $dlls = & $dumpbin /nologo /dependents "target\$env:TARGET\release\bonk.exe"
           $dlls | Select-String '\.dll' | ForEach-Object { $_.Line.Trim() }
           if ($dlls -match 'vcruntime|msvcp') { exit 1 }
-      - name: Vérifier l'exécutable Android
-        if: matrix.outil == 'ndk'
+      - name: Check the Android executable
+        if: matrix.tool == 'ndk'
         run: readelf -l "target/$TARGET/release/bonk" | grep -F '/system/bin/linker64'
-      - name: Essai de démarrage
-        if: matrix.fumee
+      - name: Smoke test
+        if: matrix.smoke
         run: |
           "target/$TARGET/release/bonk$EXE" --version
           "target/$TARGET/release/bonk$EXE" explain E2001
         shell: bash
-      - name: Nom de l'archive
-        id: nom
+      - name: Archive name
+        id: name
         env:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
@@ -163,171 +163,171 @@ jobs:
         run: |
           cargo_v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
           if [ "$REF_TYPE" = tag ]; then
-            test "$REF_NAME" = "v$cargo_v" || { echo "le tag $REF_NAME ne correspond pas à la version $cargo_v de Cargo.toml"; exit 1; }
+            test "$REF_NAME" = "v$cargo_v" || { echo "tag $REF_NAME does not match version $cargo_v in Cargo.toml"; exit 1; }
             v="$cargo_v"
           else
             v="$cargo_v-${SHA::8}"
           fi
           if [ -n "$EXE" ]; then ext=zip; else ext=tar.gz; fi
-          if [[ "$NOM" == *-musl ]]; then racine="bonk-cli-$v-${NOM%-musl}"
-          elif [ -n "$SEULE" ]; then racine="bonk-cli-$v-$NOM"
-          else racine="bonk-$v-$NOM"; fi
+          if [[ "$NAME" == *-musl ]]; then root="bonk-cli-$v-${NAME%-musl}"
+          elif [ -n "$STANDALONE" ]; then root="bonk-cli-$v-$NAME"
+          else root="bonk-$v-$NAME"; fi
           {
-            echo "dossier=$racine"
-            echo "archive=$racine.$ext"
-            echo "executable=bonk-$v-$NOM.exe"
+            echo "folder=$root"
+            echo "archive=$root.$ext"
+            echo "executable=bonk-$v-$NAME.exe"
           } >> "$GITHUB_OUTPUT"
         shell: bash
       - name: Archive
         env:
-          DOSSIER: ${{ steps.nom.outputs.dossier }}
-          ARCHIVE: ${{ steps.nom.outputs.archive }}
-          EXECUTABLE: ${{ steps.nom.outputs.executable }}
+          FOLDER: ${{ steps.name.outputs.folder }}
+          ARCHIVE: ${{ steps.name.outputs.archive }}
+          EXECUTABLE: ${{ steps.name.outputs.executable }}
         run: |
-          mkdir -p "dist/$DOSSIER"
-          cp "target/$TARGET/release/bonk$EXE" LICENSE "dist/$DOSSIER/"
+          mkdir -p "dist/$FOLDER"
+          cp "target/$TARGET/release/bonk$EXE" LICENSE "dist/$FOLDER/"
           if [ -n "$EXE" ]; then
-            (cd dist && 7z a -tzip "$ARCHIVE" "$DOSSIER" > /dev/null)
+            (cd dist && 7z a -tzip "$ARCHIVE" "$FOLDER" > /dev/null)
           else
-            tar -C dist -czf "dist/$ARCHIVE" "$DOSSIER"
+            tar -C dist -czf "dist/$ARCHIVE" "$FOLDER"
           fi
-          rm -r "dist/$DOSSIER"
+          rm -r "dist/$FOLDER"
           if [ -n "$EXE" ]; then cp "target/$TARGET/release/bonk$EXE" "dist/$EXECUTABLE"; fi
           cd dist
           if command -v sha256sum > /dev/null; then sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"; else shasum -a 256 "$ARCHIVE" > "$ARCHIVE.sha256"; fi
           cat "$ARCHIVE.sha256"
         shell: bash
-      - name: Installateur Windows
+      - name: Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
         env:
-          NOM: ${{ matrix.nom }}
-          EXECUTABLE: ${{ steps.nom.outputs.executable }}
+          NAME: ${{ matrix.name }}
+          EXECUTABLE: ${{ steps.name.outputs.executable }}
         run: |
           choco install innosetup --version=6.7.1 --no-progress -y
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
           $env:BONK_VERSION = $version
-          $env:BONK_ARCH = $NOM = $env:NOM -replace '^windows-',''
-          $env:BONK_ALLOWED = @{ 'x86_64' = 'x64compatible'; 'aarch64' = 'arm64'; 'i686' = 'x86compatible' }[$NOM]
+          $env:BONK_ARCH = $arch = $env:NAME -replace '^windows-',''
+          $env:BONK_ALLOWED = @{ 'x86_64' = 'x64compatible'; 'aarch64' = 'arm64'; 'i686' = 'x86compatible' }[$arch]
           # An x86 program stays in Program Files (x86): no 64-bit mode.
-          $env:BONK_64 = if ($NOM -eq 'i686') { '' } else { $env:BONK_ALLOWED }
+          $env:BONK_64 = if ($arch -eq 'i686') { '' } else { $env:BONK_ALLOWED }
           $env:BONK_EXE = (Resolve-Path "dist\$env:EXECUTABLE").Path
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           & $iscc .github\windows\bonk.iss
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          $setup = Get-Item "dist\bonk-$version-windows-$NOM-setup.exe"
+          $setup = Get-Item "dist\bonk-$version-windows-$arch-setup.exe"
           Start-Process -Wait -FilePath $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
-          $lien = Join-Path ([Environment]::GetFolderPath('Programs')) 'Bonk.lnk'
-          if (-not (Test-Path $lien)) { Write-Output "raccourci absent : $lien"; exit 1 }
-          $cible = (New-Object -ComObject WScript.Shell).CreateShortcut($lien).TargetPath
-          & $cible --version
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Bonk.lnk'
+          if (-not (Test-Path $shortcut)) { Write-Output "shortcut missing: $shortcut"; exit 1 }
+          $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
+          & $target --version
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          $desinstalleur = Join-Path (Split-Path $cible) 'unins000.exe'
-          Start-Process -Wait -FilePath $desinstalleur -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES'
+          $uninstaller = Join-Path (Split-Path $target) 'unins000.exe'
+          Start-Process -Wait -FilePath $uninstaller -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES'
           # Unix line endings: the release check reads this file on Linux.
-          $somme = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower() + "  " + $setup.Name + "`n"
-          [IO.File]::WriteAllText("$PWD\dist\$($setup.Name).sha256", $somme)
+          $sum = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower() + "  " + $setup.Name + "`n"
+          [IO.File]::WriteAllText("$PWD\dist\$($setup.Name).sha256", $sum)
       # Attestations are only available to public repositories outside Enterprise.
-      - name: Attestation de provenance
+      - name: Provenance attestation
         if: github.event_name != 'pull_request' && !github.event.repository.private
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: dist/${{ steps.nom.outputs.archive }}
-      - name: Attestation de provenance de l'exécutable
+          subject-path: dist/${{ steps.name.outputs.archive }}
+      - name: Provenance attestation of the executable
         if: github.event_name != 'pull_request' && !github.event.repository.private && runner.os == 'Windows'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
-            dist/${{ steps.nom.outputs.executable }}
+            dist/${{ steps.name.outputs.executable }}
             dist/*-setup.exe
-      - name: Conserver l'archive
+      - name: Keep the archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: binaire-${{ matrix.nom }}
+          name: binary-${{ matrix.name }}
           path: dist/bonk-*
           if-no-files-found: error
           retention-days: ${{ github.ref_type == 'tag' && 7 || 3 }}
       # After the archive: this build replaces the binary in target/.
-      - name: Version en ligne de commande seule
+      - name: Command line only build
         id: cli
         if: matrix.cli
         env:
-          DOSSIER: ${{ steps.nom.outputs.dossier }}
-          ARCHIVE: ${{ steps.nom.outputs.archive }}
-          DEPLOIEMENT: ${{ matrix.deploiement }}
+          FOLDER: ${{ steps.name.outputs.folder }}
+          ARCHIVE: ${{ steps.name.outputs.archive }}
+          DEPLOYMENT: ${{ matrix.deployment }}
         run: |
-          if [ -n "$DEPLOIEMENT" ]; then export MACOSX_DEPLOYMENT_TARGET="$DEPLOIEMENT"; fi
+          if [ -n "$DEPLOYMENT" ]; then export MACOSX_DEPLOYMENT_TARGET="$DEPLOYMENT"; fi
           cargo build --release --locked -p bonk --no-default-features --target "$TARGET"
           "target/$TARGET/release/bonk$EXE" --version
-          dossier="${DOSSIER/#bonk-/bonk-cli-}"
+          folder="${FOLDER/#bonk-/bonk-cli-}"
           archive="${ARCHIVE/#bonk-/bonk-cli-}"
-          mkdir -p "cli/$dossier"
-          cp "target/$TARGET/release/bonk$EXE" LICENSE "cli/$dossier/"
+          mkdir -p "cli/$folder"
+          cp "target/$TARGET/release/bonk$EXE" LICENSE "cli/$folder/"
           if [ -n "$EXE" ]; then
-            (cd cli && 7z a -tzip "$archive" "$dossier" > /dev/null)
+            (cd cli && 7z a -tzip "$archive" "$folder" > /dev/null)
           else
-            tar -C cli -czf "cli/$archive" "$dossier"
+            tar -C cli -czf "cli/$archive" "$folder"
           fi
-          rm -r "cli/$dossier"
+          rm -r "cli/$folder"
           cd cli
           if command -v sha256sum > /dev/null; then sha256sum "$archive" > "$archive.sha256"; else shasum -a 256 "$archive" > "$archive.sha256"; fi
           cat "$archive.sha256"
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
         shell: bash
-      - name: Attestation de provenance de la version en ligne de commande
+      - name: Provenance attestation of the command line build
         if: matrix.cli && github.event_name != 'pull_request' && !github.event.repository.private
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: cli/${{ steps.cli.outputs.archive }}
-      - name: Conserver la version en ligne de commande
+      - name: Keep the command line build
         if: matrix.cli
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: binaire-cli-${{ matrix.nom }}
+          name: binary-cli-${{ matrix.name }}
           path: cli/bonk-cli-*
           if-no-files-found: error
           retention-days: ${{ github.ref_type == 'tag' && 7 || 3 }}
 
   # centos:7 is the real glibc floor (2.17).
-  compatibilite:
-    name: ${{ matrix.image }} (${{ matrix.nom }})
-    needs: construire
+  compatibility:
+    name: ${{ matrix.image }} (${{ matrix.name }})
+    needs: build
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { image: "centos:7", nom: linux-x86_64, os: ubuntu-24.04 }
-          - { image: "rockylinux:8", nom: linux-x86_64, os: ubuntu-24.04 }
-          - { image: "debian:11", nom: linux-x86_64, os: ubuntu-24.04 }
-          - { image: "debian:13", nom: linux-x86_64, os: ubuntu-24.04 }
-          - { image: "ubuntu:22.04", nom: linux-x86_64, os: ubuntu-24.04 }
-          - { image: "ubuntu:24.04", nom: linux-x86_64, os: ubuntu-24.04 }
-          - { image: "fedora:latest", nom: linux-x86_64, os: ubuntu-24.04 }
-          - { image: "archlinux:latest", nom: linux-x86_64, os: ubuntu-24.04 }
-          - { image: "opensuse/tumbleweed:latest", nom: linux-x86_64, os: ubuntu-24.04 }
-          - { image: "alpine:3", nom: linux-x86_64-musl, os: ubuntu-24.04 }
-          - { image: "debian:13", nom: linux-aarch64, os: ubuntu-24.04-arm }
-          - { image: "ubuntu:24.04", nom: linux-aarch64, os: ubuntu-24.04-arm }
-          - { image: "alpine:3", nom: linux-aarch64-musl, os: ubuntu-24.04-arm }
+          - { image: "centos:7", name: linux-x86_64, os: ubuntu-24.04 }
+          - { image: "rockylinux:8", name: linux-x86_64, os: ubuntu-24.04 }
+          - { image: "debian:11", name: linux-x86_64, os: ubuntu-24.04 }
+          - { image: "debian:13", name: linux-x86_64, os: ubuntu-24.04 }
+          - { image: "ubuntu:22.04", name: linux-x86_64, os: ubuntu-24.04 }
+          - { image: "ubuntu:24.04", name: linux-x86_64, os: ubuntu-24.04 }
+          - { image: "fedora:latest", name: linux-x86_64, os: ubuntu-24.04 }
+          - { image: "archlinux:latest", name: linux-x86_64, os: ubuntu-24.04 }
+          - { image: "opensuse/tumbleweed:latest", name: linux-x86_64, os: ubuntu-24.04 }
+          - { image: "alpine:3", name: linux-x86_64-musl, os: ubuntu-24.04 }
+          - { image: "debian:13", name: linux-aarch64, os: ubuntu-24.04-arm }
+          - { image: "ubuntu:24.04", name: linux-aarch64, os: ubuntu-24.04-arm }
+          - { image: "alpine:3", name: linux-aarch64-musl, os: ubuntu-24.04-arm }
     steps:
-      - name: Récupérer l'archive
+      - name: Download the archive
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: binaire-${{ matrix.nom }}
+          name: binary-${{ matrix.name }}
           path: dist
-      - name: Démarrer dans la distribution
+      - name: Start in the distribution
         env:
           IMAGE: ${{ matrix.image }}
         run: |
           docker run --rm --volume "$PWD/dist:/dist:ro" "$IMAGE" sh -c \
             'mkdir /tmp/bonk && tar -xzf /dist/bonk-*.tar.gz -C /tmp/bonk && /tmp/bonk/bonk-*/bonk --version && /tmp/bonk/bonk-*/bonk explain E2001 > /dev/null'
 
-  paquets:
-    name: paquets
-    needs: construire
-    uses: ./.github/workflows/paquets.yml
+  packages:
+    name: packages
+    needs: build
+    uses: ./.github/workflows/packages.yml
     permissions:
       contents: read
       id-token: write
@@ -336,7 +336,7 @@ jobs:
 
   sbom:
     name: sbom
-    needs: [analyse, codeql]
+    needs: [analysis, codeql]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     uses: ./.github/workflows/sbom.yml
     permissions:
@@ -347,7 +347,7 @@ jobs:
 
   android:
     name: android
-    needs: [analyse, codeql]
+    needs: [analysis, codeql]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     # The keystore lives in this environment, deployable from v*.*.* tags only; other runs sign with a debug key.
     environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
@@ -362,80 +362,80 @@ jobs:
         with:
           persist-credentials: false
       # The Gradle wrapper is a binary CI runs: its hash must be one Gradle publishes.
-      - name: Wrapper Gradle
+      - name: Gradle wrapper
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: Plateforme Android
+      - name: Android platform
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
           rustup target add aarch64-linux-android x86_64-linux-android
-      - name: Clé de signature
+      - name: Signing key
         if: github.ref_type == 'tag'
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
         run: |
           printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/bonk.p12"
           echo "BONK_KEYSTORE_FILE=$RUNNER_TEMP/bonk.p12" >> "$GITHUB_ENV"
-      - name: Construire
+      - name: Build
         working-directory: android
         env:
           BONK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: ./gradlew --no-daemon :app:assembleRelease
-      - name: Nommer et contrôler
+      - name: Name and check
         run: |
           version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
           mkdir dist
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
           # Outside a tag the APK carries a throwaway debug key: its name says so.
-          essai=$([ "$GITHUB_REF_TYPE" = tag ] || echo "-essai")
+          suffix=$([ "$GITHUB_REF_TYPE" = tag ] || echo "-test")
           for abi in arm64-v8a:arm64 x86_64:x86_64; do
-            apk="dist/bonk-$version$essai-android-${abi#*:}.apk"
+            apk="dist/bonk-$version$suffix-android-${abi#*:}.apk"
             cp "android/app/build/outputs/apk/release/app-${abi%%:*}-release.apk" "$apk"
             "$apksigner" verify --print-certs "$apk"
             # Each APK must announce its own ABI only: a store would offer it to the wrong processors.
-            annonce=$("$aapt2" dump badging "$apk" | sed -n 's/^native-code: //p')
-            if [ "$annonce" != "'${abi%%:*}'" ]; then
-              echo "$apk annonce $annonce au lieu de '${abi%%:*}'"
+            declared=$("$aapt2" dump badging "$apk" | sed -n 's/^native-code: //p')
+            if [ "$declared" != "'${abi%%:*}'" ]; then
+              echo "$apk declares $declared instead of '${abi%%:*}'"
               exit 1
             fi
             (cd dist && sha256sum -- "$(basename "$apk")" > "$(basename "$apk").sha256")
           done
       # Only the release, signed with the official key, is attested: a test APK must not get one.
-      - name: Attestation de provenance
+      - name: Provenance attestation
         if: github.ref_type == 'tag' && !github.event.repository.private
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/*.apk
-      - name: Conserver l'application
+      - name: Keep the application
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: binaire-android
+          name: binary-android
           path: dist/bonk-*
           if-no-files-found: error
           retention-days: ${{ github.ref_type == 'tag' && 7 || 3 }}
 
-  publication:
-    name: release (brouillon)
+  publish:
+    name: release (draft)
     if: github.ref_type == 'tag'
-    needs: [analyse, codeql, construire, compatibilite, paquets, sbom, android]
+    needs: [analysis, codeql, build, compatibility, packages, sbom, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
     steps:
-      - name: Récupérer les archives, paquets et SBOM
+      - name: Download the archives, packages and SBOM
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{binaire,paquet,sbom}*"
+          pattern: "{binary,package,sbom}*"
           merge-multiple: true
           path: dist
-      - name: Empreintes réunies
+      - name: Gather the hashes
         working-directory: dist
         run: |
           for f in *.sha256; do sha256sum --check "$f"; done
           sha256sum -- *.tar.gz *.zip *.exe *.dmg *.deb *.rpm *.pkg.tar.zst *.apk *.json > SHA256SUMS
           cat SHA256SUMS
-      - name: Créer la release en brouillon
+      - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
