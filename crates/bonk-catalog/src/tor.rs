@@ -24,7 +24,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn trouve_le_premier_port_qui_ecoute_et_rien_sinon() -> std::io::Result<()> {
+    fn finds_the_first_listening_port_or_nothing() -> std::io::Result<()> {
         let ecoute = TcpListener::bind("127.0.0.1:0")?;
         let ouvert = ecoute.local_addr()?.port();
         let libre = TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();

@@ -38,8 +38,8 @@ fn echange(flux: &mut TcpStream, noms: &mpsc::Sender<String>) -> std::io::Result
 }
 
 #[test]
-fn le_nom_passe_par_le_proxy_et_sans_proxy_rien_ne_part() -> Result<(), Box<dyn std::error::Error>>
-{
+fn name_goes_through_the_proxy_and_without_a_proxy_nothing_leaves()
+-> Result<(), Box<dyn std::error::Error>> {
     assert!(
         bonk_catalog::set_proxy("socks5://127.0.0.1:1").is_err(),
         "le DNS partirait en direct"

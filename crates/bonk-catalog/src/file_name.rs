@@ -32,7 +32,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn le_nom_de_fichier_d_une_url_ne_sort_pas_du_dossier() {
+    fn url_file_name_stays_inside_the_folder() {
         assert_eq!(
             file_name("https://a.org/x/debian.iso?y=1#z"),
             Some("debian.iso")
@@ -49,7 +49,7 @@ mod tests {
     }
 
     #[test]
-    fn le_nom_du_catalogue_passe_avant_celui_de_l_adresse() {
+    fn catalog_name_wins_over_the_url_name() {
         let share = "https://kdrive.example/share/files/686/download";
         assert_eq!(download_name(share, None), Some("download"));
         assert_eq!(

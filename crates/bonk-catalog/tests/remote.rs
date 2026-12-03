@@ -16,7 +16,7 @@ fn read(remote: &RemoteFile, offset: u64, len: usize) -> std::io::Result<Vec<u8>
 }
 
 #[test]
-fn des_morceaux_epars_se_lisent_sans_tout_telecharger() {
+fn scattered_pieces_read_without_downloading_everything() {
     let body = data(LEN);
     let server = Server::start(body.clone(), |_| Reply::Serve);
     let remote = RemoteFile::open(&server.url()).unwrap();
@@ -43,7 +43,7 @@ fn des_morceaux_epars_se_lisent_sans_tout_telecharger() {
 }
 
 #[test]
-fn apres_une_redirection_chaque_morceau_se_demande_au_meme_miroir() {
+fn after_a_redirect_each_piece_is_asked_from_the_same_mirror() {
     let body = data(LEN);
     let server = Server::start(body.clone(), |_| Reply::Redirect);
     let remote = RemoteFile::open(&server.url()).unwrap();
@@ -59,7 +59,7 @@ fn apres_une_redirection_chaque_morceau_se_demande_au_meme_miroir() {
 }
 
 #[test]
-fn un_morceau_deja_lu_ne_se_redemande_pas() {
+fn piece_already_read_is_not_asked_again() {
     let server = Server::start(data(LEN), |_| Reply::Serve);
     let remote = RemoteFile::open(&server.url()).unwrap();
     read(&remote, 40_000, 4096).unwrap();
@@ -70,7 +70,7 @@ fn un_morceau_deja_lu_ne_se_redemande_pas() {
 }
 
 #[test]
-fn au_dela_de_la_fin_rien_n_est_demande() {
+fn nothing_is_asked_past_the_end() {
     let server = Server::start(data(LEN), |_| Reply::Serve);
     let remote = RemoteFile::open(&server.url()).unwrap();
     let before = server.requests().len();
@@ -80,7 +80,7 @@ fn au_dela_de_la_fin_rien_n_est_demande() {
 }
 
 #[test]
-fn un_serveur_sans_requetes_partielles_est_refuse_a_l_ouverture() {
+fn server_without_range_requests_is_refused_at_open() {
     let server = Server::start(data(LEN), |_| Reply::IgnoreRange);
     let error = RemoteFile::open(&server.url()).unwrap_err();
     assert!(matches!(error, DownloadError::Inconsistent(_)), "{error}");
@@ -88,7 +88,7 @@ fn un_serveur_sans_requetes_partielles_est_refuse_a_l_ouverture() {
 }
 
 #[test]
-fn une_reponse_entiere_plus_tard_dit_que_le_fichier_a_change() {
+fn later_full_response_says_the_file_changed() {
     let server = Server::start(data(LEN), |n| match n {
         0 => Reply::Serve,
         _ => Reply::IgnoreRange,
@@ -99,7 +99,7 @@ fn une_reponse_entiere_plus_tard_dit_que_le_fichier_a_change() {
 }
 
 #[test]
-fn une_reponse_mal_placee_est_refusee() {
+fn misplaced_response_is_refused() {
     let server = Server::start(data(LEN), |n| match n {
         0 => Reply::Serve,
         _ => Reply::WrongStart,
@@ -109,7 +109,7 @@ fn une_reponse_mal_placee_est_refusee() {
 }
 
 #[test]
-fn une_page_absente_se_dit_avec_son_statut() {
+fn missing_page_is_reported_with_its_status() {
     let server = Server::start(Vec::new(), |_| Reply::Status(404));
     let error = RemoteFile::open(&server.url()).unwrap_err();
     assert!(
@@ -119,7 +119,7 @@ fn une_page_absente_se_dit_avec_son_statut() {
 }
 
 #[test]
-fn seul_https_est_admis_hors_de_cette_machine() {
+fn only_https_is_allowed_off_this_machine() {
     let error = RemoteFile::open("http://example.org/image.iso").unwrap_err();
     assert!(matches!(error, DownloadError::Scheme(_)), "{error}");
 }

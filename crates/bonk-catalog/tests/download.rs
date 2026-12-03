@@ -34,7 +34,7 @@ fn run_with(
 }
 
 #[test]
-fn un_telechargement_complet_porte_le_nom_final() {
+fn complete_download_takes_the_final_name() {
     let body = data(1 << 20);
     let server = Server::start(body.clone(), |_| Reply::Serve);
     let temp = Temp::new("complet");
@@ -44,7 +44,7 @@ fn un_telechargement_complet_porte_le_nom_final() {
 }
 
 #[test]
-fn une_coupure_reprend_seule_sans_tout_redemander() {
+fn cut_resumes_alone_without_asking_for_everything_again() {
     let body = data(3 << 20);
     let server = Server::start(body.clone(), |n| match n {
         0 => Reply::CutAfter(1 << 20),
@@ -66,7 +66,7 @@ fn une_coupure_reprend_seule_sans_tout_redemander() {
 }
 
 #[test]
-fn un_fichier_partiel_reste_apres_un_echec_et_sert_la_fois_suivante() {
+fn partial_file_stays_after_a_failure_and_serves_the_next_time() {
     let body = data(1 << 20);
     let cut = 400_000;
     let first = Server::start(body.clone(), move |n| match n {
@@ -92,7 +92,7 @@ fn un_fichier_partiel_reste_apres_un_echec_et_sert_la_fois_suivante() {
 }
 
 #[test]
-fn un_fichier_change_sur_le_serveur_repart_de_zero() {
+fn file_changed_on_the_server_starts_over() {
     let body = data(1 << 20);
     let server = Server::start(body.clone(), |_| Reply::Serve);
     let temp = Temp::new("change");
@@ -103,7 +103,7 @@ fn un_fichier_change_sur_le_serveur_repart_de_zero() {
 }
 
 #[test]
-fn un_serveur_sans_reprise_renvoie_tout_et_le_fichier_reste_juste() {
+fn server_without_resume_sends_everything_and_the_file_stays_right() {
     let body = data(1 << 20);
     let server = Server::start(body.clone(), |_| Reply::IgnoreRange);
     let temp = Temp::new("sans-range");
@@ -113,7 +113,7 @@ fn un_serveur_sans_reprise_renvoie_tout_et_le_fichier_reste_juste() {
 }
 
 #[test]
-fn une_reponse_partielle_mal_placee_est_refusee_sans_rien_garder() {
+fn misplaced_partial_response_is_refused_keeping_nothing() {
     let server = Server::start(data(4096), |_| Reply::WrongStart);
     let temp = Temp::new("mal-placee");
     fs::write(temp.part(), [0; 100]).unwrap();
@@ -125,7 +125,7 @@ fn une_reponse_partielle_mal_placee_est_refusee_sans_rien_garder() {
 }
 
 #[test]
-fn un_fichier_partiel_deja_complet_se_termine_sans_rien_recevoir() {
+fn partial_file_already_complete_finishes_receiving_nothing() {
     let body = data(4096);
     let server = Server::start(body.clone(), |_| Reply::Serve);
     let temp = Temp::new("deja-complet");
@@ -135,7 +135,7 @@ fn un_fichier_partiel_deja_complet_se_termine_sans_rien_recevoir() {
 }
 
 #[test]
-fn une_page_absente_est_definitive_du_premier_coup() {
+fn missing_page_is_final_at_once() {
     let server = Server::start(Vec::new(), |_| Reply::Status(404));
     let temp = Temp::new("absente");
     assert!(matches!(
@@ -146,7 +146,7 @@ fn une_page_absente_est_definitive_du_premier_coup() {
 }
 
 #[test]
-fn un_serveur_muet_est_abandonne_apres_plusieurs_essais() {
+fn silent_server_is_dropped_after_several_attempts() {
     let server = Server::start(Vec::new(), |_| Reply::Mute);
     let temp = Temp::new("muet");
     let result = run_with(
@@ -159,7 +159,7 @@ fn un_serveur_muet_est_abandonne_apres_plusieurs_essais() {
 }
 
 #[test]
-fn l_annulation_garde_le_fichier_partiel() {
+fn cancel_keeps_the_partial_file() {
     let body = data(8 << 20);
     let server = Server::start(body, |_| Reply::Serve);
     let temp = Temp::new("annule");
@@ -182,7 +182,7 @@ fn l_annulation_garde_le_fichier_partiel() {
 }
 
 #[test]
-fn seul_https_est_admis_hors_de_cette_machine() {
+fn only_https_is_allowed_off_this_machine() {
     let temp = Temp::new("schema");
     for url in [
         "http://example.org/a.iso",
@@ -201,7 +201,7 @@ fn seul_https_est_admis_hors_de_cette_machine() {
 }
 
 #[test]
-fn le_texte_d_empreintes_se_lit_et_une_page_absente_se_dit() {
+fn hash_text_reads_and_a_missing_page_is_reported() {
     let server = Server::start(b"contenu".to_vec(), |n| match n {
         0 => Reply::Serve,
         _ => Reply::Status(404),
@@ -214,7 +214,7 @@ fn le_texte_d_empreintes_se_lit_et_une_page_absente_se_dit() {
 }
 
 #[test]
-fn un_fichier_du_catalogue_se_recoit_compresse_et_se_lit_tel_quel() {
+fn catalog_file_arrives_compressed_and_reads_as_is() {
     let body = b"{\"schema_version\":2}".repeat(50);
     let server = Server::start(body.clone(), |_| Reply::Gzip);
     assert_eq!(
@@ -225,7 +225,7 @@ fn un_fichier_du_catalogue_se_recoit_compresse_et_se_lit_tel_quel() {
 }
 
 #[test]
-fn une_reponse_compressee_ne_depasse_pas_la_taille_attendue_une_fois_decompressee() {
+fn compressed_response_stays_within_the_expected_size_once_decompressed() {
     let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
     encoder.write_all(&vec![0u8; 1 << 20]).unwrap();
     let bomb = encoder.finish().unwrap();
@@ -236,7 +236,7 @@ fn une_reponse_compressee_ne_depasse_pas_la_taille_attendue_une_fois_decompresse
 }
 
 #[test]
-fn une_image_se_demande_sans_compression() {
+fn image_is_requested_without_compression() {
     let body = data(4096);
     let server = Server::start(body.clone(), |_| Reply::Gzip);
     let temp = Temp::new("identite");
@@ -246,7 +246,7 @@ fn une_image_se_demande_sans_compression() {
 }
 
 #[test]
-fn un_fichier_publie_se_lit_jusqu_a_sa_taille_signee() {
+fn published_file_reads_up_to_its_signed_size() {
     let body = data(1_429_504);
     let server = Server::start(body.clone(), |_| Reply::Serve);
     assert_eq!(
@@ -257,7 +257,7 @@ fn un_fichier_publie_se_lit_jusqu_a_sa_taille_signee() {
 }
 
 #[test]
-fn une_adresse_web_se_reconnait_a_son_schema() {
+fn web_address_is_recognized_by_its_scheme() {
     assert!(is_url("https://a.org/x") && is_url("http://a.org/x"));
     assert!(!is_url("/home/a/https://x") && !is_url("image.iso"));
 }

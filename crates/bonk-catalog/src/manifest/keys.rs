@@ -41,7 +41,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chaque_ligne_donne_une_cle_dans_son_ordre() {
+    fn each_line_gives_a_key_in_its_order() {
         let hex = |key: &[u8; 32]| key.iter().map(|b| format!("{b:02x}")).collect::<String>();
         let lines: Vec<&str> = include_str!("trusted-keys.txt").lines().collect();
         assert_eq!(TRUSTED_KEYS.map(|key| hex(&key)).to_vec(), lines);

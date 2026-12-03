@@ -51,7 +51,7 @@ mod tests {
     use super::{LinkError, image_id, is_image_id};
 
     #[test]
-    fn un_lien_d_installation_donne_l_identifiant_du_catalogue() {
+    fn install_link_gives_the_catalog_id() {
         assert_eq!(
             image_id("bonk://install/ubuntu-26.04-desktop-x86_64"),
             Ok("ubuntu-26.04-desktop-x86_64")
@@ -60,7 +60,7 @@ mod tests {
     }
 
     #[test]
-    fn tout_autre_lien_est_refuse() {
+    fn any_other_link_is_refused() {
         for link in [
             "",
             "bonk://",
@@ -75,7 +75,7 @@ mod tests {
     }
 
     #[test]
-    fn un_identifiant_ne_porte_ni_chemin_ni_requete_ni_option() {
+    fn id_carries_no_path_query_or_option() {
         for link in [
             "bonk://install/",
             "bonk://install/ubuntu/",

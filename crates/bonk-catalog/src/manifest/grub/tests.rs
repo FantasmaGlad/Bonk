@@ -43,7 +43,7 @@ fn lecture(file: GrubFile<'_>, _: &Asset) -> Result<Vec<u8>, String> {
 }
 
 #[test]
-fn un_seul_assemblage_donne_les_fichiers_et_leur_releve() -> Result<(), String> {
+fn one_assembly_gives_the_files_and_their_record() -> Result<(), String> {
     let entry = grub(&[("x86_64", X86), ("riscv32", b"inconnu")]);
     let (boot, info) = entry.vault_boot(entry.bios.as_ref(), &default_families(), &lecture)?;
     assert!(
@@ -65,7 +65,7 @@ fn un_seul_assemblage_donne_les_fichiers_et_leur_releve() -> Result<(), String> 
 }
 
 #[test]
-fn sans_bios_retenu_le_coffre_ne_demarre_qu_en_uefi() -> Result<(), String> {
+fn without_a_bios_pick_the_vault_boots_uefi_only() -> Result<(), String> {
     let entry = grub(&[("x86_64", X86)]);
     let (boot, info) = entry.vault_boot(None, &default_families(), &lecture)?;
     assert!(boot.bios.is_none());
@@ -74,7 +74,7 @@ fn sans_bios_retenu_le_coffre_ne_demarre_qu_en_uefi() -> Result<(), String> {
 }
 
 #[test]
-fn aucune_image_ecrivable_et_lecture_refusee_sont_des_erreurs() {
+fn no_writable_image_and_refused_read_are_errors() {
     let inconnu = grub(&[("riscv32", b"inconnu")]);
     let erreur = inconnu
         .vault_boot(None, &default_families(), &lecture)
