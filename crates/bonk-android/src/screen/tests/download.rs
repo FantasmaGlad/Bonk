@@ -51,7 +51,7 @@ fn start(model: &mut Model) -> Vec<Value> {
 }
 
 #[test]
-fn l_adresse_et_l_empreinte_viennent_du_catalogue_signe() {
+fn url_and_hash_come_from_the_signed_catalog() {
     let mut model = on_debian_page();
     assert_eq!(
         start(&mut model),
@@ -67,7 +67,7 @@ fn l_adresse_et_l_empreinte_viennent_du_catalogue_signe() {
 }
 
 #[test]
-fn une_adresse_de_partage_prend_le_nom_donne_par_le_catalogue() {
+fn share_url_takes_the_name_given_by_the_catalog() {
     let mut model = on_debian_page();
     if let CatalogState::Ready(systems) = &mut model.catalog {
         systems[0].choices[0].source = ChoiceSource::Download {
@@ -81,7 +81,7 @@ fn une_adresse_de_partage_prend_le_nom_donne_par_le_catalogue() {
 }
 
 #[test]
-fn la_progression_et_l_echec_vont_au_telechargement_en_cours() {
+fn progress_and_failure_go_to_the_running_download() {
     let mut model = on_debian_page();
     let _ = start(&mut model);
     let progress = json!({"type": "download", "done": 5, "total": 10, "rate": 1.0});
@@ -106,7 +106,7 @@ fn la_progression_et_l_echec_vont_au_telechargement_en_cours() {
 }
 
 #[test]
-fn une_image_que_l_editeur_a_retiree_est_expliquee_comme_en_ligne_de_commande() {
+fn image_withdrawn_by_its_publisher_is_explained_as_on_the_command_line() {
     let mut model = on_debian_page();
     let _ = start(&mut model);
     let cas = [(404, true), (410, true), (503, false)];
@@ -130,7 +130,7 @@ fn une_image_que_l_editeur_a_retiree_est_expliquee_comme_en_ligne_de_commande() 
 }
 
 #[test]
-fn l_image_enregistree_dit_ou_elle_se_trouve() {
+fn saved_image_says_where_it_is() {
     let mut model = on_debian_page();
     let _ = start(&mut model);
     let saved = json!({"type": "downloaded", "path": "Download/debian-live.iso", "bytes": 3_000_000_000_u64});
@@ -146,7 +146,7 @@ fn l_image_enregistree_dit_ou_elle_se_trouve() {
 }
 
 #[test]
-fn un_telechargement_attend_la_fin_d_une_ecriture() {
+fn download_waits_for_a_write_to_finish() {
     let mut model = on_debian_page();
     model.write = WriteState::Running {
         disk_id: "usb-S1".to_owned(),

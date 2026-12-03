@@ -134,7 +134,7 @@ fn vault_samples(model: &mut Model) -> Vec<Value> {
 /// emits them, messages as it accepts them. A change on one side breaks the other in CI.
 /// `BONK_UPDATE_PROTOCOL=1 cargo test -p bonk-android` rewrites the file after an intended change.
 #[test]
-fn le_protocole_avec_kotlin_suit_ses_echantillons() -> Result<(), Box<dyn std::error::Error>> {
+fn kotlin_protocol_follows_its_samples() -> Result<(), Box<dyn std::error::Error>> {
     let mut model = loaded();
     let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
     let effects = effect_samples(&mut model);

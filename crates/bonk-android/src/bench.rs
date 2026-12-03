@@ -128,7 +128,7 @@ mod tests {
 
     #[cfg(feature = "banc")]
     #[test]
-    fn la_zone_retrouve_son_contenu() -> Result<(), BlockError> {
+    fn area_gets_its_content_back() -> Result<(), BlockError> {
         let mut disk = memory(false);
         let report = write_bench(&mut disk)?;
         assert_eq!(report["written_and_read_back"], true);
@@ -139,7 +139,7 @@ mod tests {
 
     #[cfg(feature = "banc")]
     #[test]
-    fn une_ecriture_refusee_est_rapportee() -> Result<(), BlockError> {
+    fn refused_write_is_reported() -> Result<(), BlockError> {
         let report = write_bench(&mut memory(true))?;
         assert_eq!(report["written_and_read_back"], false);
         assert!(report["write_error"].as_str().is_some());
@@ -149,14 +149,14 @@ mod tests {
 
     #[cfg(feature = "banc")]
     #[test]
-    fn une_cle_trop_petite_n_est_pas_touchee() {
+    fn key_too_small_is_not_touched() {
         let mut disk = memory(false);
         disk.size = 1 << 30;
         assert!(write_bench(&mut disk).is_err());
     }
 
     #[test]
-    fn empreinte_de_la_zone_lue() -> Result<(), BlockError> {
+    fn hash_of_the_read_area() -> Result<(), BlockError> {
         let report = read_hash(&memory(false), BENCH_OFFSET, 512)?;
         assert_eq!(report["bytes"], 512);
         assert_eq!(report["sha256"].as_str().map(str::len), Some(64));

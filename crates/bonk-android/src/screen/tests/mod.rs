@@ -14,11 +14,11 @@ use super::messages::*;
 use super::state::vault_state;
 use super::*;
 
-mod coffre;
-mod disques;
-mod ecriture;
-mod protocole;
-mod telechargement;
+mod disks;
+mod download;
+mod protocol;
+mod vault;
+mod write;
 
 fn usb() -> Value {
     json!({"device": "/dev/bus/usb/001/002", "model": "UDisk", "serial": "S1", "size_bytes": 32_000_000_000_u64})
@@ -35,7 +35,7 @@ fn loaded() -> Model {
 }
 
 #[test]
-fn un_lien_choisit_une_image_du_catalogue_sans_rien_ecrire() {
+fn link_picks_a_catalog_image_without_writing() {
     let mut model = loaded();
     let link = json!({"type": "open", "link": "bonk://install/debian-13-netinst-x86_64"});
     assert!(open_link(&mut model, &link).is_empty());
@@ -57,7 +57,7 @@ fn un_lien_choisit_une_image_du_catalogue_sans_rien_ecrire() {
 }
 
 #[test]
-fn un_verrou_empoisonne_est_repris() {
+fn poisoned_lock_is_recovered() {
     let etat = std::sync::Arc::new(Mutex::new(1));
     let partage = std::sync::Arc::clone(&etat);
     let _ = std::thread::spawn(move || {
@@ -70,7 +70,7 @@ fn un_verrou_empoisonne_est_repris() {
 }
 
 #[test]
-fn l_etat_dit_la_langue_choisie() {
+fn state_says_the_chosen_language() {
     let mut model = loaded();
     model.lang = Lang::Fr;
     assert_eq!(state(&model)["lang"], "fr");

@@ -395,7 +395,7 @@ mod tests {
     }
 
     #[test]
-    fn le_grub_du_catalogue_se_telecharge_par_processeur_connu() {
+    fn catalog_grub_downloads_per_known_processor() {
         assert_eq!(downloads(None), []);
         assert_eq!(
             downloads(Some(&offered_grub())),
@@ -448,7 +448,7 @@ mod tests {
     }
 
     #[test]
-    fn un_coffre_ne_se_prepare_qu_avec_le_grub_du_catalogue() {
+    fn vault_is_prepared_only_with_the_catalog_grub() {
         let (key, dir) = (drive(), scratch("refus"));
         let (grub, forged) = grub_dirs(&dir);
         let refused = |code: Code| Some(code.id());
@@ -470,7 +470,7 @@ mod tests {
     }
 
     #[test]
-    fn le_telephone_prepare_remplit_et_met_a_jour_un_coffre() {
+    fn phone_prepares_fills_and_updates_a_vault() {
         let (key, dir) = (drive(), scratch("coffre"));
         let ((grub, _), (iso, image)) = (grub_dirs(&dir), arch_iso(&dir));
         let offered = Some(offered_grub());

@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn le_bouton_attend_l_image_et_les_trois_secondes() {
+fn button_waits_for_the_image_and_the_three_seconds() {
     let mut model = loaded();
     assert_eq!(state(&model)["panel"]["enabled"], false);
     let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
@@ -19,7 +19,7 @@ fn le_bouton_attend_l_image_et_les_trois_secondes() {
 }
 
 #[test]
-fn un_depart_demande_a_kotlin_d_ecrire_avec_le_brouillon() {
+fn start_asks_kotlin_to_write_with_the_draft() {
     let mut model = loaded();
     let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
     if let WriteState::Draft { opened, .. } = &mut model.write {
@@ -37,7 +37,7 @@ fn un_depart_demande_a_kotlin_d_ecrire_avec_le_brouillon() {
 }
 
 #[test]
-fn un_echec_de_l_application_porte_son_code() -> Result<(), Box<dyn std::error::Error>> {
+fn app_failure_carries_its_code() -> Result<(), Box<dyn std::error::Error>> {
     let mut model = loaded();
     let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
     if let WriteState::Draft { opened, .. } = &mut model.write {
@@ -59,7 +59,7 @@ fn un_echec_de_l_application_porte_son_code() -> Result<(), Box<dyn std::error::
 }
 
 #[test]
-fn une_image_hybride_du_catalogue_le_dit_a_kotlin() {
+fn hybrid_catalog_image_tells_kotlin() {
     use bonk_ui::catalog::{Choice, System};
     let mut model = loaded();
     model.catalog = CatalogState::Ready(vec![System {
