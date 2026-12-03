@@ -30,7 +30,7 @@ mod tests {
     const HEX: &str = "ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
 
     #[test]
-    fn les_formats_publies_sont_reconnus() {
+    fn published_formats_are_recognized() {
         let lower = HEX.to_ascii_lowercase();
         for text in [
             format!("{HEX}  debian.iso\n"),
@@ -48,7 +48,7 @@ mod tests {
     }
 
     #[test]
-    fn un_autre_nom_ou_une_empreinte_mal_formee_ne_donne_rien() {
+    fn other_name_or_malformed_hash_gives_nothing() {
         let text = format!("{HEX}  autre.iso\nabcd  debian.iso\n");
         assert_eq!(find_sha256(&text, "debian.iso"), None);
         assert_eq!(

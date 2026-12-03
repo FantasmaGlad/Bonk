@@ -41,7 +41,7 @@ fn debian() -> String {
 }
 
 #[test]
-fn un_identifiant_hors_de_la_regle_des_liens_est_refuse() -> Result<(), serde_json::Error> {
+fn id_outside_the_link_rule_is_refused() -> Result<(), serde_json::Error> {
     for id in ["-debian", &"a".repeat(129)] {
         let image: Image = serde_json::from_str(&debian().replace("debian-13-netinst-x86_64", id))?;
         assert_eq!(
@@ -56,8 +56,7 @@ fn un_identifiant_hors_de_la_regle_des_liens_est_refuse() -> Result<(), serde_js
 }
 
 #[test]
-fn le_nom_de_fichier_du_catalogue_sert_au_telechargement_et_reste_un_seul_segment()
--> Result<(), serde_json::Error> {
+fn catalog_file_name_names_the_download_and_stays_one_segment() -> Result<(), serde_json::Error> {
     let partage = debian().replace(
         r#""url":"https://cdimage.debian.org/x.iso""#,
         r#""url":"https://share.example/files/686/download","file_name":"GLF-OS-STABLE.iso""#,
@@ -89,7 +88,7 @@ fn le_nom_de_fichier_du_catalogue_sert_au_telechargement_et_reste_un_seul_segmen
 }
 
 #[test]
-fn une_version_tierce_nomme_l_editeur_d_origine_en_texte_court() -> Result<(), serde_json::Error> {
+fn third_party_build_names_the_original_publisher_in_short_text() -> Result<(), serde_json::Error> {
     let base = |extra: &str| {
         format!(
             r#"{{"id":"tiny11","name":"tiny11","icon":"icons/t.png","icon_sha256":"{}"{extra}}}"#,
@@ -136,8 +135,7 @@ fn check(
 }
 
 #[test]
-fn un_manifeste_signe_se_lit_avec_ses_deux_formes_d_image() -> Result<(), Box<dyn std::error::Error>>
-{
+fn signed_manifest_reads_with_both_image_forms() -> Result<(), Box<dyn std::error::Error>> {
     let (key, public) = pair(1)?;
     let images = format!("{},{}", debian(), windows());
     let catalog = check(&manifest(5, NOW + 1, &images), &key, &[public], 5)?;
@@ -157,8 +155,8 @@ fn un_manifeste_signe_se_lit_avec_ses_deux_formes_d_image() -> Result<(), Box<dy
 }
 
 #[test]
-fn signature_fausse_octet_change_ou_autre_cle_sont_refuses()
--> Result<(), Box<dyn std::error::Error>> {
+fn forged_signature_changed_byte_or_other_key_are_refused() -> Result<(), Box<dyn std::error::Error>>
+{
     let ((key, public), (autre, secours)) = (pair(1)?, pair(2)?);
     let bytes = manifest(1, NOW + 1, &debian());
     assert_eq!(
@@ -185,7 +183,7 @@ fn signature_fausse_octet_change_ou_autre_cle_sont_refuses()
 }
 
 #[test]
-fn expire_ancien_ou_format_futur_sont_refuses_meme_signes() -> Result<(), Box<dyn std::error::Error>>
+fn expired_old_or_future_format_are_refused_even_signed() -> Result<(), Box<dyn std::error::Error>>
 {
     let (key, public) = pair(1)?;
     assert!(matches!(
@@ -236,7 +234,7 @@ fn serveur(manifeste: Vec<u8>, signature: Vec<u8>) -> impl Fn(&str) -> Result<Ve
 }
 
 #[test]
-fn la_copie_sert_si_le_reseau_manque_jamais_si_le_fichier_est_refuse()
+fn copy_serves_when_the_network_fails_never_when_the_file_is_refused()
 -> Result<(), Box<dyn std::error::Error>> {
     let (key, public) = pair(1)?;
     let dossier = Dossier::new("copie");
@@ -276,7 +274,7 @@ fn la_copie_sert_si_le_reseau_manque_jamais_si_le_fichier_est_refuse()
 }
 
 #[test]
-fn un_logo_faux_est_ecarte() -> Result<(), Box<dyn std::error::Error>> {
+fn forged_logo_is_dropped() -> Result<(), Box<dyn std::error::Error>> {
     let dossier = Dossier::new("logo");
     let contenu = b"<svg/>".to_vec();
     let empreinte = hex(digest(&SHA256, &contenu).as_ref());
@@ -342,8 +340,7 @@ fn grub_with(efi_path: &str, core_path: &str) -> String {
 }
 
 #[test]
-fn l_entree_grub_se_lit_et_reste_dans_le_dossier_du_catalogue()
--> Result<(), Box<dyn std::error::Error>> {
+fn grub_entry_reads_and_stays_in_the_catalog_folder() -> Result<(), Box<dyn std::error::Error>> {
     let (key, public) = pair(1)?;
     let catalog = check(&manifest(1, NOW + 1, &debian()), &key, &[public], 0)?;
     assert_eq!(catalog.grub, None);
@@ -375,7 +372,7 @@ fn l_entree_grub_se_lit_et_reste_dans_le_dossier_du_catalogue()
 }
 
 #[test]
-fn un_fichier_publie_est_controle_puis_garde_en_cache() -> Result<(), String> {
+fn published_file_is_checked_then_cached() -> Result<(), String> {
     let dossier = Dossier::new("asset");
     let contenu = b"MZ grub".to_vec();
     let asset = Asset {
@@ -403,8 +400,8 @@ fn un_fichier_publie_est_controle_puis_garde_en_cache() -> Result<(), String> {
 }
 
 #[test]
-fn les_cles_embarquees_sont_distinctes_et_refusent_une_signature_de_test()
--> Result<(), Box<dyn std::error::Error>> {
+fn embedded_keys_are_distinct_and_refuse_a_test_signature() -> Result<(), Box<dyn std::error::Error>>
+{
     assert_ne!(TRUSTED_KEYS[0], TRUSTED_KEYS[1]);
     let (key, _) = pair(1)?;
     assert_eq!(
@@ -415,7 +412,7 @@ fn les_cles_embarquees_sont_distinctes_et_refusent_une_signature_de_test()
 }
 
 #[test]
-fn plusieurs_versions_d_un_systeme_et_cycle_de_vie() -> Result<(), Box<dyn std::error::Error>> {
+fn several_versions_of_a_system_and_lifecycle() -> Result<(), Box<dyn std::error::Error>> {
     let (key, public) = pair(1)?;
     let ancienne = debian()
         .replace("debian-13-netinst", "debian-12-netinst")
@@ -429,7 +426,7 @@ fn plusieurs_versions_d_un_systeme_et_cycle_de_vie() -> Result<(), Box<dyn std::
 }
 
 #[test]
-fn un_miroir_est_https_ou_onion() {
+fn mirror_is_https_or_onion() {
     assert!(is_mirror("https://m/x.iso"));
     assert!(is_mirror("http://abc.onion/x.iso"));
     assert!(!is_mirror("http://m/x.iso"));
@@ -438,7 +435,7 @@ fn un_miroir_est_https_ou_onion() {
 }
 
 #[test]
-fn un_logo_ne_sort_pas_du_dossier_du_catalogue() {
+fn logo_stays_inside_the_catalog_folder() {
     let family = |icon: &str| Family {
         id: "ubuntu".to_owned(),
         name: "Ubuntu".to_owned(),
@@ -467,7 +464,7 @@ fn un_logo_ne_sort_pas_du_dossier_du_catalogue() {
 }
 
 #[test]
-fn une_image_invalide_refuse_tout_le_manifeste() -> Result<(), Box<dyn std::error::Error>> {
+fn invalid_image_refuses_the_whole_manifest() -> Result<(), Box<dyn std::error::Error>> {
     let (key, public) = pair(1)?;
     let cas = [
         debian().replace("https://cdimage", "http://cdimage"),
@@ -492,8 +489,7 @@ fn une_image_invalide_refuse_tout_le_manifeste() -> Result<(), Box<dyn std::erro
 }
 
 #[test]
-fn la_preuve_de_demarrage_se_lit_et_une_forme_inconnue_est_ignoree()
--> Result<(), Box<dyn std::error::Error>> {
+fn boot_proof_reads_and_an_unknown_form_is_ignored() -> Result<(), Box<dyn std::error::Error>> {
     let with_boot = |boot: &str| {
         debian().replacen(
             r#""size_bytes":123"#,
@@ -525,8 +521,7 @@ fn la_preuve_de_demarrage_se_lit_et_une_forme_inconnue_est_ignoree()
 }
 
 #[test]
-fn la_copie_enregistree_se_lit_sans_reseau_et_reste_verifiee()
--> Result<(), Box<dyn std::error::Error>> {
+fn saved_copy_reads_offline_and_stays_verified() -> Result<(), Box<dyn std::error::Error>> {
     let (key, public) = pair(1)?;
     let dossier = Dossier::new("enregistree");
     assert!(matches!(

@@ -116,7 +116,7 @@ mod tests {
 
     /// Parallelism is shown by downloads that overlap, never by a duration: a slow machine must not fail it.
     #[test]
-    fn les_logos_arrivent_en_parallele_et_une_seule_fois_chacun() {
+    fn logos_arrive_in_parallel_and_once_each() {
         use std::sync::atomic::AtomicUsize;
         use std::time::{Duration, Instant};
 
@@ -158,7 +158,7 @@ mod tests {
     }
 
     #[test]
-    fn seul_le_logo_signe_est_garde_puis_relu() -> Result<(), String> {
+    fn only_the_signed_logo_is_kept_then_read_back() -> Result<(), String> {
         let dir = folder();
         let logo = b"png";
         let signed = family(hex(digest(&SHA256, logo).as_ref()));

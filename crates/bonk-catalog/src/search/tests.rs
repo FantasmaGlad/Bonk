@@ -75,7 +75,7 @@ fn kept(table: &Table, query: &Query) -> Vec<String> {
 }
 
 #[test]
-fn la_table_de_cas_partagee_avec_le_site() -> Result<(), serde_json::Error> {
+fn case_table_shared_with_the_website() -> Result<(), serde_json::Error> {
     let table: Table = serde_json::from_str(include_str!("cases.json"))?;
     for case in &table.cases {
         let query = Query {
@@ -92,7 +92,7 @@ fn la_table_de_cas_partagee_avec_le_site() -> Result<(), serde_json::Error> {
 }
 
 #[test]
-fn les_accents_decomposables_tombent_les_autres_restent() {
+fn decomposable_accents_drop_others_stay() {
     assert_eq!(fold("Élan ÇA Ŝ"), "elan ca s");
     assert_eq!(fold("e\u{301}"), "e");
     assert_eq!(fold("Øß"), "øß");
