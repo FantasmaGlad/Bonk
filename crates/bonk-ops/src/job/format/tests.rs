@@ -9,7 +9,7 @@ fn ids() -> Ids {
 }
 
 #[test]
-fn fat32_refuse_sur_secteurs_de_4_kio_ne_laisse_aucune_table() {
+fn fat32_refused_on_4_kib_sectors_leaves_no_table() {
     let mut device = MemoryDevice::new(100 << 20, 4096).unwrap();
     let result = write_volume(
         &mut device,
@@ -24,7 +24,7 @@ fn fat32_refuse_sur_secteurs_de_4_kio_ne_laisse_aucune_table() {
 }
 
 #[test]
-fn l_annulation_arrete_le_formatage_entre_ses_etapes() {
+fn cancel_stops_the_format_between_its_steps() {
     let mut device = MemoryDevice::new(100 << 20, 512).unwrap();
     let result = write_volume(
         &mut device,

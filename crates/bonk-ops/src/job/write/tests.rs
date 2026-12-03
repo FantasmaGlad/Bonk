@@ -51,7 +51,7 @@ impl BlockDevice for PerdLaFin {
 }
 
 #[test]
-fn la_gpt_reparee_est_relue() -> Result<(), Box<dyn std::error::Error>> {
+fn repaired_gpt_is_read_back() -> Result<(), Box<dyn std::error::Error>> {
     let mut support = image_sur_un_plus_grand_support()?;
     assert!(needs_repair(&inspect(&support)?));
     assert!(
@@ -64,8 +64,7 @@ fn la_gpt_reparee_est_relue() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn une_reparation_que_le_support_ne_garde_pas_est_un_echec()
--> Result<(), Box<dyn std::error::Error>> {
+fn repair_the_media_does_not_keep_is_a_failure() -> Result<(), Box<dyn std::error::Error>> {
     let mut support = PerdLaFin {
         inner: image_sur_un_plus_grand_support()?,
         limite: 8 << 20,
@@ -108,7 +107,8 @@ impl BlockDevice for CacheTenace {
 }
 
 #[test]
-fn le_cache_est_vide_avant_de_relire_la_gpt_reparee() -> Result<(), Box<dyn std::error::Error>> {
+fn cache_is_dropped_before_reading_back_the_repaired_gpt() -> Result<(), Box<dyn std::error::Error>>
+{
     let inner = image_sur_un_plus_grand_support()?;
     let mut copie = MemoryDevice::new(inner.size(), inner.block_size())?;
     copie.write_at(0, inner.as_bytes())?;
