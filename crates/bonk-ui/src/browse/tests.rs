@@ -43,7 +43,7 @@ fn browse(message: BrowseMessage, model: &mut Model) -> Effects {
 }
 
 #[test]
-fn l_onglet_lit_le_catalogue_une_fois_et_jamais_hors_ligne() {
+fn tab_reads_the_catalog_once_and_never_offline() {
     let mut model = Model::default();
     assert_eq!(
         browse(BrowseMessage::Open, &mut model),
@@ -60,7 +60,7 @@ fn l_onglet_lit_le_catalogue_une_fois_et_jamais_hors_ligne() {
 }
 
 #[test]
-fn ecrire_une_variante_revient_aux_disques_avec_l_image_demandee() {
+fn writing_a_variant_returns_to_disks_with_the_requested_image() {
     let mut model = Model {
         catalog: CatalogState::Ready(vec![debian()]),
         ..Model::default()
@@ -89,7 +89,7 @@ fn ecrire_une_variante_revient_aux_disques_avec_l_image_demandee() {
 }
 
 #[test]
-fn fermer_un_systeme_rend_le_focus_a_sa_carte() {
+fn closing_a_system_gives_focus_back_to_its_card() {
     let mut model = Model {
         catalog: CatalogState::Ready(vec![debian()]),
         ..Model::default()
@@ -111,7 +111,7 @@ fn on_debian_page() -> Model {
 }
 
 #[test]
-fn telecharger_une_variante_reste_sur_sa_page_et_une_seule_a_la_fois() {
+fn downloading_a_variant_stays_on_its_page_one_at_a_time() {
     let mut model = on_debian_page();
     assert!(browse(BrowseMessage::Download("debian-dvd".to_owned()), &mut model).is_empty());
     assert_eq!(
@@ -153,7 +153,7 @@ fn telecharger_une_variante_reste_sur_sa_page_et_une_seule_a_la_fois() {
 }
 
 #[test]
-fn une_image_gardee_rafraichit_la_bibliotheque() {
+fn kept_image_refreshes_the_library() {
     let mut model = on_debian_page();
     let _ = browse(
         BrowseMessage::Download("debian-live".to_owned()),
@@ -182,7 +182,7 @@ fn une_image_gardee_rafraichit_la_bibliotheque() {
 }
 
 #[test]
-fn le_telechargement_passe_par_tor_quand_il_est_choisi() {
+fn download_goes_through_tor_when_chosen() {
     assert!(
         download_args("x", Some("socks5h://127.0.0.1:9050"))
             .windows(2)
@@ -191,7 +191,7 @@ fn le_telechargement_passe_par_tor_quand_il_est_choisi() {
 }
 
 #[test]
-fn le_resultat_de_la_commande_se_lit_comme_une_image_gardee() {
+fn command_result_reads_as_a_kept_image() {
     let line = r#"{"schema_version":1,"event":"result","download":{"id":"x","path":"/c/x.iso","sha256":"ab","bytes":3,"already_kept":false}}"#;
     assert_eq!(
         crate::event::parse_line(line),

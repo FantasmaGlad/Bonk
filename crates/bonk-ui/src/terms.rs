@@ -134,7 +134,7 @@ mod tests {
     }
 
     #[test]
-    fn ordre_du_menu_et_noms_inconnus_ecartes() {
+    fn menu_order_and_unknown_names_dropped() {
         let terms = Terms::default();
         let given = [
             "server".to_owned(),
@@ -145,7 +145,7 @@ mod tests {
     }
 
     #[test]
-    fn libelle_et_retour_au_nom() {
+    fn label_and_back_to_name() {
         let terms = Terms::default();
         assert_eq!(terms.uses().label("security", Lang::Fr), "Cybersécurité");
         assert_eq!(terms.bases().label("bsd", Lang::En), "BSD and Unix");
@@ -158,7 +158,7 @@ mod tests {
     }
 
     #[test]
-    fn la_liste_du_catalogue_remplace_la_copie_integree() {
+    fn catalog_list_replaces_the_built_in_copy() {
         let taxonomy = Taxonomy {
             uses: vec![term("retro", "Retro gaming", "Rétro")],
             bases: Vec::new(),

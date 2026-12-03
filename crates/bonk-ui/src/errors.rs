@@ -73,7 +73,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn le_message_du_moteur_suit_la_phrase_sans_commentaire_sur_sa_langue() {
+    fn engine_message_follows_the_sentence_without_a_note_on_its_language() {
         assert_eq!(
             failure_text(Lang::Fr, Some("E3005"), "bad hash"),
             "ÉCHEC : L'empreinte de l'image ne correspond pas [E3005]. Bad hash"

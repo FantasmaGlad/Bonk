@@ -41,7 +41,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn l_image_se_nomme_par_le_catalogue_sinon_par_son_fichier() {
+    fn image_takes_its_catalog_name_or_else_its_file_name() {
         let none = CatalogState::NotLoaded;
         assert_eq!(
             image_line(Lang::Fr, &none, "  "),
