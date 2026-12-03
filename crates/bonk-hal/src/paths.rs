@@ -50,7 +50,7 @@ mod tests {
     }
 
     #[test]
-    fn le_cache_suit_les_regles_de_chaque_systeme() {
+    fn cache_follows_each_system_rules() {
         let path = |os, pairs| cache_dir_for(os, &env(pairs));
         assert_eq!(
             path("windows", &[("LOCALAPPDATA", "L")]),
@@ -72,7 +72,7 @@ mod tests {
     }
 
     #[test]
-    fn le_fichier_de_configuration_suit_les_regles_de_chaque_systeme() {
+    fn config_file_follows_each_system_rules() {
         let path = |os, pairs| config_file_for(os, &env(pairs));
         assert_eq!(
             path("windows", &[("APPDATA", "A")]),

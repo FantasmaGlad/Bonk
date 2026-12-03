@@ -234,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn bloc_de_4096_octets() -> Result<(), BlockError> {
+    fn block_of_4096_bytes() -> Result<(), BlockError> {
         let mut dev = MemoryDevice::new(4 * 4096, 4096)?;
         dev.write_at(4096, &pattern(4096, 1))?;
         assert!(matches!(

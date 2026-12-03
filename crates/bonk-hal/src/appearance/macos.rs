@@ -25,7 +25,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn seul_le_style_dark_est_sombre() {
+    fn only_the_dark_style_is_dark() {
         assert!(style_is_dark(true, b"Dark\n"));
         assert!(!style_is_dark(false, b""));
         assert!(!style_is_dark(true, b"Light\n"));

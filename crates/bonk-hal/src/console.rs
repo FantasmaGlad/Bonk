@@ -35,12 +35,12 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn une_console_partagee_reste_en_place() {
+    fn shared_console_stays_in_place() {
         assert!(!detach_if_alone());
     }
 
     #[test]
-    fn un_sous_processus_sans_console_lit_et_ecrit_par_ses_tuyaux() -> std::io::Result<()> {
+    fn child_without_console_reads_and_writes_through_its_pipes() -> std::io::Result<()> {
         let mut command = Command::new(std::env::current_exe()?);
         command
             .arg("--list")

@@ -36,7 +36,7 @@ mod tests {
     }
 
     #[test]
-    fn une_seule_notification_par_seconde_sauf_changement_d_etape() {
+    fn one_notification_per_second_except_on_step_change() {
         let start = Instant::now();
         let mut throttle = Throttle::default();
         assert!(throttle.admit(&notice("Écriture", false), start));
@@ -55,7 +55,7 @@ mod tests {
     }
 
     #[test]
-    fn la_fin_passe_toujours_et_la_suivante_repart_de_zero() {
+    fn end_always_passes_and_the_next_starts_over() {
         let start = Instant::now();
         let mut throttle = Throttle::default();
         assert!(throttle.admit(&notice("Écriture", false), start));

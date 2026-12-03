@@ -278,7 +278,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chaque_refus_connu_dit_quoi_faire() {
+    fn each_known_refusal_says_what_to_do() {
         assert_eq!(
             advice("org.freedesktop.UDisks2.Error.NotAuthorizedDismissed").as_deref(),
             Some("authorization cancelled")
@@ -302,7 +302,7 @@ mod wait_tests {
     const POLL: Duration = Duration::from_millis(1);
 
     #[test]
-    fn une_reponse_arrivee_est_rendue() {
+    fn arrived_answer_is_returned() {
         let (sender, answer) = mpsc::channel();
         sender.send(7).unwrap_or_default();
         assert!(matches!(
@@ -312,7 +312,7 @@ mod wait_tests {
     }
 
     #[test]
-    fn l_annulation_interrompt_l_attente() {
+    fn cancel_interrupts_the_wait() {
         let (_sender, answer) = mpsc::channel::<u8>();
         let calls = std::cell::Cell::new(0);
         let cancelled = || {
@@ -327,7 +327,7 @@ mod wait_tests {
     }
 
     #[test]
-    fn sans_reponse_l_attente_s_arrete_au_nombre_de_tours() {
+    fn without_an_answer_the_wait_stops_after_the_round_count() {
         let (_sender, answer) = mpsc::channel::<u8>();
         assert!(matches!(
             wait_answer(&answer, &|| false, POLL, 3),
@@ -336,7 +336,7 @@ mod wait_tests {
     }
 
     #[test]
-    fn un_fil_arrete_sans_reponse_est_signale() {
+    fn thread_stopped_without_answer_is_reported() {
         let (sender, answer) = mpsc::channel::<u8>();
         drop(sender);
         assert!(matches!(

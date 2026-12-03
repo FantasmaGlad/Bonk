@@ -176,7 +176,7 @@ mod imp {
         use super::*;
 
         #[test]
-        fn taille_de_secteur_et_partition_lues_sous_la_racine_donnee() -> io::Result<()> {
+        fn sector_size_and_partition_read_under_the_given_root() -> io::Result<()> {
             let racine = std::env::temp_dir().join(format!("bonk-node-{}", std::process::id()));
             let disque = racine.join("class/block/sdz");
             fs::create_dir_all(disque.join("queue"))?;
@@ -203,7 +203,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn un_descripteur_recu_n_est_pas_cru_sur_parole() {
+    fn received_descriptor_is_not_taken_at_its_word() {
         let fd = |path: &str| -> OwnedFd {
             std::fs::File::open(path)
                 .map(OwnedFd::from)
@@ -220,7 +220,7 @@ mod tests {
 
     /// No test opens a real disk: only what `BlockNode` refuses is checked.
     #[test]
-    fn refuse_tout_ce_qui_n_est_pas_un_disque_entier() {
+    fn refuses_anything_but_a_whole_disk() {
         let kind = |path: &str| match BlockNode::open(Path::new(path), Access::ReadOnly) {
             Err(BlockError::Io(err)) => Some(err.kind()),
             _ => None,

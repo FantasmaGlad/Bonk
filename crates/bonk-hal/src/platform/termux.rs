@@ -202,7 +202,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn descripteur_lu_dans_la_variable() {
+    fn descriptor_read_from_the_variable() {
         assert_eq!(parse_fd("7"), Some(7));
         assert_eq!(parse_fd(" 12\n"), Some(12));
         assert_eq!(parse_fd("-1"), None);
@@ -211,7 +211,7 @@ mod tests {
     }
 
     #[test]
-    fn identifiant_comme_celui_de_l_application() {
+    fn id_like_the_app_one() {
         assert_eq!(
             disk_id("/dev/bus/usb/001/004", Some("AA00112233")),
             "usb-AA00112233-001-004"
