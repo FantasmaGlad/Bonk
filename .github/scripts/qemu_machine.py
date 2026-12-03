@@ -11,7 +11,7 @@ def firmware(mode, processor="x86_64"):
     """QEMU machine and firmware arguments; the writable variables are copied to vars.fd."""
     if processor == "aarch64":
         if mode != "uefi":
-            raise SystemExit("aarch64 : UEFI seulement")
+            raise SystemExit("aarch64: UEFI only")
         shutil.copy(os.path.join(AAVMF, "AAVMF_VARS.fd"), "vars.fd")
         # Emulated: `max` adds features whose emulation is too slow to reach the menu in minutes.
         # No network: `virt` would add a virtio card whose boot ROM is not installed.
@@ -48,4 +48,4 @@ def connect_monitor(path):
             return sock
         except OSError:
             time.sleep(0.1)
-    raise SystemExit("moniteur QEMU injoignable")
+    raise SystemExit("QEMU monitor unreachable")

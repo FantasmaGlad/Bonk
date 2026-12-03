@@ -7,7 +7,7 @@ import time
 
 from qemu_machine import connect_monitor, firmware
 
-MONITOR = "moniteur.sock"
+MONITOR = "monitor.sock"
 # Windows setup writes nothing on the serial console: the proof is the screen, a solid background and the light
 # blue frame of the setup window, measured on Windows 10, 11 and Server 2022 boots. Purple for the client
 # editions, navy for Server.
@@ -78,25 +78,25 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("image")
     parser.add_argument("mode", choices=["bios", "uefi", "secureboot"])
-    parser.add_argument("dossier")
-    parser.add_argument("--memoire", default="4096")
-    parser.add_argument("--delai", type=int, default=420)
+    parser.add_argument("workdir")
+    parser.add_argument("--memory", default="4096")
+    parser.add_argument("--timeout", type=int, default=420)
     args = parser.parse_args()
 
     image = os.path.abspath(args.image)
-    os.makedirs(args.dossier, exist_ok=True)
+    os.makedirs(args.workdir, exist_ok=True)
     # Relative paths: Unix socket path length is limited.
-    os.chdir(args.dossier)
+    os.chdir(args.workdir)
     if os.path.exists(MONITOR):
         os.remove(MONITOR)
     accel = ["-enable-kvm", "-cpu", "host"] if os.access("/dev/kvm", os.W_OK) else []
-    print(f"{args.mode} : accélération {'KVM' if accel else 'absente'}", flush=True)
+    print(f"{args.mode}: acceleration {'KVM' if accel else 'none'}", flush=True)
     qemu = subprocess.Popen(
         [
-            "qemu-system-x86_64", *firmware(args.mode), *accel, "-m", args.memoire, "-smp", "2",
+            "qemu-system-x86_64", *firmware(args.mode), *accel, "-m", args.memory, "-smp", "2",
             "-display", "none", "-no-reboot", "-monitor", f"unix:{MONITOR},server,nowait",
-            "-drive", f"if=none,id=cle,format=raw,snapshot=on,file={image}",
-            "-device", "qemu-xhci", "-device", "usb-storage,drive=cle,bootindex=1",
+            "-drive", f"if=none,id=drive,format=raw,snapshot=on,file={image}",
+            "-device", "qemu-xhci", "-device", "usb-storage,drive=drive,bootindex=1",
         ],
         stdin=subprocess.DEVNULL,
     )
@@ -104,17 +104,17 @@ def main():
         monitor = Monitor()
         start = time.monotonic()
         name = f"{args.mode}.ppm"
-        while time.monotonic() - start < args.delai and qemu.poll() is None:
+        while time.monotonic() - start < args.timeout and qemu.poll() is None:
             time.sleep(LOOK_SECONDS)
             if not monitor.screen(name):
                 continue
             shown, background, frame = setup_shown(name)
             elapsed = int(time.monotonic() - start)
-            print(f"{args.mode} {elapsed} s : fond {background:.2f}, cadre {frame:.4f}", flush=True)
+            print(f"{args.mode} {elapsed} s: background {background:.2f}, frame {frame:.4f}", flush=True)
             if shown:
-                print(f"OK ({args.mode}) : installateur de Windows atteint en {elapsed} s")
+                print(f"OK ({args.mode}): Windows setup reached in {elapsed} s")
                 return 0
-        print(f"ECHEC ({args.mode}) : installateur absent après {args.delai} s", file=sys.stderr)
+        print(f"FAILED ({args.mode}): no Windows setup after {args.timeout} s", file=sys.stderr)
         return 1
     finally:
         qemu.kill()
