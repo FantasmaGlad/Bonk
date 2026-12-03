@@ -5,7 +5,7 @@ pub(super) fn contient(app: &App, texte: &str) -> bool {
 }
 
 #[test]
-fn la_fenetre_affiche_la_cle_et_pas_le_disque_systeme() {
+fn window_shows_the_key_and_not_the_system_disk() {
     let app = loaded(sample());
     assert!(contient(&app, "Cle de test"));
     assert!(contient(&app, "PROPOSÉ"));
@@ -14,7 +14,7 @@ fn la_fenetre_affiche_la_cle_et_pas_le_disque_systeme() {
 }
 
 #[test]
-fn les_reglages_quittent_la_page_principale() {
+fn settings_leave_the_main_page() {
     let mut app = loaded(sample());
     for absent in ["Actualiser", "English", "Disques internes non système"] {
         assert!(!contient(&app, absent), "{absent}");
@@ -35,7 +35,7 @@ fn les_reglages_quittent_la_page_principale() {
 }
 
 #[test]
-fn la_fenetre_explique_pourquoi_un_disque_est_ecarte() {
+fn window_explains_why_a_disk_is_left_out() {
     let mut app = loaded(sample());
     let _ = app.update(Message::ToggleAll(true));
     assert!(contient(&app, "INTERDIT"));
@@ -46,7 +46,7 @@ fn la_fenetre_explique_pourquoi_un_disque_est_ecarte() {
 }
 
 #[test]
-fn un_clic_sur_la_carte_ouvre_le_detail() -> Result<(), Box<dyn std::error::Error>> {
+fn click_on_the_card_opens_the_detail() -> Result<(), Box<dyn std::error::Error>> {
     let mut app = loaded(sample());
     let mut simulateur = Simulator::new(app.view());
     simulateur.click("Cle de test")?;
@@ -72,7 +72,7 @@ fn un_clic_sur_la_carte_ouvre_le_detail() -> Result<(), Box<dyn std::error::Erro
 }
 
 #[test]
-fn un_echec_s_affiche_en_toutes_lettres() {
+fn failure_shows_in_plain_words() {
     let mut app = App::default();
     let _ = app.update(Message::Loaded(Err("base udev introuvable".to_owned())));
     assert!(contient(
@@ -85,7 +85,7 @@ fn un_echec_s_affiche_en_toutes_lettres() {
 /// Writes PNG captures of the window to the directory `BONK_GUI_CAPTURES` names, to look at. Without the
 /// variable the test does nothing: no image is compared or versioned.
 #[test]
-fn captures_facultatives() -> Result<(), Box<dyn std::error::Error>> {
+fn optional_captures() -> Result<(), Box<dyn std::error::Error>> {
     let Some(dossier) = std::env::var_os("BONK_GUI_CAPTURES") else {
         return Ok(());
     };
@@ -127,7 +127,7 @@ fn premiere_variante(app: &App) -> String {
 }
 
 #[test]
-fn l_onglet_catalogue_montre_les_systemes_puis_leurs_variantes() {
+fn catalog_tab_shows_systems_then_their_variants() {
     use bonk_ui::browse::BrowseMessage;
     let mut app = avec_le_catalogue();
     assert!(contient(&app, "Ubuntu"));
@@ -143,7 +143,7 @@ fn l_onglet_catalogue_montre_les_systemes_puis_leurs_variantes() {
 }
 
 #[test]
-fn un_telechargement_s_affiche_sur_la_page_du_systeme_puis_son_resultat() {
+fn download_shows_on_the_system_page_then_its_result() {
     use bonk_ui::browse::BrowseMessage;
     use bonk_ui::event::Event;
     let mut app = avec_le_catalogue();
@@ -283,7 +283,7 @@ fn captures_coffre(dossier: &std::path::Path) -> Capture {
 }
 
 #[test]
-fn le_coffre_s_affiche_sous_son_disque() {
+fn vault_shows_under_its_disk() {
     let mut app = loaded(sample());
     let _ = app.update(Message::Select("usb-cle".to_owned()));
     app.vault = VaultState::Ready {

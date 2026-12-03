@@ -11,20 +11,20 @@ use bonk_ui::model::ui_event;
 
 use super::*;
 
-mod bibliotheque;
-mod clavier;
-mod commandes;
-mod disposition;
-mod lien;
+mod commands;
+mod keys;
+mod layout;
+mod library;
+mod link;
 mod menu;
-mod panneau;
-mod rendu;
-mod resultat;
+mod panel;
+mod rendering;
+mod result;
 
-use bibliotheque::*;
-use clavier::*;
-use panneau::*;
-use rendu::*;
+use keys::*;
+use library::*;
+use panel::*;
+use rendering::*;
 
 fn partition(path: &str, mounts: &[&str], system: bool) -> Partition {
     Partition {
@@ -94,12 +94,12 @@ fn visible_ids(app: &App) -> Vec<&str> {
 }
 
 #[test]
-fn par_defaut_seuls_les_disques_proposes_sont_affiches() {
+fn by_default_only_offered_disks_show() {
     assert_eq!(visible_ids(&loaded(sample())), ["usb-cle"]);
 }
 
 #[test]
-fn les_cases_changent_l_affichage_sans_nouvelle_enumeration() {
+fn checkboxes_change_the_view_without_a_new_enumeration() {
     let mut app = loaded(sample());
     let _ = app.update(Message::ToggleAll(true));
     assert_eq!(visible_ids(&app), ["nvme-systeme", "usb-cle", "sata-libre"]);
@@ -110,7 +110,7 @@ fn les_cases_changent_l_affichage_sans_nouvelle_enumeration() {
 }
 
 #[test]
-fn un_disque_systeme_n_est_jamais_affiche_comme_propose() {
+fn system_disk_is_never_shown_as_offered() {
     let mut app = loaded(sample());
     for message in [
         Message::ToggleAll(true),
@@ -125,7 +125,7 @@ fn un_disque_systeme_n_est_jamais_affiche_comme_propose() {
 }
 
 #[test]
-fn la_selection_bascule_et_disparait_avec_le_disque() {
+fn selection_toggles_and_disappears_with_the_disk() {
     let mut app = loaded(sample());
     let _ = app.update(Message::Select("usb-cle".to_owned()));
     assert_eq!(app.selected.as_deref(), Some("usb-cle"));
@@ -137,7 +137,7 @@ fn la_selection_bascule_et_disparait_avec_le_disque() {
 }
 
 #[test]
-fn une_enumeration_a_la_fois() {
+fn one_enumeration_at_a_time() {
     let mut app = App::default();
     let _ = app.update(Message::Tick);
     assert!(app.loading);
@@ -148,7 +148,7 @@ fn une_enumeration_a_la_fois() {
 }
 
 #[test]
-fn un_echec_vide_la_liste_au_lieu_de_la_garder() {
+fn failure_empties_the_list_instead_of_keeping_it() {
     let mut app = loaded(sample());
     let _ = app.update(Message::Select("usb-cle".to_owned()));
     let _ = app.update(Message::Loaded(Err("base udev introuvable".to_owned())));

@@ -32,7 +32,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn deux_travaux_bloquants_ne_s_attendent_pas() {
+    fn two_blocking_jobs_do_not_wait_for_each_other() {
         let slow = || {
             off_thread(|| {
                 std::thread::sleep(Duration::from_millis(300));
@@ -50,7 +50,7 @@ mod tests {
     }
 
     #[test]
-    fn un_travail_qui_panique_rend_une_erreur() {
+    fn panicking_job_returns_an_error() {
         let done = block_on(off_thread_result::<()>(|| panic!("panique simulée")));
         assert!(done.is_err());
     }

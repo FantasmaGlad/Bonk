@@ -1,6 +1,6 @@
 use super::menu::{etagere, versions_du_catalogue};
-use super::panneau::app_avec_panneau;
-use super::rendu::contient;
+use super::panel::app_avec_panneau;
+use super::rendering::contient;
 use super::*;
 
 const UBUNTU: &str = "ubuntu-26.04-desktop-x86_64";
@@ -17,7 +17,7 @@ fn catalogue_lu(app: &mut App) {
 }
 
 #[test]
-fn une_image_demandee_lit_le_catalogue_sans_attendre_un_disque() {
+fn requested_image_reads_the_catalog_without_waiting_for_a_disk() {
     let mut app = App::default();
     let effects = app.model.request_image(UBUNTU.to_owned());
     assert!(
@@ -32,7 +32,7 @@ fn une_image_demandee_lit_le_catalogue_sans_attendre_un_disque() {
 }
 
 #[test]
-fn sans_disque_l_image_attend_et_le_dit_puis_remplit_le_brouillon() {
+fn without_a_disk_the_image_waits_says_so_then_fills_the_draft() {
     let mut app = App::default();
     let _ = app.model.request_image(UBUNTU.to_owned());
     catalogue_lu(&mut app);
@@ -52,7 +52,7 @@ fn sans_disque_l_image_attend_et_le_dit_puis_remplit_le_brouillon() {
 }
 
 #[test]
-fn un_disque_deja_choisi_recoit_l_image_a_la_lecture_du_catalogue() {
+fn already_chosen_disk_gets_the_image_when_the_catalog_is_read() {
     let mut app = app_avec_panneau();
     let _ = app.model.request_image(UBUNTU.to_owned());
     assert_eq!(brouillon(&app), Some(("", "")));
@@ -64,7 +64,7 @@ fn un_disque_deja_choisi_recoit_l_image_a_la_lecture_du_catalogue() {
 }
 
 #[test]
-fn une_image_demandee_n_ecrit_jamais_d_elle_meme() {
+fn requested_image_never_writes_by_itself() {
     let mut app = app_avec_panneau();
     let effects = app.model.request_image(UBUNTU.to_owned());
     assert!(!effects.iter().any(|e| matches!(e, Effect::StartWrite(_))));
@@ -77,7 +77,7 @@ fn une_image_demandee_n_ecrit_jamais_d_elle_meme() {
 }
 
 #[test]
-fn le_choix_de_l_utilisateur_l_emporte_sur_l_image_demandee() {
+fn user_choice_wins_over_the_requested_image() {
     let mut app = app_avec_panneau();
     let _ = app.update(Message::ImageInput("/tmp/autre.iso".to_owned()));
     let _ = app.model.request_image(UBUNTU.to_owned());
@@ -99,7 +99,7 @@ fn le_choix_de_l_utilisateur_l_emporte_sur_l_image_demandee() {
 }
 
 #[test]
-fn l_image_demandee_suit_un_changement_de_disque() {
+fn requested_image_follows_a_disk_change() {
     let mut app = app_avec_panneau();
     let _ = app.model.request_image(UBUNTU.to_owned());
     catalogue_lu(&mut app);
@@ -113,7 +113,7 @@ fn l_image_demandee_suit_un_changement_de_disque() {
 }
 
 #[test]
-fn une_image_inconnue_ou_non_inscriptible_est_dite_et_ne_remplit_rien() {
+fn unknown_or_unwritable_image_is_reported_and_fills_nothing() {
     let mut app = app_avec_panneau();
     let _ = app.model.request_image("absente-1".to_owned());
     catalogue_lu(&mut app);
@@ -134,7 +134,7 @@ fn une_image_inconnue_ou_non_inscriptible_est_dite_et_ne_remplit_rien() {
 }
 
 #[test]
-fn un_catalogue_illisible_est_dit_pour_l_image_demandee() {
+fn unreadable_catalog_is_reported_for_the_requested_image() {
     let mut app = App::default();
     let _ = app.model.request_image(UBUNTU.to_owned());
     let _ = app.update(Message::CatalogLoaded(Err("hors ligne".to_owned())));
@@ -145,7 +145,7 @@ fn un_catalogue_illisible_est_dit_pour_l_image_demandee() {
 }
 
 #[test]
-fn un_lien_recu_pendant_que_la_fenetre_tourne_choisit_l_image() {
+fn link_received_while_the_window_runs_picks_the_image() {
     let mut app = app_avec_panneau();
     catalogue_lu(&mut app);
     let _ = app.update(Message::RequestImage(UBUNTU.to_owned()));

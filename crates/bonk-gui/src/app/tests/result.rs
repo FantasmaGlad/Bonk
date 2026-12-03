@@ -14,7 +14,7 @@ pub(super) fn en_cours_d_ecriture() -> App {
 }
 
 #[test]
-fn l_ecriture_reste_visible_si_le_disque_quitte_la_liste() {
+fn write_stays_visible_if_the_disk_leaves_the_list() {
     let mut app = en_cours_d_ecriture();
     let _ = app.update(Message::Loaded(Ok(Vec::new())));
     assert!(contient(&app, "Annuler"));
@@ -25,7 +25,7 @@ fn l_ecriture_reste_visible_si_le_disque_quitte_la_liste() {
 }
 
 #[test]
-fn le_resultat_reste_jusqu_a_la_fermeture() {
+fn result_stays_until_closed() {
     let mut app = en_cours_d_ecriture();
     let _ = app.update(Message::Write(transfer::Event::Finished(Outcome::Failed {
         code: Some("E4001".into()),
@@ -42,7 +42,7 @@ fn le_resultat_reste_jusqu_a_la_fermeture() {
 }
 
 #[test]
-fn fermer_le_resultat_ne_rouvre_pas_le_panneau() {
+fn closing_the_result_does_not_reopen_the_panel() {
     let mut app = en_cours_d_ecriture();
     let _ = app.update(Message::Write(transfer::Event::Finished(Outcome::Done {
         bytes: 2,
@@ -57,7 +57,7 @@ fn fermer_le_resultat_ne_rouvre_pas_le_panneau() {
 }
 
 #[test]
-fn le_journal_ne_porte_pas_le_chemin_de_l_image() {
+fn log_does_not_carry_the_image_path() {
     let mut app = app_avec_panneau();
     let _ = app.update(Message::ImageInput("/home/alice/secret.iso".into()));
     assert!(app.equivalents().iter().any(|c| c.contains("secret.iso")));
@@ -65,7 +65,7 @@ fn le_journal_ne_porte_pas_le_chemin_de_l_image() {
 }
 
 #[test]
-fn empreinte_et_mode_brut_arrivent_dans_la_commande() {
+fn hash_and_raw_mode_reach_the_command() {
     let mut app = app_avec_panneau();
     let _ = app.update(Message::ImageInput("https://a.org/x.iso".into()));
     let _ = app.update(Message::HashInput("https://a.org/SHA256SUMS".into()));

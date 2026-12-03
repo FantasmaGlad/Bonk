@@ -21,7 +21,7 @@ pub(super) fn app_avec_panneau() -> App {
 }
 
 #[test]
-fn le_panneau_d_ecriture_ne_s_ouvre_que_sur_un_disque_propose() {
+fn write_panel_opens_only_on_an_offered_disk() {
     let mut app = loaded(sample());
     let _ = app.update(Message::ToggleAll(true));
     let _ = app.update(Message::Select("nvme-systeme".to_owned()));
@@ -45,7 +45,7 @@ fn le_panneau_d_ecriture_ne_s_ouvre_que_sur_un_disque_propose() {
 }
 
 #[test]
-fn l_ecriture_exige_une_image_et_trois_secondes() {
+fn write_requires_an_image_and_three_seconds() {
     let mut app = app_avec_panneau();
     figer_le_decompte(&mut app);
     let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
@@ -64,7 +64,7 @@ fn l_ecriture_exige_une_image_et_trois_secondes() {
 }
 
 #[test]
-fn un_disque_devenu_interdit_n_est_pas_ecrit() {
+fn disk_that_became_forbidden_is_not_written() {
     let mut app = app_avec_panneau();
     let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
     vieillir_le_panneau(&mut app);
@@ -96,7 +96,7 @@ pub(super) fn app_sur_disque_interne() -> App {
 }
 
 #[test]
-fn un_disque_interne_demande_confirmation_avant_de_lancer() {
+fn internal_disk_asks_for_confirmation_before_starting() {
     let mut app = app_sur_disque_interne();
     let _ = app.update(Message::StartWrite);
     assert!(app.confirming_internal);
@@ -113,7 +113,7 @@ fn un_disque_interne_demande_confirmation_avant_de_lancer() {
 }
 
 #[test]
-fn la_demande_de_confirmation_previent_et_propose_les_deux_choix() {
+fn confirmation_request_warns_and_offers_both_choices() {
     let mut app = app_sur_disque_interne();
     assert!(
         Simulator::new(app.view())
@@ -128,7 +128,7 @@ fn la_demande_de_confirmation_previent_et_propose_les_deux_choix() {
 }
 
 #[test]
-fn un_disque_amovible_ne_demande_pas_de_confirmation_supplementaire() {
+fn removable_disk_asks_for_no_extra_confirmation() {
     let mut app = app_avec_panneau();
     let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
     vieillir_le_panneau(&mut app);
@@ -138,7 +138,7 @@ fn un_disque_amovible_ne_demande_pas_de_confirmation_supplementaire() {
 }
 
 #[test]
-fn progression_puis_resultat() {
+fn progress_then_result() {
     let mut app = app_avec_panneau();
     let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
     vieillir_le_panneau(&mut app);
@@ -183,7 +183,7 @@ fn progression_puis_resultat() {
 }
 
 #[test]
-fn un_echec_s_affiche_avec_son_code_et_sa_commande_d_aide() {
+fn failure_shows_with_its_code_and_its_help_command() {
     let mut app = app_avec_panneau();
     app.write = WriteState::Running {
         disk_id: "usb-cle".into(),
@@ -204,7 +204,7 @@ fn un_echec_s_affiche_avec_son_code_et_sa_commande_d_aide() {
 }
 
 #[test]
-fn le_panneau_montre_le_recapitulatif_et_le_decompte() {
+fn panel_shows_the_summary_and_the_countdown() {
     let app = app_avec_panneau();
     assert!(contient(&app, "ÉCRIRE UNE IMAGE SUR CE DISQUE"));
     assert!(contient(
@@ -230,7 +230,7 @@ fn le_panneau_montre_le_recapitulatif_et_le_decompte() {
 }
 
 #[test]
-fn le_decompte_diminue_avec_le_temps_ecoule() {
+fn countdown_decreases_with_elapsed_time() {
     assert_eq!(secondes_restantes(Duration::ZERO), 3);
     assert_eq!(secondes_restantes(Duration::from_millis(1)), 3);
     assert_eq!(secondes_restantes(Duration::from_secs(1)), 2);
@@ -240,7 +240,7 @@ fn le_decompte_diminue_avec_le_temps_ecoule() {
 }
 
 #[test]
-fn la_commande_equivalente_inclut_l_ecriture_saisie() {
+fn equivalent_command_includes_the_typed_write() {
     let mut app = app_avec_panneau();
     assert_eq!(app.equivalents().len(), 2);
     let _ = app.update(Message::ImageInput("/home/u/Mes images/a.iso".to_owned()));
@@ -251,13 +251,13 @@ fn la_commande_equivalente_inclut_l_ecriture_saisie() {
 }
 
 #[test]
-fn le_chemin_saisi_n_est_jamais_journalise() {
+fn typed_path_is_never_logged() {
     let event = ui_event(&Message::ImageInput("/home/alice/secret.img".to_owned()));
     assert_eq!(event, Some(("type_image_path", "22 caractères".to_owned())));
 }
 
 #[test]
-fn l_image_choisie_remplit_le_champ() {
+fn chosen_image_fills_the_field() {
     let mut app = app_avec_panneau();
     let _ = app.update(Message::BrowseImage);
     assert_eq!(app.focus, Some(Focus::Browse));
@@ -273,7 +273,7 @@ fn l_image_choisie_remplit_le_champ() {
 }
 
 #[test]
-fn le_chemin_choisi_n_est_jamais_journalise() {
+fn chosen_path_is_never_logged() {
     let choisi = Message::ImagePicked(Some(PathBuf::from("/home/alice/secret.iso")));
     assert_eq!(
         ui_event(&choisi),
@@ -291,7 +291,7 @@ fn le_chemin_choisi_n_est_jamais_journalise() {
 }
 
 #[test]
-fn le_clavier_parcourt_le_panneau_et_l_action_respecte_le_delai() {
+fn keyboard_walks_the_panel_and_the_action_honors_the_delay() {
     let mut app = app_avec_panneau();
     app.focus = Some(Focus::Disk("usb-cle".to_owned()));
     let _ = app.update(Message::ToggleAdvanced);
@@ -329,7 +329,7 @@ fn le_clavier_parcourt_le_panneau_et_l_action_respecte_le_delai() {
 }
 
 #[test]
-fn les_touches_prises_par_le_champ_ne_sont_pas_des_commandes() {
+fn keys_taken_by_the_field_are_not_commands() {
     assert!(matches!(
         map_key(
             &Key::Named(Named::Space),
