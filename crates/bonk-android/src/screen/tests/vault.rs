@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn le_coffre_passe_par_kotlin_et_ses_retours_vont_au_coffre()
+fn vault_goes_through_kotlin_and_its_replies_go_to_the_vault()
 -> Result<(), Box<dyn std::error::Error>> {
     let mut model = loaded();
     let message = message_of(&json!({"type": "vault", "action": "open"}), &model);
@@ -26,7 +26,7 @@ fn le_coffre_passe_par_kotlin_et_ses_retours_vont_au_coffre()
 }
 
 #[test]
-fn hors_ligne_le_coffre_ne_propose_que_ce_qui_reste_sur_l_appareil() {
+fn offline_the_vault_offers_only_what_stays_on_the_device() {
     let actions = |model: &Model| -> Vec<String> {
         vault_state(model)["buttons"]
             .as_array()

@@ -29,7 +29,7 @@ mod tests {
     const ORBOT: &str = "socks5h://127.0.0.1:9050";
 
     #[test]
-    fn sans_tor_le_bouton_est_inactif_et_donne_le_lien() {
+    fn without_tor_the_button_is_inactive_and_gives_the_link() {
         let model = Model::default();
         let shown = state(&model);
         assert_eq!(shown["available"], false);
@@ -44,7 +44,7 @@ mod tests {
     }
 
     #[test]
-    fn le_bouton_bascule_tor_et_le_proxy_suit() {
+    fn button_toggles_tor_and_the_proxy_follows() {
         let mut model = Model::default();
         let _ = model.update(Message::TorDetected(Some(ORBOT.to_owned())));
         touch(&mut model);
@@ -55,7 +55,7 @@ mod tests {
     }
 
     #[test]
-    fn hors_ligne_le_bouton_disparait() {
+    fn offline_the_button_disappears() {
         let model = Model {
             offline: true,
             ..Model::default()

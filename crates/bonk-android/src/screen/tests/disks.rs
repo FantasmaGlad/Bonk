@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn la_cle_passe_le_meme_filtre_que_sur_pc_et_se_selectionne() {
+fn key_passes_the_same_filter_as_on_pc_and_is_selected() {
     let model = loaded();
     assert_eq!(model.selected.as_deref(), Some("usb-S1-001-002"));
     let state = state(&model);
@@ -10,7 +10,7 @@ fn la_cle_passe_le_meme_filtre_que_sur_pc_et_se_selectionne() {
 }
 
 #[test]
-fn la_detection_periodique_ne_change_pas_l_etat_affiche() {
+fn periodic_detection_does_not_change_the_shown_state() {
     let mut model = Model {
         auto_select: true,
         ..Model::default()
@@ -25,7 +25,7 @@ fn la_detection_periodique_ne_change_pas_l_etat_affiche() {
 }
 
 #[test]
-fn deux_cles_de_meme_serie_restent_distinctes() {
+fn two_keys_of_the_same_serial_stay_distinct() {
     let mut model = Model {
         auto_select: false,
         ..Model::default()
@@ -58,7 +58,7 @@ fn deux_cles_de_meme_serie_restent_distinctes() {
 }
 
 #[test]
-fn les_partitions_lues_sur_la_cle_arrivent_a_l_ecran() -> Result<(), Box<dyn std::error::Error>> {
+fn partitions_read_on_the_key_reach_the_screen() -> Result<(), Box<dyn std::error::Error>> {
     use bonk_core::MemoryDevice;
     use bonk_core::format::table::{TableKind, write_table};
     use bonk_core::format::{Filesystem, Ids};
@@ -92,6 +92,6 @@ fn les_partitions_lues_sur_la_cle_arrivent_a_l_ecran() -> Result<(), Box<dyn std
 }
 
 #[test]
-fn une_cle_de_taille_inconnue_n_est_pas_un_disque() {
+fn key_of_unknown_size_is_not_a_disk() {
     assert!(disk_of(&json!({"device": "d", "model": "m"})).is_none());
 }
