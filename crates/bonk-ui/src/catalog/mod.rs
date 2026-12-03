@@ -369,7 +369,7 @@ mod tests {
     }
 
     #[test]
-    fn listes_du_menu_triees_sans_doublons() {
+    fn menu_lists_sorted_without_duplicates() {
         let system = |name: &str, used: &str, base: &str| System {
             id: String::new(),
             name: name.to_owned(),
@@ -405,7 +405,7 @@ mod tests {
     }
 
     #[test]
-    fn la_taxonomie_du_rapport_donne_les_libelles() {
+    fn report_taxonomy_gives_the_labels() {
         let mut report = report();
         report["taxonomy"] =
             json!({"uses": [{"id": "server", "en": "Servers", "fr": "Serveurs pro"}]});
@@ -418,7 +418,7 @@ mod tests {
     }
 
     #[test]
-    fn systemes_avec_logo_et_versions_dans_l_ordre_recu() {
+    fn systems_with_logo_and_versions_in_received_order() {
         let systems = parse(&report());
         assert_eq!(systems.len(), 2, "un système sans image n'est pas montré");
         assert_eq!(systems[0].icon, Some(PathBuf::from("/c/u.png")));
@@ -439,7 +439,7 @@ mod tests {
     }
 
     #[test]
-    fn le_menu_clavier_ne_compte_que_ce_qui_s_ecrit_et_retrouve_un_choix() {
+    fn keyboard_menu_counts_only_writable_items_and_finds_a_choice_again() {
         let systems = parse(&report());
 
         assert_eq!(
@@ -455,7 +455,7 @@ mod tests {
     }
 
     #[test]
-    fn une_categorie_ou_un_seul_systeme() {
+    fn category_or_single_system() {
         let systems = parse(&report());
         assert!(systems[1].uses.is_empty());
         let server = MenuFilter {
@@ -478,12 +478,12 @@ mod tests {
     }
 
     #[test]
-    fn rapport_illisible_rien_a_proposer() {
+    fn unreadable_report_nothing_to_offer() {
         assert!(parse(&json!({"autre": 1})).is_empty());
     }
 
     #[test]
-    fn la_recherche_trouve_une_image_par_son_nom_ou_par_son_systeme() {
+    fn search_finds_an_image_by_its_name_or_its_system() {
         let systems = parse(&report());
         let filter = |search: &str| MenuFilter {
             search: search.to_owned(),
@@ -503,7 +503,7 @@ mod tests {
     }
 
     #[test]
-    fn le_processeur_retient_ses_images_et_l_index_clavier_suit() {
+    fn processor_keeps_its_images_and_the_keyboard_index_follows() {
         let systems = parse(&report());
         let arm = MenuFilter {
             arch: Some("aarch64".to_owned()),
@@ -532,7 +532,7 @@ mod tests {
     }
 
     #[test]
-    fn le_nom_donne_par_le_catalogue_suit_son_adresse_dans_la_commande() {
+    fn catalog_name_follows_its_url_in_the_command() {
         let partage = "https://share.example/files/686/download";
         let mut report = report();
         report["images"][0]["url"] = json!(partage);
@@ -551,7 +551,7 @@ mod tests {
     }
 
     #[test]
-    fn une_image_hybride_ajoute_son_mode_a_la_commande() {
+    fn hybrid_image_adds_its_mode_to_the_command() {
         let mut report = report();
         report["images"][0]["usb_boot"] = json!(false);
         report["images"][0]["hybrid"] = json!(true);
@@ -579,7 +579,7 @@ mod tests {
     }
 
     #[test]
-    fn une_version_tierce_le_dit_dans_les_deux_langues() {
+    fn third_party_build_says_so_in_both_languages() {
         let mut report = report();
         report["families"][0]["not_affiliated_with"] = json!("Canonical");
         let systems = parse(&report);

@@ -364,7 +364,7 @@ mod tests {
     }
 
     #[test]
-    fn un_disque_sans_coffre_se_prepare_en_deux_temps() {
+    fn disk_without_a_vault_is_prepared_in_two_steps() {
         let mut model = model_on("usb-a");
         let effects = model.apply_vault(VaultMessage::Open);
         assert_eq!(
@@ -402,7 +402,7 @@ mod tests {
     }
 
     #[test]
-    fn hors_ligne_ni_preparation_ni_mise_a_jour_de_grub() {
+    fn offline_neither_prepares_nor_updates_grub() {
         let mut model = Model {
             offline: true,
             ..model_on("usb-a")
@@ -427,7 +427,7 @@ mod tests {
     }
 
     #[test]
-    fn un_coffre_liste_ses_iso_puis_en_ajoute_une() {
+    fn vault_lists_its_isos_then_adds_one() {
         let mut model = model_on("usb-a");
         let _ = model.apply_vault(VaultMessage::Open);
         finish(
@@ -472,7 +472,7 @@ mod tests {
     }
 
     #[test]
-    fn une_ecriture_en_cours_garde_le_coffre_ferme() {
+    fn running_write_keeps_the_vault_closed() {
         let mut model = model_on("usb-a");
         model.write = WriteState::Running {
             disk_id: "usb-a".to_owned(),
@@ -487,7 +487,7 @@ mod tests {
     }
 
     #[test]
-    fn mise_a_jour_lue_dans_son_resultat() {
+    fn update_read_from_its_result() {
         assert_eq!(
             parse_line(r#"{"event":"result","up_to_date":false,"updated":true,"verified":true}"#),
             Some(Event::Finished(Outcome::Vault(VaultDone::Updated {

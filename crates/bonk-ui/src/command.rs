@@ -161,7 +161,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn vue_par_defaut() {
+    fn default_view() {
         assert_eq!(
             equivalent_commands(ViewOptions::default(), None, None),
             ["bonk list"]
@@ -169,7 +169,7 @@ mod tests {
     }
 
     #[test]
-    fn options_et_selection() {
+    fn options_and_selection() {
         let options = ViewOptions {
             show_internal: true,
             allow_virtual: true,
@@ -188,7 +188,7 @@ mod tests {
     }
 
     #[test]
-    fn identifiant_a_proteger() {
+    fn id_to_protect() {
         assert_eq!(shell_quote("clé usb"), "'clé usb'");
         assert_eq!(shell_quote("it's"), "'it'\\''s'");
         assert_eq!(shell_quote("a;rm -rf"), "'a;rm -rf'");
@@ -202,7 +202,7 @@ mod tests_write {
     use super::*;
 
     #[test]
-    fn l_ecriture_apparait_avec_une_image_et_une_selection() {
+    fn write_appears_with_an_image_and_a_selection() {
         let options = ViewOptions {
             show_internal: true,
             ..ViewOptions::default()
@@ -240,7 +240,7 @@ mod tests_write {
     }
 
     #[test]
-    fn empreinte_et_mode_passent_dans_la_commande() {
+    fn hash_and_mode_go_into_the_command() {
         let hex = "a".repeat(64);
         let view = WriteView {
             image: "https://a.org/x.iso",
@@ -277,7 +277,7 @@ mod tests_write {
     }
 
     #[test]
-    fn un_disque_interne_confirme_porte_force_comme_la_commande_lancee() {
+    fn confirmed_internal_disk_carries_force_like_the_launched_command() {
         let view = WriteView {
             force: true,
             ..WriteView::image("x.iso")
