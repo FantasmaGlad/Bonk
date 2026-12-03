@@ -6,7 +6,7 @@ arch=('x86_64')
 url="https://github.com/FantasmaGlad/Bonk"
 license=('MIT')
 depends=('glibc')
-optdepends=('udisks2: écriture sans sudo' 'polkit: écriture sans sudo')
+optdepends=('udisks2: write without sudo' 'polkit: write without sudo')
 options=('!strip' '!debug')
 source=('bonk' 'LICENSE' 'bonk.desktop' 'bonk-link.desktop')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
@@ -19,8 +19,8 @@ package() {
   for page in "$startdir"/man/*.1.gz; do
     install -Dm644 "$page" "$pkgdir/usr/share/man/man1/${page##*/}"
   done
-  for icone in "$startdir"/icons/*/bonk.*; do
-    dossier=${icone%/*}
-    install -Dm644 "$icone" "$pkgdir/usr/share/icons/hicolor/${dossier##*/}/apps/${icone##*/}"
+  for icon in "$startdir"/icons/*/bonk.*; do
+    folder=${icon%/*}
+    install -Dm644 "$icon" "$pkgdir/usr/share/icons/hicolor/${folder##*/}/apps/${icon##*/}"
   done
 }

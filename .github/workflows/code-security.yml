@@ -1,4 +1,4 @@
-name: securite-code
+name: code-security
 
 # No path filter: Scorecard (SAST) counts merged PRs without analysis, whatever their content. The weekly run
 # keeps main's analysis current, without repeating each PR after its merge.
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: securite-code-${{ github.ref }}
+  group: code-security-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -25,16 +25,16 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - name: Récupérer le code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Initialiser CodeQL
+      - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: rust
           build-mode: none
-      - name: Analyser
+      - name: Analyze
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: "/language:rust"
@@ -49,18 +49,18 @@ jobs:
       security-events: write
       id-token: write
     steps:
-      - name: Récupérer le code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Évaluer
+      - name: Evaluate
         uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
         with:
-          results_file: resultats.sarif
+          results_file: results.sarif
           results_format: sarif
           publish_results: true
-      - name: Envoyer les résultats à l'onglet Sécurité
+      - name: Upload the results to the Security tab
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          sarif_file: resultats.sarif
+          sarif_file: results.sarif
           category: scorecard

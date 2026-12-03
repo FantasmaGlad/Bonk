@@ -1,4 +1,4 @@
-name: amorcage
+name: boot-loader
 
 on:
   pull_request:
@@ -8,8 +8,8 @@ on:
       - "crates/bonk-core/src/format/**"
       - "crates/bonk-ops/src/job/extract/**"
       - "rust-toolchain.toml"
-      - ".github/scripts/amorcage-qemu.py"
-      - ".github/workflows/amorcage.yml"
+      - ".github/scripts/boot-loader-qemu.py"
+      - ".github/workflows/boot-loader.yml"
   workflow_dispatch:
 
 permissions:
@@ -20,18 +20,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  amorcage:
-    name: assemblage et démarrage BIOS
+  boot-loader:
+    name: assemble and boot under BIOS
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Récupérer le code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Installer la chaîne Rust du dépôt
+      - name: Install the repository's Rust toolchain
         run: rustup toolchain install
-      - name: Réassembler et comparer aux binaires versionnés
+      - name: Reassemble and compare with the committed binaries
         run: |
           boot/assemble.sh
           git diff --exit-code crates/bonk-core/src/boot/ boot/
@@ -39,7 +39,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86 genisoimage
-      - name: Construire bonk sans la fenêtre
+      - name: Build bonk without the window
         run: cargo build -p bonk --no-default-features --locked
-      - name: Démarrer le code d'amorçage sous SeaBIOS
-        run: python3 .github/scripts/amorcage-qemu.py target/debug/bonk
+      - name: Boot the loader under SeaBIOS
+        run: python3 .github/scripts/boot-loader-qemu.py target/debug/bonk

@@ -6,7 +6,7 @@ use crate::Cli;
 
 /// The packages take them from the folder named by `BONK_MAN_DIR`.
 #[test]
-fn les_pages_de_manuel_couvrent_chaque_commande() {
+fn manual_pages_cover_every_command() {
     let dir = match std::env::var_os("BONK_MAN_DIR") {
         Some(dir) => std::path::PathBuf::from(dir),
         None => std::env::temp_dir().join(format!("bonk-man-{}", std::process::id())),

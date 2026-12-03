@@ -29,7 +29,7 @@ fn bonk(args: &[&str]) -> std::process::Output {
         .unwrap_or_else(|e| panic!("bonk : {e}"))
 }
 
-/// These tools are only installed on Linux runners (`.github/paquets-linux.txt`): what they prove does not
+/// These tools are only installed on Linux runners (`.github/linux-packages.txt`): what they prove does not
 /// depend on the host, the same code writing FAT32 and the tables everywhere.
 #[cfg(target_os = "linux")]
 mod relecture {

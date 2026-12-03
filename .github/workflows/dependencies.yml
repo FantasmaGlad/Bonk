@@ -1,4 +1,4 @@
-name: dependances
+name: dependencies
 
 on:
   pull_request:
@@ -8,7 +8,7 @@ on:
       - "Cargo.lock"
       - "crates/**/Cargo.toml"
       - "deny.toml"
-      - ".github/workflows/dependances.yml"
+      - ".github/workflows/dependencies.yml"
   # Monday 06:23 UTC, away from the busy round hours.
   schedule:
     - cron: "23 6 * * 1"
@@ -23,14 +23,14 @@ concurrency:
 
 jobs:
   cargo-deny:
-    name: licences et vulnérabilités
+    name: licenses and vulnerabilities
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Récupérer le code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Contrôler les dépendances
+      - name: Check the dependencies
         uses: EmbarkStudios/cargo-deny-action@81891abc19297b21343b15ef67dc61e4aea74fda # v2.1.4
