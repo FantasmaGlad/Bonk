@@ -11,7 +11,7 @@ use bonk_core::MemoryDevice;
 use super::*;
 
 #[test]
-fn l_annulation_arrete_avant_les_volumes() {
+fn cancel_stops_before_the_volumes() {
     let mut device = MemoryDevice::new(256 << 20, 512).unwrap();
     let result = write_vault(
         &mut device,
@@ -25,7 +25,7 @@ fn l_annulation_arrete_avant_les_volumes() {
 }
 
 #[test]
-fn un_disque_trop_petit_ne_recoit_rien() {
+fn disk_too_small_receives_nothing() {
     let mut device = MemoryDevice::new(100 << 20, 512).unwrap();
     let result = write_vault(
         &mut device,
@@ -39,7 +39,7 @@ fn un_disque_trop_petit_ne_recoit_rien() {
 }
 
 #[test]
-fn les_espaces_d_un_nom_d_iso_deviennent_des_soulignes() {
+fn spaces_in_an_iso_name_become_underscores() {
     use super::edit::vault_name;
     let path = std::path::Path::new("/tmp/Ubuntu 26.04 desktop.iso");
     assert_eq!(

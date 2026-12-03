@@ -81,7 +81,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn un_support_disparu_n_est_pas_un_disque_plein() {
+    fn media_gone_is_not_a_full_disk() {
         let full = std::io::Error::from(std::io::ErrorKind::StorageFull);
         let error = map_write_error(WriteError::Device(BlockError::Io(full)), Format::Raw);
         assert_eq!(error.code, Code::WriteFailed);
@@ -89,7 +89,7 @@ mod tests {
     }
 
     #[test]
-    fn une_cle_debranchee_par_le_transport_usb_se_dit() {
+    fn key_unplugged_by_the_usb_transport_is_reported() {
         let gone = std::io::Error::new(std::io::ErrorKind::NotConnected, "device disconnected");
         let error = map_write_error(WriteError::Device(BlockError::Io(gone)), Format::Raw);
         assert_eq!(error.code, Code::WriteFailed);
