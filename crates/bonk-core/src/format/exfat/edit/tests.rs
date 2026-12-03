@@ -56,7 +56,7 @@ fn content(dev: &MemoryDevice, name: &str) -> Result<Vec<u8>, FormatError> {
 }
 
 #[test]
-fn un_fichier_ajoute_est_relu_contigu_et_le_volume_reste_propre() -> Result<(), FormatError> {
+fn added_file_reads_back_contiguous_and_the_volume_stays_clean() -> Result<(), FormatError> {
     let mut dev = empty()?;
     let data: Vec<u8> = (0..3_000_000u32).map(|i| (i * 7) as u8).collect();
     let added = add(&mut dev, "debian-live.iso", &data)?;
@@ -88,7 +88,7 @@ fn un_fichier_ajoute_est_relu_contigu_et_le_volume_reste_propre() -> Result<(), 
 }
 
 #[test]
-fn un_nom_deja_present_ou_refuse_n_ecrit_rien() -> Result<(), FormatError> {
+fn existing_or_refused_name_writes_nothing() -> Result<(), FormatError> {
     let mut dev = empty()?;
     add(&mut dev, "Ubuntu.iso", b"abc")?;
     let before = dev.as_bytes().to_vec();
@@ -105,7 +105,7 @@ fn un_nom_deja_present_ou_refuse_n_ecrit_rien() -> Result<(), FormatError> {
 }
 
 #[test]
-fn sans_place_contigue_rien_n_est_ecrit() -> Result<(), FormatError> {
+fn without_contiguous_room_nothing_is_written() -> Result<(), FormatError> {
     let mut dev = empty()?;
     let before = dev.as_bytes().to_vec();
     let mut reader = std::io::repeat(0);
@@ -124,7 +124,7 @@ fn sans_place_contigue_rien_n_est_ecrit() -> Result<(), FormatError> {
 }
 
 #[test]
-fn un_fichier_retire_libere_sa_place() -> Result<(), FormatError> {
+fn removed_file_frees_its_room() -> Result<(), FormatError> {
     let mut dev = empty()?;
     let big = vec![1u8; 40 * MIB as usize];
     add(&mut dev, "a.iso", &big)?;

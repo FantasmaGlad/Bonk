@@ -22,7 +22,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn jours_bissextiles_et_fins_d_annee() {
+    fn leap_days_and_year_ends() {
         assert_eq!(civil_from_days(0), (1970, 1, 1));
         assert_eq!(civil_from_days(11_016), (2000, 2, 29));
         assert_eq!(civil_from_days(11_017), (2000, 3, 1));

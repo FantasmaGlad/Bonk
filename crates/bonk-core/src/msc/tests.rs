@@ -274,7 +274,7 @@ fn random(len: usize) -> Vec<u8> {
 }
 
 #[test]
-fn une_reponse_courte_n_avale_pas_le_statut() -> Result<(), MscError> {
+fn short_answer_does_not_swallow_the_status() -> Result<(), MscError> {
     for len in [34, 32] {
         let mut fake = Fake::new(64);
         fake.inquiry_len = len;
@@ -288,7 +288,7 @@ fn une_reponse_courte_n_avale_pas_le_statut() -> Result<(), MscError> {
 }
 
 #[test]
-fn une_ecriture_gardee_en_partie_est_un_echec() -> Result<(), BlockError> {
+fn partly_kept_write_is_a_failure() -> Result<(), BlockError> {
     let mut fake = Fake::new(64);
     fake.fault = (0x2A, Fault::KeepsPart);
     let mut disk = UsbDisk::open(&mut fake)?;
@@ -303,7 +303,7 @@ fn une_ecriture_gardee_en_partie_est_un_echec() -> Result<(), BlockError> {
 }
 
 #[test]
-fn ecriture_puis_lecture_a_travers_le_protocole() -> Result<(), BlockError> {
+fn write_then_read_through_the_protocol() -> Result<(), BlockError> {
     let mut fake = Fake::new(8192);
     let mut disk = UsbDisk::open(&mut fake)?;
     assert_eq!(disk.size(), 8192 * BLOCK as u64);
@@ -320,7 +320,7 @@ fn ecriture_puis_lecture_a_travers_le_protocole() -> Result<(), BlockError> {
 }
 
 #[test]
-fn identification_et_grande_capacite() -> Result<(), MscError> {
+fn identification_and_large_capacity() -> Result<(), MscError> {
     let mut fake = Fake::new(16);
     fake.huge = true;
     let mut session = MassStorage::new(&mut fake);
@@ -336,7 +336,7 @@ fn identification_et_grande_capacite() -> Result<(), MscError> {
 }
 
 #[test]
-fn au_dela_de_deux_teraoctets_la_forme_16_sert() {
+fn past_two_terabytes_form_16_is_used() {
     let cdb = MassStorage::<&mut Fake>::rw_cdb(0x28, 0x88, 1 << 33, 8);
     assert_eq!((cdb.len(), cdb[0]), (16, 0x88));
     let cdb = MassStorage::<&mut Fake>::rw_cdb(0x28, 0x88, 5, 8);
@@ -344,7 +344,7 @@ fn au_dela_de_deux_teraoctets_la_forme_16_sert() {
 }
 
 #[test]
-fn une_cle_qui_se_reveille_devient_prete() -> Result<(), MscError> {
+fn waking_key_becomes_ready() -> Result<(), MscError> {
     let mut fake = Fake::new(16);
     fake.not_ready = 2;
     MassStorage::new(&mut fake).wait_ready()?;
@@ -365,7 +365,7 @@ fn une_cle_qui_se_reveille_devient_prete() -> Result<(), MscError> {
 }
 
 #[test]
-fn une_cle_sans_cache_peut_refuser_de_le_vider() -> Result<(), BlockError> {
+fn key_without_cache_may_refuse_to_flush_it() -> Result<(), BlockError> {
     let mut fake = Fake::new(16);
     fake.fault = (0x35, Fault::Check);
     fake.sense_key = SENSE_ILLEGAL_REQUEST;
@@ -374,7 +374,7 @@ fn une_cle_sans_cache_peut_refuser_de_le_vider() -> Result<(), BlockError> {
 }
 
 #[test]
-fn un_autre_refus_illegal_request_du_vidage_reste_une_erreur() -> Result<(), BlockError> {
+fn other_illegal_request_flush_refusal_stays_an_error() -> Result<(), BlockError> {
     let mut fake = Fake::new(16);
     fake.fault = (0x35, Fault::Check);
     fake.sense_key = SENSE_ILLEGAL_REQUEST;
@@ -384,7 +384,7 @@ fn un_autre_refus_illegal_request_du_vidage_reste_une_erreur() -> Result<(), Blo
 }
 
 #[test]
-fn tout_autre_refus_de_vider_le_cache_reste_une_erreur() -> Result<(), BlockError> {
+fn any_other_cache_flush_refusal_stays_an_error() -> Result<(), BlockError> {
     let mut fake = Fake::new(16);
     fake.fault = (0x35, Fault::Check);
     assert!(UsbDisk::open(&mut fake)?.flush().is_err());
@@ -392,7 +392,7 @@ fn tout_autre_refus_de_vider_le_cache_reste_une_erreur() -> Result<(), BlockErro
 }
 
 #[test]
-fn un_echec_rapporte_le_sens() {
+fn failure_reports_the_sense() {
     let mut fake = Fake::new(16);
     fake.fault = (0x12, Fault::Check);
     assert!(matches!(
@@ -402,7 +402,7 @@ fn un_echec_rapporte_le_sens() {
 }
 
 #[test]
-fn un_arret_en_lecture_est_leve_et_rapporte() {
+fn read_stall_is_cleared_and_reported() {
     let mut fake = Fake::new(16);
     fake.fault = (0x28, Fault::StallDataIn);
     let mut session = MassStorage::new(&mut fake);
@@ -415,7 +415,7 @@ fn un_arret_en_lecture_est_leve_et_rapporte() {
 }
 
 #[test]
-fn un_arret_en_ecriture_n_ecrit_rien_et_le_dit() {
+fn write_stall_writes_nothing_and_says_so() {
     let mut fake = Fake::new(16);
     fake.fault = (0x2A, Fault::StallDataOut);
     assert!(matches!(
@@ -427,7 +427,7 @@ fn un_arret_en_ecriture_n_ecrit_rien_et_le_dit() {
 }
 
 #[test]
-fn un_arret_du_statut_se_rattrape_une_fois() -> Result<(), MscError> {
+fn status_stall_is_recovered_once() -> Result<(), MscError> {
     let mut fake = Fake::new(16);
     fake.fault = (0x12, Fault::StallStatusOnce);
     MassStorage::new(&mut fake).inquiry()?;
@@ -437,7 +437,7 @@ fn un_arret_du_statut_se_rattrape_une_fois() -> Result<(), MscError> {
 }
 
 #[test]
-fn erreur_de_phase_et_statut_faux_reinitialisent() {
+fn phase_error_and_bad_status_reset() {
     for fault in [Fault::Phase, Fault::BadTag, Fault::BadSignature] {
         let mut fake = Fake::new(16);
         fake.fault = (0x12, fault);
@@ -451,7 +451,7 @@ fn erreur_de_phase_et_statut_faux_reinitialisent() {
 }
 
 #[test]
-fn une_cle_debranchee_devient_une_erreur_de_bloc_reconnaissable() -> Result<(), BlockError> {
+fn unplugged_key_becomes_a_recognizable_block_error() -> Result<(), BlockError> {
     let mut fake = Fake::new(16);
     let disk = UsbDisk::open(&mut fake)?;
     disk.session.borrow_mut().transport.fault = (0xFE, Fault::Gone);
@@ -464,7 +464,7 @@ fn une_cle_debranchee_devient_une_erreur_de_bloc_reconnaissable() -> Result<(), 
 }
 
 #[test]
-fn un_acces_hors_bornes_ne_part_pas_sur_le_bus() -> Result<(), BlockError> {
+fn out_of_bounds_access_never_reaches_the_bus() -> Result<(), BlockError> {
     let mut fake = Fake::new(16);
     let mut disk = UsbDisk::open(&mut fake)?;
     let avant = disk.session.borrow().transport.commands.len();

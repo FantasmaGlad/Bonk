@@ -357,7 +357,7 @@ mod tests {
     }
 
     #[test]
-    fn relit_l_etiquette_d_un_volume_vide() -> Result<(), Box<dyn std::error::Error>> {
+    fn reads_back_the_label_of_an_empty_volume() -> Result<(), Box<dyn std::error::Error>> {
         let mut dev = MemoryDevice::new(66 * MIB, 512)?;
         let vol = volume(Some("BonkVault"));
         exfat::write(&mut dev, &vol)?;
@@ -368,7 +368,7 @@ mod tests {
     }
 
     #[test]
-    fn relit_l_arborescence_ecrite_par_bonk() -> Result<(), Box<dyn std::error::Error>> {
+    fn reads_back_the_tree_written_by_bonk() -> Result<(), Box<dyn std::error::Error>> {
         let mut dev = MemoryDevice::new(66 * MIB, 512)?;
         let vol = volume(None);
         let files = [
@@ -396,7 +396,7 @@ mod tests {
     }
 
     #[test]
-    fn refuse_un_volume_qui_n_est_pas_exfat() -> Result<(), Box<dyn std::error::Error>> {
+    fn refuses_a_volume_that_is_not_exfat() -> Result<(), Box<dyn std::error::Error>> {
         let dev = MemoryDevice::new(4 * MIB, 512)?;
         assert!(matches!(
             Reader::open(&dev, 0, 8192),
@@ -407,7 +407,7 @@ mod tests {
     }
 
     #[test]
-    fn des_tailles_de_grappe_aberrantes_sont_refusees() -> Result<(), Box<dyn std::error::Error>> {
+    fn absurd_cluster_sizes_are_refused() -> Result<(), Box<dyn std::error::Error>> {
         for (sector_shift, cluster_shift) in [(9u8, 255u8), (255, 255), (12, 14)] {
             let mut bytes = vec![0u8; 4096];
             bytes[3..11].copy_from_slice(b"EXFAT   ");
@@ -425,7 +425,7 @@ mod tests {
     }
 
     #[test]
-    fn une_chaine_qui_boucle_est_refusee() -> Result<(), Box<dyn std::error::Error>> {
+    fn looping_chain_is_refused() -> Result<(), Box<dyn std::error::Error>> {
         let mut dev = MemoryDevice::new(66 * MIB, 512)?;
         let vol = volume(None);
         exfat::write(&mut dev, &vol)?;

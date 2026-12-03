@@ -357,7 +357,7 @@ mod tests {
     }
 
     #[test]
-    fn bloc_de_4096_octets() -> Result<(), BlockError> {
+    fn block_of_4096_bytes() -> Result<(), BlockError> {
         let img = TempImage::new("4k");
         let mut dev = FileDevice::create(&img.0, 4 * 4096, 4096)?;
         dev.write_at(4096, &pattern(4096, 3))?;

@@ -401,7 +401,8 @@ mod tests {
     }
 
     #[test]
-    fn gpt_relu_sans_constat_et_partition_alignee() -> Result<(), Box<dyn std::error::Error>> {
+    fn gpt_read_back_without_finding_and_aligned_partition()
+    -> Result<(), Box<dyn std::error::Error>> {
         for block in [512u32, 4096] {
             let mut dev = MemoryDevice::new(64 * MIB, block)?;
             let part = write_table(
@@ -425,7 +426,7 @@ mod tests {
     }
 
     #[test]
-    fn mbr_relu_sans_constat() -> Result<(), Box<dyn std::error::Error>> {
+    fn mbr_read_back_without_finding() -> Result<(), Box<dyn std::error::Error>> {
         let mut dev = MemoryDevice::new(64 * MIB, 512)?;
         let part = write_table(
             &mut dev,
@@ -449,7 +450,7 @@ mod tests {
     }
 
     #[test]
-    fn mbr_protecteur_conforme_a_uefi() -> Result<(), Box<dyn std::error::Error>> {
+    fn protective_mbr_per_uefi() -> Result<(), Box<dyn std::error::Error>> {
         for (bytes, end) in [(64 * MIB, chs(64 * MIB / 512 - 1)), (16 << 30, [0xFF; 3])] {
             let mut dev = Sparse {
                 size: bytes,
@@ -479,8 +480,7 @@ mod tests {
     }
 
     #[test]
-    fn un_nom_gpt_trop_long_garde_ses_paires_utf16_entieres()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn too_long_gpt_name_keeps_its_utf16_pairs_whole() -> Result<(), Box<dyn std::error::Error>> {
         let name = format!("{}{}", "A".repeat(35), '\u{10400}');
         let mut dev = MemoryDevice::new(64 * MIB, 512)?;
         write_table(
@@ -498,7 +498,7 @@ mod tests {
     }
 
     #[test]
-    fn mbr_amorcable_porte_le_code_et_une_partition_active()
+    fn bootable_mbr_carries_the_code_and_an_active_partition()
     -> Result<(), Box<dyn std::error::Error>> {
         let mut dev = MemoryDevice::new(64 * MIB, 512)?;
         write_table(
@@ -528,7 +528,7 @@ mod tests {
     }
 
     #[test]
-    fn gpt_refuse_le_code_bios() -> Result<(), Box<dyn std::error::Error>> {
+    fn gpt_refuses_bios_code() -> Result<(), Box<dyn std::error::Error>> {
         let mut dev = MemoryDevice::new(64 * MIB, 512)?;
         let result = write_table(
             &mut dev,
@@ -544,7 +544,7 @@ mod tests {
     }
 
     #[test]
-    fn passer_de_gpt_a_mbr_ne_laisse_aucun_secours() -> Result<(), Box<dyn std::error::Error>> {
+    fn going_from_gpt_to_mbr_leaves_no_backup() -> Result<(), Box<dyn std::error::Error>> {
         let mut dev = MemoryDevice::new(64 * MIB, 512)?;
         write_table(
             &mut dev,
@@ -569,8 +569,7 @@ mod tests {
     }
 
     #[test]
-    fn une_ancienne_signature_au_debut_de_la_partition_est_effacee()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn old_signature_at_the_partition_start_is_erased() -> Result<(), Box<dyn std::error::Error>> {
         let mut dev = MemoryDevice::from_bytes(vec![0xAB; usize::try_from(8 * MIB)?], 512)?;
         write_table(
             &mut dev,
@@ -586,7 +585,7 @@ mod tests {
     }
 
     #[test]
-    fn plan_refuse_trop_petit_et_mbr_trop_grand() {
+    fn plan_refuses_too_small_and_mbr_too_large() {
         assert!(matches!(
             plan(MIB, 512, TableKind::Gpt),
             Err(FormatError::TooSmall(_))
@@ -599,7 +598,7 @@ mod tests {
     }
 
     #[test]
-    fn meme_graine_memes_octets() -> Result<(), Box<dyn std::error::Error>> {
+    fn same_seed_same_bytes() -> Result<(), Box<dyn std::error::Error>> {
         let mut a = MemoryDevice::new(8 * MIB, 512)?;
         let mut b = MemoryDevice::new(8 * MIB, 512)?;
         write_table(

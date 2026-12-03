@@ -53,7 +53,7 @@ fn check(cases: Vec<(Case, Outcome)>) {
 }
 
 #[test]
-fn chaque_image_prend_la_voie_qui_la_demarre() {
+fn each_image_takes_the_route_that_boots_it() {
     check(vec![
         (
             Case {
@@ -89,7 +89,7 @@ fn chaque_image_prend_la_voie_qui_la_demarre() {
 }
 
 #[test]
-fn une_image_sans_voie_est_refusee_en_disant_pourquoi() {
+fn image_without_a_route_is_refused_saying_why() {
     let truncated = Refusal::Truncated { declared: 4096 };
     let no_efi = NotHybrid::NoEfiImage;
     check(vec![
@@ -149,7 +149,7 @@ fn une_image_sans_voie_est_refusee_en_disant_pourquoi() {
 }
 
 #[test]
-fn les_fichiers_windows_ne_sont_cherches_que_dans_une_iso_lisible_qui_en_a_besoin() {
+fn windows_files_are_looked_for_only_in_a_readable_iso_that_needs_them() {
     let cases = [
         (Case { udf: true, ..BASE }, true),
         (BASE, false),

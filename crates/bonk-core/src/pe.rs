@@ -166,7 +166,7 @@ mod tests {
     use super::testing::{name, pe};
 
     #[test]
-    fn le_certificat_du_chargeur_est_nomme() {
+    fn loader_certificate_is_named() {
         let both = [name("Microsoft Corporation UEFI"), name(UEFI_CA_2023)].concat();
         assert_eq!(
             signer(&pe(MACHINE_X86_64, &both)),
@@ -187,7 +187,7 @@ mod tests {
 
     // As Debian 13's shim: Microsoft's third-party authority of 2011 and 2023, its signer and timestamping.
     #[test]
-    fn un_shim_signe_par_l_autorite_tierce_de_microsoft_est_reconnu() {
+    fn shim_signed_by_the_microsoft_third_party_authority_is_recognized() {
         let shim = [
             name(THIRD_PARTY_CAS[0]),
             name("Microsoft Windows UEFI Driver Publisher"),
@@ -209,7 +209,7 @@ mod tests {
     }
 
     #[test]
-    fn l_architecture_est_lue() {
+    fn architecture_is_read() {
         assert_eq!(machine(&pe(0x8664, &[])), Some(Machine::X86_64));
         assert_eq!(machine(&pe(0x14C, &[])), Some(Machine::X86));
         assert_eq!(machine(&pe(0xAA64, &[])), Some(Machine::Arm64));
@@ -218,7 +218,7 @@ mod tests {
     }
 
     #[test]
-    fn un_fichier_abime_ne_fait_jamais_paniquer() {
+    fn damaged_file_never_panics() {
         let good = pe(MACHINE_X86_64, &name(PCA_2011));
         for at in 0..good.len() {
             for byte in [0x00, 0xFF, 0x7F] {

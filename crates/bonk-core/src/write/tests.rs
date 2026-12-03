@@ -16,8 +16,7 @@ fn silent() -> impl FnMut(&Progress) -> Control {
 }
 
 #[test]
-fn ecriture_puis_verification_d_une_image_multiple_du_secteur()
--> Result<(), Box<dyn std::error::Error>> {
+fn write_then_verify_an_image_multiple_of_the_sector() -> Result<(), Box<dyn std::error::Error>> {
     let image = data(8 * 512);
     let mut dev = MemoryDevice::new(16 * 512, 512)?;
     let report = write_image(
@@ -37,8 +36,7 @@ fn ecriture_puis_verification_d_une_image_multiple_du_secteur()
 }
 
 #[test]
-fn la_derniere_partie_est_completee_a_zero_sans_changer_l_empreinte()
--> Result<(), Box<dyn std::error::Error>> {
+fn last_part_is_zero_padded_without_changing_the_hash() -> Result<(), Box<dyn std::error::Error>> {
     let image = data(1000); // not a multiple of 512
     let mut dev = MemoryDevice::new(8 * 512, 512)?;
     let report = write_image(
@@ -57,7 +55,7 @@ fn la_derniere_partie_est_completee_a_zero_sans_changer_l_empreinte()
 }
 
 #[test]
-fn secteurs_de_4096_octets_et_blocs_plus_petits_que_le_secteur()
+fn sectors_of_4096_bytes_and_blocks_smaller_than_the_sector()
 -> Result<(), Box<dyn std::error::Error>> {
     let image = data(10_000);
     let mut dev = MemoryDevice::new(8 * 4096, 4096)?;
@@ -74,7 +72,7 @@ fn secteurs_de_4096_octets_et_blocs_plus_petits_que_le_secteur()
 }
 
 #[test]
-fn image_connue_trop_grande_refusee_sans_rien_ecrire() -> Result<(), Box<dyn std::error::Error>> {
+fn known_image_too_large_refused_without_writing() -> Result<(), Box<dyn std::error::Error>> {
     let mut dev = MemoryDevice::new(4 * 512, 512)?;
     let image = data(5000);
     let error = write_image(
@@ -97,7 +95,7 @@ fn image_connue_trop_grande_refusee_sans_rien_ecrire() -> Result<(), Box<dyn std
 }
 
 #[test]
-fn image_de_taille_inconnue_qui_deborde_s_arrete_a_la_fin_du_support()
+fn unknown_size_image_that_overflows_stops_at_the_media_end()
 -> Result<(), Box<dyn std::error::Error>> {
     let mut dev = MemoryDevice::new(4 * 512, 512)?;
     let image = data(5000);
@@ -118,7 +116,7 @@ fn image_de_taille_inconnue_qui_deborde_s_arrete_a_la_fin_du_support()
 }
 
 #[test]
-fn annulation_entre_deux_blocs() -> Result<(), Box<dyn std::error::Error>> {
+fn cancel_between_two_blocks() -> Result<(), Box<dyn std::error::Error>> {
     let mut dev = MemoryDevice::new(16 * 512, 512)?;
     let mut calls = 0;
     let mut cancel_after_two = |_: &Progress| {
@@ -147,7 +145,7 @@ fn annulation_entre_deux_blocs() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn progression_croissante_avec_phases() -> Result<(), Box<dyn std::error::Error>> {
+fn increasing_progress_with_phases() -> Result<(), Box<dyn std::error::Error>> {
     let mut dev = MemoryDevice::new(16 * 512, 512)?;
     let mut seen = Vec::new();
     let mut record = |p: &Progress| {
@@ -174,7 +172,7 @@ fn progression_croissante_avec_phases() -> Result<(), Box<dyn std::error::Error>
 }
 
 #[test]
-fn la_verification_detecte_un_octet_different() -> Result<(), Box<dyn std::error::Error>> {
+fn verify_detects_a_different_byte() -> Result<(), Box<dyn std::error::Error>> {
     let image = data(8 * 512);
     let mut dev = MemoryDevice::new(16 * 512, 512)?;
     let report = write_image(&mut Cursor::new(image), &mut dev, None, 1024, &mut silent())?;
@@ -199,7 +197,7 @@ fn la_verification_detecte_un_octet_different() -> Result<(), Box<dyn std::error
 }
 
 #[test]
-fn hash_source_et_comparaison_sans_ecriture() -> Result<(), Box<dyn std::error::Error>> {
+fn hash_source_and_compare_without_writing() -> Result<(), Box<dyn std::error::Error>> {
     let image = data(3000);
     let (len, digest) = hash_source_ignoring(
         &mut Cursor::new(image.clone()),
@@ -216,7 +214,7 @@ fn hash_source_et_comparaison_sans_ecriture() -> Result<(), Box<dyn std::error::
 }
 
 #[test]
-fn erreur_de_lecture_de_la_source() -> Result<(), Box<dyn std::error::Error>> {
+fn source_read_error() -> Result<(), Box<dyn std::error::Error>> {
     struct Broken;
     impl Read for Broken {
         fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
@@ -230,7 +228,7 @@ fn erreur_de_lecture_de_la_source() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn la_relecture_dit_si_le_cache_a_ete_vide() -> Result<(), Box<dyn std::error::Error>> {
+fn read_back_says_whether_the_cache_was_flushed() -> Result<(), Box<dyn std::error::Error>> {
     struct Sticky(MemoryDevice);
     impl BlockDevice for Sticky {
         fn size(&self) -> u64 {
@@ -275,8 +273,7 @@ fn la_relecture_dit_si_le_cache_a_ete_vide() -> Result<(), Box<dyn std::error::E
 }
 
 #[test]
-fn ecriture_sur_un_peripherique_en_lecture_seule_est_une_erreur()
--> Result<(), Box<dyn std::error::Error>> {
+fn write_to_a_read_only_device_is_an_error() -> Result<(), Box<dyn std::error::Error>> {
     struct ReadOnly(MemoryDevice);
     impl BlockDevice for ReadOnly {
         fn size(&self) -> u64 {
@@ -312,7 +309,7 @@ fn ecriture_sur_un_peripherique_en_lecture_seule_est_une_erreur()
 }
 
 #[test]
-fn les_plages_ignorees_sont_exclues_des_deux_cotes_et_le_reste_est_compare()
+fn ignored_ranges_are_excluded_on_both_sides_and_the_rest_compared()
 -> Result<(), Box<dyn std::error::Error>> {
     let image: Vec<u8> = (0..4096u32).map(|i| (i % 251) as u8).collect();
     let ignore = [10..20u64, 4090..4096];
@@ -347,8 +344,7 @@ fn les_plages_ignorees_sont_exclues_des_deux_cotes_et_le_reste_est_compare()
 }
 
 #[test]
-fn le_premier_octet_faux_est_trouve_hors_des_plages_ignorees()
--> Result<(), Box<dyn std::error::Error>> {
+fn first_wrong_byte_is_found_outside_ignored_ranges() -> Result<(), Box<dyn std::error::Error>> {
     let image = data(4096);
     let ignore = [10..20u64, 4090..4096];
     let cas: [(&[usize], Option<u64>); 4] = [
@@ -377,8 +373,7 @@ fn le_premier_octet_faux_est_trouve_hors_des_plages_ignorees()
 }
 
 #[test]
-fn une_image_plus_courte_que_la_longueur_comparee_est_une_erreur()
--> Result<(), Box<dyn std::error::Error>> {
+fn image_shorter_than_the_compared_length_is_an_error() -> Result<(), Box<dyn std::error::Error>> {
     let mut dev = MemoryDevice::from_bytes(data(4096), 512)?;
     let erreur = first_difference(
         &mut Cursor::new(data(1000)),

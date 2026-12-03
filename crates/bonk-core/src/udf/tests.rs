@@ -7,7 +7,7 @@ fn names(tree: &Tree) -> Vec<String> {
 }
 
 #[test]
-fn l_arbre_se_lit_avec_ses_trois_formes_de_contenu() {
+fn tree_reads_with_its_three_content_forms() {
     let image = testing::image();
     let udf = Udf::open(image.as_slice()).unwrap();
     let tree = udf.tree().unwrap();
@@ -35,14 +35,14 @@ fn l_arbre_se_lit_avec_ses_trois_formes_de_contenu() {
 }
 
 #[test]
-fn sans_ancre_ce_n_est_pas_de_l_udf() {
+fn without_an_anchor_it_is_not_udf() {
     let image = vec![0u8; 1 << 20];
     assert!(matches!(Udf::open(image.as_slice()), Err(UdfError::NotUdf)));
     assert!(matches!(Udf::open([].as_slice()), Err(UdfError::NotUdf)));
 }
 
 #[test]
-fn un_nom_ne_peut_pas_sortir_de_l_arbre() {
+fn name_cannot_leave_the_tree() {
     for raw in [
         &b"\x08.."[..],
         b"\x08a/b",
@@ -59,7 +59,7 @@ fn un_nom_ne_peut_pas_sortir_de_l_arbre() {
 }
 
 #[test]
-fn une_image_abimee_ne_fait_jamais_paniquer() {
+fn damaged_image_never_panics() {
     let good = testing::image();
     let ranges = [
         256 * 2048..256 * 2048 + 32,

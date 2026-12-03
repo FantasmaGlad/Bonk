@@ -24,7 +24,7 @@ fn disk(fat: &[u8]) -> Vec<u8> {
 }
 
 #[test]
-fn un_disque_gpt_dit_le_chargeur_de_sa_partition_efi() {
+fn gpt_disk_gives_the_loader_of_its_efi_partition() {
     let loader = pe(X86_64, &[]);
     let image = disk(&small(Kind::Fat12, &[("EFI/BOOT/BOOTX64.EFI", &loader)]).image);
     assert_eq!(
@@ -37,7 +37,7 @@ fn un_disque_gpt_dit_le_chargeur_de_sa_partition_efi() {
 }
 
 #[test]
-fn une_iso_dit_chaque_chargeur_de_son_image_el_torito() {
+fn iso_gives_each_loader_of_its_el_torito_image() {
     let shim = pe(X86_64, &name("Shim Signer"));
     let arm = pe(ARM64, &[]);
     let fat = small(
@@ -64,14 +64,14 @@ fn une_iso_dit_chaque_chargeur_de_son_image_el_torito() {
 }
 
 #[test]
-fn un_chargeur_d_un_autre_processeur_que_son_nom_est_ignore() {
+fn loader_for_another_processor_than_its_name_is_ignored() {
     let wrong = pe(X86_64, &[]);
     let image = disk(&small(Kind::Fat16, &[("EFI/BOOT/BOOTAA64.EFI", &wrong)]).image);
     assert_eq!(loaders(image.as_slice(), head(&image)), []);
 }
 
 #[test]
-fn sans_volume_efi_lisible_aucun_chargeur() {
+fn without_a_readable_efi_volume_no_loader() {
     let unreadable = disk(&[0u8; 512 * 64]);
     let plain = vec![0u8; 1 << 20];
     for image in [unreadable, plain, dvd_iso(4)] {

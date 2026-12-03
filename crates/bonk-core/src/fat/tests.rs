@@ -10,7 +10,7 @@ fn pattern(len: usize) -> Vec<u8> {
 }
 
 #[test]
-fn chaque_variante_de_fat_rend_le_fichier_entier() {
+fn each_fat_variant_returns_the_whole_file() {
     let data = pattern(5000);
     let files: &[(&str, &[u8])] = &[("EFI/BOOT/GRUBX64.EFI", b"grub"), (LOADER, &data)];
     let fat12 = small(Kind::Fat12, files).image;
@@ -36,7 +36,7 @@ fn chaque_variante_de_fat_rend_le_fichier_entier() {
 }
 
 #[test]
-fn un_volume_place_plus_loin_se_lit_depuis_son_debut() {
+fn volume_placed_further_reads_from_its_start() {
     let mut image = vec![0u8; 4096];
     image.extend(small(Kind::Fat12, &[(LOADER, b"loader")]).image);
     let fat = Fat::open(image.as_slice(), 4096).expect("FAT");
@@ -44,14 +44,14 @@ fn un_volume_place_plus_loin_se_lit_depuis_son_debut() {
 }
 
 #[test]
-fn un_nom_long_ecrit_en_minuscules_se_trouve_par_son_nom_court() {
+fn long_name_in_lowercase_is_found_by_its_short_name() {
     let image = fat32(&[("efi/boot/bootx64.efi", b"loader")]);
     let fat = Fat::open(image.as_slice(), 0).expect("FAT");
     assert_eq!(fat.read(LOADER, 64).as_deref(), Some(&b"loader"[..]));
 }
 
 #[test]
-fn un_fichier_absent_trop_grand_ou_mal_nomme_ne_rend_rien() {
+fn missing_too_large_or_misnamed_file_returns_nothing() {
     let image = small(Kind::Fat16, &[(LOADER, b"loader"), ("EFI/EMPTY.TXT", b"")]).image;
     let fat = Fat::open(image.as_slice(), 0).expect("FAT");
     assert_eq!(fat.read("EFI/EMPTY.TXT", 64).as_deref(), Some(&b""[..]));
@@ -68,7 +68,7 @@ fn un_fichier_absent_trop_grand_ou_mal_nomme_ne_rend_rien() {
 }
 
 #[test]
-fn une_chaine_qui_boucle_ou_sort_du_volume_est_refusee() {
+fn chain_looping_or_leaving_the_volume_is_refused() {
     let data = pattern(2000);
     for next in [0x004, 0x003, 0xFF7, 0x000, 0x0FF0] {
         let mut fat = small(Kind::Fat12, &[(LOADER, &data)]);
@@ -80,7 +80,7 @@ fn une_chaine_qui_boucle_ou_sort_du_volume_est_refusee() {
 }
 
 #[test]
-fn ce_qui_n_est_pas_un_fat_n_ouvre_pas() {
+fn what_is_not_fat_does_not_open() {
     let good = small(Kind::Fat12, &[(LOADER, b"loader")]);
     let mut unsigned = good.image.clone();
     unsigned[510] = 0;
@@ -95,7 +95,7 @@ fn ce_qui_n_est_pas_un_fat_n_ouvre_pas() {
 }
 
 #[test]
-fn un_nom_long_se_lit_sur_plusieurs_entrees_et_sans_casse() {
+fn long_name_reads_across_entries_and_ignores_case() {
     let image = fat32(&[
         ("bonk/families.json", b"[]"),
         ("bonk/un-nom-bien-plus-long-que-treize.json", b"long"),

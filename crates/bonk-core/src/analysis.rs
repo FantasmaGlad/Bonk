@@ -203,7 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn des_donnees_quelconques_ne_sont_pas_une_image_amorcable() {
+    fn arbitrary_data_is_not_a_bootable_image() {
         let report = analyze(&[0x5A; 4096], Some(4096));
         assert_eq!(report.kind, ImageKind::Unknown);
         assert!(!report.is_writable_as_is());
@@ -211,7 +211,7 @@ mod tests {
     }
 
     #[test]
-    fn une_iso_sans_amorcage_de_disque_est_refusee() {
+    fn iso_without_disk_boot_is_refused() {
         let mut image = blank();
         with_iso(&mut image, 512);
         let report = analyze(&image, Some(HEAD_LEN as u64));
@@ -221,7 +221,7 @@ mod tests {
     }
 
     #[test]
-    fn une_iso_udf_est_signalee() {
+    fn udf_iso_is_reported() {
         let mut image = blank();
         with_iso(&mut image, 512);
         image[ISO_DESCRIPTORS + 2 * ISO_SECTOR + 1..ISO_DESCRIPTORS + 2 * ISO_SECTOR + 6]
@@ -232,7 +232,7 @@ mod tests {
     }
 
     #[test]
-    fn une_iso_avec_code_d_amorcage_est_hybride_en_bios() {
+    fn iso_with_boot_code_is_hybrid_in_bios() {
         let mut image = blank();
         with_iso(&mut image, 512);
         with_boot_code(&mut image);
@@ -243,7 +243,7 @@ mod tests {
     }
 
     #[test]
-    fn une_partition_systeme_efi_donne_l_amorcage_uefi() {
+    fn efi_system_partition_gives_uefi_boot() {
         let mut image = blank();
         with_mbr_entry(&mut image, MBR_ESP, 64, 2048);
         let report = analyze(&image, Some(HEAD_LEN as u64));
@@ -253,7 +253,7 @@ mod tests {
     }
 
     #[test]
-    fn une_table_sans_amorcage_est_une_image_de_donnees_acceptee() {
+    fn table_without_boot_code_is_an_accepted_data_image() {
         let mut image = blank();
         with_mbr_entry(&mut image, 0x0C, 8192, 100);
         let report = analyze(&image, None);
@@ -263,7 +263,7 @@ mod tests {
     }
 
     #[test]
-    fn une_image_plus_courte_que_ce_qu_elle_annonce_est_tronquee() {
+    fn image_shorter_than_announced_is_truncated() {
         let mut image = blank();
         with_iso(&mut image, 10_000);
         with_boot_code(&mut image);
@@ -276,7 +276,7 @@ mod tests {
     }
 
     #[test]
-    fn une_partition_mbr_qui_depasse_l_image_la_dit_tronquee() {
+    fn mbr_partition_past_the_image_says_it_is_truncated() {
         let mut image = blank();
         with_mbr_entry(&mut image, MBR_ESP, 64, 1 << 20);
         let report = analyze(&image, Some(HEAD_LEN as u64));
@@ -284,7 +284,7 @@ mod tests {
     }
 
     #[test]
-    fn le_mbr_de_protection_ne_compte_pas_comme_taille() {
+    fn protective_mbr_does_not_count_as_size() {
         let mut image = blank();
         with_mbr_entry(&mut image, MBR_PROTECTIVE, 1, u32::MAX);
         let report = analyze(&image, Some(HEAD_LEN as u64));
@@ -313,7 +313,7 @@ mod tests {
     }
 
     #[test]
-    fn le_mbr_d_une_image_a_secteurs_de_4_kio_se_compte_en_4_kio() {
+    fn mbr_of_a_4_kib_sector_image_counts_in_4_kib() {
         let mut image = blank();
         image[4096..4104].copy_from_slice(b"EFI PART");
         with_mbr_entry(&mut image, 0x0C, 256, 768);
@@ -323,7 +323,7 @@ mod tests {
     }
 
     #[test]
-    fn une_position_de_secours_aberrante_ne_passe_pas_pour_une_taille() {
+    fn absurd_backup_position_does_not_pass_for_a_size() {
         for alternate in [u64::MAX, u64::MAX / 2] {
             let mut image = blank();
             with_gpt_alternate(&mut image, alternate);

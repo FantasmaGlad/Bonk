@@ -86,7 +86,7 @@ mod tests {
     use crate::block::MemoryDevice;
 
     #[test]
-    fn l_enveloppe_est_transparente() -> Result<(), BlockError> {
+    fn wrapper_is_transparent() -> Result<(), BlockError> {
         let mut dev = TracedDevice::new(Box::new(MemoryDevice::new(4 * 512, 512)?), false);
         assert_eq!((dev.size(), dev.block_size()), (2048, 512));
         dev.write_at(512, &[7; 512])?;

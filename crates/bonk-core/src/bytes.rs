@@ -46,7 +46,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lecture_bornee_et_petit_boutiste() {
+    fn bounded_little_endian_read() {
         let b = [1, 2, 3, 4, 5, 6, 7, 8];
         assert_eq!(get_u16(&b, 6), Some(0x0807));
         assert_eq!(get_u32(&b, 5), None);

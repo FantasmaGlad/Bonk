@@ -13,7 +13,7 @@ fn codes(layout: &Layout) -> Vec<&'static str> {
 
 /// LBA 1 is the 0x000200 of the UEFI protective MBR; LBA 2048 the 0/32/33 that `fdisk` shows.
 #[test]
-fn adresses_chs_de_reference() {
+fn reference_chs_addresses() {
     // (lba, head, sector and cylinder high bits, cylinder low bits)
     for (lba, expected) in [
         (0, [0x00, 0x01, 0x00]),
@@ -31,14 +31,14 @@ fn adresses_chs_de_reference() {
 }
 
 #[test]
-fn crc32_valeurs_de_reference() {
+fn crc32_reference_values() {
     assert_eq!(crc32(b""), 0);
     assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
     assert_eq!(crc32(b"a"), 0xE8B7_BE43);
 }
 
 #[test]
-fn gpt_valide_sans_constat_grave() -> Result<(), Box<dyn std::error::Error>> {
+fn valid_gpt_without_serious_finding() -> Result<(), Box<dyn std::error::Error>> {
     let layout = inspect_bytes(gpt_image(
         4096,
         &[(2048, 2559, ESP, "EFI"), (2560, 4000, LINUX, "racine")],
@@ -70,7 +70,7 @@ fn gpt_valide_sans_constat_grave() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn en_tete_principal_corrompu() -> Result<(), Box<dyn std::error::Error>> {
+fn corrupt_primary_header() -> Result<(), Box<dyn std::error::Error>> {
     let mut img = gpt_image(4096, &[(2048, 4000, LINUX, "x")]);
     img[512 + 40] ^= 0xFF; // first usable LBA changed, checksum left stale
     let layout = inspect_bytes(img)?;
@@ -84,7 +84,7 @@ fn en_tete_principal_corrompu() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn table_principale_corrompue() -> Result<(), Box<dyn std::error::Error>> {
+fn corrupt_primary_table() -> Result<(), Box<dyn std::error::Error>> {
     let mut img = gpt_image(4096, &[(2048, 4000, LINUX, "x")]);
     img[2 * 512 + 40] ^= 0x01;
     let layout = inspect_bytes(img)?;
@@ -98,7 +98,7 @@ fn table_principale_corrompue() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn secours_absent_quand_le_disque_est_plus_grand() -> Result<(), Box<dyn std::error::Error>> {
+fn backup_missing_when_the_disk_is_larger() -> Result<(), Box<dyn std::error::Error>> {
     let small = gpt_image(4096, &[(2048, 4000, LINUX, "x")]);
     let mut big = small.clone();
     big.resize(8192 * 512, 0);
@@ -109,7 +109,7 @@ fn secours_absent_quand_le_disque_est_plus_grand() -> Result<(), Box<dyn std::er
 }
 
 #[test]
-fn secours_efface_est_signale() -> Result<(), Box<dyn std::error::Error>> {
+fn erased_backup_is_reported() -> Result<(), Box<dyn std::error::Error>> {
     let mut img = gpt_image(4096, &[(2048, 4000, LINUX, "x")]);
     let last = 4095 * 512;
     img[last..last + 512].fill(0);
@@ -119,7 +119,7 @@ fn secours_efface_est_signale() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn partitions_qui_se_chevauchent_ou_sortent_de_la_zone() -> Result<(), Box<dyn std::error::Error>> {
+fn partitions_overlapping_or_leaving_the_area() -> Result<(), Box<dyn std::error::Error>> {
     let layout = inspect_bytes(gpt_image(
         4096,
         &[
@@ -135,7 +135,7 @@ fn partitions_qui_se_chevauchent_ou_sortent_de_la_zone() -> Result<(), Box<dyn s
 }
 
 #[test]
-fn partition_non_alignee_est_une_information() -> Result<(), Box<dyn std::error::Error>> {
+fn unaligned_partition_is_informational() -> Result<(), Box<dyn std::error::Error>> {
     let layout = inspect_bytes(gpt_image(4096, &[(2049, 4000, LINUX, "x")]))?;
     let f = layout
         .findings
@@ -146,7 +146,7 @@ fn partition_non_alignee_est_une_information() -> Result<(), Box<dyn std::error:
 }
 
 #[test]
-fn gpt_sans_mbr_de_protection() -> Result<(), Box<dyn std::error::Error>> {
+fn gpt_without_protective_mbr() -> Result<(), Box<dyn std::error::Error>> {
     let mut img = gpt_image(4096, &[(2048, 4000, LINUX, "x")]);
     img[446 + 4] = 0;
     let layout = inspect_bytes(img)?;
@@ -155,7 +155,7 @@ fn gpt_sans_mbr_de_protection() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn mbr_classique() -> Result<(), Box<dyn std::error::Error>> {
+fn classic_mbr() -> Result<(), Box<dyn std::error::Error>> {
     let mut img = vec![0u8; 4096 * 512];
     img[510] = 0x55;
     img[511] = 0xAA;
@@ -183,7 +183,7 @@ fn mbr_classique() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn mbr_avec_entree_hors_du_disque_ou_chevauchante() -> Result<(), Box<dyn std::error::Error>> {
+fn mbr_with_an_entry_outside_the_disk_or_overlapping() -> Result<(), Box<dyn std::error::Error>> {
     let mut img = vec![0u8; 4096 * 512];
     img[510] = 0x55;
     img[511] = 0xAA;
@@ -206,7 +206,7 @@ fn mbr_avec_entree_hors_du_disque_ou_chevauchante() -> Result<(), Box<dyn std::e
 }
 
 #[test]
-fn disque_vierge_et_image_minuscule() -> Result<(), Box<dyn std::error::Error>> {
+fn blank_disk_and_tiny_image() -> Result<(), Box<dyn std::error::Error>> {
     let blank = inspect_bytes(vec![0u8; 4096 * 512])?;
     assert!(blank.mbr.is_none() && blank.gpt.is_none());
     assert_eq!(codes(&blank), ["no_partition_table"]);
@@ -216,7 +216,7 @@ fn disque_vierge_et_image_minuscule() -> Result<(), Box<dyn std::error::Error>> 
 }
 
 #[test]
-fn secteur_logique_de_4096_octets_detecte() -> Result<(), Box<dyn std::error::Error>> {
+fn logical_4096_byte_sector_detected() -> Result<(), Box<dyn std::error::Error>> {
     let sectors = 64usize;
     let bs = 4096usize;
     let mut img = vec![0u8; sectors * bs];
@@ -236,8 +236,7 @@ fn secteur_logique_de_4096_octets_detecte() -> Result<(), Box<dyn std::error::Er
 }
 
 #[test]
-fn table_aberrante_ne_fait_ni_lire_hors_bornes_ni_paniquer()
--> Result<(), Box<dyn std::error::Error>> {
+fn absurd_table_neither_reads_out_of_bounds_nor_panics() -> Result<(), Box<dyn std::error::Error>> {
     let mut img = gpt_image(4096, &[(2048, 4000, LINUX, "x")]);
     put_u32(&mut img, 512 + 80, u32::MAX);
     put_u32(&mut img, 512 + 84, u32::MAX);
@@ -250,7 +249,7 @@ fn table_aberrante_ne_fait_ni_lire_hors_bornes_ni_paniquer()
 }
 
 #[test]
-fn un_debut_de_partition_demesure_ne_fait_pas_paniquer() -> Result<(), Box<dyn std::error::Error>> {
+fn huge_partition_start_does_not_panic() -> Result<(), Box<dyn std::error::Error>> {
     let huge = 1u64 << 62;
     let img = gpt_image(4096, &[(huge, huge + 1, LINUX, "x")]);
     assert!(codes(&inspect_bytes(img)?).contains(&"gpt_entry_out_of_range"));
@@ -258,7 +257,7 @@ fn un_debut_de_partition_demesure_ne_fait_pas_paniquer() -> Result<(), Box<dyn s
 }
 
 #[test]
-fn une_plage_hors_du_support_est_refusee_sans_allocation() -> Result<(), BlockError> {
+fn range_outside_the_media_is_refused_without_allocation() -> Result<(), BlockError> {
     let dev = MemoryDevice::new(4096, 512)?;
     assert_eq!(read_range(&dev, 100, 200)?.len(), 200);
     assert_eq!(read_range(&dev, 4000, 96)?.len(), 96);
