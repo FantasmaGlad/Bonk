@@ -230,7 +230,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn un_peripherique_se_reconnait_a_sa_forme() {
+    fn device_is_recognized_by_its_shape() {
         assert!(is_device_path("/dev/sdb"));
         assert!(is_device_path(r"\\.\PhysicalDrive1"));
         assert!(!is_device_path("image.img"));

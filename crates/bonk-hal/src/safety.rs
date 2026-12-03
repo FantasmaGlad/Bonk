@@ -406,7 +406,7 @@ mod tests {
     }
 
     #[test]
-    fn points_de_montage_utilisateur() {
+    fn user_mount_points() {
         for mount in [
             "/media/alice/CLE",
             "/run/media/alice/CLE",
@@ -418,7 +418,7 @@ mod tests {
     }
 
     #[test]
-    fn points_de_montage_systeme() {
+    fn system_mount_points() {
         for mount in [
             "/",
             "/boot",
@@ -440,7 +440,7 @@ mod tests {
     }
 
     #[test]
-    fn lettres_de_lecteur() {
+    fn drive_letters() {
         for mount in ["E:", "E:\\", "e:/"] {
             assert!(is_user_mount(mount, Bus::Usb), "{mount}");
             assert!(is_user_mount(mount, Bus::Sd), "{mount}");
@@ -462,7 +462,7 @@ mod tests {
     }
 
     #[test]
-    fn cle_usb_non_montee_est_proposee() {
+    fn unmounted_usb_key_is_offered() {
         let verdict = evaluate(
             &disk(Bus::Usb, vec![part("/dev/sdx1")]),
             FilterOptions::default(),
@@ -477,7 +477,7 @@ mod tests {
     }
 
     #[test]
-    fn le_drapeau_amovible_ne_decide_pas() {
+    fn removable_flag_does_not_decide() {
         let mut usb = disk(Bus::Usb, vec![]);
         usb.removable_flag = false;
         assert!(evaluate(&usb, FilterOptions::default()).is_writable());
@@ -493,7 +493,7 @@ mod tests {
     }
 
     #[test]
-    fn bus_inconnu_est_traite_comme_interne() {
+    fn unknown_bus_is_treated_as_internal() {
         let verdict = evaluate(&disk(Bus::Unknown, vec![]), FilterOptions::default());
         assert!(!verdict.is_writable());
         let verdict = evaluate(
@@ -512,7 +512,7 @@ mod tests {
     }
 
     #[test]
-    fn tous_les_motifs_sont_listes() {
+    fn every_reason_is_listed() {
         let mut system = part("/dev/sdx1");
         system.is_system_volume = true;
         system.mount_points = vec!["/".to_owned()];
@@ -540,7 +540,7 @@ mod tests {
     }
 
     #[test]
-    fn une_exclusion_l_emporte_sur_les_options() {
+    fn exclusion_wins_over_options() {
         let mut system = part("/dev/sdx1");
         system.is_system_volume = true;
         let options = FilterOptions {
@@ -552,7 +552,7 @@ mod tests {
     }
 
     #[test]
-    fn signature_d_agregat_insensible_a_la_casse() {
+    fn array_signature_ignores_case() {
         let mut member = part("/dev/sdx1");
         member.fs_type = Some("LVM2_member".to_owned());
         let verdict = evaluate(&disk(Bus::Usb, vec![member]), FilterOptions::default());
@@ -563,7 +563,7 @@ mod tests {
     }
 
     #[test]
-    fn disque_entier_membre_d_un_agregat_ou_empile() {
+    fn whole_disk_member_of_an_array_or_stacked() {
         let mut nu = disk(Bus::Usb, vec![]);
         nu.fs_type = Some("zfs_member".to_owned());
         assert!(!evaluate(&nu, FilterOptions::default()).is_writable());
@@ -574,7 +574,7 @@ mod tests {
     }
 
     #[test]
-    fn disque_virtuel_exclu_sauf_mode_test() {
+    fn virtual_disk_excluded_except_in_test_mode() {
         let mut lo = disk(Bus::Virtual, vec![]);
         lo.kind = DiskKind::Loop;
         let verdict = evaluate(&lo, FilterOptions::default());
@@ -608,7 +608,7 @@ mod tests {
     }
 
     #[test]
-    fn la_trace_donne_le_meme_verdict_et_liste_les_regles_appliquees() {
+    fn trace_gives_the_same_verdict_and_lists_the_applied_rules() {
         let mut system = part("/dev/sdx1");
         system.is_system_volume = true;
         system.mount_points = vec!["/".to_owned()];
@@ -636,7 +636,7 @@ mod tests {
     }
 
     #[test]
-    fn la_trace_d_un_disque_propose_s_arrete_a_la_regle_du_bus() {
+    fn offered_disk_trace_stops_at_the_bus_rule() {
         let usb = disk(Bus::Usb, vec![part("/dev/sdx1")]);
         let (verdict, trace) = evaluate_traced(&usb, FilterOptions::default());
         assert!(verdict.is_writable());
@@ -651,7 +651,7 @@ mod tests {
     }
 
     #[test]
-    fn les_regles_ont_des_identifiants_stables_et_correspondent_aux_motifs() {
+    fn rules_have_stable_ids_and_match_the_reasons() {
         let known = [
             "virtual_disk",
             "swap",
@@ -675,7 +675,7 @@ mod tests {
     }
 
     #[test]
-    fn le_mode_test_n_ouvre_pas_les_disques_internes() {
+    fn test_mode_does_not_open_internal_disks() {
         let verdict = evaluate(
             &disk(Bus::Sata, vec![]),
             FilterOptions {

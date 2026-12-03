@@ -89,7 +89,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn la_progression_donne_l_etape_et_le_pourcentage() {
+    fn progress_gives_the_step_and_percentage() {
         let step = Step::Progress {
             phase: Phase::Write,
             done: 512,
@@ -103,7 +103,7 @@ mod tests {
     }
 
     #[test]
-    fn sans_taille_connue_seuls_les_octets_s_affichent() {
+    fn without_a_known_size_only_bytes_show() {
         let step = Step::Progress {
             phase: Phase::Download,
             done: 0,
@@ -114,7 +114,7 @@ mod tests {
     }
 
     #[test]
-    fn fin_echec_et_annulation_sont_les_dernieres() {
+    fn end_failure_and_cancel_are_last() {
         for step in [
             Step::Written { verified: true },
             Step::Downloaded {
@@ -137,7 +137,7 @@ mod tests {
     }
 
     #[test]
-    fn un_message_long_est_coupe() {
+    fn long_message_is_cut() {
         let failed = notice(
             &Step::Failed {
                 message: "é".repeat(400),

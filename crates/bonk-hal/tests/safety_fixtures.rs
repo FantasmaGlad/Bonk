@@ -117,7 +117,7 @@ fn check_fixture(path: &PathBuf) -> Result<Vec<String>, Box<dyn Error>> {
 }
 
 #[test]
-fn verdicts_conformes_aux_jeux_d_enumeration() -> Result<(), Box<dyn Error>> {
+fn verdicts_match_the_enumeration_sets() -> Result<(), Box<dyn Error>> {
     let paths = fixture_paths()?;
     assert!(paths.len() >= 5, "jeux trouvés : {paths:?}");
     let mut failures = Vec::new();

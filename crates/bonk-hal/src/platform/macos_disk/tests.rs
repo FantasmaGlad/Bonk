@@ -3,7 +3,7 @@ use std::io::ErrorKind;
 use super::authopen_error;
 
 #[test]
-fn authopen_dit_pourquoi_le_disque_n_a_pas_ete_ouvert() {
+fn authopen_says_why_the_disk_was_not_opened() {
     let cases = [
         (
             Some(1),

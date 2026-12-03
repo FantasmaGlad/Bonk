@@ -131,7 +131,7 @@ mod tests_windows {
     use super::*;
 
     #[test]
-    fn l_evenement_nomme_leve_la_demande() -> std::io::Result<()> {
+    fn named_event_raises_the_request() -> std::io::Result<()> {
         install();
         assert!(!requested());
         stop_process(std::process::id())?;
@@ -147,7 +147,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn un_signal_leve_le_drapeau() {
+    fn signal_raises_the_flag() {
         install();
         assert!(!requested());
         // SAFETY: sends SIGTERM to itself, whose handler was just installed.

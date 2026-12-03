@@ -54,7 +54,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn la_valeur_du_portail_dit_clair_ou_sombre() {
+    fn portal_value_says_light_or_dark() {
         assert_eq!(scheme_is_dark(&Variant::U32(1)), Some(true));
         assert_eq!(scheme_is_dark(&Variant::U32(2)), Some(false));
         assert_eq!(scheme_is_dark(&Variant::U32(0)), Some(false));
@@ -63,7 +63,7 @@ mod tests {
     }
 
     #[test]
-    fn la_valeur_enveloppee_par_read_est_lue() {
+    fn value_wrapped_by_read_is_read() {
         let wrapped = Variant::Variant(Box::new(Variant::U32(1)));
         assert_eq!(scheme_is_dark(&wrapped), Some(true));
     }

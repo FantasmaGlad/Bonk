@@ -344,7 +344,7 @@ mod tests {
     }
 
     #[test]
-    fn seule_la_partition_formatee_peut_etre_montee_par_le_systeme() {
+    fn only_the_formatted_partition_can_be_mounted_by_the_system() {
         let disk = r"\\.\PhysicalDrive2";
         let first = [mounted(&format!(r"{disk}\Partition1"))];
         let second = [mounted(&format!(r"{disk}\Partition2"))];
@@ -355,7 +355,7 @@ mod tests {
     }
 
     #[test]
-    fn une_autre_exclusion_refuse_toujours() {
+    fn another_exclusion_always_refuses() {
         let system = [Exclusion::SystemVolume {
             partition: r"\\.\PhysicalDrive2\Partition1".to_owned(),
         }];
@@ -423,7 +423,7 @@ mod tests {
     }
 
     #[test]
-    fn seul_un_disque_entier_a_un_numero() {
+    fn only_a_whole_disk_has_a_number() {
         assert_eq!(disk_number(r"\\.\PhysicalDrive12"), Some(12));
         for refuse in [
             r"\\.\PhysicalDrive",
@@ -443,7 +443,7 @@ mod tests {
     }
 
     #[test]
-    fn le_disque_systeme_est_interdit_et_la_cle_proposee() -> Result<(), EnumerateError> {
+    fn system_disk_is_forbidden_and_the_key_offered() -> Result<(), EnumerateError> {
         let disks = normalize(&poste())?;
         assert_eq!(disks[0].path, r"\\.\PhysicalDrive0");
         assert!(disks[0].partitions[1].is_system_volume);
@@ -461,7 +461,7 @@ mod tests {
     }
 
     #[test]
-    fn un_disque_dur_usb_signale_fixe_reste_usb() -> Result<(), EnumerateError> {
+    fn usb_hard_disk_reported_fixed_stays_usb() -> Result<(), EnumerateError> {
         let mut facts = poste();
         facts.disks[1].removable = false;
         assert!(matches!(
@@ -472,7 +472,7 @@ mod tests {
     }
 
     #[test]
-    fn sans_volume_systeme_retrouve_l_enumeration_echoue() {
+    fn without_a_found_system_volume_the_enumeration_fails() {
         let mut inconnu = poste();
         inconnu.system_drive = None;
         assert!(normalize(&inconnu).is_err());
@@ -485,7 +485,7 @@ mod tests {
     }
 
     #[test]
-    fn un_volume_reparti_interdit_tous_ses_disques() -> Result<(), EnumerateError> {
+    fn spanned_volume_forbids_all_its_disks() -> Result<(), EnumerateError> {
         let mut facts = poste();
         facts
             .volumes
@@ -497,7 +497,7 @@ mod tests {
     }
 
     #[test]
-    fn disques_dynamiques_et_espaces_de_stockage_sont_interdits() -> Result<(), EnumerateError> {
+    fn dynamic_disks_and_storage_spaces_are_forbidden() -> Result<(), EnumerateError> {
         for gpt in [GPT_LDM[0], GPT_LDM[1], GPT_SPACES] {
             let mut facts = poste();
             facts.disks[1].partitions[0].gpt_type = Some(gpt.to_owned());
@@ -519,7 +519,7 @@ mod tests {
     }
 
     #[test]
-    fn un_vhd_est_virtuel_et_un_bus_inconnu_reste_interne() -> Result<(), EnumerateError> {
+    fn vhd_is_virtual_and_unknown_bus_stays_internal() -> Result<(), EnumerateError> {
         let mut facts = poste();
         facts.disks[1].bus_type = 15;
         let disks = normalize(&facts)?;
@@ -533,7 +533,7 @@ mod tests {
     }
 
     #[test]
-    fn identifiants_sans_serie_et_doublons() -> Result<(), EnumerateError> {
+    fn ids_without_serial_and_duplicates() -> Result<(), EnumerateError> {
         let mut facts = poste();
         facts.disks[1].serial = None;
         facts.disks[1].instance =
@@ -558,7 +558,7 @@ mod tests {
     }
 
     #[test]
-    fn la_capture_se_rejoue_et_masque_ce_qui_identifie() -> Result<(), Box<dyn std::error::Error>> {
+    fn capture_replays_and_masks_what_identifies() -> Result<(), Box<dyn std::error::Error>> {
         let mut facts = poste();
         facts.volumes[1].label = Some("PERSONNEL".to_owned());
         let propre = sanitize(&serde_json::to_string(&facts)?);

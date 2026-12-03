@@ -348,7 +348,7 @@ mod tests {
     }
 
     #[test]
-    fn le_disque_qui_porte_apfs_est_interdit_et_la_cle_proposee() -> Result<(), EnumerateError> {
+    fn disk_carrying_apfs_is_forbidden_and_the_key_offered() -> Result<(), EnumerateError> {
         let disks = normalize(&mac())?;
         assert_eq!(disks.len(), 2);
         assert_eq!(disks[0].path, "/dev/disk0");
@@ -367,7 +367,7 @@ mod tests {
     }
 
     #[test]
-    fn sans_systeme_retrouve_l_enumeration_echoue() {
+    fn without_a_found_system_the_enumeration_fails() {
         let sans: Vec<RawMedia> = mac()
             .into_iter()
             .filter(|m| m.device != "disk3s1")
@@ -379,7 +379,7 @@ mod tests {
     }
 
     #[test]
-    fn une_image_est_virtuelle_et_un_bus_inconnu_reste_interne() -> Result<(), EnumerateError> {
+    fn image_is_virtual_and_unknown_bus_stays_internal() -> Result<(), EnumerateError> {
         let mut media = mac();
         media[5].bus = Some("Disk Image".to_owned());
         assert_eq!(normalize(&media)?[1].bus, Bus::Virtual);
@@ -389,7 +389,7 @@ mod tests {
     }
 
     #[test]
-    fn seul_un_disque_entier_a_un_chemin_brut() {
+    fn only_a_whole_disk_has_a_raw_path() {
         assert_eq!(raw_disk_path("/dev/disk2").as_deref(), Some("/dev/rdisk2"));
         for refuse in ["/dev/disk2s1", "/dev/disk", "/dev/rdisk2", "/tmp/disk2"] {
             assert_eq!(raw_disk_path(refuse), None, "{refuse}");
@@ -397,7 +397,7 @@ mod tests {
     }
 
     #[test]
-    fn serie_lue_dans_ioreg_et_utilisee_comme_identifiant() -> Result<(), EnumerateError> {
+    fn serial_read_from_ioreg_and_used_as_id() -> Result<(), EnumerateError> {
         let usb = r#"
 +-o UDisk@01100000  <class IOUSBHostDevice>
   | {
@@ -442,7 +442,7 @@ mod tests {
     }
 
     #[test]
-    fn lecture_de_diskutil_info() -> Result<(), EnumerateError> {
+    fn reading_diskutil_info() -> Result<(), EnumerateError> {
         let info = serde_json::json!({
             "DeviceIdentifier": "disk3s1",
             "ParentWholeDisk": "disk3",
@@ -466,7 +466,7 @@ mod tests {
     }
 
     #[test]
-    fn doublons_distingues_et_capture_masquee() -> Result<(), Box<dyn std::error::Error>> {
+    fn duplicates_told_apart_and_capture_masked() -> Result<(), Box<dyn std::error::Error>> {
         let mut media = mac();
         media.push(whole("disk5", "USB"));
         let disks = normalize(&media)?;
