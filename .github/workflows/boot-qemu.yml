@@ -1,4 +1,4 @@
-name: demarrage-qemu
+name: boot-qemu
 
 on:
   schedule:
@@ -7,11 +7,11 @@ on:
     tags: ["v*.*.*"]
   pull_request:
     paths:
-      - ".github/workflows/demarrage-qemu.yml"
-      - ".github/scripts/demarrage-qemu.sh"
-      - ".github/scripts/demarrage-qemu.py"
-      - ".github/scripts/demarrage-vault.sh"
-      - ".github/scripts/demarrage-windows.py"
+      - ".github/workflows/boot-qemu.yml"
+      - ".github/scripts/boot-qemu.sh"
+      - ".github/scripts/boot-qemu.py"
+      - ".github/scripts/boot-vault.sh"
+      - ".github/scripts/boot-windows.py"
       - ".github/scripts/qemu_machine.py"
       - "crates/bonk-core/src/vault/**"
   workflow_dispatch:
@@ -30,47 +30,47 @@ env:
 jobs:
   # Built once: every boot below starts the same binary, and none spends minutes compiling it again.
   bonk:
-    name: construire bonk
+    name: build bonk
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Récupérer le code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Installer la chaîne Rust du dépôt
+      - name: Install the repository's Rust toolchain
         run: rustup toolchain install
-      - name: Construire Bonk
+      - name: Build Bonk
         run: cargo build --release --locked -p bonk
-      - name: Conserver Bonk
+      - name: Keep Bonk
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bonk-demarrage
+          name: bonk-boot
           path: target/release/bonk
           if-no-files-found: error
           retention-days: 1
   # Downloaded once: a slow Ubuntu mirror would otherwise stall every boot below on the same packages.
   qemu:
-    name: télécharger QEMU
+    name: download QEMU
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Télécharger QEMU, SeaBIOS et OVMF
+      - name: Download QEMU, SeaBIOS and OVMF
         timeout-minutes: 15
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends --download-only qemu-system-x86 ovmf
-          mkdir paquets
-          cp /var/cache/apt/archives/*.deb paquets/
-      - name: Conserver les paquets
+          mkdir packages
+          cp /var/cache/apt/archives/*.deb packages/
+      - name: Keep the packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: qemu-paquets
-          path: paquets/*.deb
+          name: qemu-packages
+          path: packages/*.deb
           if-no-files-found: error
           retention-days: 1
-  demarrer:
-    name: ${{ matrix.nom }} (${{ matrix.mode }})
+  boot:
+    name: ${{ matrix.name }} (${{ matrix.mode }})
     needs: [bonk, qemu]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -78,96 +78,96 @@ jobs:
       fail-fast: false
       matrix:
         mode: [bios, uefi, secureboot]
-        nom: [Debian, Ubuntu, Fedora, Arch]
+        name: [Debian, Ubuntu, Fedora, Arch]
         # Arch's loader is unsigned: Secure Boot refuses it, as expected.
         exclude:
-          - { nom: Arch, mode: secureboot }
+          - { name: Arch, mode: secureboot }
         include:
           # The text entry talks on the serial console.
-          - nom: Debian
+          - name: Debian
             image: debian-13-netinst-x86_64
-            preuve: '\[!!\]'
-            chargeur_bios: isolinux
-            options: --entree 1 --memoire 2048 --delai 300
-          - nom: Ubuntu
+            proof: '\[!!\]'
+            bios_loader: isolinux
+            options: --entry 1 --memory 2048 --timeout 300
+          - name: Ubuntu
             image: ubuntu-26.04-desktop-x86_64
-            preuve: 'login:'
-            chargeur_bios: grub
-            options: --memoire 4096 --delai 900
-          - nom: Fedora
+            proof: 'login:'
+            bios_loader: grub
+            options: --memory 4096 --timeout 900
+          - name: Fedora
             image: fedora-45-server-x86_64
-            preuve: '[Aa]naconda'
-            chargeur_bios: grub
-            options: --ligne 2 --attente 4 --memoire 3072 --delai 300
+            proof: '[Aa]naconda'
+            bios_loader: grub
+            options: --line 2 --wait 4 --memory 3072 --timeout 300
           # Countdown menus: keys are sent early.
-          - nom: Arch
+          - name: Arch
             image: arch-rolling-x86_64
-            preuve: 'login:'
-            chargeur: systemd-boot
-            chargeur_bios: isolinux
-            attente_bios: 8
-            options: --attente 2 --delai 300
+            proof: 'login:'
+            loader: systemd-boot
+            bios_loader: isolinux
+            bios_wait: 8
+            options: --wait 2 --timeout 300
     steps:
-      - name: Récupérer le code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Récupérer QEMU
+      - name: Fetch QEMU
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: qemu-paquets
-          path: ${{ runner.temp }}/qemu-paquets
+          name: qemu-packages
+          path: ${{ runner.temp }}/qemu-packages
       # apt reuses a cached archive whose hash matches the index; only a package changed since is fetched.
-      - name: Installer QEMU, SeaBIOS et OVMF
+      - name: Install QEMU, SeaBIOS and OVMF
         timeout-minutes: 10
         env:
-          PAQUETS: ${{ runner.temp }}/qemu-paquets
+          PACKAGES: ${{ runner.temp }}/qemu-packages
         run: |
           sudo apt-get update
-          sudo cp "$PAQUETS"/*.deb /var/cache/apt/archives/
+          sudo cp "$PACKAGES"/*.deb /var/cache/apt/archives/
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
       # Without KVM, software emulation would exceed the timeout on a desktop image.
-      - name: Ouvrir KVM à l'exécuteur
+      - name: Open KVM to the runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Récupérer Bonk
+      - name: Fetch Bonk
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: bonk-demarrage
+          name: bonk-boot
           path: target/release
-      - name: Rendre Bonk exécutable
+      - name: Make Bonk executable
         run: chmod 755 target/release/bonk
-      - name: Écrire et démarrer sous QEMU
+      - name: Write and boot under QEMU
         env:
           IMAGE: ${{ matrix.image }}
           MODE: ${{ matrix.mode }}
-          PREUVE: ${{ matrix.preuve }}
+          PROOF: ${{ matrix.proof }}
           OPTIONS: ${{ matrix.options }}
-          CHARGEUR: ${{ matrix.chargeur || 'grub' }}
-          CHARGEUR_BIOS: ${{ matrix.chargeur_bios }}
-          ATTENTE_BIOS: ${{ matrix.attente_bios }}
+          LOADER: ${{ matrix.loader || 'grub' }}
+          BIOS_LOADER: ${{ matrix.bios_loader }}
+          BIOS_WAIT: ${{ matrix.bios_wait }}
         run: |
           read -r -a options <<< "$OPTIONS"
           # The last option given wins.
-          if [ "$MODE" = bios ] && [ -n "$ATTENTE_BIOS" ]; then
-            options+=(--attente "$ATTENTE_BIOS")
+          if [ "$MODE" = bios ] && [ -n "$BIOS_WAIT" ]; then
+            options+=(--wait "$BIOS_WAIT")
           fi
-          .github/scripts/demarrage-qemu.sh target/release/bonk "$IMAGE" "$MODE" "$RUNNER_TEMP/qemu" "$PREUVE" "${options[@]}"
-      - name: Conserver la trace et les écrans
+          .github/scripts/boot-qemu.sh target/release/bonk "$IMAGE" "$MODE" "$RUNNER_TEMP/qemu" "$PROOF" "${options[@]}"
+      - name: Keep the log and screens
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: demarrage-${{ matrix.nom }}-${{ matrix.mode }}
+          name: boot-${{ matrix.name }}-${{ matrix.mode }}
           path: |
-            ${{ runner.temp }}/qemu/serie.log
+            ${{ runner.temp }}/qemu/serial.log
             ${{ runner.temp }}/qemu/*.png
           retention-days: 7
 
   # GRUB comes from the published catalog: the vault is checked as a user gets it.
   vault:
-    name: Vault, ${{ matrix.nom }} (${{ matrix.mode || 'uefi' }})
+    name: Vault, ${{ matrix.name }} (${{ matrix.mode || 'uefi' }})
     needs: [bonk, qemu]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -175,175 +175,175 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - nom: Debian live
+          - name: Debian live
             image: debian-13-live-standard-x86_64
-            options: --memoire 2048 --delai 300
-          - nom: Arch
-            copie: bonk
+            options: --memory 2048 --timeout 300
+          - name: Arch
+            copy: bonk
             image: arch-rolling-x86_64
-            options: --memoire 2048 --delai 300
+            options: --memory 2048 --timeout 300
           # GRUB for BIOS shows the menu about a second after SeaBIOS and starts its first entry ten seconds later.
-          - nom: Debian live
+          - name: Debian live
             mode: bios
             image: debian-13-live-standard-x86_64
-            options: --memoire 2048 --delai 300 --attente 5
-          - nom: Arch
+            options: --memory 2048 --timeout 300 --wait 5
+          - name: Arch
             mode: bios
-            copie: bonk
+            copy: bonk
             image: arch-rolling-x86_64
-            options: --memoire 2048 --delai 300 --attente 5
+            options: --memory 2048 --timeout 300 --wait 5
           # casper does not look into exFAT: the vault swaps in its own iso-scan step (newc: in the menu).
           # Its entry sources the ISO's offset first: the kernel line comes one later.
-          - nom: Ubuntu
-            copie: bonk
+          - name: Ubuntu
+            copy: bonk
             image: ubuntu-26.04-desktop-x86_64
-            taille: 8589934592
-            options: --ligne 4 --memoire 4096 --delai 900
-          - nom: Fedora live
-            copie: bonk
+            size: 8589934592
+            options: --line 4 --memory 4096 --timeout 900
+          - name: Fedora live
+            copy: bonk
             image: fedora-45-workstation-x86_64
-            taille: 4294967296
-            options: --memoire 4096 --delai 600
+            size: 4294967296
+            options: --memory 4096 --timeout 600
           # Linux Mint's casper takes Ubuntu's iso-scan step; its family is proved before the catalog serves it.
-          - nom: Linux Mint
-            copie: bonk
-            familles: crates/bonk-core/src/vault/families.json
+          - name: Linux Mint
+            copy: bonk
+            families: crates/bonk-core/src/vault/families.json
             image: linuxmint-22.3-cinnamon-x86_64
-            taille: 6442450944
-            options: --ligne 4 --memoire 4096 --delai 900
+            size: 6442450944
+            options: --line 4 --memory 4096 --timeout 900
           # Garuda's dracut mounts the volume of its label: the vault's udev rule maps the ISO from its offset.
-          - nom: Garuda
-            copie: bonk
-            familles: crates/bonk-core/src/vault/families.json
+          - name: Garuda
+            copy: bonk
+            families: crates/bonk-core/src/vault/families.json
             image: garuda-cinnamon-x86_64
-            taille: 6442450944
-            options: --ligne 4 --memoire 4096 --delai 900
+            size: 6442450944
+            options: --line 4 --memory 4096 --timeout 900
           # Manjaro's miso_loop_mnt finds the vault by its label and loops the ISO, as Arch does.
-          - nom: Manjaro
-            copie: bonk
-            familles: crates/bonk-core/src/vault/families.json
+          - name: Manjaro
+            copy: bonk
+            families: crates/bonk-core/src/vault/families.json
             image: manjaro-xfce-x86_64
-            taille: 8589934592
-            options: --memoire 4096 --delai 900
+            size: 8589934592
+            options: --memory 4096 --timeout 900
           # OpenMandriva's initramfs has no exFAT driver: the vault's udev rule maps the ISO for its dracut,
           # which takes root=live:LABEL only. Its kernel takes no serial console: the login prompt comes from a getty.
-          - nom: OpenMandriva
-            copie: bonk
-            familles: crates/bonk-core/src/vault/families.json
+          - name: OpenMandriva
+            copy: bonk
+            families: crates/bonk-core/src/vault/families.json
             image: openmandriva-6.0-lxqt-x86_64
-            taille: 4294967296
-            options: --ligne 4 --memoire 4096 --delai 900 --noyau systemd.wants=serial-getty@ttyS0.service
+            size: 4294967296
+            options: --line 4 --memory 4096 --timeout 900 --kernel-args systemd.wants=serial-getty@ttyS0.service
           # Mageia's mgalive waits for the volume of its label: the vault's udev rule maps the ISO, as for OpenMandriva.
-          - nom: Mageia
-            copie: bonk
-            familles: crates/bonk-core/src/vault/families.json
+          - name: Mageia
+            copy: bonk
+            families: crates/bonk-core/src/vault/families.json
             image: mageia-10-live-xfce-x86_64
-            taille: 6442450944
-            options: --ligne 4 --memoire 4096 --delai 900
+            size: 6442450944
+            options: --line 4 --memory 4096 --timeout 900
           # Agama, openSUSE's installer, is a Kiwi live image like Fedora's: told apart by its label.
-          - nom: openSUSE Agama
-            copie: bonk
-            familles: crates/bonk-core/src/vault/families.json
+          - name: openSUSE Agama
+            copy: bonk
+            families: crates/bonk-core/src/vault/families.json
             image: opensuse-leap-16.0-online-x86_64
-            options: --memoire 4096 --delai 900
+            options: --memory 4096 --timeout 900
           # Fedora derivatives built by livemedia-creator (Ultramarine, Nobara) take Fedora live's options.
-          - nom: Ultramarine
-            copie: bonk
-            familles: crates/bonk-core/src/vault/families.json
+          - name: Ultramarine
+            copy: bonk
+            families: crates/bonk-core/src/vault/families.json
             image: ultramarine-44-xfce-x86_64
-            taille: 6442450944
-            options: --memoire 4096 --delai 900
+            size: 6442450944
+            options: --memory 4096 --timeout 900
           # antiX's own initrd finds the vault by its label (blab) and loops the ISO (fromiso); MX Linux shares it.
-          - nom: antiX
-            copie: bonk
-            familles: crates/bonk-core/src/vault/families.json
+          - name: antiX
+            copy: bonk
+            families: crates/bonk-core/src/vault/families.json
             image: antix-core-x86_64
-            options: --memoire 2048 --delai 600
+            options: --memory 2048 --timeout 600
           # Older casper (Ubuntu 22.04, Bodhi 7) takes Ubuntu's iso-scan step; its initrd is gzip-named.
-          - nom: Bodhi
-            copie: bonk
-            familles: crates/bonk-core/src/vault/families.json
+          - name: Bodhi
+            copy: bonk
+            families: crates/bonk-core/src/vault/families.json
             image: bodhi-standard-x86_64
-            options: --ligne 4 --memoire 4096 --delai 900
+            options: --line 4 --memory 4096 --timeout 900
           # Q4OS is Debian live with version-named kernel files: the family names them by a pattern GRUB expands.
-          - nom: Q4OS
-            copie: bonk
-            familles: crates/bonk-core/src/vault/families.json
+          - name: Q4OS
+            copy: bonk
+            families: crates/bonk-core/src/vault/families.json
             image: q4os-plasma-x86_64
-            options: --memoire 4096 --delai 600
+            options: --memory 4096 --timeout 600
           # Fedora live before Kiwi (lorax, up to 42) takes Fedora live's options.
-          - nom: Fedora 40 live
-            copie: bonk
-            familles: crates/bonk-core/src/vault/families.json
+          - name: Fedora 40 live
+            copy: bonk
+            families: crates/bonk-core/src/vault/families.json
             image: fedora-40-workstation-x86_64
-            taille: 4294967296
-            options: --memoire 4096 --delai 900
+            size: 4294967296
+            options: --memory 4096 --timeout 900
           # Anaconda finds its medium by the ISO label: the vault's udev rule maps the ISO from its offset.
-          - nom: AlmaLinux
-            copie: bonk
+          - name: AlmaLinux
+            copy: bonk
             image: almalinux-10-boot-x86_64
-            preuve: Starting installer
-            options: --ligne 4 --memoire 2048 --delai 600
+            proof: Starting installer
+            options: --line 4 --memory 2048 --timeout 600
     steps:
-      - name: Récupérer le code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Récupérer QEMU
+      - name: Fetch QEMU
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: qemu-paquets
-          path: ${{ runner.temp }}/qemu-paquets
+          name: qemu-packages
+          path: ${{ runner.temp }}/qemu-packages
       # apt reuses a cached archive whose hash matches the index; only a package changed since is fetched.
-      - name: Installer QEMU, SeaBIOS et OVMF
+      - name: Install QEMU, SeaBIOS and OVMF
         timeout-minutes: 10
         env:
-          PAQUETS: ${{ runner.temp }}/qemu-paquets
+          PACKAGES: ${{ runner.temp }}/qemu-packages
         run: |
           sudo apt-get update
-          sudo cp "$PAQUETS"/*.deb /var/cache/apt/archives/
+          sudo cp "$PACKAGES"/*.deb /var/cache/apt/archives/
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
-      - name: Ouvrir KVM à l'exécuteur
+      - name: Open KVM to the runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Récupérer Bonk
+      - name: Fetch Bonk
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: bonk-demarrage
+          name: bonk-boot
           path: target/release
-      - name: Rendre Bonk exécutable
+      - name: Make Bonk executable
         run: chmod 755 target/release/bonk
       # The kernel line is the fourth of the entry: GRUB shows its arguments first, as setparams.
-      - name: Préparer le Vault, y copier l'ISO, démarrer sous QEMU
+      - name: Prepare the vault, copy the ISO, boot under QEMU
         env:
           IMAGE: ${{ matrix.image }}
           OPTIONS: ${{ matrix.options }}
-          PREUVE: ${{ matrix.preuve || 'login:' }}
-          VAULT_SIZE: ${{ matrix.taille }}
-          COPIE: ${{ matrix.copie }}
-          FAMILLES: ${{ matrix.familles }}
+          PROOF: ${{ matrix.proof || 'login:' }}
+          VAULT_SIZE: ${{ matrix.size }}
+          COPY: ${{ matrix.copy }}
+          FAMILIES: ${{ matrix.families }}
           MODE: ${{ matrix.mode || 'uefi' }}
         # The runner's second disk, when mounted, holds the ISO and the vault: the system disk may be too small.
         run: |
           read -r -a options <<< "$OPTIONS"
-          if mountpoint -q /mnt; then dossier=/mnt/vault; else dossier="$RUNNER_TEMP/vault"; fi
-          sudo install -d -o "$USER" "$dossier"
-          echo "DOSSIER=$dossier" >> "$GITHUB_ENV"
-          .github/scripts/demarrage-vault.sh target/release/bonk "$IMAGE" "$dossier" "$PREUVE" --ligne 3 "${options[@]}"
-      - name: Conserver la trace et les écrans
+          if mountpoint -q /mnt; then workdir=/mnt/vault; else workdir="$RUNNER_TEMP/vault"; fi
+          sudo install -d -o "$USER" "$workdir"
+          echo "WORK_DIR=$workdir" >> "$GITHUB_ENV"
+          .github/scripts/boot-vault.sh target/release/bonk "$IMAGE" "$workdir" "$PROOF" --line 3 "${options[@]}"
+      - name: Keep the log and screens
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: demarrage-vault-${{ strategy.job-index }}
+          name: boot-vault-${{ strategy.job-index }}
           path: |
-            ${{ env.DOSSIER }}/serie.log
-            ${{ env.DOSSIER }}/*.png
+            ${{ env.WORK_DIR }}/serial.log
+            ${{ env.WORK_DIR }}/*.png
           retention-days: 7
 
   windows:
-    name: ${{ matrix.nom }} (bios, uefi, secureboot)
+    name: ${{ matrix.name }} (bios, uefi, secureboot)
     needs: [bonk, qemu]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -351,61 +351,61 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: Windows 11 LTSC 2024, image: windows-11-enterprise-ltsc-2024-x86_64 }
-          - { nom: Windows 10 LTSC 2021, image: windows-10-enterprise-ltsc-2021-x86_64 }
-          - { nom: Windows Server 2022, image: windows-server-2022-x86_64 }
+          - { name: Windows 11 LTSC 2024, image: windows-11-enterprise-ltsc-2024-x86_64 }
+          - { name: Windows 10 LTSC 2021, image: windows-10-enterprise-ltsc-2021-x86_64 }
+          - { name: Windows Server 2022, image: windows-server-2022-x86_64 }
     steps:
-      - name: Récupérer le code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Récupérer QEMU
+      - name: Fetch QEMU
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: qemu-paquets
-          path: ${{ runner.temp }}/qemu-paquets
+          name: qemu-packages
+          path: ${{ runner.temp }}/qemu-packages
       # apt reuses a cached archive whose hash matches the index; only a package changed since is fetched.
-      - name: Installer QEMU, SeaBIOS et OVMF
+      - name: Install QEMU, SeaBIOS and OVMF
         timeout-minutes: 10
         env:
-          PAQUETS: ${{ runner.temp }}/qemu-paquets
+          PACKAGES: ${{ runner.temp }}/qemu-packages
         run: |
           sudo apt-get update
-          sudo cp "$PAQUETS"/*.deb /var/cache/apt/archives/
+          sudo cp "$PACKAGES"/*.deb /var/cache/apt/archives/
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
-      - name: Ouvrir KVM à l'exécuteur
+      - name: Open KVM to the runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Récupérer Bonk
+      - name: Fetch Bonk
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: bonk-demarrage
+          name: bonk-boot
           path: target/release
-      - name: Rendre Bonk exécutable
+      - name: Make Bonk executable
         run: chmod 755 target/release/bonk
       # The runner's second disk, when mounted, holds the image and the drive: the system disk may be too small.
-      - name: Écrire la clé
+      - name: Write the drive
         env:
           IMAGE: ${{ matrix.image }}
         run: |
-          if mountpoint -q /mnt; then dossier=/mnt/windows; else dossier="$RUNNER_TEMP/windows-cle"; fi
-          sudo install -d -o "$USER" "$dossier"
-          df -h / "$dossier"
-          echo "DOSSIER=$dossier" >> "$GITHUB_ENV"
-          target/release/bonk write --simulate "$dossier/cle.img" --size $((16 << 30)) --image "$IMAGE" \
-            --cache-dir "$dossier/cache" --yes --progress none
-          rm -rf "$dossier/cache"
-      - name: Démarrer jusqu'à l'installateur
+          if mountpoint -q /mnt; then workdir=/mnt/windows; else workdir="$RUNNER_TEMP/windows-drive"; fi
+          sudo install -d -o "$USER" "$workdir"
+          df -h / "$workdir"
+          echo "WORK_DIR=$workdir" >> "$GITHUB_ENV"
+          target/release/bonk write --simulate "$workdir/drive.img" --size $((16 << 30)) --image "$IMAGE" \
+            --cache-dir "$workdir/cache" --yes --progress none
+          rm -rf "$workdir/cache"
+      - name: Boot to the installer
         run: |
           for mode in bios uefi secureboot; do
-            python3 .github/scripts/demarrage-windows.py "$DOSSIER/cle.img" "$mode" "$RUNNER_TEMP/windows"
+            python3 .github/scripts/boot-windows.py "$WORK_DIR/drive.img" "$mode" "$RUNNER_TEMP/windows"
           done
-      - name: Conserver les écrans
+      - name: Keep the screens
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: demarrage-${{ matrix.image }}
+          name: boot-${{ matrix.image }}
           path: ${{ runner.temp }}/windows/*.ppm
           retention-days: 7
