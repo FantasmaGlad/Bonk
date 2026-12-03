@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn la_commande_equivalente_suit_la_vue() {
+fn equivalent_command_follows_the_view() {
     let mut app = loaded(sample());
     assert_eq!(app.equivalents(), ["bonk list"]);
     let _ = app.update(Message::ToggleAll(true));
@@ -22,7 +22,7 @@ fn la_commande_equivalente_suit_la_vue() {
 }
 
 #[test]
-fn le_bouton_copier_prend_le_focus_et_garde_la_vue() {
+fn copy_button_takes_focus_and_keeps_the_view() {
     let mut app = loaded(sample());
     let _ = app.update(Message::Copy);
     assert_eq!(app.focus, Some(Focus::Copy));
@@ -30,7 +30,7 @@ fn le_bouton_copier_prend_le_focus_et_garde_la_vue() {
 }
 
 #[test]
-fn evenements_de_l_interface_journalises() {
+fn interface_events_logged() {
     assert_eq!(
         ui_event(&Message::Settings(bonk_ui::settings::SettingsMessage::Open)),
         Some(("click_settings", String::new()))

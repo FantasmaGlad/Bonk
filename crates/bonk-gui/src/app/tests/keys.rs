@@ -14,7 +14,7 @@ pub(super) fn avec_tout_affiche() -> App {
 }
 
 #[test]
-fn tab_parcourt_les_commandes_puis_les_disques_et_reboucle() {
+fn tab_walks_the_commands_then_the_disks_and_wraps() {
     let mut app = avec_tout_affiche();
     let mut vus = Vec::new();
     for _ in 0..16 {
@@ -45,7 +45,7 @@ fn tab_parcourt_les_commandes_puis_les_disques_et_reboucle() {
 }
 
 #[test]
-fn le_bouton_incognito_bascule_tor_au_clavier_ou_mene_au_projet() {
+fn incognito_button_toggles_tor_by_keyboard_or_leads_to_the_project() {
     let mut app = avec_tout_affiche();
     app.focus = Some(Focus::Tor);
     let effects = app.model.update(Message::Nav(Nav::Activate));
@@ -63,14 +63,14 @@ fn le_bouton_incognito_bascule_tor_au_clavier_ou_mene_au_projet() {
 }
 
 #[test]
-fn hors_ligne_le_bouton_incognito_sort_de_l_ordre() {
+fn offline_the_incognito_button_leaves_the_order() {
     let mut app = avec_tout_affiche();
     let _ = app.update(Message::Settings(SettingsMessage::Offline(true)));
     assert!(!app.focus_order().contains(&Focus::Tor));
 }
 
 #[test]
-fn maj_tab_remonte_et_commence_par_le_dernier() {
+fn shift_tab_goes_back_and_starts_with_the_last() {
     let mut app = avec_tout_affiche();
     nav(&mut app, Nav::Previous);
     assert_eq!(app.focus, Some(Focus::Copy));
@@ -81,7 +81,7 @@ fn maj_tab_remonte_et_commence_par_le_dernier() {
 }
 
 #[test]
-fn espace_a_le_meme_effet_qu_un_clic() {
+fn space_acts_like_a_click() {
     let mut app = loaded(sample());
     let _ = app.update(Message::Settings(SettingsMessage::Open));
     app.focus = Some(Focus::Internal);
@@ -110,14 +110,14 @@ fn espace_a_le_meme_effet_qu_un_clic() {
 }
 
 #[test]
-fn rien_n_est_active_sans_focus() {
+fn nothing_is_activated_without_focus() {
     let mut app = loaded(sample());
     nav(&mut app, Nav::Activate);
     assert!(!app.show_all && !app.show_internal && app.selected.is_none() && !app.loading);
 }
 
 #[test]
-fn les_fleches_se_deplacent_entre_les_disques() {
+fn arrows_move_between_disks() {
     let mut app = avec_tout_affiche();
     app.focus = Some(Focus::Settings);
     nav(&mut app, Nav::Down);
@@ -134,7 +134,7 @@ fn les_fleches_se_deplacent_entre_les_disques() {
 }
 
 #[test]
-fn echap_referme_le_detail_puis_retire_le_focus() {
+fn escape_closes_the_detail_then_drops_focus() {
     let mut app = loaded(sample());
     let _ = app.update(Message::Select("usb-cle".to_owned()));
     nav(&mut app, Nav::Escape);
@@ -145,7 +145,7 @@ fn echap_referme_le_detail_puis_retire_le_focus() {
 }
 
 #[test]
-fn le_focus_quitte_un_disque_qui_disparait() {
+fn focus_leaves_a_disappearing_disk() {
     let mut app = avec_tout_affiche();
     app.focus = Some(Focus::Disk("sata-libre".to_owned()));
     let _ = app.update(Message::Settings(SettingsMessage::Open));
@@ -165,7 +165,7 @@ fn le_focus_quitte_un_disque_qui_disparait() {
 }
 
 #[test]
-fn un_clic_donne_le_focus_au_composant() {
+fn click_gives_focus_to_the_widget() {
     let mut app = loaded(sample());
     let _ = app.update(Message::Select("usb-cle".to_owned()));
     assert_eq!(app.focus, Some(Focus::Disk("usb-cle".to_owned())));
@@ -177,7 +177,7 @@ fn un_clic_donne_le_focus_au_composant() {
 }
 
 #[test]
-fn touches_vers_actions() {
+fn keys_to_actions() {
     use keyboard::Modifiers as M;
     let tab = Key::Named(Named::Tab);
     let nav_de = |key: &Key, mods: M, repeat: bool| match map_key(key, mods, repeat) {
@@ -214,7 +214,7 @@ fn touches_vers_actions() {
 }
 
 #[test]
-fn haut_depuis_le_bouton_de_copie_revient_au_dernier_disque() {
+fn up_from_the_copy_button_returns_to_the_last_disk() {
     let mut app = avec_tout_affiche();
     app.focus = Some(Focus::Copy);
     nav(&mut app, Nav::Up);

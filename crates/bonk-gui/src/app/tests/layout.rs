@@ -11,7 +11,7 @@ fn contient_a(app: &App, largeur: f32, texte: &str) -> bool {
 }
 
 #[test]
-fn large_le_panneau_est_a_cote_et_attend_un_disque() {
+fn wide_the_panel_is_beside_and_waits_for_a_disk() {
     let app = loaded(sample());
     assert!(contient_a(
         &app,
@@ -26,7 +26,7 @@ fn large_le_panneau_est_a_cote_et_attend_un_disque() {
 }
 
 #[test]
-fn etroite_ou_large_le_panneau_du_disque_choisi_s_affiche() {
+fn narrow_or_wide_the_chosen_disk_panel_shows() {
     let mut app = loaded(sample());
     let _ = app.update(Message::Select("usb-cle".to_owned()));
     for largeur in [700.0, 960.0] {

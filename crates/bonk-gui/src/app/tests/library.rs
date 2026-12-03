@@ -21,7 +21,7 @@ pub(super) fn avec_une_image() -> App {
 }
 
 #[test]
-fn la_bibliotheque_montre_chaque_image_gardee() {
+fn library_shows_each_kept_image() {
     let app = avec_une_image();
     let faits = format!(
         "{} · 2026-11-12",
@@ -44,7 +44,7 @@ fn la_bibliotheque_montre_chaque_image_gardee() {
 }
 
 #[test]
-fn ecrire_depuis_la_bibliotheque_remplit_le_panneau_avec_l_empreinte() {
+fn writing_from_the_library_fills_the_panel_with_the_hash() {
     let mut app = avec_une_image();
     let _ = app.update(Message::Library(LibraryMessage::Write(SHA.to_owned())));
     assert!(contient(

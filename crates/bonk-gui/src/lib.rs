@@ -199,7 +199,7 @@ mod tests {
     }
 
     #[test]
-    fn le_repli_logiciel_n_est_permis_qu_une_fois_et_sans_choix_de_l_utilisateur() {
+    fn software_fallback_is_allowed_once_and_without_a_user_choice() {
         let env = |definies: &'static [&'static str]| {
             move |nom: &str| definies.contains(&nom).then(|| OsString::from("x"))
         };
@@ -209,7 +209,7 @@ mod tests {
     }
 
     #[test]
-    fn message_d_une_panique() {
+    fn panic_message_from_each_payload() {
         let texte: Box<dyn std::any::Any + Send> = Box::new("wgpu error");
         let chaine: Box<dyn std::any::Any + Send> = Box::new(String::from("surface invalide"));
         let autre: Box<dyn std::any::Any + Send> = Box::new(42_u8);
@@ -222,7 +222,7 @@ mod tests {
     }
 
     #[test]
-    fn une_panique_du_rendu_devient_une_erreur() {
+    fn rendering_panic_becomes_an_error() {
         let hook_avant = std::panic::take_hook();
         std::panic::set_hook(Box::new(|_| {}));
         let capture = std::panic::catch_unwind(|| panic!("wgpu error: Invalid surface"));
@@ -232,14 +232,14 @@ mod tests {
     }
 
     #[test]
-    fn affichage_reconnu_par_ses_variables() {
+    fn display_recognized_by_its_variables() {
         assert!(display_available(avec(&[("DISPLAY", ":0")])));
         assert!(display_available(avec(&[("WAYLAND_DISPLAY", "wayland-0")])));
         assert!(display_available(avec(&[("WAYLAND_SOCKET", "3")])));
     }
 
     #[test]
-    fn sans_variable_ou_variable_vide_pas_d_affichage() {
+    fn no_variable_or_empty_variable_means_no_display() {
         assert!(!display_available(avec(&[])));
         assert!(!display_available(avec(&[("DISPLAY", "")])));
     }
@@ -252,7 +252,7 @@ mod repli_tests {
     use super::run_with_fallback;
 
     #[test]
-    fn une_fenetre_qui_s_ouvre_ne_relance_rien() {
+    fn opening_window_restarts_nothing() {
         let relances = Cell::new(0);
         let resultat = run_with_fallback(
             || Ok(()),
@@ -267,7 +267,7 @@ mod repli_tests {
     }
 
     #[test]
-    fn une_erreur_ordinaire_n_est_pas_rejouee_en_logiciel() {
+    fn ordinary_error_is_not_replayed_in_software() {
         let relances = Cell::new(0);
         let resultat = run_with_fallback(
             || Err("pas de rendu".to_owned()),
@@ -282,7 +282,7 @@ mod repli_tests {
     }
 
     #[test]
-    fn une_panique_relance_une_fois_en_logiciel() {
+    fn panic_restarts_once_in_software() {
         let relances = Cell::new(0);
         let resultat = run_with_fallback(
             || panic!("wgpu error: Invalid surface"),
@@ -297,7 +297,7 @@ mod repli_tests {
     }
 
     #[test]
-    fn l_echec_du_rendu_logiciel_est_rendu_tel_quel() {
+    fn software_rendering_failure_is_returned_as_is() {
         let resultat = run_with_fallback(
             || panic!("wgpu error"),
             true,
@@ -307,7 +307,7 @@ mod repli_tests {
     }
 
     #[test]
-    fn sans_repli_permis_la_panique_devient_l_erreur() {
+    fn without_an_allowed_fallback_the_panic_becomes_the_error() {
         let relances = Cell::new(0);
         let resultat = run_with_fallback(
             || panic!("wgpu error: Invalid surface"),
@@ -325,7 +325,7 @@ mod repli_tests {
 #[cfg(test)]
 mod icon_tests {
     #[test]
-    fn l_icone_de_la_fenetre_est_valide() {
+    fn window_icon_is_valid() {
         assert!(super::window_icon().is_some());
     }
 }
@@ -333,7 +333,7 @@ mod icon_tests {
 #[cfg(all(test, target_os = "linux"))]
 mod application_id_tests {
     #[test]
-    fn l_identifiant_de_la_fenetre_nomme_le_fichier_desktop_installe() {
+    fn window_id_names_the_installed_desktop_file() {
         let desktop = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("..")
             .join("bonk")
