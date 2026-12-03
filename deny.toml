@@ -24,8 +24,9 @@ ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste unmaintained; pulled by metal through wgpu-hal (Iced 0.14). Remove when Iced or wgpu no longer pulls paste" },
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser unmaintained; pulled by Iced 0.14's text stack. Remove when Iced or cosmic-text no longer pulls ttf-parser" },
 ]
-# Scorecard also sees "unsound" advisories of transitive dependencies.
+# Scorecard also sees "unsound" and "unmaintained" advisories of transitive dependencies.
 unsound = "all"
+unmaintained = "all"
 # An exception no longer needed must be removed, not linger silently.
 unused-ignored-advisory = "deny"
 
