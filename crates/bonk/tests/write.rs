@@ -64,7 +64,7 @@ fn chemin(p: &Path) -> String {
 }
 
 #[test]
-fn ecriture_simulee_d_une_image_brute_puis_verification() -> Resultat {
+fn simulated_write_of_a_raw_image_then_verify() -> Resultat {
     let dir = Dossier::new("brute")?;
     let (source, cible) = (dir.file("src.img"), dir.file("out.img"));
     let data = image(3 * 1024 * 1024 + 123);
@@ -103,7 +103,7 @@ fn ecriture_simulee_d_une_image_brute_puis_verification() -> Resultat {
 }
 
 #[test]
-fn formats_compresses_produits_par_les_outils_du_systeme() -> Resultat {
+fn compressed_formats_made_by_system_tools() -> Resultat {
     let dir = Dossier::new("formats")?;
     let source = dir.file("src.img");
     let data = image(2 * 1024 * 1024 + 7);
@@ -173,7 +173,7 @@ const REFUS: [(&str, &[&str], i32, &str); 3] = [
 ];
 
 #[test]
-fn garde_fous_de_la_ligne_de_commande() -> Resultat {
+fn command_line_safeguards() -> Resultat {
     for (cas, extra, code, erreur) in REFUS {
         let dir = Dossier::new("gardes")?;
         let (source, cible) = (dir.file("src.img"), dir.file("out.img"));
@@ -196,7 +196,7 @@ fn garde_fous_de_la_ligne_de_commande() -> Resultat {
 }
 
 #[test]
-fn le_plan_a_blanc_n_ecrit_rien_et_l_ecriture_confirmee_ecrit_tout() -> Resultat {
+fn dry_run_writes_nothing_and_confirmed_write_writes_everything() -> Resultat {
     let dir = Dossier::new("plan")?;
     let (source, cible) = (dir.file("src.img"), dir.file("out.img"));
     fs::write(&source, image(1 << 20))?;
@@ -223,7 +223,7 @@ fn le_plan_a_blanc_n_ecrit_rien_et_l_ecriture_confirmee_ecrit_tout() -> Resultat
 }
 
 #[test]
-fn une_image_bzip2_et_un_disque_nomme_par_son_chemin_sont_refuses() -> Resultat {
+fn bzip2_image_and_disk_named_by_path_are_refused() -> Resultat {
     let dir = Dossier::new("refus")?;
     let (source, bz) = (dir.file("src.img"), dir.file("src.bz2"));
     fs::write(&source, image(1 << 20))?;
@@ -249,7 +249,7 @@ fn une_image_bzip2_et_un_disque_nomme_par_son_chemin_sont_refuses() -> Resultat 
 }
 
 #[test]
-fn progression_json_puis_resultat() -> Resultat {
+fn json_progress_then_result() -> Resultat {
     let dir = Dossier::new("progress")?;
     let (source, cible) = (dir.file("src.img"), dir.file("out.img"));
     fs::write(&source, image(9 << 20))?;
@@ -295,7 +295,7 @@ fn ecrire_trace(cible: &Path, source: &Path, trace: &str) -> Result<Output, std:
 }
 
 #[test]
-fn trace_io_journalise_les_acces_sans_les_donnees() -> Resultat {
+fn trace_io_logs_accesses_without_the_data() -> Resultat {
     let dir = Dossier::new("trace")?;
     let (source, cible) = (dir.file("src.img"), dir.file("out.img"));
     fs::write(&source, image(1 << 20))?;
@@ -329,7 +329,7 @@ fn trace_io_journalise_les_acces_sans_les_donnees() -> Resultat {
 }
 
 #[test]
-fn trace_io_suit_aussi_les_lectures_de_debug() -> Resultat {
+fn trace_io_also_follows_debug_reads() -> Resultat {
     let dir = Dossier::new("trace-debug")?;
     let source = dir.file("src.img");
     fs::write(&source, image(1 << 20))?;
@@ -351,7 +351,7 @@ fn trace_io_suit_aussi_les_lectures_de_debug() -> Resultat {
 }
 
 #[test]
-fn reparation_du_gpt_apres_ecriture_sur_un_support_plus_grand() -> Resultat {
+fn gpt_repair_after_writing_to_larger_media() -> Resultat {
     let dir = Dossier::new("gpt")?;
     let (source, cible) = (source_gpt(&dir)?, dir.file("out.img"));
     let c = chemin(&cible);
@@ -377,7 +377,7 @@ fn reparation_du_gpt_apres_ecriture_sur_un_support_plus_grand() -> Resultat {
 }
 
 #[test]
-fn repair_gpt_repare_apres_coup_une_ecriture_sans_reparation() -> Resultat {
+fn repair_gpt_repairs_a_write_made_without_repair_afterwards() -> Resultat {
     let dir = Dossier::new("gpt-brut")?;
     let (source, brute) = (source_gpt(&dir)?, dir.file("brute.img"));
     let b = chemin(&brute);
@@ -433,7 +433,7 @@ fn ecrire_gpt(cible: &Path, source: &Path, option: &str) -> Result<Output, std::
 }
 
 #[test]
-fn les_schemas_decrivent_les_resultats_d_ecriture() -> Resultat {
+fn schemas_describe_write_results() -> Resultat {
     for nom in ["write", "write-plan", "verify", "repair-gpt", "progress"] {
         let sortie = bonk(&["schema", nom])?;
         assert_eq!(sortie.status.code(), Some(0), "{nom}");
@@ -444,7 +444,7 @@ fn les_schemas_decrivent_les_resultats_d_ecriture() -> Resultat {
 }
 
 #[test]
-fn une_empreinte_fausse_refuse_l_image_avant_de_creer_la_cible() -> Resultat {
+fn wrong_hash_refuses_the_image_before_creating_the_target() -> Resultat {
     let dossier = Dossier::new("empreinte-fausse")?;
     let source = dossier.file("image.img");
     std::fs::write(&source, image(1 << 20))?;
@@ -468,7 +468,7 @@ fn une_empreinte_fausse_refuse_l_image_avant_de_creer_la_cible() -> Resultat {
 }
 
 #[test]
-fn une_empreinte_juste_est_acceptee_et_annoncee() -> Resultat {
+fn right_hash_is_accepted_and_announced() -> Resultat {
     let dossier = Dossier::new("empreinte-juste")?;
     let source = dossier.file("image.img");
     std::fs::write(&source, image(1 << 20))?;
@@ -506,7 +506,7 @@ fn une_empreinte_juste_est_acceptee_et_annoncee() -> Resultat {
 }
 
 #[test]
-fn une_empreinte_mal_formee_est_une_erreur_d_usage() -> Resultat {
+fn malformed_hash_is_a_usage_error() -> Resultat {
     let dossier = Dossier::new("empreinte-forme")?;
     let source = dossier.file("image.img");
     std::fs::write(&source, image(4096))?;
@@ -528,7 +528,7 @@ fn donnees() -> Vec<u8> {
 }
 
 #[test]
-fn des_donnees_sans_amorcage_sont_refusees_sauf_en_mode_brut() -> Resultat {
+fn data_without_boot_code_is_refused_except_in_raw_mode() -> Resultat {
     let dossier = Dossier::new("sans-amorcage")?;
     let source = dossier.file("image.iso");
     std::fs::write(&source, donnees())?;
@@ -556,7 +556,7 @@ fn des_donnees_sans_amorcage_sont_refusees_sauf_en_mode_brut() -> Resultat {
 }
 
 #[test]
-fn une_image_tronquee_est_refusee_meme_avec_un_support_plus_grand() -> Resultat {
+fn truncated_image_is_refused_even_on_larger_media() -> Resultat {
     let dossier = Dossier::new("tronquee")?;
     let mut data = image(1 << 20);
     let primaire = 16 * 2048;

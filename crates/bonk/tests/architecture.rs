@@ -34,7 +34,7 @@ fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
 }
 
 #[test]
-fn chaque_crate_ne_depend_que_de_ce_que_permet_sa_couche() {
+fn each_crate_depends_only_on_what_its_layer_allows() {
     for (name, forbidden) in [
         (
             "bonk-core",
@@ -168,7 +168,7 @@ const SYSTEM_EXCEPTIONS: &[(&str, &[&str], &str)] = &[(
 )];
 
 #[test]
-fn le_code_propre_a_un_systeme_reste_dans_bonk_hal() {
+fn system_specific_code_stays_in_bonk_hal() {
     let mut used = vec![false; SYSTEM_EXCEPTIONS.len()];
     for name in [
         "bonk-core",
@@ -215,7 +215,7 @@ fn le_code_propre_a_un_systeme_reste_dans_bonk_hal() {
 /// A single write door: only the bonk-ops jobs and the system layer open a disk for writing. The window, the
 /// shared screen, the catalog, the CLI and the Android app go through them.
 #[test]
-fn seule_la_porte_d_ecriture_ouvre_un_disque_en_ecriture() {
+fn only_the_write_gate_opens_a_disk_for_writing() {
     for name in [
         "bonk-core",
         "bonk-ops",
@@ -246,7 +246,7 @@ fn seule_la_porte_d_ecriture_ouvre_un_disque_en_ecriture() {
 
 /// A file over this cap, tests apart, gets split: that is where catch-all files are born.
 #[test]
-fn aucun_fichier_de_production_ne_depasse_le_plafond() {
+fn no_production_file_exceeds_the_cap() {
     const PLAFOND: usize = 700;
     fn parcourir(dossier: &std::path::Path, trouves: &mut Vec<(usize, String)>) {
         for entree in std::fs::read_dir(dossier).into_iter().flatten().flatten() {
@@ -282,7 +282,7 @@ fn aucun_fichier_de_production_ne_depasse_le_plafond() {
 }
 
 #[test]
-fn un_module_de_tests_a_part_n_est_pas_du_code_de_production() {
+fn separate_test_module_is_not_production_code() {
     let cli = crates_dir().join("bonk-cli").join("src");
     assert!(test_only(&cli.join("config").join("tests.rs")));
     assert!(test_only(&cli.join("job_tests").join("write.rs")));
@@ -297,7 +297,7 @@ fn un_module_de_tests_a_part_n_est_pas_du_code_de_production() {
 }
 
 #[test]
-fn l_adresse_du_catalogue_n_est_ecrite_qu_une_fois() {
+fn catalog_url_is_written_only_once() {
     fn walk(dir: &Path, found: &mut Vec<PathBuf>) {
         for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
             let path = entry.path();
@@ -365,7 +365,7 @@ fn written_hosts(text: &str) -> Vec<String> {
 }
 
 #[test]
-fn seuls_les_hotes_connus_sont_ecrits_dans_le_code() {
+fn only_known_hosts_are_written_in_the_code() {
     let crates = crates_dir();
     let mut rust = Vec::new();
     sources(&crates, &mut rust);
@@ -413,7 +413,7 @@ fn seuls_les_hotes_connus_sont_ecrits_dans_le_code() {
 }
 
 #[test]
-fn une_adresse_ecrite_donne_son_hote() {
+fn written_url_gives_its_host() {
     let text = "let a = \"https://a.example.org/x\";\n// https://b.org\nhttps:// www. ftp://c.org";
     assert_eq!(written_hosts(text), ["a.example.org"]);
     assert_eq!(

@@ -11,7 +11,7 @@ fn bonk() -> Command {
 }
 
 #[test]
-fn version_affiche_le_numero_du_paquet() -> Resultat {
+fn version_shows_the_package_number() -> Resultat {
     let sortie = bonk().arg("--version").output()?;
     common::assert_code(&sortie, 0);
     let texte = String::from_utf8(sortie.stdout)?;
@@ -20,7 +20,7 @@ fn version_affiche_le_numero_du_paquet() -> Resultat {
 }
 
 #[test]
-fn help_reussit_et_commence_par_la_description_de_l_outil() -> Resultat {
+fn help_succeeds_and_starts_with_the_tool_description() -> Resultat {
     let sortie = bonk().arg("--help").output()?;
     common::assert_code(&sortie, 0);
     let texte = String::from_utf8(sortie.stdout)?;
@@ -33,7 +33,7 @@ fn help_reussit_et_commence_par_la_description_de_l_outil() -> Resultat {
 
 #[cfg(all(feature = "gui", unix, not(target_os = "macos")))]
 #[test]
-fn sans_argument_et_sans_affichage_renvoie_vers_la_ligne_de_commande() -> Resultat {
+fn no_argument_and_no_display_points_to_the_command_line() -> Resultat {
     let sortie = bonk()
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
@@ -51,14 +51,14 @@ fn sans_argument_et_sans_affichage_renvoie_vers_la_ligne_de_commande() -> Result
 }
 
 #[test]
-fn option_inconnue_est_une_erreur_d_usage() -> Resultat {
+fn unknown_option_is_a_usage_error() -> Resultat {
     let sortie = bonk().arg("--inconnue").output()?;
     common::assert_code(&sortie, 2);
     Ok(())
 }
 
 #[test]
-fn list_aide_decrit_les_options() -> Resultat {
+fn list_help_describes_the_options() -> Resultat {
     let sortie = bonk().args(["list", "--help"]).output()?;
     common::assert_code(&sortie, 0);
     let texte = String::from_utf8(sortie.stdout)?;
@@ -72,7 +72,7 @@ fn list_aide_decrit_les_options() -> Resultat {
 }
 
 #[test]
-fn list_json_reussit_ou_echoue_proprement() -> Resultat {
+fn list_json_succeeds_or_fails_cleanly() -> Resultat {
     let sortie = bonk().args(["list", "--json", "--all"]).output()?;
     match sortie.status.code() {
         Some(0) => {
@@ -93,7 +93,7 @@ fn list_json_reussit_ou_echoue_proprement() -> Resultat {
 
 #[cfg(any(windows, target_os = "macos"))]
 #[test]
-fn le_disque_systeme_du_runner_est_interdit() -> Resultat {
+fn runner_system_disk_is_forbidden() -> Resultat {
     let sortie = bonk().args(["list", "--all", "--json"]).output()?;
     common::assert_code(&sortie, 0);
     let rapport: serde_json::Value = serde_json::from_slice(&sortie.stdout)?;
@@ -121,7 +121,7 @@ fn le_disque_systeme_du_runner_est_interdit() -> Resultat {
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 #[test]
-fn list_hors_linux_echoue_avec_un_message_clair() -> Resultat {
+fn list_outside_linux_fails_with_a_clear_message() -> Resultat {
     let sortie = bonk().arg("list").output()?;
     common::assert_code(&sortie, 1);
     let erreur = String::from_utf8(sortie.stderr)?;
@@ -130,7 +130,7 @@ fn list_hors_linux_echoue_avec_un_message_clair() -> Resultat {
 }
 
 #[test]
-fn debug_sources_json_reussit_ou_echoue_proprement() -> Resultat {
+fn debug_sources_json_succeeds_or_fails_cleanly() -> Resultat {
     let sortie = bonk().args(["debug", "sources", "--json"]).output()?;
     match sortie.status.code() {
         Some(0) => {
@@ -148,7 +148,7 @@ fn debug_sources_json_reussit_ou_echoue_proprement() -> Resultat {
 }
 
 #[test]
-fn le_journal_va_sur_stderr_et_la_sortie_reste_du_json() -> Resultat {
+fn log_goes_to_stderr_and_output_stays_json() -> Resultat {
     let sortie = bonk()
         .args(["-vv", "--log-format", "json", "diagnose"])
         .output()?;
@@ -181,7 +181,7 @@ fn le_journal_va_sur_stderr_et_la_sortie_reste_du_json() -> Resultat {
 #[cfg(all(unix, not(target_os = "macos")))]
 #[cfg(feature = "gui")]
 #[test]
-fn sous_affichage_virtuel_le_rendu_bascule_en_logiciel() -> Resultat {
+fn under_a_virtual_display_rendering_falls_back_to_software() -> Resultat {
     // Without an X server `bonk` does not even start and the test would say nothing of the fallback: skipped
     // outside CI, failed in CI (`common::decider`).
     if !common::affichage_virtuel_disponible() {
@@ -231,7 +231,7 @@ fn sous_affichage_virtuel_le_rendu_bascule_en_logiciel() -> Resultat {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn une_capture_rejouee_donne_les_memes_verdicts() -> Resultat {
+fn replayed_capture_gives_the_same_verdicts() -> Resultat {
     let dossier = std::env::temp_dir().join(format!("bonk-capture-{}", std::process::id()));
     std::fs::create_dir_all(&dossier)?;
     let capture = dossier.join("capture.json");
@@ -341,7 +341,7 @@ fn rejeu_sans_ecriture(
 }
 
 #[test]
-fn fixture_refuse_la_lecture_brute_d_un_disque() -> Result<(), Box<dyn std::error::Error>> {
+fn fixture_refuses_raw_disk_reads() -> Result<(), Box<dyn std::error::Error>> {
     let dossier = std::env::temp_dir().join(format!("bonk-fixture-brut-{}", std::process::id()));
     std::fs::create_dir_all(&dossier)?;
     let capture = dossier.join("capture.json");
@@ -378,7 +378,7 @@ fn fixture_refuse_la_lecture_brute_d_un_disque() -> Result<(), Box<dyn std::erro
 }
 
 #[test]
-fn fixture_refuse_le_service() -> Result<(), Box<dyn std::error::Error>> {
+fn fixture_refuses_the_service() -> Result<(), Box<dyn std::error::Error>> {
     let dossier = std::env::temp_dir().join(format!("bonk-fixture-serve-{}", std::process::id()));
     std::fs::create_dir_all(&dossier)?;
     let capture = dossier.join("capture.json");
@@ -400,7 +400,7 @@ fn fixture_refuse_le_service() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn no_gui_affiche_l_aide_et_n_ouvre_jamais_la_fenetre() -> Result<(), Box<dyn std::error::Error>> {
+fn no_gui_shows_help_and_never_opens_the_window() -> Result<(), Box<dyn std::error::Error>> {
     let seul = bonk().env("DISPLAY", ":0").arg("--no-gui").output()?;
     common::assert_code(&seul, 2);
     assert!(String::from_utf8_lossy(&seul.stderr).contains("Usage"));
@@ -424,14 +424,14 @@ fn aide_coloree(options: &[&str]) -> Result<String, std::io::Error> {
 }
 
 #[test]
-fn no_color_retire_les_couleurs_de_l_aide() -> Result<(), std::io::Error> {
+fn no_color_removes_colors_from_help() -> Result<(), std::io::Error> {
     assert!(aide_coloree(&[])?.contains('\u{1b}'));
     assert!(!aide_coloree(&["--no-color"])?.contains('\u{1b}'));
     Ok(())
 }
 
 #[test]
-fn quiet_refuse_verbose_et_tait_les_avertissements() -> Result<(), std::io::Error> {
+fn quiet_refuses_verbose_and_silences_warnings() -> Result<(), std::io::Error> {
     let refus = Command::new(env!("CARGO_BIN_EXE_bonk"))
         .args(["--quiet", "-v", "explain"])
         .output()?;

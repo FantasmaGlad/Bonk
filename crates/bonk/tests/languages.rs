@@ -3,7 +3,7 @@
 use std::process::Command;
 
 #[test]
-fn chaque_code_a_son_titre_francais() -> std::io::Result<()> {
+fn every_code_has_its_french_title() -> std::io::Result<()> {
     let output = Command::new(env!("CARGO_BIN_EXE_bonk"))
         .arg("explain")
         .output()?;

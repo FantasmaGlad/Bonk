@@ -70,7 +70,7 @@ fn volume_of(dossier: &Dossier, image: &str) -> String {
 // `fsck.vfat` exists in CI on Linux only.
 #[cfg(target_os = "linux")]
 #[test]
-fn auto_reconnait_une_iso_windows_et_annonce_l_extraction() {
+fn auto_recognizes_a_windows_iso_and_announces_extraction() {
     let d = Dossier::new("auto-plan");
     let (iso, cle) = (d.file("win.iso"), d.file("cle.img"));
     fs::write(&iso, windows_iso(0x8664)).expect("écriture de l'ISO");
@@ -92,7 +92,7 @@ fn auto_reconnait_une_iso_windows_et_annonce_l_extraction() {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn auto_ecrit_un_volume_fat32_valide() {
+fn auto_writes_a_valid_fat32_volume() {
     if !common::outil_disponible("fsck.vfat") {
         return;
     }
@@ -154,7 +154,7 @@ fn plan(d: &Dossier, iso_bytes: Vec<u8>) -> Output {
 }
 
 #[test]
-fn une_iso_arm64_ou_x86_est_ecrite_avec_son_architecture() {
+fn arm64_or_x86_iso_is_written_with_its_architecture() {
     for (label, path, machine, arch) in [
         ("arm64", "efi/boot/bootaa64.efi", 0xAA64, "arm64"),
         ("x86", "efi/boot/bootia32.efi", 0x14C, "x86"),
@@ -173,7 +173,7 @@ fn une_iso_arm64_ou_x86_est_ecrite_avec_son_architecture() {
 }
 
 #[test]
-fn un_chargeur_qui_ment_sur_sa_puce_reste_refuse() {
+fn loader_lying_about_its_chip_stays_refused() {
     let d = Dossier::new("ment");
     let iso = d.file("ment.iso");
     fs::write(&iso, windows_iso_with("efi/boot/bootaa64.efi", 0x8664)).expect("écriture");
@@ -193,7 +193,7 @@ fn un_chargeur_qui_ment_sur_sa_puce_reste_refuse() {
 }
 
 #[test]
-fn une_cible_trop_petite_est_refusee_sans_rien_ecrire() {
+fn target_too_small_is_refused_without_writing() {
     let d = Dossier::new("petite");
     let (iso, cle) = (d.file("win.iso"), d.file("cle.img"));
     fs::write(&iso, windows_iso(0x8664)).expect("écriture de l'ISO");
@@ -223,7 +223,7 @@ fn windows_iso_bios(loader_path: &str, machine: u16) -> Vec<u8> {
 }
 
 #[test]
-fn une_table_mbr_porte_le_code_bios_et_bootmgr_garde_son_nom_court() {
+fn mbr_table_carries_bios_code_and_bootmgr_keeps_its_short_name() {
     let d = Dossier::new("bios");
     let (iso, cle) = (d.file("win.iso"), d.file("cle.img"));
     fs::write(&iso, windows_iso_bios("efi/boot/bootx64.efi", 0x8664)).expect("écriture de l'ISO");
@@ -275,7 +275,7 @@ fn une_table_mbr_porte_le_code_bios_et_bootmgr_garde_son_nom_court() {
 }
 
 #[test]
-fn une_iso_sans_bootmgr_pour_x86_reste_en_uefi_seul() {
+fn iso_without_x86_bootmgr_stays_uefi_only() {
     let d = Dossier::new("arm-bios");
     let (iso, cle) = (d.file("win.iso"), d.file("cle.img"));
     fs::write(&iso, windows_iso_bios("efi/boot/bootaa64.efi", 0xAA64)).expect("écriture");
@@ -298,7 +298,7 @@ fn une_iso_sans_bootmgr_pour_x86_reste_en_uefi_seul() {
 }
 
 #[test]
-fn une_cle_windows_est_en_mbr_par_defaut() {
+fn windows_key_uses_mbr_by_default() {
     let d = Dossier::new("defaut");
     let out = plan(&d, windows_iso_bios("efi/boot/bootx64.efi", 0x8664));
     let text = String::from_utf8_lossy(&out.stdout);
@@ -313,7 +313,7 @@ fn une_cle_windows_est_en_mbr_par_defaut() {
 
 /// A rescue compilation built on Windows PE has no installer image, only its system in `sources/boot.wim`.
 #[test]
-fn une_iso_windows_pe_s_ecrit_par_extraction() {
+fn windows_pe_iso_is_written_by_extraction() {
     let d = Dossier::new("winpe");
     let (iso, cle) = (d.file("pe.iso"), d.file("cle.img"));
     let content: Vec<u8> = (0..200_000u32).map(|i| i as u8).collect();

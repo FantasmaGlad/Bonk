@@ -65,7 +65,7 @@ fn scratch(name: &str) -> std::io::Result<std::path::PathBuf> {
 }
 
 #[test]
-fn une_cle_lente_a_apparaitre_est_attendue() -> Res {
+fn key_slow_to_appear_is_waited_for() -> Res {
     let root = scratch("lente")?;
     let output = run_step(&root, 3)?;
     assert!(output.status.success(), "{output:?}");
@@ -79,7 +79,7 @@ fn une_cle_lente_a_apparaitre_est_attendue() -> Res {
 }
 
 #[test]
-fn sans_partition_l_attente_finit_par_un_refus() -> Res {
+fn without_a_partition_the_wait_ends_in_a_refusal() -> Res {
     let root = scratch("absente")?;
     let output = run_step(&root, u32::MAX)?;
     assert!(!output.status.success());

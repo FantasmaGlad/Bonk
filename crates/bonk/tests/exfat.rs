@@ -78,7 +78,7 @@ fn file(path: &str, size: u64) -> NewFile {
 }
 
 #[test]
-fn une_arborescence_exfat_est_acceptee_par_fsck_exfat() {
+fn exfat_tree_passes_fsck_exfat() {
     let long = "Un nom de fichier assez long pour plusieurs entrées de nom, été 2026.iso";
     let content: Vec<u8> = (0..300_000u32).map(|i| (i * 31) as u8).collect();
     let files = [
@@ -134,7 +134,7 @@ fn fsck(image: &[u8], label: &str) -> String {
 }
 
 #[test]
-fn un_ajout_et_un_retrait_sont_acceptes_par_fsck_exfat() {
+fn add_and_remove_pass_fsck_exfat() {
     use bonk_core::format::exfat::edit::{Span, remove_file};
 
     if !common::outil_disponible("fsck.exfat") || !common::outil_disponible("mkfs.exfat") {

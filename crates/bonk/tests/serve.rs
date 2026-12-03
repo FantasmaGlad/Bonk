@@ -69,7 +69,7 @@ impl Client {
 }
 
 #[test]
-fn le_service_repond_et_s_arrete_a_la_fermeture_de_l_entree() -> Resultat {
+fn service_answers_and_stops_when_input_closes() -> Resultat {
     let mut client = Client::start()?;
     let ready = client.next()?;
     assert_eq!(ready["event"], "ready");
@@ -95,7 +95,7 @@ fn verification(cible: &std::path::Path, source: &std::path::Path) -> serde_json
 }
 
 #[test]
-fn ecriture_simulee_par_le_service() -> Resultat {
+fn simulated_write_through_the_service() -> Resultat {
     let dir = std::env::temp_dir().join(format!("bonk-serve-e2e-{}", std::process::id()));
     fs::create_dir_all(&dir)?;
     let (source, cible) = (dir.join("src.img"), dir.join("out.img"));
@@ -147,7 +147,7 @@ fn ecriture_simulee_par_le_service() -> Resultat {
 }
 
 #[test]
-fn des_operations_enchainees_sans_attente_ne_sont_jamais_refusees() -> Resultat {
+fn chained_operations_without_waiting_are_never_refused() -> Resultat {
     let dir = std::env::temp_dir().join(format!("bonk-serve-chain-{}", std::process::id()));
     fs::create_dir_all(&dir)?;
     let (source, cible) = (dir.join("src.img"), dir.join("out.img"));
@@ -174,7 +174,7 @@ fn des_operations_enchainees_sans_attente_ne_sont_jamais_refusees() -> Resultat 
 }
 
 #[test]
-fn le_service_decrit_ses_messages_par_des_schemas() -> Resultat {
+fn service_describes_its_messages_with_schemas() -> Resultat {
     for nom in ["serve-request", "serve-response"] {
         let sortie = Command::new(env!("CARGO_BIN_EXE_bonk"))
             .args(["schema", nom])

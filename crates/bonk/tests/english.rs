@@ -118,7 +118,7 @@ fn francais(texte: &str) -> Option<String> {
 }
 
 #[test]
-fn toutes_les_sorties_sont_en_anglais() -> Result<(), Box<dyn std::error::Error>> {
+fn every_output_is_in_english() -> Result<(), Box<dyn std::error::Error>> {
     let dossier = std::env::temp_dir().join(format!("bonk-anglais-{}", std::process::id()));
     std::fs::create_dir_all(&dossier)?;
     let mut fautes = Vec::new();
@@ -153,7 +153,7 @@ fn toutes_les_sorties_sont_en_anglais() -> Result<(), Box<dyn std::error::Error>
 }
 
 #[test]
-fn le_detecteur_reconnait_le_francais() {
+fn detector_recognizes_french() {
     assert!(francais("Liste les disques").is_some());
     assert!(francais("write failed: voilà").is_some());
     assert!(francais("List the disks Bonk can write").is_none());
