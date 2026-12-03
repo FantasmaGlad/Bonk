@@ -8,7 +8,7 @@ const IMAGES: [&str; 4] = [
 ];
 
 #[test]
-fn toutes_les_commandes_equivalentes_sont_acceptees_par_la_cli() -> Result<(), String> {
+fn every_equivalent_command_is_accepted_by_the_cli() -> Result<(), String> {
     let identifiants = [
         None,
         Some("usb-SanDisk_Cruzer_Blade_4C530001-0:0"),
@@ -61,7 +61,7 @@ fn toutes_les_commandes_equivalentes_sont_acceptees_par_la_cli() -> Result<(), S
 }
 
 #[test]
-fn les_options_d_ecriture_de_la_fenetre_sont_acceptees_par_la_cli() -> Result<(), String> {
+fn window_write_options_are_accepted_by_the_cli() -> Result<(), String> {
     let hex = "a".repeat(64);
     let cas: [(WriteView<'_>, &[&str]); 7] = [
         (WriteView::image("x.iso"), &[]),
@@ -127,8 +127,7 @@ fn les_options_d_ecriture_de_la_fenetre_sont_acceptees_par_la_cli() -> Result<()
 }
 
 #[test]
-fn le_coffre_le_telechargement_et_le_cache_de_la_fenetre_sont_acceptes_par_la_cli()
--> Result<(), String> {
+fn window_vault_download_and_cache_are_accepted_by_the_cli() -> Result<(), String> {
     use bonk_ui::vault::{VaultAction, vault_args};
     let mut lancees = Vec::new();
     for disque in [
@@ -222,8 +221,7 @@ fn reglages_de_la_fenetre() -> Vec<(&'static str, &'static str)> {
 }
 
 #[test]
-fn chaque_reglage_de_la_fenetre_est_accepte_par_bonk_config_set()
--> Result<(), Box<dyn std::error::Error>> {
+fn every_window_setting_is_accepted_by_bonk_config_set() -> Result<(), Box<dyn std::error::Error>> {
     let reglages = reglages_de_la_fenetre();
     for cle in [
         "lang",
