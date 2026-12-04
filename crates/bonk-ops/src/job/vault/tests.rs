@@ -16,7 +16,7 @@ fn cancel_stops_before_the_volumes() {
     let result = write_vault(
         &mut device,
         TableKind::Mbr,
-        &Ids::from_seed(b"essai"),
+        &Ids::from_seed(b"test"),
         &VaultBoot::default(),
         &|| true,
     );
@@ -30,7 +30,7 @@ fn disk_too_small_receives_nothing() {
     let result = write_vault(
         &mut device,
         TableKind::Mbr,
-        &Ids::from_seed(b"essai"),
+        &Ids::from_seed(b"test"),
         &VaultBoot::default(),
         &|| false,
     );
@@ -47,9 +47,9 @@ fn spaces_in_an_iso_name_become_underscores() {
         Some("Ubuntu_26.04_desktop.iso")
     );
     assert_eq!(
-        vault_name(path, Some("ma copie.ISO")).ok().as_deref(),
-        Some("ma_copie.ISO")
+        vault_name(path, Some("my copy.ISO")).ok().as_deref(),
+        Some("my_copy.ISO")
     );
-    let refus = vault_name(path, Some("image.img")).err();
-    assert_eq!(refus.map(|e| e.code), Some(Code::IsoNotForVault));
+    let refused = vault_name(path, Some("image.img")).err();
+    assert_eq!(refused.map(|e| e.code), Some(Code::IsoNotForVault));
 }

@@ -5,7 +5,7 @@ use bonk_core::MemoryDevice;
 use super::*;
 
 fn ids() -> Ids {
-    Ids::from_seed(b"essai")
+    Ids::from_seed(b"test")
 }
 
 #[test]

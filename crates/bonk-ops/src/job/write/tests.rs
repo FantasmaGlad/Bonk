@@ -9,7 +9,7 @@ use bonk_core::{BlockError, MemoryDevice};
 
 use super::*;
 
-fn image_sur_un_plus_grand_support() -> Result<MemoryDevice, Box<dyn std::error::Error>> {
+fn image_on_a_larger_device() -> Result<MemoryDevice, Box<dyn std::error::Error>> {
     let mut image = MemoryDevice::new(8 << 20, 512)?;
     write_table(
         &mut image,
@@ -19,17 +19,17 @@ fn image_sur_un_plus_grand_support() -> Result<MemoryDevice, Box<dyn std::error:
         &Ids::from_seed(b"gpt"),
         false,
     )?;
-    let mut support = MemoryDevice::new(16 << 20, 512)?;
-    support.write_at(0, image.as_bytes())?;
-    Ok(support)
+    let mut device = MemoryDevice::new(16 << 20, 512)?;
+    device.write_at(0, image.as_bytes())?;
+    Ok(device)
 }
 
-struct PerdLaFin {
+struct LosesTheEnd {
     inner: MemoryDevice,
-    limite: u64,
+    limit: u64,
 }
 
-impl BlockDevice for PerdLaFin {
+impl BlockDevice for LosesTheEnd {
     fn size(&self) -> u64 {
         self.inner.size()
     }
@@ -40,7 +40,7 @@ impl BlockDevice for PerdLaFin {
         self.inner.read_at(offset, buf)
     }
     fn write_at(&mut self, offset: u64, data: &[u8]) -> Result<(), BlockError> {
-        if offset >= self.limite {
+        if offset >= self.limit {
             return Ok(());
         }
         self.inner.write_at(offset, data)
@@ -52,36 +52,36 @@ impl BlockDevice for PerdLaFin {
 
 #[test]
 fn repaired_gpt_is_read_back() -> Result<(), Box<dyn std::error::Error>> {
-    let mut support = image_sur_un_plus_grand_support()?;
-    assert!(needs_repair(&inspect(&support)?));
+    let mut device = image_on_a_larger_device()?;
+    assert!(needs_repair(&inspect(&device)?));
     assert!(
-        repair_if_needed(&mut support)
+        repair_if_needed(&mut device)
             .map_err(|e| e.message)?
             .is_some()
     );
-    assert!(!needs_repair(&inspect(&support)?));
+    assert!(!needs_repair(&inspect(&device)?));
     Ok(())
 }
 
 #[test]
 fn repair_the_media_does_not_keep_is_a_failure() -> Result<(), Box<dyn std::error::Error>> {
-    let mut support = PerdLaFin {
-        inner: image_sur_un_plus_grand_support()?,
-        limite: 8 << 20,
+    let mut device = LosesTheEnd {
+        inner: image_on_a_larger_device()?,
+        limit: 8 << 20,
     };
-    let erreur = repair_if_needed(&mut support)
+    let error = repair_if_needed(&mut device)
         .err()
-        .ok_or("réparation acceptée")?;
-    assert_eq!(erreur.code, Code::GptRepairFailed);
+        .ok_or("repair accepted")?;
+    assert_eq!(error.code, Code::GptRepairFailed);
     Ok(())
 }
 
-struct CacheTenace {
+struct StickyCache {
     inner: MemoryDevice,
-    ancien: Option<MemoryDevice>,
+    stale: Option<MemoryDevice>,
 }
 
-impl BlockDevice for CacheTenace {
+impl BlockDevice for StickyCache {
     fn size(&self) -> u64 {
         self.inner.size()
     }
@@ -89,7 +89,7 @@ impl BlockDevice for CacheTenace {
         self.inner.block_size()
     }
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), BlockError> {
-        self.ancien
+        self.stale
             .as_ref()
             .unwrap_or(&self.inner)
             .read_at(offset, buf)
@@ -101,7 +101,7 @@ impl BlockDevice for CacheTenace {
         Ok(())
     }
     fn drop_cache(&mut self) -> Result<(), BlockError> {
-        self.ancien = None;
+        self.stale = None;
         Ok(())
     }
 }
@@ -109,16 +109,16 @@ impl BlockDevice for CacheTenace {
 #[test]
 fn cache_is_dropped_before_reading_back_the_repaired_gpt() -> Result<(), Box<dyn std::error::Error>>
 {
-    let inner = image_sur_un_plus_grand_support()?;
-    let mut copie = MemoryDevice::new(inner.size(), inner.block_size())?;
-    copie.write_at(0, inner.as_bytes())?;
-    let ancien = Some(copie);
-    let mut support = CacheTenace { inner, ancien };
+    let inner = image_on_a_larger_device()?;
+    let mut copy = MemoryDevice::new(inner.size(), inner.block_size())?;
+    copy.write_at(0, inner.as_bytes())?;
+    let stale = Some(copy);
+    let mut device = StickyCache { inner, stale };
     assert!(
-        repair_if_needed(&mut support)
+        repair_if_needed(&mut device)
             .map_err(|e| e.message)?
             .is_some()
     );
-    assert!(support.ancien.is_none());
+    assert!(device.stale.is_none());
     Ok(())
 }
