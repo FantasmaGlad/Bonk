@@ -2,7 +2,7 @@ use std::path::Path;
 
 use bonk_core::format::FormatError;
 use bonk_core::vault;
-use bonk_core::write::{Control, Phase, Progress};
+use bonk_core::write::{Control, PacedFlush, Phase, Progress};
 use bonk_hal::{Access, Elevation, FilterOptions};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -170,7 +170,7 @@ pub fn vault_add(
     let mut advance = Advance::start(Phase::Write, size, &mut report);
     log::info!(target: "bonk::write", name = name.as_str(), bytes = size; "vault add starting");
     let added = vault::add_image(
-        &mut *device,
+        &mut PacedFlush::new(&mut *device),
         &plan,
         &name,
         size,

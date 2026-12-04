@@ -7,7 +7,8 @@ use crate::{ProxyAddress, ProxyError};
 
 enum Route {
     Direct,
-    Proxy(Proxy),
+    /// The proxy and its address as shown, password masked.
+    Proxy(Proxy, String),
     Blocked(String),
 }
 
@@ -32,7 +33,7 @@ impl std::error::Error for Blocked {}
 /// Address refused by the HTTP client.
 pub fn route_through(address: &ProxyAddress) -> Result<(), ProxyError> {
     let proxy = Proxy::new(address.secret_url().expose()).map_err(|_| ProxyError::Refused)?;
-    set(Route::Proxy(proxy));
+    set(Route::Proxy(proxy, address.to_string()));
     Ok(())
 }
 
@@ -44,10 +45,20 @@ fn set(route: Route) {
     *ROUTE.write().unwrap_or_else(PoisonError::into_inner) = route;
 }
 
+/// The route of the process as a person reads it, the password masked.
+#[must_use]
+pub fn shown() -> String {
+    match &*ROUTE.read().unwrap_or_else(PoisonError::into_inner) {
+        Route::Direct => "direct".to_owned(),
+        Route::Proxy(_, address) => format!("proxy {address}"),
+        Route::Blocked(_) => "network closed".to_owned(),
+    }
+}
+
 pub(crate) fn proxy() -> Result<Option<Proxy>, Blocked> {
     match &*ROUTE.read().unwrap_or_else(PoisonError::into_inner) {
         Route::Direct => Ok(None),
-        Route::Proxy(proxy) => Ok(Some(proxy.clone())),
+        Route::Proxy(proxy, _) => Ok(Some(proxy.clone())),
         Route::Blocked(reason) => Err(Blocked(reason.clone())),
     }
 }

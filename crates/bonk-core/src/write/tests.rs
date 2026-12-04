@@ -386,3 +386,54 @@ fn image_shorter_than_the_compared_length_is_an_error() -> Result<(), Box<dyn st
     assert!(matches!(erreur, Err(VerifyError::Source(_))));
     Ok(())
 }
+
+#[test]
+fn write_flushes_before_the_cache_holds_more_than_the_interval()
+-> Result<(), Box<dyn std::error::Error>> {
+    struct Counting {
+        dev: MemoryDevice,
+        unflushed: u64,
+        most_unflushed: u64,
+    }
+    impl BlockDevice for Counting {
+        fn size(&self) -> u64 {
+            self.dev.size()
+        }
+        fn block_size(&self) -> u32 {
+            self.dev.block_size()
+        }
+        fn read_at(&self, o: u64, b: &mut [u8]) -> Result<(), BlockError> {
+            self.dev.read_at(o, b)
+        }
+        fn write_at(&mut self, o: u64, d: &[u8]) -> Result<(), BlockError> {
+            self.unflushed += d.len() as u64;
+            self.most_unflushed = self.most_unflushed.max(self.unflushed);
+            self.dev.write_at(o, d)
+        }
+        fn flush(&mut self) -> Result<(), BlockError> {
+            self.unflushed = 0;
+            self.dev.flush()
+        }
+    }
+    let chunk = 1024 * 1024;
+    let image = data(3 * FLUSH_EVERY as usize);
+    let mut dev = Counting {
+        dev: MemoryDevice::new(image.len() as u64, 512)?,
+        unflushed: 0,
+        most_unflushed: 0,
+    };
+    write_image(
+        &mut Cursor::new(image),
+        &mut dev,
+        None,
+        chunk,
+        &mut silent(),
+    )?;
+    assert!(
+        dev.most_unflushed <= FLUSH_EVERY,
+        "{} bytes waited for a flush",
+        dev.most_unflushed
+    );
+    assert_eq!(dev.unflushed, 0);
+    Ok(())
+}
