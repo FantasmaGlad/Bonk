@@ -201,28 +201,28 @@ mod tests {
     use super::*;
     use crate::model::Message;
 
-    const LISTE: &str = r#"{"schema_version":1,"directory":"/cache","total_bytes":12,"removed_bytes":null,
+    const LISTING: &str = r#"{"schema_version":1,"directory":"/cache","total_bytes":12,"removed_bytes":null,
         "entries":[
-            {"name":"ancienne.iso","sha256":"aa","bytes":5,"partial":false,"modified":100},
-            {"name":"recente.iso","sha256":"bb","bytes":4,"partial":false,"modified":200},
-            {"name":"coupee.iso.part","sha256":"cc","bytes":3,"partial":true}
+            {"name":"older.iso","sha256":"aa","bytes":5,"partial":false,"modified":100},
+            {"name":"newer.iso","sha256":"bb","bytes":4,"partial":false,"modified":200},
+            {"name":"cut.iso.part","sha256":"cc","bytes":3,"partial":true}
         ]}"#;
 
-    fn ouverte() -> Model {
+    fn opened() -> Model {
         let mut model = Model::default();
         model.apply(Message::Library(LibraryMessage::Open));
         model.apply(Message::Library(LibraryMessage::Listed(parse(
-            LISTE.as_bytes(),
+            LISTING.as_bytes(),
         ))));
         model
     }
 
     #[test]
     fn list_reads_newest_first() {
-        let kept = parse(LISTE.as_bytes()).expect("liste comprise");
+        let kept = parse(LISTING.as_bytes()).expect("listing parsed");
         let names: Vec<_> = kept.iter().map(|k| k.name.as_str()).collect();
-        assert_eq!(names, ["recente.iso", "ancienne.iso", "coupee.iso.part"]);
-        assert_eq!(kept[0].path, PathBuf::from("/cache/images/bb/recente.iso"));
+        assert_eq!(names, ["newer.iso", "older.iso", "cut.iso.part"]);
+        assert_eq!(kept[0].path, PathBuf::from("/cache/images/bb/newer.iso"));
         assert_eq!(kept[2].modified, None);
         assert!(parse(b"{}").is_err());
     }
@@ -243,7 +243,7 @@ mod tests {
 
     #[test]
     fn cut_download_is_not_written() {
-        let mut model = ouverte();
+        let mut model = opened();
         assert!(
             !model
                 .library_focus_order()
@@ -256,13 +256,13 @@ mod tests {
 
     #[test]
     fn writing_without_a_key_fills_the_next_panel() {
-        let mut model = ouverte();
+        let mut model = opened();
         model.apply(Message::Library(LibraryMessage::Write("bb".into())));
         assert_eq!(model.screen, Screen::Main);
         assert_eq!(
             model.library.chosen,
             Some(ImageSource::Kept {
-                path: PathBuf::from("/cache/images/bb/recente.iso"),
+                path: PathBuf::from("/cache/images/bb/newer.iso"),
                 sha256: "bb".into()
             })
         );
@@ -270,7 +270,7 @@ mod tests {
 
     #[test]
     fn one_removal_at_a_time_then_reread() {
-        let mut model = ouverte();
+        let mut model = opened();
         let effects = model.apply(Message::Library(LibraryMessage::Remove("aa".into())));
         assert_eq!(effects, [Effect::RemoveKept("aa".into())]);
         assert!(
@@ -279,10 +279,10 @@ mod tests {
                 .is_empty()
         );
         let effects = model.apply(Message::Library(LibraryMessage::Removed(Err(
-            "refusé".into()
+            "refused".into()
         ))));
         assert_eq!(effects, [Effect::ListKept]);
-        assert_eq!(model.library.error.as_deref(), Some("refusé"));
+        assert_eq!(model.library.error.as_deref(), Some("refused"));
         assert!(model.can_remove_kept());
     }
 

@@ -231,12 +231,12 @@ fn panel_shows_the_summary_and_the_countdown() {
 
 #[test]
 fn countdown_decreases_with_elapsed_time() {
-    assert_eq!(secondes_restantes(Duration::ZERO), 3);
-    assert_eq!(secondes_restantes(Duration::from_millis(1)), 3);
-    assert_eq!(secondes_restantes(Duration::from_secs(1)), 2);
-    assert_eq!(secondes_restantes(Duration::from_millis(1500)), 2);
-    assert_eq!(secondes_restantes(Duration::from_millis(2999)), 1);
-    assert_eq!(secondes_restantes(Duration::from_secs(10)), 0);
+    assert_eq!(seconds_left(Duration::ZERO), 3);
+    assert_eq!(seconds_left(Duration::from_millis(1)), 3);
+    assert_eq!(seconds_left(Duration::from_secs(1)), 2);
+    assert_eq!(seconds_left(Duration::from_millis(1500)), 2);
+    assert_eq!(seconds_left(Duration::from_millis(2999)), 1);
+    assert_eq!(seconds_left(Duration::from_secs(10)), 0);
 }
 
 #[test]
@@ -253,7 +253,7 @@ fn equivalent_command_includes_the_typed_write() {
 #[test]
 fn typed_path_is_never_logged() {
     let event = ui_event(&Message::ImageInput("/home/alice/secret.img".to_owned()));
-    assert_eq!(event, Some(("type_image_path", "22 caractères".to_owned())));
+    assert_eq!(event, Some(("type_image_path", "22 characters".to_owned())));
 }
 
 #[test]
@@ -277,13 +277,10 @@ fn chosen_path_is_never_logged() {
     let choisi = Message::ImagePicked(Some(PathBuf::from("/home/alice/secret.iso")));
     assert_eq!(
         ui_event(&choisi),
-        Some(("image_picked", "choisie".to_owned()))
+        Some(("image_picked", "chosen".to_owned()))
     );
     let aucune = Message::ImagePicked(None);
-    assert_eq!(
-        ui_event(&aucune),
-        Some(("image_picked", "aucune".to_owned()))
-    );
+    assert_eq!(ui_event(&aucune), Some(("image_picked", "none".to_owned())));
     assert_eq!(
         ui_event(&Message::BrowseImage),
         Some(("click_browse", String::new()))

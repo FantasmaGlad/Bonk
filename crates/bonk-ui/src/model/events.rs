@@ -12,9 +12,9 @@ pub fn ui_event(message: &Message) -> Option<(&'static str, String)> {
         // The event detail only carries the path length.
         Message::ImageInput(text) => (
             "type_image_path",
-            format!("{} caractères", text.chars().count()),
+            format!("{} characters", text.chars().count()),
         ),
-        Message::HashInput(text) => ("type_hash", format!("{} caractères", text.chars().count())),
+        Message::HashInput(text) => ("type_hash", format!("{} characters", text.chars().count())),
         Message::ToggleRaw(on) => ("toggle_raw", on.to_string()),
         Message::ToggleTor(on) => ("toggle_tor", on.to_string()),
         Message::TorDetected(found) => ("tor_detected", found.is_some().to_string()),
@@ -24,7 +24,7 @@ pub fn ui_event(message: &Message) -> Option<(&'static str, String)> {
         // As for typing, the event detail does not carry the chosen path.
         Message::ImagePicked(path) => (
             "image_picked",
-            if path.is_some() { "choisie" } else { "aucune" }.to_owned(),
+            if path.is_some() { "chosen" } else { "none" }.to_owned(),
         ),
         Message::ToggleMenu => ("click_menu", String::new()),
         Message::RequestImage(id) => ("open_link", id.clone()),

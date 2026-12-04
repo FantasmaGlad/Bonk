@@ -353,7 +353,7 @@ mod tests {
         complete(json!({
             "families": [
                 {"id": "ubuntu", "name": "Ubuntu", "uses": ["desktop", "server"], "icon_path": "/c/u.png"},
-                {"id": "vide", "name": "Vide"},
+                {"id": "empty", "name": "Empty"},
                 {"id": "windows", "name": "Windows"}
             ],
             "images": [
@@ -386,22 +386,22 @@ mod tests {
             system("Kali", "security", "debian"),
         ];
         let terms = crate::terms::Terms::default();
-        let tout = MenuFilter::default().lists(&systems, &terms);
-        assert_eq!(tout.categories, ["office", "security", "server", "windows"]);
-        assert_eq!(tout.bases, ["debian", "ubuntu", "windows"]);
-        assert_eq!(tout.systems, ["Debian", "Kali", "Ubuntu", "Windows"]);
+        let all = MenuFilter::default().lists(&systems, &terms);
+        assert_eq!(all.categories, ["office", "security", "server", "windows"]);
+        assert_eq!(all.bases, ["debian", "ubuntu", "windows"]);
+        assert_eq!(all.systems, ["Debian", "Kali", "Ubuntu", "Windows"]);
         let debian = MenuFilter {
             base: Some("debian".to_owned()),
             ..MenuFilter::default()
         };
         assert_eq!(debian.lists(&systems, &terms).systems, ["Debian", "Kali"]);
-        let securite = MenuFilter {
+        let security = MenuFilter {
             category: Some("security".to_owned()),
             system: Some("Kali".to_owned()),
             ..debian
         };
-        assert_eq!(securite.lists(&systems, &terms).systems, ["Kali"]);
-        assert_eq!(securite.apply(&systems).len(), 1);
+        assert_eq!(security.lists(&systems, &terms).systems, ["Kali"]);
+        assert_eq!(security.apply(&systems).len(), 1);
     }
 
     #[test]
@@ -420,7 +420,7 @@ mod tests {
     #[test]
     fn systems_with_logo_and_versions_in_received_order() {
         let systems = parse(&report());
-        assert_eq!(systems.len(), 2, "un système sans image n'est pas montré");
+        assert_eq!(systems.len(), 2, "a system without an image is not shown");
         assert_eq!(systems[0].icon, Some(PathBuf::from("/c/u.png")));
         assert_eq!(systems[0].choices[0].label, "26.04.1 desktop LTS");
         assert_eq!(
@@ -445,13 +445,13 @@ mod tests {
         assert_eq!(
             MenuFilter::default().writable(&systems).len(),
             2,
-            "une image de CD ne s'écrit pas"
+            "a CD image is not written"
         );
         assert!(matches!(
             find_url(&systems, "https://u/20.iso"),
             Some((system, choice)) if system.name == "Ubuntu" && choice.end_of_life
         ));
-        assert!(find_url(&systems, "https://ailleurs/").is_none());
+        assert!(find_url(&systems, "https://elsewhere/").is_none());
     }
 
     #[test]
@@ -474,12 +474,12 @@ mod tests {
             ("1 aarch64", ChoiceSource::NotForUsb)
         );
         assert_eq!(cd.note.as_deref(), Some("CD"));
-        assert_eq!(cd.name, "Kubuntu", "une variante garde son propre nom");
+        assert_eq!(cd.name, "Kubuntu", "a variant keeps its own name");
     }
 
     #[test]
     fn unreadable_report_nothing_to_offer() {
-        assert!(parse(&json!({"autre": 1})).is_empty());
+        assert!(parse(&json!({"other": 1})).is_empty());
     }
 
     #[test]
@@ -499,7 +499,7 @@ mod tests {
         assert_eq!(names(&filter("KUBUNTU")), ["Kubuntu"]);
         assert_eq!(names(&filter("ubuntu")).len(), 3);
         assert_eq!(names(&filter("WINDOWS")), ["windows"]);
-        assert!(filter("rien").apply(&systems).is_empty());
+        assert!(filter("nothing").apply(&systems).is_empty());
     }
 
     #[test]
@@ -516,7 +516,7 @@ mod tests {
             .map(|c| c.arch.as_str())
             .collect();
         assert_eq!(shown, ["aarch64"]);
-        assert!(arm.writable(&systems).is_empty(), "l'image ARM est un CD");
+        assert!(arm.writable(&systems).is_empty(), "the ARM image is a CD");
         let x86 = MenuFilter {
             arch: Some("x86_64".to_owned()),
             ..MenuFilter::default()
@@ -533,18 +533,18 @@ mod tests {
 
     #[test]
     fn catalog_name_follows_its_url_in_the_command() {
-        let partage = "https://share.example/files/686/download";
+        let shared = "https://share.example/files/686/download";
         let mut report = report();
-        report["images"][0]["url"] = json!(partage);
+        report["images"][0]["url"] = json!(shared);
         report["images"][0]["file_name"] = json!("GLF-OS-STABLE.iso");
         let catalog = CatalogState::Ready(parse(&report));
-        assert_eq!(catalog.file_name_of(partage), Some("GLF-OS-STABLE.iso"));
+        assert_eq!(catalog.file_name_of(shared), Some("GLF-OS-STABLE.iso"));
         assert_eq!(catalog.file_name_of("https://u/20.iso"), None);
-        assert_eq!(catalog.file_name_of("https://ailleurs/download"), None);
-        assert_eq!(CatalogState::Loading.file_name_of(partage), None);
+        assert_eq!(catalog.file_name_of("https://elsewhere/download"), None);
+        assert_eq!(CatalogState::Loading.file_name_of(shared), None);
         let flags = crate::command::WriteView {
-            file_name: catalog.file_name_of(partage),
-            ..crate::command::WriteView::image(partage)
+            file_name: catalog.file_name_of(shared),
+            ..crate::command::WriteView::image(shared)
         }
         .flags();
         assert!(flags.ends_with(&["--file-name".to_owned(), "GLF-OS-STABLE.iso".to_owned()]));
@@ -574,7 +574,7 @@ mod tests {
                 .flags()
                 .windows(2)
                 .any(|w| w == ["--mode", "raw"]),
-            "brut l'emporte"
+            "raw wins"
         );
     }
 

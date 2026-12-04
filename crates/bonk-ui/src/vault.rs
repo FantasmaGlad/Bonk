@@ -359,7 +359,7 @@ mod tests {
     }
 
     fn finish(model: &mut Model, line: &str) {
-        let event = parse_line(line).expect("ligne comprise");
+        let event = parse_line(line).expect("line parsed");
         let _ = model.apply_vault(VaultMessage::Event(event));
     }
 
@@ -435,7 +435,7 @@ mod tests {
             r#"{"event":"result","images":[{"path":"debian-live.iso","size_bytes":1500000000}]}"#,
         );
         let VaultState::Ready { images, .. } = &model.vault else {
-            panic!("coffre listé attendu : {:?}", model.vault);
+            panic!("listed vault expected: {:?}", model.vault);
         };
         assert_eq!(images, &[("debian-live.iso".to_owned(), 1_500_000_000)]);
         assert_eq!(

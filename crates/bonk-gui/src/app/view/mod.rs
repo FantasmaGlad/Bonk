@@ -22,7 +22,7 @@ mod settings;
 mod vault;
 
 #[cfg(test)]
-pub(super) use bonk_ui::text::secondes_restantes;
+pub(super) use bonk_ui::text::seconds_left;
 
 pub(super) const WIDE: f32 = 900.0;
 const DISKS_WIDTH: f32 = 360.0;

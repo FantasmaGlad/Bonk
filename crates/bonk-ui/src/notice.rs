@@ -87,7 +87,7 @@ mod tests {
     #[test]
     fn each_write_step_gives_its_notification() {
         let mut model = model(true);
-        assert_eq!(model.notice(), None, "rien ne tourne");
+        assert_eq!(model.notice(), None, "nothing runs");
         for (phase, title) in [
             (Phase::Download, "Téléchargement"),
             (Phase::Source, "Contrôle de l'image"),

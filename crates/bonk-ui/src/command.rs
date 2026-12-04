@@ -189,7 +189,7 @@ mod tests {
 
     #[test]
     fn id_to_protect() {
-        assert_eq!(shell_quote("clé usb"), "'clé usb'");
+        assert_eq!(shell_quote("usb drive"), "'usb drive'");
         assert_eq!(shell_quote("it's"), "'it'\\''s'");
         assert_eq!(shell_quote("a;rm -rf"), "'a;rm -rf'");
         assert_eq!(shell_quote(""), "''");
