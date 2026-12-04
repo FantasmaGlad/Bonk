@@ -31,7 +31,7 @@ impl std::error::Error for Blocked {}
 /// # Errors
 /// Address refused by the HTTP client.
 pub fn route_through(address: &ProxyAddress) -> Result<(), ProxyError> {
-    let proxy = Proxy::new(&address.secret_url()).map_err(|_| ProxyError::Refused)?;
+    let proxy = Proxy::new(address.secret_url().expose()).map_err(|_| ProxyError::Refused)?;
     set(Route::Proxy(proxy));
     Ok(())
 }

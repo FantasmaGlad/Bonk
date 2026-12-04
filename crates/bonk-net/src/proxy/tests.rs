@@ -1,4 +1,5 @@
 use super::*;
+use crate::Secret;
 
 #[test]
 fn accepted_addresses_are_normalized_and_shown_without_password() {
@@ -29,7 +30,7 @@ fn accepted_addresses_are_normalized_and_shown_without_password() {
         let address = ProxyAddress::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"));
         assert_eq!(address.to_string(), shown, "{text}");
         assert_eq!(format!("{address:?}"), shown, "{text}");
-        assert_eq!(address.secret_url(), secret, "{text}");
+        assert_eq!(address.secret_url().expose(), secret, "{text}");
     }
 }
 
@@ -61,8 +62,66 @@ fn refused_addresses_name_their_fault_and_never_their_password() {
         ("http://u:sec ret@h:80", ProxyError::Credentials),
         ("http://u:secret%4@h:80", ProxyError::Credentials),
         ("http://u:sec@ret@h:80", ProxyError::Credentials),
+        ("http://u:@h:80", ProxyError::Credentials),
+        (
+            format!("http://{}:secret@h:80", "u".repeat(256)).as_str(),
+            ProxyError::Credentials,
+        ),
+        (
+            format!("http://u:{}@h:80", "%41".repeat(256)).as_str(),
+            ProxyError::Credentials,
+        ),
+        (
+            format!("http://h{}:80", "a".repeat(2048)).as_str(),
+            ProxyError::TooLong,
+        ),
     ] {
         assert_eq!(ProxyAddress::parse(text), Err(fault), "{text}");
         assert!(!fault.to_string().contains("secret"), "{text}");
+    }
+}
+
+#[test]
+fn typed_login_is_encoded_and_accepted_up_to_its_limits() {
+    for (user, password, secret) in [
+        ("user", "p@ss:w/rd%", "http://user:p%40ss%3Aw%2Frd%25@h:1"),
+        ("jean dupont", "", "http://jean%20dupont@h:1"),
+        ("", "", "http://h:1"),
+        (
+            "u".repeat(255).as_str(),
+            "x",
+            format!("http://{}:x@h:1", "u".repeat(255)).as_str(),
+        ),
+    ] {
+        let address = ProxyAddress::with_login("http://h:1", user, &Secret::from(password))
+            .unwrap_or_else(|e| panic!("{user}: {e}"));
+        assert_eq!(address.secret_url().expose(), secret, "{user}");
+        assert!(!address.to_string().contains(password) || password.is_empty());
+    }
+}
+
+#[test]
+fn typed_login_refusals() {
+    for (address, user, password, fault) in [
+        ("http://a@h:1", "b", "x", ProxyError::TwoLogins),
+        ("http://h:1", "", "secret", ProxyError::Credentials),
+        ("http://h:1", "u\n", "secret", ProxyError::Credentials),
+        ("http://h:1", "u", "sec\0ret", ProxyError::Credentials),
+        (
+            "http://h:1",
+            "u".repeat(256).as_str(),
+            "secret",
+            ProxyError::Credentials,
+        ),
+        (
+            "http://h:1",
+            "u",
+            "é".repeat(128).as_str(),
+            ProxyError::Credentials,
+        ),
+        ("ftp://h:1", "u", "secret", ProxyError::UnknownScheme),
+    ] {
+        let result = ProxyAddress::with_login(address, user, &Secret::from(password));
+        assert_eq!(result, Err(fault), "{address} {user:?}");
     }
 }

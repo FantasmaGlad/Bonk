@@ -1,10 +1,12 @@
 mod command;
+mod input;
 mod proxy;
 mod store;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use command::*;
+use input::stdin_value;
 pub(crate) use proxy::*;
 pub(crate) use store::*;
 

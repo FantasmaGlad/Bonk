@@ -29,6 +29,7 @@ pub enum Code {
     ImageTruncated,
     DownloadFailed,
     CatalogRefused,
+    NetworkUnreachable,
     WriteFailed,
     VerifyMismatch,
     Cancelled,
@@ -248,6 +249,18 @@ pub const CATALOG: &[Entry] = &[
             "catalog older than the one already seen, or format newer than this version of Bonk",
         ],
         remedy: "Try again later, or update Bonk. A local file or an address with --sha256 still works without the catalog.",
+    },
+    Entry {
+        code: Code::NetworkUnreachable,
+        id: "E3010",
+        exit: EXIT_SOURCE,
+        title: "The catalog server was not reached through the chosen route",
+        causes: &[
+            "proxy stopped, unreachable, or refusing its login",
+            "network closed: configuration unreadable, so its proxy is unknown",
+            "network down or server unavailable",
+        ],
+        remedy: "Check the route `bonk network check` shows, the proxy address and login (`bonk config get proxy`), and that the proxy runs.",
     },
     Entry {
         code: Code::WriteFailed,

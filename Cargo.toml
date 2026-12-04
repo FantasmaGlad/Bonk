@@ -35,6 +35,7 @@ rfd = "0.17"
 # `ring` chosen by hand: ureq's `rustls` option would also pull `webpki-roots`.
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier", "socks-proxy", "gzip"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+zeroize = "1"
 windows-sys = "0.61"
 winresource = "0.1"
 schemars = "1"

@@ -168,7 +168,7 @@ pub(super) fn config_method(
         },
         Method::ConfigSet => ConfigAction::Set {
             key: need("key", p.key)?,
-            value: need("value", p.value)?,
+            value: Some(need("value", p.value)?),
         },
         _ => ConfigAction::Reset { key: p.key },
     };

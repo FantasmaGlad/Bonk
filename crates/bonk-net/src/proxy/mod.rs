@@ -2,6 +2,7 @@ mod address;
 mod credentials;
 mod endpoint;
 mod error;
+mod percent;
 mod scheme;
 #[cfg(test)]
 mod tests;

@@ -1,7 +1,10 @@
-use std::fmt;
+use std::fmt::{self, Write};
 
 use super::credentials::Credentials;
 use super::{ProxyError, Scheme, endpoint};
+use crate::Secret;
+
+const MAX_ADDRESS: usize = 2048;
 
 /// Shown with its password masked; only [`ProxyAddress::secret_url`] carries it, for the HTTP client.
 #[derive(Clone, PartialEq, Eq)]
@@ -14,9 +17,13 @@ pub struct ProxyAddress {
 
 impl ProxyAddress {
     /// # Errors
-    /// Missing or refused scheme, path, malformed credentials, host or port.
+    /// Too long, missing or refused scheme, path, malformed credentials, host or port.
     pub fn parse(text: &str) -> Result<Self, ProxyError> {
-        let (scheme, rest) = text.trim().split_once("://").ok_or(ProxyError::NoScheme)?;
+        let text = text.trim();
+        if text.len() > MAX_ADDRESS {
+            return Err(ProxyError::TooLong);
+        }
+        let (scheme, rest) = text.split_once("://").ok_or(ProxyError::NoScheme)?;
         let scheme = Scheme::parse(scheme)?;
         let authority = rest.strip_suffix('/').unwrap_or(rest);
         if authority.contains(['/', '?', '#']) {
@@ -35,6 +42,22 @@ impl ProxyAddress {
         })
     }
 
+    /// The address, then a user and a password as a person types them; empty fields add nothing.
+    ///
+    /// # Errors
+    /// Those of [`Self::parse`], a user given twice, a control character or an over-long field.
+    pub fn with_login(address: &str, user: &str, password: &Secret) -> Result<Self, ProxyError> {
+        let mut parsed = Self::parse(address)?;
+        if user.is_empty() && password.is_empty() {
+            return Ok(parsed);
+        }
+        if parsed.credentials.is_some() {
+            return Err(ProxyError::TwoLogins);
+        }
+        parsed.credentials = Some(Credentials::from_plain(user, password)?);
+        Ok(parsed)
+    }
+
     #[must_use]
     pub fn scheme(&self) -> Scheme {
         self.scheme
@@ -50,19 +73,32 @@ impl ProxyAddress {
         self.port
     }
 
-    pub(crate) fn secret_url(&self) -> String {
-        self.url(self.credentials.as_ref().map(Credentials::secret))
+    /// The only form that carries the password.
+    #[must_use]
+    pub fn secret_url(&self) -> Secret {
+        let userinfo = self.credentials.as_ref().map(Credentials::secret);
+        let length = userinfo.as_ref().map_or(0, |u| u.expose().len());
+        let mut url = Secret::new(String::with_capacity(length + self.host.len() + 24));
+        self.write_url(url.edit(), userinfo.as_ref().map(Secret::expose));
+        url
     }
 
-    fn url(&self, userinfo: Option<String>) -> String {
-        let userinfo = userinfo.map(|u| format!("{u}@")).unwrap_or_default();
-        format!("{}://{userinfo}{}:{}", self.scheme, self.host, self.port)
+    fn write_url(&self, out: &mut String, userinfo: Option<&str>) {
+        let _ = write!(out, "{}://", self.scheme);
+        if let Some(userinfo) = userinfo {
+            out.push_str(userinfo);
+            out.push('@');
+        }
+        let _ = write!(out, "{}:{}", self.host, self.port);
     }
 }
 
 impl fmt::Display for ProxyAddress {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.url(self.credentials.as_ref().map(Credentials::shown)))
+        let mut shown = String::new();
+        let userinfo = self.credentials.as_ref().map(Credentials::shown);
+        self.write_url(&mut shown, userinfo.as_deref());
+        f.write_str(&shown)
     }
 }
 

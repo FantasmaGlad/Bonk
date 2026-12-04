@@ -7,7 +7,7 @@ use bonk_ops::job::{JobError, WriteMode};
 
 use crate::errors::Code;
 
-pub(super) fn base_url(given: Option<&str>, variable: Option<String>) -> String {
+pub(crate) fn base_url(given: Option<&str>, variable: Option<String>) -> String {
     let url = given
         .map(str::to_owned)
         .or(variable)

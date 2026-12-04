@@ -53,7 +53,7 @@ pub(crate) fn run_config<O: Write, E: Write>(
     out: &mut O,
     err: &mut E,
 ) -> u8 {
-    log::debug!(target: "bonk::cli", action = format!("{action:?}").as_str(); "command config");
+    log::debug!(target: "bonk::cli", action = action.name(); "command config");
     match config::run(action, env.config_path.as_deref(), &env.vars, out) {
         Ok(()) => 0,
         Err(config::ConfigError::Invalid(message)) => report(err, Code::ConfigInvalid, message),

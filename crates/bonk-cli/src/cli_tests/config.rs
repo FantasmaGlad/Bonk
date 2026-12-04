@@ -195,3 +195,34 @@ fn proxy_password_stays_in_a_private_file() -> Result<(), Box<dyn std::error::Er
     }
     Ok(())
 }
+
+#[test]
+fn the_window_refuses_proxy_but_opens_on_a_refused_setting() {
+    if bonk_hal::platform::current().is_privileged() {
+        return;
+    }
+    let file = fichier_de_config("window-proxy");
+    for args in [
+        &["--proxy", "http://h:3128"][..],
+        &["gui", "--proxy", "http://h:3128"],
+    ] {
+        let r = lancer_config(args, &file, &[], vec![]);
+        assert!(r.code != 0 && !r.fenetre_ouverte, "{args:?}");
+        assert!(r.err.contains("bonk config set proxy"), "{}", r.err);
+    }
+    let r = lancer_config(
+        &[],
+        &file,
+        &[("BONK_PROXY", "socks4://u:secret@h:1")],
+        vec![],
+    );
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(r.fenetre_ouverte && !r.err.contains("secret"));
+    let r = lancer_config(
+        &["catalog", "list"],
+        &file,
+        &[("BONK_PROXY", "socks4://h:1")],
+        vec![],
+    );
+    assert!(r.code != 0 && r.err.contains("proxy setting"), "{}", r.err);
+}

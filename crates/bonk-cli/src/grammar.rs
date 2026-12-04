@@ -108,6 +108,11 @@ pub(crate) enum Command {
     },
     /// Explain an error code (`bonk explain E1003`) or list all codes
     Explain(ExplainArgs),
+    /// Network route: check that the catalog server is reached through it
+    Network {
+        #[command(subcommand)]
+        action: network::NetworkAction,
+    },
     /// Persistent settings: list, get, set, reset
     Config {
         #[command(subcommand)]

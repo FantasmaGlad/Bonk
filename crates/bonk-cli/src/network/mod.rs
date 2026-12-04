@@ -1,13 +1,24 @@
+mod check;
+
 use bonk_net::ProxyAddress;
+
+pub(crate) use check::{NetworkAction, run, schema};
 
 use crate::config::{self, Stored};
 use crate::errors::Code;
 
 #[derive(Debug, PartialEq, Eq)]
-enum Route {
+pub(crate) enum Route {
     Direct,
-    Through(ProxyAddress),
+    Through(ProxyAddress, Origin),
     Blocked(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Origin {
+    Option,
+    Variable,
+    File,
 }
 
 /// `install`: only the real process sets its route; tests run many commands in one process.
@@ -16,19 +27,40 @@ pub(crate) fn open_route(
     stored: &Result<Option<Stored>, String>,
     vars: &[(String, String)],
     install: bool,
-) -> Result<(), (Code, String)> {
-    let route = choose(option, stored, vars)?;
-    if !install {
-        return Ok(());
-    }
-    match route {
-        Route::Direct => {}
-        Route::Through(address) => {
-            bonk_net::route_through(&address).map_err(|e| (Code::InvalidArgument, e.to_string()))?
+    window: bool,
+) -> Result<Route, (Code, String)> {
+    let route = if window {
+        for_window(option, stored, vars)?
+    } else {
+        choose(option, stored, vars)?
+    };
+    if install {
+        match &route {
+            Route::Direct => {}
+            Route::Through(address, _) => bonk_net::route_through(address)
+                .map_err(|e| (Code::InvalidArgument, e.to_string()))?,
+            Route::Blocked(reason) => bonk_net::block(reason),
         }
-        Route::Blocked(reason) => bonk_net::block(&reason),
     }
-    Ok(())
+    Ok(route)
+}
+
+/// The window runs further `bonk` commands that never see `--proxy`, and it repairs its own setting: a refused
+/// setting opens it with the network closed instead of failing.
+fn for_window(
+    option: Option<&str>,
+    stored: &Result<Option<Stored>, String>,
+    vars: &[(String, String)],
+) -> Result<Route, (Code, String)> {
+    if option.is_some() {
+        return Err((
+            Code::InvalidArgument,
+            "--proxy does not reach the commands the window runs: set the proxy setting instead \
+             (bonk config set proxy)"
+                .to_owned(),
+        ));
+    }
+    Ok(choose(None, stored, vars).unwrap_or_else(|(_, reason)| Route::Blocked(reason)))
 }
 
 /// A setting that cannot be read or honoured closes the network rather than letting traffic out directly.
@@ -39,7 +71,7 @@ fn choose(
 ) -> Result<Route, (Code, String)> {
     if let Some(text) = option {
         return ProxyAddress::parse(text)
-            .map(Route::Through)
+            .map(|address| Route::Through(address, Origin::Option))
             .map_err(|e| (Code::InvalidArgument, format!("--proxy: {e}")));
     }
     let empty = Stored::default();
@@ -50,10 +82,13 @@ fn choose(
     let setting = config::proxy_setting(readable, vars)
         .map_err(|e| (Code::ConfigInvalid, format!("proxy setting: {e}")))?;
     Ok(match (setting, stored) {
-        (Some(address), _) => Route::Through(address),
+        (Some((address, config::Origin::Environment)), _) => {
+            Route::Through(address, Origin::Variable)
+        }
+        (Some((address, _)), _) => Route::Through(address, Origin::File),
         (None, Ok(_)) => Route::Direct,
         (None, Err(reason)) => Route::Blocked(format!(
-            "configuration unreadable, so its proxy is unknown ({reason}); repair it or give --proxy"
+            "configuration unreadable, so its proxy is unknown ({reason}); repair it, or give a command --proxy"
         )),
     })
 }
@@ -71,8 +106,8 @@ mod tests {
         Ok(Some(stored))
     }
 
-    fn through(text: &str) -> Route {
-        ProxyAddress::parse(text).map_or(Route::Direct, Route::Through)
+    fn through(text: &str, origin: Origin) -> Route {
+        ProxyAddress::parse(text).map_or(Route::Direct, |address| Route::Through(address, origin))
     }
 
     #[test]
@@ -82,10 +117,25 @@ mod tests {
         for (option, stored, vars, expected) in [
             (None, Ok(None), vec![], Ok(Route::Direct)),
             (None, file(""), variable("  "), Ok(Route::Direct)),
-            (Some(HTTP), file(SOCKS), variable(SOCKS), Ok(through(HTTP))),
-            (None, file(HTTP), variable(SOCKS), Ok(through(SOCKS))),
-            (None, file(HTTP), vec![], Ok(through(HTTP))),
-            (None, unreadable.clone(), variable(HTTP), Ok(through(HTTP))),
+            (
+                Some(HTTP),
+                file(SOCKS),
+                variable(SOCKS),
+                Ok(through(HTTP, Origin::Option)),
+            ),
+            (
+                None,
+                file(HTTP),
+                variable(SOCKS),
+                Ok(through(SOCKS, Origin::Variable)),
+            ),
+            (None, file(HTTP), vec![], Ok(through(HTTP, Origin::File))),
+            (
+                None,
+                unreadable.clone(),
+                variable(HTTP),
+                Ok(through(HTTP, Origin::Variable)),
+            ),
             (
                 Some("socks5://h:1"),
                 Ok(None),
@@ -103,6 +153,16 @@ mod tests {
             let chosen = choose(option, &stored, &vars).map_err(|(code, _)| code);
             assert_eq!(chosen, expected, "{option:?} {stored:?} {vars:?}");
         }
+        let refused = for_window(None, &file("socks4://h:1"), &[]);
+        assert!(
+            matches!(refused, Ok(Route::Blocked(reason)) if reason.starts_with("proxy setting"))
+        );
+        let option = for_window(Some(HTTP), &Ok(None), &[]).map_err(|(code, _)| code);
+        assert_eq!(option, Err(Code::InvalidArgument));
+        assert_eq!(
+            for_window(None, &file(HTTP), &[]),
+            Ok(through(HTTP, Origin::File))
+        );
         let blocked = choose(None, &unreadable, &[]);
         assert!(matches!(blocked, Ok(Route::Blocked(reason)) if reason.contains("bad json")));
     }
