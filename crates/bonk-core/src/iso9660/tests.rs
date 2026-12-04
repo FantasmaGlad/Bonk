@@ -3,7 +3,7 @@ use std::io::Cursor;
 use super::*;
 
 #[test]
-fn fichiers_trouves_par_leur_nom_rock_ridge() -> io::Result<()> {
+fn files_found_by_their_rock_ridge_name() -> io::Result<()> {
     let image = testing::image(
         "Fedora-WS-Live-44",
         &[
@@ -26,7 +26,7 @@ fn fichiers_trouves_par_leur_nom_rock_ridge() -> io::Result<()> {
 }
 
 #[test]
-fn un_motif_trouve_les_fichiers_de_son_dossier() -> io::Result<()> {
+fn pattern_finds_the_files_of_its_folder() -> io::Result<()> {
     let image = testing::image(
         "Q4OS 6 Andromeda",
         &[
@@ -54,13 +54,13 @@ fn un_motif_trouve_les_fichiers_de_son_dossier() -> io::Result<()> {
 }
 
 #[test]
-fn une_image_qui_n_est_pas_iso_est_refusee() {
+fn image_that_is_not_iso_is_refused() {
     assert!(Iso::open(Cursor::new(vec![0u8; 40 * 2048])).is_err());
     assert!(Iso::open(Cursor::new(vec![0u8; 100])).is_err());
 }
 
 #[test]
-fn un_repertoire_demesure_est_refuse_sans_allocation() -> io::Result<()> {
+fn huge_directory_is_refused_without_allocation() -> io::Result<()> {
     let mut image = testing::image("X", &[("a/b", 1)]);
     let at = (FIRST_DESCRIPTOR * SECTOR) as usize + 156 + 10;
     image[at..at + 4].copy_from_slice(&u32::MAX.to_le_bytes());
@@ -70,7 +70,7 @@ fn un_repertoire_demesure_est_refuse_sans_allocation() -> io::Result<()> {
 }
 
 #[test]
-fn nom_iso_sans_rock_ridge() {
+fn iso_name_without_rock_ridge() {
     let mut record = vec![0u8; 33];
     record.extend(b"VMLINUZ.;1");
     record[32] = 10;

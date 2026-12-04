@@ -41,7 +41,7 @@ fn head(entries: &[(u8, u32, u16)]) -> Vec<u8> {
 
 /// As the published NixOS 25.11 aarch64 ISO: EFI image at block 55, 6144 sectors (`xorriso -report_el_torito`).
 #[test]
-fn l_image_efi_devient_la_partition_efi_du_mbr() {
+fn efi_image_becomes_the_mbr_efi_partition() {
     let mbr = hybrid_mbr(head(&[(PLATFORM_EFI, 55, 6144)]).as_slice()).expect("hybride");
     assert_eq!(mbr[446 + 4], 0xEF);
     assert_eq!(&mbr[446 + 1..446 + 4], &[0x03, 0x20, 0x00], "LBA 220");
@@ -67,7 +67,7 @@ fn fat_at(head: &mut [u8], block: usize, total: u32) {
 /// As the published MikroTik RouterOS 7.25.1 ISO: a 69632-sector FAT32 image at block 34, past what the
 /// 16-bit count of its entry holds, so the entry says 0.
 #[test]
-fn une_image_efi_trop_grande_pour_son_entree_prend_la_taille_de_son_fat() {
+fn efi_image_too_large_for_its_entry_takes_its_fat_size() {
     let mut iso = head(&[(0, 30, 4), (PLATFORM_EFI, 34, 0)]);
     iso.resize(40 * SECTOR, 0);
     fat_at(&mut iso, 34, 69632);
@@ -77,7 +77,7 @@ fn une_image_efi_trop_grande_pour_son_entree_prend_la_taille_de_son_fat() {
 }
 
 #[test]
-fn une_image_efi_sans_taille_ni_fat_lisible_est_refusee() {
+fn efi_image_without_size_or_readable_fat_is_refused() {
     let mut not_fat = head(&[(PLATFORM_EFI, 34, 0)]);
     not_fat.resize(40 * SECTOR, 0);
     let mut cut = not_fat.clone();
@@ -94,14 +94,14 @@ fn une_image_efi_sans_taille_ni_fat_lisible_est_refusee() {
 }
 
 #[test]
-fn l_entree_efi_d_une_section_est_trouvee_apres_l_entree_bios() {
+fn section_efi_entry_is_found_after_the_bios_entry() {
     let mbr =
         hybrid_mbr(head(&[(0, 30, 4), (PLATFORM_EFI, 39, 18140)]).as_slice()).expect("hybride");
     assert_eq!(&mbr[446 + 8..446 + 12], &156u32.to_le_bytes());
 }
 
 #[test]
-fn ce_qui_ne_se_rend_pas_hybride_est_refuse_en_le_disant() {
+fn what_cannot_become_hybrid_is_refused_saying_so() {
     let mut occupied = head(&[(PLATFORM_EFI, 55, 6144)]);
     occupied[0] = 0xEB;
     let cases = [
@@ -123,7 +123,7 @@ fn ce_qui_ne_se_rend_pas_hybride_est_refuse_en_le_disant() {
 }
 
 #[test]
-fn l_iso_dvd_de_banc_se_rend_hybride() {
+fn bench_dvd_iso_becomes_hybrid() {
     let iso = testing::dvd_iso(128);
     let mbr = hybrid_mbr(iso.as_slice()).expect("hybride");
     assert_eq!(
@@ -172,7 +172,7 @@ fn esp_entries(mbr: &[u8; MBR_LEN]) -> Vec<(u32, u32)> {
 }
 
 #[test]
-fn chaque_image_efi_qui_porte_un_chargeur_devient_une_partition() {
+fn each_efi_image_carrying_a_loader_becomes_a_partition() {
     use crate::pe::testing::{X86, X86_64};
     let x64 = loader_fat(X86_64, "BOOTX64.EFI");
     let ia32 = loader_fat(X86, "BOOTIA32.EFI");
@@ -184,7 +184,7 @@ fn chaque_image_efi_qui_porte_un_chargeur_devient_une_partition() {
 }
 
 #[test]
-fn des_images_efi_qu_un_mbr_ne_peut_pas_declarer_sont_refusees() {
+fn efi_images_an_mbr_cannot_declare_are_refused() {
     use crate::pe::testing::X86_64;
     let fat = loader_fat(X86_64, "BOOTX64.EFI");
     let overlapping = with_fats(&[(40, &fat), (400, &fat)]);

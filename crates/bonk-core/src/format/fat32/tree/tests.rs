@@ -23,7 +23,7 @@ fn file(path: &str, size: u64) -> NewFile {
 }
 
 #[test]
-fn un_nom_court_valide_reste_tel_quel_les_autres_recoivent_un_nom_unique() {
+fn valid_short_name_stays_as_is_others_get_a_unique_name() {
     let mut taken = BTreeSet::new();
     assert!(!short_name("BOOT.WIM", &mut taken).unwrap().1);
     let (a, long) = short_name("bootmgr-x.efi", &mut taken).unwrap();
@@ -35,7 +35,7 @@ fn un_nom_court_valide_reste_tel_quel_les_autres_recoivent_un_nom_unique() {
 
 /// The BIOS second stage looks for `BOOTMGR`; Windows ISOs name it in lower case.
 #[test]
-fn un_nom_court_en_minuscules_garde_son_nom_en_majuscules() {
+fn lowercase_short_name_keeps_its_uppercase_name() {
     let mut taken = BTreeSet::new();
     let (short, long) = short_name("bootmgr", &mut taken).unwrap();
     assert_eq!(&short, b"BOOTMGR    ");
@@ -50,7 +50,7 @@ fn un_nom_court_en_minuscules_garde_son_nom_en_majuscules() {
 
 /// Specification values: short name checksum, entry order and padding.
 #[test]
-fn les_entrees_longues_suivent_le_format() {
+fn long_entries_follow_the_format() {
     let short = *b"BOOTMG~1EFI";
     let entries = long_entries("bootmgr_long_name.efi", &short).unwrap();
     assert_eq!(entries.len(), 2);
@@ -63,7 +63,7 @@ fn les_entrees_longues_suivent_le_format() {
 }
 
 #[test]
-fn les_refus_passent_avant_toute_ecriture() {
+fn refusals_come_before_any_write() {
     let tiny = |f: &[NewFile]| layout(&volume(), 512, f, &[]);
     assert!(matches!(
         tiny(&[file("a", 1 << 32)]),
@@ -80,7 +80,7 @@ fn les_refus_passent_avant_toute_ecriture() {
 }
 
 #[test]
-fn copie_et_relecture_detectent_un_octet_change() {
+fn copy_and_read_back_detect_a_changed_byte() {
     let content: Vec<u8> = (0..100_000u32).map(|i| i as u8).collect();
     let files = [
         file("sources/install.swm", content.len() as u64),
@@ -114,7 +114,7 @@ fn copie_et_relecture_detectent_un_octet_change() {
 }
 
 #[test]
-fn un_fichier_plus_court_qu_annonce_est_une_erreur() {
+fn file_shorter_than_announced_is_an_error() {
     let v = volume();
     let plan = layout(&v, 512, &[file("a", 1000)], &[]).unwrap();
     let mut dev = MemoryDevice::new(80 << 20, 512).unwrap();

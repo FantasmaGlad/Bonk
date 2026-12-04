@@ -25,7 +25,7 @@ fn sector0() -> [u8; SECTOR] {
 }
 
 #[test]
-fn boot_img_nomme_core_img_et_garde_la_table() -> Result<(), FormatError> {
+fn boot_img_names_core_img_and_keeps_the_table() -> Result<(), FormatError> {
     let (mbr, core) = bios_sectors(&grub(3), &sector0(), 34, 2048)?;
     assert_eq!(&mbr[KERNEL_SECTOR..KERNEL_SECTOR + 8], &34u64.to_le_bytes());
     assert_eq!(mbr[BOOT_DRIVE], 0xFF);
@@ -48,7 +48,7 @@ fn boot_img_nomme_core_img_et_garde_la_table() -> Result<(), FormatError> {
 }
 
 #[test]
-fn un_grub_qui_ne_tient_pas_ou_n_est_pas_celui_de_grub_est_refuse() {
+fn grub_that_does_not_fit_or_is_not_grub_is_refused() {
     let mut no_signature = grub(3);
     no_signature.boot[511] = 0;
     let short = BiosGrub {
@@ -82,7 +82,7 @@ fn vault(block: u32, table: TableKind) -> Result<(MemoryDevice, VaultPlan), Form
 }
 
 #[test]
-fn le_coffre_demarre_en_bios_en_mbr_comme_en_gpt() -> Result<(), FormatError> {
+fn vault_boots_bios_in_mbr_as_in_gpt() -> Result<(), FormatError> {
     for (table, first, active) in [(TableKind::Mbr, 1u64, ACTIVE), (TableKind::Gpt, 34, 0)] {
         let (mut dev, plan) = vault(512, table)?;
         let before = read_range(&dev, 0, 512)?;
@@ -109,7 +109,7 @@ fn le_coffre_demarre_en_bios_en_mbr_comme_en_gpt() -> Result<(), FormatError> {
 }
 
 #[test]
-fn un_disque_a_secteurs_de_4_kio_demarre_en_uefi_seulement() {
+fn disk_with_4_kib_sectors_boots_uefi_only() {
     let boot = VaultBoot {
         files: Vec::new(),
         bios: Some(grub(3)),
@@ -119,7 +119,7 @@ fn un_disque_a_secteurs_de_4_kio_demarre_en_uefi_seulement() {
 }
 
 #[test]
-fn un_core_img_qui_deborde_sur_le_coffre_est_refuse() -> Result<(), FormatError> {
+fn core_img_overflowing_onto_the_vault_is_refused() -> Result<(), FormatError> {
     let (mut dev, plan) = vault(512, TableKind::Mbr)?;
     let before = read_range(&dev, 0, 512)?;
     let large = grub(2048);

@@ -10,7 +10,7 @@ use crate::block::MemoryDevice;
 use crate::format::exfat::tree;
 use crate::partition::read_range;
 
-mod familles;
+mod families;
 
 const MIB: u64 = 1 << 20;
 const GIB: u64 = 1 << 30;
@@ -48,7 +48,7 @@ fn init(dev: &mut MemoryDevice, table: TableKind) -> Result<VaultPlan, FormatErr
 }
 
 #[test]
-fn une_iso_ubuntu_laisse_son_emplacement_et_le_retrait_l_efface() -> Result<(), FormatError> {
+fn ubuntu_iso_leaves_its_slot_and_removal_erases_it() -> Result<(), FormatError> {
     let mut dev = MemoryDevice::new(256 << 20, 512)?;
     let plan = init(&mut dev, TableKind::Mbr)?;
     let data: Vec<u8> = (0..1_000_000u32).map(|i| (i % 251) as u8).collect();
@@ -91,7 +91,7 @@ fn une_iso_ubuntu_laisse_son_emplacement_et_le_retrait_l_efface() -> Result<(), 
 }
 
 #[test]
-fn mettre_a_jour_le_demarrage_garde_les_iso() -> Result<(), FormatError> {
+fn updating_the_boot_keeps_the_isos() -> Result<(), FormatError> {
     let mut dev = MemoryDevice::new(256 << 20, 512)?;
     let plan = init(&mut dev, TableKind::Gpt)?;
     let data: Vec<u8> = (0..2_000_000u32).map(|i| (i % 253) as u8).collect();
@@ -125,7 +125,7 @@ fn mettre_a_jour_le_demarrage_garde_les_iso() -> Result<(), FormatError> {
 }
 
 #[test]
-fn plan_mbr_exfat_d_abord_puis_esp_de_64_mio_en_fin() -> Result<(), FormatError> {
+fn mbr_plan_exfat_first_then_64_mib_esp_at_the_end() -> Result<(), FormatError> {
     let plan = plan(GIB, 512, TableKind::Mbr)?;
     assert_eq!(plan.vault.first_lba, 2048);
     assert_eq!(plan.efi.last_lba, GIB / 512 - 1);
@@ -136,7 +136,7 @@ fn plan_mbr_exfat_d_abord_puis_esp_de_64_mio_en_fin() -> Result<(), FormatError>
 }
 
 #[test]
-fn plan_gpt_laisse_la_place_de_la_table_de_secours() -> Result<(), FormatError> {
+fn gpt_plan_leaves_room_for_the_backup_table() -> Result<(), FormatError> {
     let plan = plan(GIB, 512, TableKind::Gpt)?;
     assert_eq!(plan.efi.last_lba, GIB / 512 - 34);
     assert!(plan.efi.sectors() * 512 >= 64 * MIB);
@@ -144,7 +144,7 @@ fn plan_gpt_laisse_la_place_de_la_table_de_secours() -> Result<(), FormatError> 
 }
 
 #[test]
-fn esp_agrandie_sur_secteurs_de_4_kio() -> Result<(), FormatError> {
+fn esp_grown_on_4_kib_sectors() -> Result<(), FormatError> {
     let plan = plan(2 * GIB, 4096, TableKind::Mbr)?;
     let bytes = plan.efi.sectors() * 4096;
     assert!(bytes > 256 * MIB && bytes < 300 * MIB, "{bytes}");
@@ -153,7 +153,7 @@ fn esp_agrandie_sur_secteurs_de_4_kio() -> Result<(), FormatError> {
 }
 
 #[test]
-fn refuse_trop_petit_et_mbr_trop_grand() {
+fn refuses_too_small_and_mbr_too_large() {
     assert!(matches!(
         plan(100 * MIB, 512, TableKind::Mbr),
         Err(FormatError::TooSmall(_))
@@ -166,7 +166,7 @@ fn refuse_trop_petit_et_mbr_trop_grand() {
 }
 
 #[test]
-fn ecrit_relu_et_reconnu_en_mbr_et_gpt() -> Result<(), Box<dyn std::error::Error>> {
+fn written_read_back_and_recognized_in_mbr_and_gpt() -> Result<(), Box<dyn std::error::Error>> {
     for table in TableKind::ALL {
         let mut dev = MemoryDevice::new(256 * MIB, 512)?;
         let plan = init(&mut dev, table)?;
@@ -187,7 +187,7 @@ fn ecrit_relu_et_reconnu_en_mbr_et_gpt() -> Result<(), Box<dyn std::error::Error
 }
 
 #[test]
-fn types_et_noms_des_partitions() -> Result<(), Box<dyn std::error::Error>> {
+fn partition_types_and_names() -> Result<(), Box<dyn std::error::Error>> {
     let mut dev = MemoryDevice::new(256 * MIB, 512)?;
     init(&mut dev, TableKind::Gpt)?;
     let gpt = inspect(&dev)?.gpt.ok_or("pas de GPT")?;
@@ -205,7 +205,7 @@ fn types_et_noms_des_partitions() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn une_cle_formatee_n_est_pas_un_coffre() -> Result<(), Box<dyn std::error::Error>> {
+fn formatted_key_is_not_a_vault() -> Result<(), Box<dyn std::error::Error>> {
     let mut dev = MemoryDevice::new(256 * MIB, 512)?;
     let part = table::write_table(
         &mut dev,
@@ -230,7 +230,7 @@ fn une_cle_formatee_n_est_pas_un_coffre() -> Result<(), Box<dyn std::error::Erro
 }
 
 #[test]
-fn liste_les_iso_sans_les_autres_fichiers() -> Result<(), Box<dyn std::error::Error>> {
+fn lists_isos_without_the_other_files() -> Result<(), Box<dyn std::error::Error>> {
     let mut dev = MemoryDevice::new(256 * MIB, 512)?;
     let plan = init(&mut dev, TableKind::Mbr)?;
     let file = |path: &str, size| NewFile {
@@ -257,7 +257,7 @@ fn liste_les_iso_sans_les_autres_fichiers() -> Result<(), Box<dyn std::error::Er
 }
 
 #[test]
-fn les_fichiers_de_demarrage_portent_les_noms_uefi_et_le_menu() -> Result<(), FormatError> {
+fn boot_files_carry_the_uefi_names_and_the_menu() -> Result<(), FormatError> {
     let files = boot_files(
         &[
             ("x86_64", vec![1]),
@@ -306,7 +306,7 @@ fn les_fichiers_de_demarrage_portent_les_noms_uefi_et_le_menu() -> Result<(), Fo
 }
 
 #[test]
-fn un_octet_de_grub_change_fait_echouer_la_relecture() -> Result<(), Box<dyn std::error::Error>> {
+fn changed_grub_byte_fails_the_read_back() -> Result<(), Box<dyn std::error::Error>> {
     let mut dev = MemoryDevice::new(256 * MIB, 512)?;
     let plan = init(&mut dev, TableKind::Mbr)?;
     let mut other = boot();
@@ -322,7 +322,7 @@ fn un_octet_de_grub_change_fait_echouer_la_relecture() -> Result<(), Box<dyn std
 }
 
 #[test]
-fn un_plan_pour_un_autre_disque_n_ecrit_rien() -> Result<(), Box<dyn std::error::Error>> {
+fn plan_for_another_disk_writes_nothing() -> Result<(), Box<dyn std::error::Error>> {
     let mut dev = MemoryDevice::new(256 * MIB, 512)?;
     let other = plan(GIB, 512, TableKind::Mbr)?;
     assert!(matches!(
@@ -334,7 +334,7 @@ fn un_plan_pour_un_autre_disque_n_ecrit_rien() -> Result<(), Box<dyn std::error:
 }
 
 #[test]
-fn le_coffre_garde_les_familles_de_son_menu() -> Result<(), Box<dyn std::error::Error>> {
+fn vault_keeps_the_families_of_its_menu() -> Result<(), Box<dyn std::error::Error>> {
     let mut families = default_families();
     families.retain(|family| family.id != "arch");
     let ids_of =
@@ -358,7 +358,7 @@ fn le_coffre_garde_les_familles_de_son_menu() -> Result<(), Box<dyn std::error::
 }
 
 #[test]
-fn une_image_lue_par_positions_dit_sa_famille_ou_rien() -> std::io::Result<()> {
+fn image_read_by_offsets_gives_its_family_or_nothing() -> std::io::Result<()> {
     use crate::iso9660::testing::image;
     use crate::read_at::ReadAt;
     struct Broken;
@@ -393,7 +393,7 @@ fn une_image_lue_par_positions_dit_sa_famille_ou_rien() -> std::io::Result<()> {
 }
 
 #[test]
-fn une_etiquette_qui_ne_convient_pas_laisse_essayer_la_famille_suivante() -> std::io::Result<()> {
+fn unfitting_label_lets_the_next_family_try() -> std::io::Result<()> {
     use crate::iso9660::{Iso, testing::image};
     use std::io::Cursor;
     let mut families = default_families();
@@ -424,7 +424,7 @@ fn une_etiquette_qui_ne_convient_pas_laisse_essayer_la_famille_suivante() -> std
 }
 
 #[test]
-fn les_textes_ecrits_sur_le_coffre_n_ont_que_des_fins_de_ligne_lf() {
+fn texts_written_to_the_vault_have_only_lf_line_ends() {
     let files = boot().files;
     let textes = files
         .iter()

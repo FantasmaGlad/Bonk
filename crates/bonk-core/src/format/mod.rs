@@ -180,7 +180,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn etiquettes_selon_le_systeme_de_fichiers() {
+    fn labels_per_file_system() {
         assert_eq!(
             normalize_label(Filesystem::Fat32, "Ma Cle").as_deref(),
             Ok("MA CLE")
@@ -201,7 +201,7 @@ mod tests {
     }
 
     #[test]
-    fn identifiants_stables_pour_une_graine_et_guid_de_version_4() {
+    fn stable_ids_for_a_seed_and_version_4_guid() {
         let ids = Ids::from_seed(b"graine");
         assert_eq!(ids, Ids::from_seed(b"graine"));
         assert_ne!(ids, Ids::from_seed(b"autre"));

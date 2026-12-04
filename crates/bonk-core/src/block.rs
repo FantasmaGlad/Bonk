@@ -182,14 +182,14 @@ mod tests {
     }
 
     #[test]
-    fn geometrie_acceptee() {
+    fn geometry_accepted() {
         assert!(check_geometry(0, 512).is_ok());
         assert!(check_geometry(1024 * 1024, 512).is_ok());
         assert!(check_geometry(1024 * 1024, 4096).is_ok());
     }
 
     #[test]
-    fn geometrie_refusee() {
+    fn geometry_refused() {
         for (size, block) in [
             (4096, 0),
             (4096, 256),
@@ -209,7 +209,7 @@ mod tests {
     }
 
     #[test]
-    fn peripherique_neuf_est_a_zero() -> Result<(), BlockError> {
+    fn new_device_is_zeroed() -> Result<(), BlockError> {
         let dev = MemoryDevice::new(4096, 512)?;
         assert_eq!(dev.size(), 4096);
         assert_eq!(dev.block_size(), 512);
@@ -220,7 +220,7 @@ mod tests {
     }
 
     #[test]
-    fn ecriture_puis_lecture_alignees() -> Result<(), BlockError> {
+    fn aligned_write_then_read() -> Result<(), BlockError> {
         let mut dev = MemoryDevice::new(8 * 512, 512)?;
         let data = pattern(2 * 512, 7);
         dev.write_at(3 * 512, &data)?;
@@ -245,7 +245,7 @@ mod tests {
     }
 
     #[test]
-    fn acces_non_aligne_refuse_sans_rien_ecrire() -> Result<(), BlockError> {
+    fn unaligned_access_refused_without_writing() -> Result<(), BlockError> {
         let mut dev = MemoryDevice::new(4 * 512, 512)?;
         let mut buf = vec![0; 512];
         assert!(matches!(
@@ -261,7 +261,7 @@ mod tests {
     }
 
     #[test]
-    fn acces_hors_bornes_refuse_sans_rien_ecrire() -> Result<(), BlockError> {
+    fn out_of_bounds_access_refused_without_writing() -> Result<(), BlockError> {
         let mut dev = MemoryDevice::new(4 * 512, 512)?;
         let mut buf = vec![0; 2 * 512];
         assert!(matches!(
@@ -281,14 +281,14 @@ mod tests {
     }
 
     #[test]
-    fn acces_vide_a_la_fin_est_permis() -> Result<(), BlockError> {
+    fn empty_access_at_the_end_is_allowed() -> Result<(), BlockError> {
         let mut dev = MemoryDevice::new(2 * 512, 512)?;
         dev.read_at(2 * 512, &mut [])?;
         dev.write_at(2 * 512, &[])
     }
 
     #[test]
-    fn from_bytes_conserve_le_contenu() -> Result<(), BlockError> {
+    fn from_bytes_keeps_the_content() -> Result<(), BlockError> {
         let data = pattern(2 * 512, 9);
         let dev = MemoryDevice::from_bytes(data.clone(), 512)?;
         assert_eq!(dev.as_bytes(), data.as_slice());

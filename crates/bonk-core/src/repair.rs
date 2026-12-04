@@ -326,7 +326,7 @@ mod tests {
     }
 
     #[test]
-    fn une_iso_garde_ses_tables_et_une_image_disque_se_repare() {
+    fn iso_keeps_its_tables_and_a_disk_image_is_repaired() {
         use crate::analysis::{ImageKind, ImageReport};
         let report = |kind| ImageReport {
             kind,
@@ -348,7 +348,7 @@ mod tests {
     }
 
     #[test]
-    fn disque_plus_grand_que_l_image_le_secours_revient_a_la_fin()
+    fn disk_larger_than_the_image_the_backup_returns_to_the_end()
     -> Result<(), Box<dyn std::error::Error>> {
         let mut dev = grown(&image(), 8192)?;
         let before = inspect(&dev)?;
@@ -382,7 +382,7 @@ mod tests {
     }
 
     #[test]
-    fn la_reparation_est_idempotente() -> Result<(), Box<dyn std::error::Error>> {
+    fn repair_is_idempotent() -> Result<(), Box<dyn std::error::Error>> {
         let mut dev = grown(&image(), 8192)?;
         repair_gpt(&mut dev)?;
         let once = dev.as_bytes().to_vec();
@@ -393,7 +393,7 @@ mod tests {
     }
 
     #[test]
-    fn principal_abime_restaure_depuis_le_secours() -> Result<(), Box<dyn std::error::Error>> {
+    fn damaged_primary_restored_from_the_backup() -> Result<(), Box<dyn std::error::Error>> {
         let mut bytes = image();
         bytes[512..1024].fill(0);
         bytes[1024..1024 + 128].fill(0);
@@ -412,7 +412,7 @@ mod tests {
     }
 
     #[test]
-    fn secours_abime_reconstruit_depuis_le_principal() -> Result<(), Box<dyn std::error::Error>> {
+    fn damaged_backup_rebuilt_from_the_primary() -> Result<(), Box<dyn std::error::Error>> {
         let mut bytes = image();
         let last = 4095 * 512;
         bytes[last + 40] ^= 0xFF;
@@ -424,7 +424,7 @@ mod tests {
     }
 
     #[test]
-    fn rien_de_valide_ou_pas_de_gpt_est_une_erreur_sans_ecriture()
+    fn nothing_valid_or_no_gpt_is_an_error_without_writing()
     -> Result<(), Box<dyn std::error::Error>> {
         let mut bytes = image();
         bytes[512 + 40] ^= 0xFF;
@@ -443,8 +443,7 @@ mod tests {
     }
 
     #[test]
-    fn un_disque_trop_petit_pour_les_partitions_est_refuse()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn disk_too_small_for_the_partitions_is_refused() -> Result<(), Box<dyn std::error::Error>> {
         let bytes = image();
         let small = MemoryDevice::from_bytes(bytes[..3000 * 512].to_vec(), 512)?;
         let mut small = small;
@@ -453,7 +452,7 @@ mod tests {
     }
 
     #[test]
-    fn les_plages_annoncees_couvrent_exactement_ce_que_la_reparation_change()
+    fn announced_ranges_cover_exactly_what_the_repair_changes()
     -> Result<(), Box<dyn std::error::Error>> {
         for image in [image(), image_table_at(40)] {
             check_ranges_cover_repair(&image)?;
@@ -483,7 +482,7 @@ mod tests {
     }
 
     #[test]
-    fn la_reparation_laisse_la_table_principale_la_ou_l_image_la_met()
+    fn repair_leaves_the_primary_table_where_the_image_puts_it()
     -> Result<(), Box<dyn std::error::Error>> {
         let source = image_table_at(40);
         let mut dev = grown(&source, 4096 * 4)?;
@@ -506,7 +505,7 @@ mod tests {
     }
 
     #[test]
-    fn une_image_sans_gpt_n_annonce_aucune_plage() {
+    fn image_without_gpt_announces_no_range() {
         assert!(ranges_rewritten_by_repair(&[0u8; 8192]).is_empty());
         assert!(ranges_rewritten_by_repair(&[0u8; 100]).is_empty());
     }

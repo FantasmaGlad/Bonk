@@ -315,7 +315,7 @@ mod tests {
     }
 
     #[test]
-    fn le_code_bios_refuse_un_debut_au_dela_de_32_bits() -> Result<(), FormatError> {
+    fn bios_code_refuses_a_start_past_32_bits() -> Result<(), FormatError> {
         let loin = Volume {
             first_lba: 1 << 32,
             bios_boot: true,
@@ -339,7 +339,7 @@ mod tests {
     use crate::bytes::u32_le as u32_at;
 
     #[test]
-    fn taille_de_cluster_selon_le_volume() -> Result<(), FormatError> {
+    fn cluster_size_per_volume() -> Result<(), FormatError> {
         for (bytes, cluster) in [
             (4 * GIB, 4096),
             (10 * GIB, 8192),
@@ -358,7 +358,7 @@ mod tests {
     }
 
     #[test]
-    fn la_zone_de_donnees_commence_sur_un_mio() -> Result<(), FormatError> {
+    fn data_area_starts_on_a_mib() -> Result<(), FormatError> {
         for sectors in [131_072u64, 8 * GIB / 512, 64 * GIB / 512] {
             let g = geometry(sectors, 512)?;
             let start = (g.reserved_sectors + 2 * g.fat_sectors) * 512;
@@ -370,7 +370,7 @@ mod tests {
     }
 
     #[test]
-    fn refuse_trop_petit_et_trop_grand_sans_ecrire() -> Result<(), BlockError> {
+    fn refuses_too_small_and_too_large_without_writing() -> Result<(), BlockError> {
         assert!(matches!(geometry(1000, 512), Err(FormatError::TooSmall(_))));
         assert!(matches!(
             geometry(1 << 33, 512),
@@ -387,7 +387,7 @@ mod tests {
     }
 
     #[test]
-    fn structures_ecrites_et_relues() -> Result<(), Box<dyn std::error::Error>> {
+    fn structures_written_and_read_back() -> Result<(), Box<dyn std::error::Error>> {
         let sectors = 64 * MIB / 512;
         let mut dev = MemoryDevice::new(65 * MIB, 512)?;
         let vol = volume(sectors);
@@ -413,8 +413,8 @@ mod tests {
     }
 
     #[test]
-    fn volume_amorcable_porte_le_code_bios_et_le_second_etage()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn bootable_volume_carries_bios_code_and_second_stage() -> Result<(), Box<dyn std::error::Error>>
+    {
         let sectors = 64 * MIB / 512;
         let mut dev = MemoryDevice::new(65 * MIB, 512)?;
         let vol = Volume {
@@ -445,7 +445,7 @@ mod tests {
     }
 
     #[test]
-    fn code_bios_refuse_hors_secteurs_de_512_octets() -> Result<(), Box<dyn std::error::Error>> {
+    fn bios_code_refused_outside_512_byte_sectors() -> Result<(), Box<dyn std::error::Error>> {
         let mut dev = MemoryDevice::new(513 * MIB, 4096)?;
         let vol = Volume {
             first_lba: 256,
@@ -461,7 +461,7 @@ mod tests {
     }
 
     #[test]
-    fn sans_etiquette_pas_d_entree_de_volume() -> Result<(), Box<dyn std::error::Error>> {
+    fn without_a_label_no_volume_entry() -> Result<(), Box<dyn std::error::Error>> {
         let sectors = 64 * MIB / 512;
         let mut dev = MemoryDevice::new(65 * MIB, 512)?;
         let vol = Volume {
@@ -478,7 +478,7 @@ mod tests {
     }
 
     #[test]
-    fn un_support_qui_rend_autre_chose_est_detecte() -> Result<(), Box<dyn std::error::Error>> {
+    fn media_returning_something_else_is_detected() -> Result<(), Box<dyn std::error::Error>> {
         let sectors = 64 * MIB / 512;
         let mut dev = MemoryDevice::new(65 * MIB, 512)?;
         let vol = volume(sectors);
@@ -491,7 +491,7 @@ mod tests {
     }
 
     #[test]
-    fn secteurs_de_4096_octets() -> Result<(), Box<dyn std::error::Error>> {
+    fn sectors_of_4096_bytes() -> Result<(), Box<dyn std::error::Error>> {
         let sectors = 512 * MIB / 4096;
         let mut dev = MemoryDevice::new(513 * MIB, 4096)?;
         let vol = Volume {

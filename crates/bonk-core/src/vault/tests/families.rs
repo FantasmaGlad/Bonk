@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn familles_reconnues_comme_par_le_menu() -> std::io::Result<()> {
+fn families_recognized_as_by_the_menu() -> std::io::Result<()> {
     use crate::iso9660::{Iso, testing::image};
     use std::io::Cursor;
     let families = default_families();
@@ -58,7 +58,7 @@ fn familles_reconnues_comme_par_le_menu() -> std::io::Result<()> {
 }
 
 #[test]
-fn processeur_reconnu_comme_par_le_menu() -> std::io::Result<()> {
+fn processor_recognized_as_by_the_menu() -> std::io::Result<()> {
     use crate::iso9660::{Iso, testing::image};
     use std::io::Cursor;
     let arch = |label: &str, files: &[(&str, u32)]| {
@@ -111,7 +111,7 @@ fn processeur_reconnu_comme_par_le_menu() -> std::io::Result<()> {
 }
 
 #[test]
-fn les_familles_par_defaut_sont_valides_et_uniques() {
+fn default_families_are_valid_and_unique() {
     let families = default_families();
     assert_eq!(families.len(), 16);
     for family in &families {
@@ -124,7 +124,7 @@ fn les_familles_par_defaut_sont_valides_et_uniques() {
 }
 
 #[test]
-fn une_famille_qui_pourrait_sortir_du_menu_est_refusee() {
+fn family_that_could_escape_the_menu_is_refused() {
     let good = default_families().remove(0);
     type Spoil = fn(&mut VaultFamily);
     let cases: [(&str, Spoil); 12] = [
@@ -157,8 +157,7 @@ fn une_famille_qui_pourrait_sortir_du_menu_est_refusee() {
 }
 
 #[test]
-fn une_famille_servie_en_donnees_entre_au_menu_sans_code() -> Result<(), Box<dyn std::error::Error>>
-{
+fn family_served_as_data_enters_the_menu_without_code() -> Result<(), Box<dyn std::error::Error>> {
     let opensuse: VaultFamily = serde_json::from_str(
         r#"{"id":"opensuse_live","name":"openSUSE live","detect":[["boot/x86_64/loader/linux","boot/x86_64/loader/initrd"]],
             "label_prefix":"openSUSE","kernel":"boot/{cpu}/loader/linux","initrd":"boot/{cpu}/loader/initrd",
@@ -179,7 +178,7 @@ fn une_famille_servie_en_donnees_entre_au_menu_sans_code() -> Result<(), Box<dyn
 }
 
 #[test]
-fn une_famille_servie_illisible_ou_refusee_est_laissee_de_cote() {
+fn unreadable_or_refused_served_family_is_left_out() {
     let mut debian = serde_json::to_value(&default_families()[0]).unwrap_or_default();
     let mut unsafe_family = debian.clone();
     unsafe_family["options"] = serde_json::json!("boot=live; reboot");

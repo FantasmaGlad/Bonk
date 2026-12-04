@@ -449,7 +449,7 @@ mod tests {
     }
 
     #[test]
-    fn chaque_morceau_a_ses_ressources_sa_table_et_son_en_tete() {
+    fn each_chunk_has_its_resources_table_and_header() {
         let (header, table, size) = wim(5, 1000, false);
         let limit = 2500;
         let parts = split(&header, &table, size, limit).unwrap();
@@ -469,7 +469,7 @@ mod tests {
     }
 
     #[test]
-    fn la_ressource_de_demarrage_reste_dans_le_premier_morceau() {
+    fn boot_resource_stays_in_the_first_chunk() {
         let (header, table, size) = wim(5, 1000, false);
         let parts = split(&header, &table, size, 2500).unwrap();
         let Segment::Bytes(first) = &parts[0][0] else {
@@ -487,7 +487,7 @@ mod tests {
     }
 
     #[test]
-    fn les_refus_sont_dits() {
+    fn refusals_are_reported() {
         let (header, table, size) = wim(2, 1000, true);
         assert_eq!(split(&header, &table, size, 1 << 20), Err(WimError::Solid));
         let (header, table, size) = wim(1, 10_000, false);
@@ -505,7 +505,7 @@ mod tests {
     }
 
     #[test]
-    fn une_table_annoncee_hors_du_fichier_est_refusee_avant_lecture() {
+    fn table_announced_outside_the_file_is_refused_before_reading() {
         let (mut header, _, size) = wim(1, 10, false);
         assert!(read_header(&header, size).is_ok());
         let at = AT_LOOKUP;

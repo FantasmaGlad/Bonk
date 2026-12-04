@@ -21,7 +21,7 @@ fn file(path: &str, size: u64) -> NewFile {
 }
 
 #[test]
-fn deux_noms_egaux_en_majuscules_sont_refuses() {
+fn two_names_equal_in_uppercase_are_refused() {
     let v = volume();
     let refused = layout(&v, 512, &[file("été.iso", 1), file("ÉTÉ.ISO", 1)], &[]);
     assert!(matches!(refused, Err(FormatError::Name(_))));
@@ -31,7 +31,7 @@ fn deux_noms_egaux_en_majuscules_sont_refuses() {
 
 /// Checksum and name hash recomputed by hand from the specification.
 #[test]
-fn jeu_d_entrees_selon_la_specification() {
+fn entry_set_per_the_specification() {
     let upcase = upcase_map();
     let units: Vec<u16> = "Debian-13.iso".encode_utf16().collect();
     let placed = Placed {
@@ -55,7 +55,7 @@ fn jeu_d_entrees_selon_la_specification() {
 }
 
 #[test]
-fn copie_et_relecture_detectent_un_octet_change() {
+fn copy_and_read_back_detect_a_changed_byte() {
     let content: Vec<u8> = (0..100_000u32).map(|i| i as u8).collect();
     let files = [
         file("isos/debian/debian.iso", content.len() as u64),
@@ -84,7 +84,7 @@ fn copie_et_relecture_detectent_un_octet_change() {
 }
 
 #[test]
-fn un_volume_trop_petit_pour_les_fichiers_est_refuse() {
+fn volume_too_small_for_the_files_is_refused() {
     let v = volume();
     assert!(matches!(
         layout(&v, 512, &[file("gros.iso", 1 << 30)], &[]),
@@ -93,7 +93,7 @@ fn un_volume_trop_petit_pour_les_fichiers_est_refuse() {
 }
 
 #[test]
-fn un_fichier_de_plus_de_4_gio_est_accepte() {
+fn file_over_4_gib_is_accepted() {
     let v = Volume {
         sectors: (8u64 << 30) / 512,
         ..volume()

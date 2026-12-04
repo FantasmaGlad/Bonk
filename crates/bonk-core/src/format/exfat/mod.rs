@@ -247,7 +247,7 @@ mod tests {
     use crate::bytes::u32_le as u32_at;
 
     #[test]
-    fn la_table_de_majuscules_est_celle_de_la_specification() {
+    fn upcase_table_is_the_specification_one() {
         assert_eq!(checksum32(UPCASE, &[]), 0xE619_D30D);
         let map = upcase_map();
         assert_eq!(map.len(), 0x1_0000);
@@ -259,7 +259,7 @@ mod tests {
     }
 
     #[test]
-    fn taille_de_cluster_et_alignement() -> Result<(), FormatError> {
+    fn cluster_size_and_alignment() -> Result<(), FormatError> {
         for (bytes, cluster) in [(64 * MIB, 4096), (8 * GIB, 32_768), (64 * GIB, 131_072)] {
             let g = geometry(bytes / 512, 512)?;
             assert_eq!(g.cluster_bytes, cluster, "{bytes}");
@@ -275,7 +275,7 @@ mod tests {
     }
 
     #[test]
-    fn refuse_trop_petit_et_secteur_impossible_sans_ecrire()
+    fn refuses_too_small_and_impossible_sector_without_writing()
     -> Result<(), Box<dyn std::error::Error>> {
         assert!(matches!(geometry(4096, 512), Err(FormatError::TooSmall(_))));
         assert!(matches!(
@@ -289,7 +289,7 @@ mod tests {
     }
 
     #[test]
-    fn volume_ecrit_et_relu() -> Result<(), Box<dyn std::error::Error>> {
+    fn volume_written_and_read_back() -> Result<(), Box<dyn std::error::Error>> {
         for block in [512u32, 4096] {
             let sectors = 64 * MIB / u64::from(block);
             let mut dev = MemoryDevice::new(66 * MIB, block)?;

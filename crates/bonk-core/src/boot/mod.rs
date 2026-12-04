@@ -17,19 +17,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn le_secteur_fat32_saute_par_dessus_le_bpb_et_porte_sa_signature() {
+    fn fat32_sector_jumps_over_the_bpb_and_carries_its_signature() {
         assert_eq!(&VBR[..3], &[0xeb, 0x58, 0x90]);
         assert!(VBR[3..0x5a].iter().all(|&octet| octet == 0));
         assert_eq!(&VBR[510..], &[0x55, 0xaa]);
     }
 
     #[test]
-    fn le_second_etage_finit_par_la_signature_que_le_secteur_d_amorcage_controle() {
+    fn second_stage_ends_with_the_signature_the_boot_sector_checks() {
         assert_eq!(&STAGE2[4092..], b"BNK2");
     }
 
     #[test]
-    fn le_second_etage_tient_dans_la_zone_reservee_libre() {
+    fn second_stage_fits_in_the_free_reserved_area() {
         let secteurs = STAGE2.len() as u32 / 512;
         assert_eq!(secteurs, 8);
         assert!(STAGE2_SECTOR + secteurs <= 32);
