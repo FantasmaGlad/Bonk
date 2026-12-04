@@ -1,21 +1,28 @@
 use std::io::{BufRead, BufReader, Write};
-use std::net::TcpListener;
+use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc;
 use std::time::Duration;
 
+fn read_head(reader: &mut BufReader<TcpStream>) -> Vec<String> {
+    reader
+        .lines()
+        .map_while(Result::ok)
+        .take_while(|line| !line.is_empty())
+        .collect()
+}
+
+// The tunnelled request is read before closing: Windows resets a socket closed with unread data.
 fn fake_connect_proxy(server: TcpListener, heads: mpsc::Sender<Vec<String>>) {
     std::thread::spawn(move || {
         while let Ok((stream, _)) = server.accept() {
             let mut reader = BufReader::new(stream);
-            let head: Vec<String> = (&mut reader)
-                .lines()
-                .map_while(Result::ok)
-                .take_while(|line| !line.is_empty())
-                .collect();
-            let _ = heads.send(head);
-            let mut stream = reader.into_inner();
-            let _ = stream.write_all(b"HTTP/1.1 200 Connection established\r\n\r\n");
-            let _ = stream
+            let _ = heads.send(read_head(&mut reader));
+            let _ = reader
+                .get_mut()
+                .write_all(b"HTTP/1.1 200 Connection established\r\n\r\n");
+            read_head(&mut reader);
+            let _ = reader
+                .get_mut()
                 .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok");
         }
     });
