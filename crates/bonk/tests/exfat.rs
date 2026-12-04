@@ -41,7 +41,7 @@ fn made_by_mkfs() -> Vec<u8> {
         "{}",
         String::from_utf8_lossy(&made.stderr)
     );
-    let bytes = std::fs::read(&path).expect("relecture");
+    let bytes = std::fs::read(&path).expect("read back");
     let _ = std::fs::remove_file(&path);
     bytes
 }
@@ -51,10 +51,10 @@ fn add_three(dev: &mut MemoryDevice, span: bonk_core::format::exfat::edit::Span)
     for (name, data) in [
         ("archlinux-x86_64.iso", big.as_slice()),
         (
-            "Un nom assez long pour plusieurs entrées, été.iso",
+            "A name long enough for several entries, café.iso",
             b"bonk\n".as_slice(),
         ),
-        ("vide.iso", [].as_slice()),
+        ("empty.iso", [].as_slice()),
     ] {
         let mut reader = data;
         bonk_core::format::exfat::edit::add_file(
@@ -66,7 +66,7 @@ fn add_three(dev: &mut MemoryDevice, span: bonk_core::format::exfat::edit::Span)
             &mut reader,
             &mut |_| true,
         )
-        .expect("ajout");
+        .expect("add");
     }
 }
 
@@ -79,12 +79,12 @@ fn file(path: &str, size: u64) -> NewFile {
 
 #[test]
 fn exfat_tree_passes_fsck_exfat() {
-    let long = "Un nom de fichier assez long pour plusieurs entrées de nom, été 2026.iso";
+    let long = "A file name long enough for several name entries, café 2026.iso";
     let content: Vec<u8> = (0..300_000u32).map(|i| (i * 31) as u8).collect();
     let files = [
         file(&format!("isos/linux/{long}"), content.len() as u64),
-        file("isos/vide.txt", 0),
-        file("LISEZ-MOI.txt", 5),
+        file("isos/empty.txt", 0),
+        file("README.txt", 5),
     ];
     let volume = vault_volume();
     let plan = layout(&volume, 512, &files, &[vec!["boot".to_owned()]]).expect("layout");
@@ -95,18 +95,18 @@ fn exfat_tree_passes_fsck_exfat() {
         let mut reader = bytes;
         written.push(
             plan.write_file(&mut dev, index, &mut reader, &mut |_| true)
-                .expect("copie"),
+                .expect("copy"),
         );
     }
-    plan.finish(&mut dev, &volume).expect("démarrage");
-    plan.verify_structures(&dev, &volume).expect("relecture");
+    plan.finish(&mut dev, &volume).expect("boot");
+    plan.verify_structures(&dev, &volume).expect("read back");
     for (index, sum) in written.iter().enumerate() {
         plan.verify_file(&dev, index, sum, &mut |_| true)
-            .expect("relecture du fichier");
+            .expect("file read back");
     }
 
     // Bonk's own read back needs no tool: only the official check depends on it.
-    if !common::outil_disponible("fsck.exfat") {
+    if !common::tool_available("fsck.exfat") {
         return;
     }
     let text = fsck(dev.as_bytes(), "arbo");
@@ -137,7 +137,7 @@ fn fsck(image: &[u8], label: &str) -> String {
 fn add_and_remove_pass_fsck_exfat() {
     use bonk_core::format::exfat::edit::{Span, remove_file};
 
-    if !common::outil_disponible("fsck.exfat") || !common::outil_disponible("mkfs.exfat") {
+    if !common::tool_available("fsck.exfat") || !common::tool_available("mkfs.exfat") {
         return;
     }
     for (label, image) in [("bonk", made_by_bonk()), ("mkfs", made_by_mkfs())] {
@@ -149,7 +149,7 @@ fn add_and_remove_pass_fsck_exfat() {
         add_three(&mut dev, span);
         let text = fsck(dev.as_bytes(), label);
         assert!(text.contains("files 3"), "{label}: {text}");
-        remove_file(&mut dev, span, "archlinux-x86_64.iso").expect("retrait");
+        remove_file(&mut dev, span, "archlinux-x86_64.iso").expect("removal");
         let text = fsck(dev.as_bytes(), label);
         assert!(text.contains("files 2"), "{label}: {text}");
     }

@@ -32,11 +32,11 @@ fn bonk(args: &[&str]) -> std::process::Output {
 /// These tools are only installed on Linux runners (`.github/linux-packages.txt`): what they prove does not
 /// depend on the host, the same code writing FAT32 and the tables everywhere.
 #[cfg(target_os = "linux")]
-mod relecture {
+mod read_back {
     use std::path::Path;
     use std::process::Command;
 
-    use super::common::{assert_code, diagnostic, outil_disponible};
+    use super::common::{assert_code, diagnostic, tool_available};
     use super::{Image, bonk};
 
     fn tool(name: &str, args: &[&str]) -> std::process::Output {
@@ -65,9 +65,9 @@ mod relecture {
             "--json",
         ];
         args.extend_from_slice(extra);
-        let sortie = bonk(&args);
-        assert_code(&sortie, 0);
-        serde_json::from_slice(&sortie.stdout).unwrap_or_else(|e| panic!("{e}"))
+        let output = bonk(&args);
+        assert_code(&output, 0);
+        serde_json::from_slice(&output.stdout).unwrap_or_else(|e| panic!("{e}"))
     }
 
     fn check_fat(image: &Image, value: &serde_json::Value, label: &str) {
@@ -81,7 +81,7 @@ mod relecture {
 
     #[test]
     fn gpt_and_fat32_pass_sgdisk_and_fsck_vfat() {
-        if !outil_disponible("sgdisk") || !outil_disponible("fsck.vfat") {
+        if !tool_available("sgdisk") || !tool_available("fsck.vfat") {
             return;
         }
         for (size, label) in [("67108864", "64m"), ("536870912", "512m")] {
@@ -97,7 +97,7 @@ mod relecture {
 
     #[test]
     fn exfat_written_by_bonk_passes_fsck_exfat() {
-        if !outil_disponible("fsck.exfat") {
+        if !tool_available("fsck.exfat") {
             return;
         }
         for (size, table, label) in [
@@ -108,7 +108,7 @@ mod relecture {
             let value = format_json(
                 &image,
                 size,
-                &["--fs", "exfat", "--table", table, "--label", "Clé Bonk"],
+                &["--fs", "exfat", "--table", table, "--label", "Bonk Café"],
             );
             assert_eq!(value["written_by"], "bonk");
             let first = value["partition"]["first_lba"].as_u64().unwrap_or(0);
@@ -118,13 +118,13 @@ mod relecture {
             let fsck = tool("fsck.exfat", &["-n", "-v", part.arg()]);
             assert_eq!(fsck.status.code(), Some(0), "{}", diagnostic(&fsck));
             let text = String::from_utf8_lossy(&fsck.stdout);
-            assert!(text.contains("Clé Bonk"), "{text}");
+            assert!(text.contains("Bonk Café"), "{text}");
         }
     }
 
     #[test]
     fn mbr_and_fat32_pass_fsck_vfat() {
-        if !outil_disponible("fsck.vfat") {
+        if !tool_available("fsck.vfat") {
             return;
         }
         let image = Image::new("mbr");
@@ -136,8 +136,8 @@ mod relecture {
 
 #[test]
 fn too_small_for_fat32_creates_no_written_file() {
-    let image = Image::new("petit");
-    let sortie = bonk(&[
+    let image = Image::new("small");
+    let output = bonk(&[
         "format",
         "--simulate",
         image.arg(),
@@ -145,11 +145,11 @@ fn too_small_for_fat32_creates_no_written_file() {
         "8388608",
         "--yes",
     ]);
-    assert_code(&sortie, 1);
+    assert_code(&output, 1);
     assert!(
-        String::from_utf8_lossy(&sortie.stderr).contains("E7001"),
+        String::from_utf8_lossy(&output.stderr).contains("E7001"),
         "{}",
-        diagnostic(&sortie)
+        diagnostic(&output)
     );
     assert!(!image.0.exists());
 }
@@ -157,7 +157,7 @@ fn too_small_for_fat32_creates_no_written_file() {
 #[test]
 fn host_systems_are_not_written_to_an_image_file() {
     let image = Image::new("ntfs");
-    let sortie = bonk(&[
+    let output = bonk(&[
         "format",
         "--simulate",
         image.arg(),
@@ -167,25 +167,25 @@ fn host_systems_are_not_written_to_an_image_file() {
         "ntfs",
         "--yes",
     ]);
-    assert_code(&sortie, 1);
+    assert_code(&output, 1);
     assert!(
-        String::from_utf8_lossy(&sortie.stderr).contains("E7002"),
+        String::from_utf8_lossy(&output.stderr).contains("E7002"),
         "{}",
-        diagnostic(&sortie)
+        diagnostic(&output)
     );
 }
 
 #[test]
 fn capabilities_json_is_valid_on_every_system() {
-    let sortie = bonk(&["capabilities", "--json"]);
-    assert_code(&sortie, 0);
+    let output = bonk(&["capabilities", "--json"]);
+    assert_code(&output, 0);
     let value: serde_json::Value =
-        serde_json::from_slice(&sortie.stdout).unwrap_or_else(|e| panic!("{e}"));
+        serde_json::from_slice(&output.stdout).unwrap_or_else(|e| panic!("{e}"));
     let names: Vec<&str> = value["capabilities"]
         .as_array()
         .map(|all| all.iter().filter_map(|c| c["name"].as_str()).collect())
         .unwrap_or_default();
-    for attendu in [
+    for expected in [
         "write",
         "elevate",
         "eject",
@@ -195,6 +195,6 @@ fn capabilities_json_is_valid_on_every_system() {
         "format.ntfs",
         "format.ext4",
     ] {
-        assert!(names.contains(&attendu), "{attendu} : {names:?}");
+        assert!(names.contains(&expected), "{expected} : {names:?}");
     }
 }
