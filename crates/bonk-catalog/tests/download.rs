@@ -37,7 +37,7 @@ fn run_with(
 fn complete_download_takes_the_final_name() {
     let body = data(1 << 20);
     let server = Server::start(body.clone(), |_| Reply::Serve);
-    let temp = Temp::new("complet");
+    let temp = Temp::new("complete");
     assert_eq!(run(&server.url(), &temp.dest()).unwrap(), 1 << 20);
     assert_eq!(fs::read(temp.dest()).unwrap(), body);
     assert!(!temp.part().exists());
@@ -50,7 +50,7 @@ fn cut_resumes_alone_without_asking_for_everything_again() {
         0 => Reply::CutAfter(1 << 20),
         _ => Reply::Serve,
     });
-    let temp = Temp::new("coupure");
+    let temp = Temp::new("cut");
     run(&server.url(), &temp.dest()).unwrap();
     assert_eq!(fs::read(temp.dest()).unwrap(), body);
     let requests = server.requests();
@@ -73,7 +73,7 @@ fn partial_file_stays_after_a_failure_and_serves_the_next_time() {
         0 => Reply::CutAfter(cut),
         _ => Reply::Status(503),
     });
-    let temp = Temp::new("deux-fois");
+    let temp = Temp::new("twice");
     assert!(matches!(
         run(&first.url(), &temp.dest()),
         Err(DownloadError::Network(_))
@@ -96,7 +96,7 @@ fn file_changed_on_the_server_starts_over() {
     let body = data(1 << 20);
     let server = Server::start(body.clone(), |_| Reply::Serve);
     let temp = Temp::new("change");
-    fs::write(temp.part(), b"ancienne version").unwrap();
+    fs::write(temp.part(), b"older version").unwrap();
     fs::write(temp.0.join("image.iso.part.validateur"), "\"v0\"").unwrap();
     run(&server.url(), &temp.dest()).unwrap();
     assert_eq!(fs::read(temp.dest()).unwrap(), body);
@@ -106,7 +106,7 @@ fn file_changed_on_the_server_starts_over() {
 fn server_without_resume_sends_everything_and_the_file_stays_right() {
     let body = data(1 << 20);
     let server = Server::start(body.clone(), |_| Reply::IgnoreRange);
-    let temp = Temp::new("sans-range");
+    let temp = Temp::new("no-range");
     fs::write(temp.part(), &body[..1000]).unwrap();
     run(&server.url(), &temp.dest()).unwrap();
     assert_eq!(fs::read(temp.dest()).unwrap(), body);
@@ -115,7 +115,7 @@ fn server_without_resume_sends_everything_and_the_file_stays_right() {
 #[test]
 fn misplaced_partial_response_is_refused_keeping_nothing() {
     let server = Server::start(data(4096), |_| Reply::WrongStart);
-    let temp = Temp::new("mal-placee");
+    let temp = Temp::new("misplaced");
     fs::write(temp.part(), [0; 100]).unwrap();
     assert!(matches!(
         run(&server.url(), &temp.dest()),
@@ -128,7 +128,7 @@ fn misplaced_partial_response_is_refused_keeping_nothing() {
 fn partial_file_already_complete_finishes_receiving_nothing() {
     let body = data(4096);
     let server = Server::start(body.clone(), |_| Reply::Serve);
-    let temp = Temp::new("deja-complet");
+    let temp = Temp::new("already-complete");
     fs::write(temp.part(), &body).unwrap();
     run(&server.url(), &temp.dest()).unwrap();
     assert_eq!(fs::read(temp.dest()).unwrap(), body);
@@ -137,7 +137,7 @@ fn partial_file_already_complete_finishes_receiving_nothing() {
 #[test]
 fn missing_page_is_final_at_once() {
     let server = Server::start(Vec::new(), |_| Reply::Status(404));
-    let temp = Temp::new("absente");
+    let temp = Temp::new("missing");
     assert!(matches!(
         run(&server.url(), &temp.dest()),
         Err(DownloadError::Refused { status: 404, .. })
@@ -148,7 +148,7 @@ fn missing_page_is_final_at_once() {
 #[test]
 fn silent_server_is_dropped_after_several_attempts() {
     let server = Server::start(Vec::new(), |_| Reply::Mute);
-    let temp = Temp::new("muet");
+    let temp = Temp::new("mute");
     let result = run_with(
         &server.url(),
         &temp.dest(),
@@ -162,7 +162,7 @@ fn silent_server_is_dropped_after_several_attempts() {
 fn cancel_keeps_the_partial_file() {
     let body = data(8 << 20);
     let server = Server::start(body, |_| Reply::Serve);
-    let temp = Temp::new("annule");
+    let temp = Temp::new("cancelled");
     let calls = Cell::new(0);
     let cancelled = || {
         calls.set(calls.get() + 1);
@@ -202,11 +202,11 @@ fn only_https_is_allowed_off_this_machine() {
 
 #[test]
 fn hash_text_reads_and_a_missing_page_is_reported() {
-    let server = Server::start(b"contenu".to_vec(), |n| match n {
+    let server = Server::start(b"content".to_vec(), |n| match n {
         0 => Reply::Serve,
         _ => Reply::Status(404),
     });
-    assert_eq!(fetch_text(&server.url()).unwrap(), "contenu");
+    assert_eq!(fetch_text(&server.url()).unwrap(), "content");
     assert!(matches!(
         fetch_text(&server.url()),
         Err(DownloadError::Refused { status: 404, .. })
@@ -239,7 +239,7 @@ fn compressed_response_stays_within_the_expected_size_once_decompressed() {
 fn image_is_requested_without_compression() {
     let body = data(4096);
     let server = Server::start(body.clone(), |_| Reply::Gzip);
-    let temp = Temp::new("identite");
+    let temp = Temp::new("identity");
     assert_eq!(run(&server.url(), &temp.dest()).unwrap(), body.len() as u64);
     assert_eq!(fs::read(temp.dest()).unwrap(), body);
     assert!(server.requests()[0].contains("accept-encoding: identity"));

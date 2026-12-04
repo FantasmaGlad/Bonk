@@ -37,7 +37,7 @@ mod tests {
             format!("{HEX} *debian.iso\n"),
             format!("{HEX}  ./debian.iso\n"),
             format!("SHA256 (debian.iso) = {HEX}\n"),
-            format!("# commentaire\n0000  autre.iso\n{HEX}  debian.iso\n"),
+            format!("# comment\n0000  other.iso\n{HEX}  debian.iso\n"),
         ] {
             assert_eq!(
                 find_sha256(&text, "debian.iso").as_ref(),
@@ -49,7 +49,7 @@ mod tests {
 
     #[test]
     fn other_name_or_malformed_hash_gives_nothing() {
-        let text = format!("{HEX}  autre.iso\nabcd  debian.iso\n");
+        let text = format!("{HEX}  other.iso\nabcd  debian.iso\n");
         assert_eq!(find_sha256(&text, "debian.iso"), None);
         assert_eq!(
             find_sha256(&format!("{HEX}  debian.iso.torrent\n"), "debian.iso"),

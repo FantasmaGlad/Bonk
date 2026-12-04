@@ -53,7 +53,7 @@ fn after_a_redirect_each_piece_is_asked_from_the_same_mirror() {
     assert!(
         requests[1..]
             .iter()
-            .all(|r| r.starts_with("get /miroir.iso ")),
+            .all(|r| r.starts_with("get /mirror.iso ")),
         "{requests:?}"
     );
 }
