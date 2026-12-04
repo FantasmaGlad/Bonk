@@ -131,7 +131,7 @@ mod tests {
         Disk {
             id: id.to_owned(),
             path: "/dev/sdb".to_owned(),
-            model: "Cle".to_owned(),
+            model: "Key".to_owned(),
             serial: Some(serial.to_owned()),
             size_bytes: size,
             bus,
@@ -250,11 +250,11 @@ mod tests {
         let mut d = usb();
         d.partitions = vec![
             part("/dev/sdb1", &["/run/media/u/A"], false),
-            part("/dev/sdb2", &["/run/media/u/A/sous", "/media/x"], false),
+            part("/dev/sdb2", &["/run/media/u/A/sub", "/media/x"], false),
         ];
         assert_eq!(
             mount_points(&d),
-            ["/run/media/u/A/sous", "/run/media/u/A", "/media/x"]
+            ["/run/media/u/A/sub", "/run/media/u/A", "/media/x"]
         );
     }
 }

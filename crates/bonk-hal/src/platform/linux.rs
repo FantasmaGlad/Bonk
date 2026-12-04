@@ -269,8 +269,8 @@ mod tests {
     fn without_elevation_the_service_fallback_does_not_happen() {
         let disk = Disk {
             id: "usb-a".to_owned(),
-            path: "/dev/bonk-inexistant".to_owned(),
-            model: "Cle".to_owned(),
+            path: "/dev/bonk-missing".to_owned(),
+            model: "Key".to_owned(),
             serial: None,
             size_bytes: 1 << 20,
             bus: crate::disk::Bus::Usb,
@@ -281,11 +281,11 @@ mod tests {
             fs_type: None,
             holders: vec![],
             partitions: vec![Partition {
-                path: "/dev/bonk-inexistant1".to_owned(),
+                path: "/dev/bonk-missing1".to_owned(),
                 label: None,
                 fs_type: None,
                 size_bytes: 1 << 20,
-                mount_points: vec!["/bonk-point-inexistant".to_owned()],
+                mount_points: vec!["/bonk-missing-mount".to_owned()],
                 holders: vec![],
                 is_system_volume: false,
                 is_active_esp: false,
@@ -301,7 +301,7 @@ mod tests {
         Disk {
             id: "usb-a".to_owned(),
             path: "/dev/sdz".to_owned(),
-            model: "Cle".to_owned(),
+            model: "Key".to_owned(),
             serial: None,
             size_bytes: 1 << 20,
             bus: crate::disk::Bus::Usb,
@@ -316,7 +316,7 @@ mod tests {
                 label: None,
                 fs_type: None,
                 size_bytes: 1 << 20,
-                mount_points: vec!["/run/media/u/CLE".to_owned()],
+                mount_points: vec!["/run/media/u/KEY".to_owned()],
                 holders: vec![],
                 is_system_volume: false,
                 is_active_esp: false,
@@ -327,8 +327,8 @@ mod tests {
     #[test]
     fn service_failure_keeps_its_cause() {
         let system = System {
-            umount: &|_| output(32, "umount: /run/media/u/CLE: must be superuser\n"),
-            mounts_table: &|| Ok("/dev/sdz1 /run/media/u/CLE vfat rw 0 0\n".to_owned()),
+            umount: &|_| output(32, "umount: /run/media/u/KEY: must be superuser\n"),
+            mounts_table: &|| Ok("/dev/sdz1 /run/media/u/KEY vfat rw 0 0\n".to_owned()),
             udisks: &|_| {
                 Err(BlockError::Io(io::Error::other(
                     "Not authorized to perform operation",

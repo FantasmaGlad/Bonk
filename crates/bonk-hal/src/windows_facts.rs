@@ -566,7 +566,7 @@ mod tests {
             !sanitized.contains("S0") && !sanitized.contains("PERSONAL"),
             "{sanitized}"
         );
-        assert_eq!(sanitize("illisible"), "");
+        assert_eq!(sanitize("unreadable"), "");
         let read = SourceRead {
             path: SOURCE.to_owned(),
             kind: "file".to_owned(),

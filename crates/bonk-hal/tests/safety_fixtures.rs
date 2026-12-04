@@ -51,8 +51,8 @@ fn expected_of<'a>(fixture: &'a Fixture, scenario: &'a Scenario) -> Result<&'a V
             .iter()
             .find(|s| &s.name == other)
             .and_then(|s| s.expected.as_ref())
-            .ok_or_else(|| format!("same_as \"{other}\" introuvable")),
-        _ => Err("exactement un de expected ou same_as".to_owned()),
+            .ok_or_else(|| format!("same_as \"{other}\" not found")),
+        _ => Err("exactly one of expected or same_as".to_owned()),
     }
 }
 

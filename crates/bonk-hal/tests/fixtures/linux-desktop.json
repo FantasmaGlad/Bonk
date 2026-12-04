@@ -49,7 +49,7 @@
       "kind": "physical",
       "removable_flag": true,
       "partitions": [
-        { "path": "/dev/sdb1", "label": "KEY", "fs_type": "vfat", "size_bytes": 16007561216, "mount_points": ["/run/media/alice/CLE"] }
+        { "path": "/dev/sdb1", "label": "KEY", "fs_type": "vfat", "size_bytes": 16007561216, "mount_points": ["/run/media/alice/KEY"] }
       ]
     },
     {

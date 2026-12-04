@@ -24,7 +24,7 @@
       "kind": "physical",
       "removable_flag": true,
       "partitions": [
-        { "path": "/dev/disk4s1", "label": "KEY", "fs_type": "exfat", "size_bytes": 31456231424, "mount_points": ["/Volumes/CLE"] }
+        { "path": "/dev/disk4s1", "label": "KEY", "fs_type": "exfat", "size_bytes": 31456231424, "mount_points": ["/Volumes/KEY"] }
       ]
     },
     {

@@ -149,7 +149,7 @@ fn usb_stick(fake: &Fake) -> Result<(), Box<dyn Error>> {
         "8:16",
         "S:disk/by-id/usb-SanDisk_Cruzer_Blade_4C530001-0:0\nE:ID_SERIAL_SHORT=4C530001\nE:ID_BUS=usb\nE:ID_PATH=pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0\n",
     )?;
-    fake.udev("8:17", "E:ID_FS_TYPE=vfat\nE:ID_FS_LABEL=CLE\n")
+    fake.udev("8:17", "E:ID_FS_TYPE=vfat\nE:ID_FS_LABEL=KEY\n")
 }
 
 fn verdict(disk: &Disk) -> Eligibility {
@@ -160,5 +160,5 @@ fn find<'a>(disks: &'a [Disk], path: &str) -> Result<&'a Disk, Box<dyn Error>> {
     disks
         .iter()
         .find(|d| d.path == path)
-        .ok_or_else(|| format!("disque {path} absent de {disks:?}").into())
+        .ok_or_else(|| format!("disk {path} missing from {disks:?}").into())
 }

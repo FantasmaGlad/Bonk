@@ -259,7 +259,7 @@ mod tests {
 
     #[test]
     fn write_persists_after_reopening() -> Result<(), BlockError> {
-        let img = TempImage::new("persistance");
+        let img = TempImage::new("persistence");
         let data = pattern(3 * 512, 5);
         {
             let mut dev = FileDevice::create(&img.0, 16 * 512, 512)?;
@@ -275,7 +275,7 @@ mod tests {
 
     #[test]
     fn read_only_refuses_writes() -> Result<(), BlockError> {
-        let img = TempImage::new("lecture-seule");
+        let img = TempImage::new("read-only");
         FileDevice::create(&img.0, 4 * 512, 512)?;
         let mut dev = FileDevice::open(&img.0, Access::ReadOnly, 512)?;
         assert!(matches!(
@@ -287,7 +287,7 @@ mod tests {
 
     #[test]
     fn read_write_after_reopening() -> Result<(), BlockError> {
-        let img = TempImage::new("lecture-ecriture");
+        let img = TempImage::new("read-write");
         FileDevice::create(&img.0, 4 * 512, 512)?;
         let mut dev = FileDevice::open(&img.0, Access::ReadWrite, 512)?;
         dev.write_at(512, &[9; 512])?;
@@ -299,7 +299,7 @@ mod tests {
 
     #[test]
     fn create_refuses_to_overwrite_a_file() -> Result<(), BlockError> {
-        let img = TempImage::new("existant");
+        let img = TempImage::new("existing");
         fs::write(&img.0, b"important")?;
         match FileDevice::create(&img.0, 4 * 512, 512) {
             Err(BlockError::Io(err)) => assert_eq!(err.kind(), io::ErrorKind::AlreadyExists),
@@ -339,7 +339,7 @@ mod tests {
 
     #[test]
     fn alignment_and_bounds_contract() -> Result<(), BlockError> {
-        let img = TempImage::new("contrat");
+        let img = TempImage::new("contract");
         let mut dev = FileDevice::create(&img.0, 4 * 512, 512)?;
         let mut buf = vec![0; 512];
         assert!(matches!(

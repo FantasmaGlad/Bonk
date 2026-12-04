@@ -206,7 +206,7 @@ mod tests {
         assert_eq!(parse_fd("7"), Some(7));
         assert_eq!(parse_fd(" 12\n"), Some(12));
         assert_eq!(parse_fd("-1"), None);
-        assert_eq!(parse_fd("sept"), None);
+        assert_eq!(parse_fd("seven"), None);
         assert_eq!(parse_fd(""), None);
     }
 
