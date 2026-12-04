@@ -158,6 +158,15 @@ struct Prepared {
     fixture_reads: Option<Vec<bonk_hal::SourceRead>>,
 }
 
+fn opens_window(cli: &Cli, env: &Env) -> bool {
+    !cli.no_gui
+        && match cli.command {
+            None => !env.windowless,
+            Some(Command::Gui(_)) => true,
+            Some(_) => false,
+        }
+}
+
 /// `Err` carries the exit code.
 fn prepare<I, T, E, L>(args: I, env: &Env, err: &mut E, install_log: L) -> Result<Prepared, u8>
 where
@@ -176,8 +185,14 @@ where
         }
     };
     let stored = env.config_path.as_deref().map(config::load).transpose();
-    let route = network::open_route(cli.global.proxy(), &stored, &env.vars, env.installs_route)
-        .map_err(|(code, erreur)| report(err, code, erreur))?;
+    let route = network::open_route(
+        cli.global.proxy(),
+        &stored,
+        &env.vars,
+        env.installs_route,
+        opens_window(&cli, env),
+    )
+    .map_err(|(code, erreur)| report(err, code, erreur))?;
     let (view, default_format, config_error) = stored_settings(stored, env);
     let settings = Settings::from_args(&cli.log, env.bonk_log.as_deref(), default_format)
         .map_err(|erreur| report(err, Code::LogSettingInvalid, erreur))?;

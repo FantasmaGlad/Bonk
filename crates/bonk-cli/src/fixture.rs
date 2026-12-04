@@ -14,7 +14,8 @@ pub(crate) struct GlobalArgs {
 
     /// Send all network traffic through this proxy instead of the proxy setting: socks5h:// or http://,
     /// user:password@ allowed, such as Tor at socks5h://127.0.0.1:9050. If it cannot be reached, Bonk fails
-    /// instead of connecting directly. Keep a password in the setting: other users can read a command line
+    /// instead of connecting directly. Keep a password in the setting: other users can read a command line.
+    /// Refused when opening the window, whose commands read the setting
     #[arg(long, value_name = "URL", global = true)]
     proxy: Option<String>,
 }
