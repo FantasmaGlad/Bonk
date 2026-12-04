@@ -69,6 +69,7 @@ pub(crate) fn fixture_conflict(command: &Option<Command>) -> Option<&'static str
         }
         | Command::Explain(_)
         | Command::Config { .. }
+        | Command::Network { .. }
         | Command::Cache { .. }
         | Command::Catalog { .. }
         | Command::Schema(_)

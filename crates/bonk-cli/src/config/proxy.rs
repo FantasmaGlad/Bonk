@@ -7,7 +7,7 @@ use super::*;
 pub(crate) fn proxy_setting(
     stored: &Stored,
     vars: &[(String, String)],
-) -> Result<Option<ProxyAddress>, ProxyError> {
+) -> Result<Option<(ProxyAddress, Origin)>, ProxyError> {
     let variable = variable_name(PROXY);
     let present = |text: &str| {
         Some(text.trim())
@@ -17,7 +17,11 @@ pub(crate) fn proxy_setting(
     vars.iter()
         .find(|(name, _)| *name == variable)
         .and_then(|(_, value)| present(value))
-        .or_else(|| stored.values.get(PROXY).and_then(|value| present(value)))
-        .map(|text| ProxyAddress::parse(&text))
+        .map(|text| (text, Origin::Environment))
+        .or_else(|| {
+            let text = stored.values.get(PROXY).and_then(|value| present(value))?;
+            Some((text, Origin::File))
+        })
+        .map(|(text, origin)| ProxyAddress::parse(&text).map(|address| (address, origin)))
         .transpose()
 }

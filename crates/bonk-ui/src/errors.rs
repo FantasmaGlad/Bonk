@@ -20,6 +20,10 @@ const FRENCH_TITLES: &[(&str, &str)] = &[
     ("E3007", "L'image est plus courte qu'elle ne le déclare"),
     ("E3008", "Échec du téléchargement de l'image"),
     ("E3009", "Catalogue d'images indisponible ou refusé"),
+    (
+        "E3010",
+        "Serveur du catalogue injoignable par la route choisie",
+    ),
     ("E4001", "Échec de l'écriture"),
     ("E4002", "Échec de la vérification après écriture"),
     ("E4003", "Opération annulée"),

@@ -4,7 +4,8 @@ use clap::Args;
 use serde_json::Value;
 
 use crate::{
-    cache, catalog, config, debug, diagnose, errors, format, info, list, serve, transfer, vault,
+    cache, catalog, config, debug, diagnose, errors, format, info, list, network, serve, transfer,
+    vault,
 };
 
 /// Command name and generator of its output schema.
@@ -18,6 +19,7 @@ pub(crate) fn registry() -> Vec<Entry> {
         ("diagnose", diagnose::schema),
         ("explain", errors::schema),
         ("config", config::schema),
+        ("network-check", network::schema),
         ("cache", cache::schema),
         ("catalog", catalog::schema),
         ("catalog-download", catalog::download::schema),

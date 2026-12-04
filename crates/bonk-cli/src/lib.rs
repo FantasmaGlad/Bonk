@@ -154,6 +154,7 @@ struct Prepared {
     no_gui: bool,
     quiet: bool,
     view: ViewDefaults,
+    route: network::Route,
     fixture_reads: Option<Vec<bonk_hal::SourceRead>>,
 }
 
@@ -175,7 +176,7 @@ where
         }
     };
     let stored = env.config_path.as_deref().map(config::load).transpose();
-    network::open_route(cli.global.proxy(), &stored, &env.vars, env.installs_route)
+    let route = network::open_route(cli.global.proxy(), &stored, &env.vars, env.installs_route)
         .map_err(|(code, erreur)| report(err, code, erreur))?;
     let (view, default_format, config_error) = stored_settings(stored, env);
     let settings = Settings::from_args(&cli.log, env.bonk_log.as_deref(), default_format)
@@ -197,6 +198,7 @@ where
         no_gui: cli.no_gui,
         command: cli.command,
         view,
+        route,
         fixture_reads,
     })
 }
@@ -258,6 +260,7 @@ where
         no_gui,
         quiet,
         view,
+        route,
         ..
     } = prepared;
     let enumerate = deps.enumerate;
@@ -298,6 +301,11 @@ where
         Some(Command::List(args)) => run_list(&args, &view, out, err, enumerate),
         Some(Command::Info(args)) => run_info(&args, &view, &env.catalog, out, err, enumerate),
         Some(Command::Config { action }) => run_config(&action, env, out, err),
+        Some(Command::Network { action }) => {
+            let variable = env.vars.iter().find(|(name, _)| name == "BONK_CATALOG_URL");
+            let base = catalog::base_url(None, variable.map(|(_, url)| url.clone()));
+            network::run(&action, &route, &base, &env.catalog.fetch, out, err)
+        }
         Some(Command::Catalog { action }) => catalog::run(&action, deps, quiet, out, err),
         Some(Command::Cache { action }) => cache::run(&action, out, err),
         Some(Command::Schema(args)) => run_schema(&args, out, err),
