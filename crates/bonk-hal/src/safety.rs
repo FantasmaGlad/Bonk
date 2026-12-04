@@ -408,9 +408,9 @@ mod tests {
     #[test]
     fn user_mount_points() {
         for mount in [
-            "/media/alice/CLE",
-            "/run/media/alice/CLE",
-            "/Volumes/CLE",
+            "/media/alice/KEY",
+            "/run/media/alice/KEY",
+            "/Volumes/KEY",
             "/media/x",
         ] {
             assert!(is_user_mount(mount, Bus::Usb), "{mount}");

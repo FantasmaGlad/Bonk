@@ -120,7 +120,7 @@ mod tests {
         assert!(reads.is_empty());
         assert!(platform.enumerate_from_capture(&[]).is_err());
         assert!(matches!(
-            platform.open_disk(Path::new("disque"), Access::ReadOnly, Elevation::Auto, &|| false),
+            platform.open_disk(Path::new("disk"), Access::ReadOnly, Elevation::Auto, &|| false),
             Err(BlockError::Io(err)) if err.kind() == std::io::ErrorKind::Unsupported
         ));
         assert_eq!(platform.kernel_release(), None);

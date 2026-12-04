@@ -33,7 +33,7 @@ fn unreadable_mounts_fail() -> Result<(), Box<dyn Error>> {
 fn unreadable_size_fails() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
-    fake.put(&format!("sys/{NVME_PATH}/size"), "beaucoup\n")?;
+    fake.put(&format!("sys/{NVME_PATH}/size"), "plenty\n")?;
     assert!(matches!(
         enumerate(&fake.roots()),
         Err(EnumerateError::Malformed { .. })
@@ -130,7 +130,7 @@ fn octal_escapes() {
     assert_eq!(unescape_octal("/a\\04"), "/a\\04");
     assert_eq!(unescape_octal("/a\\"), "/a\\");
     assert_eq!(unescape_octal("/a\\999"), "/a\\999");
-    assert_eq!(unescape_octal("/sans/echappement"), "/sans/echappement");
+    assert_eq!(unescape_octal("/no/escape"), "/no/escape");
 }
 
 #[test]
@@ -155,13 +155,13 @@ fn capture_cannot_write_outside_its_tree() -> Result<(), Box<dyn Error>> {
         content: Some(content.to_owned()),
     };
     let fake = Fake::new()?;
-    let base = fake.base.join("arbre");
-    let outside = fake.base.join("dehors");
+    let base = fake.base.join("tree");
+    let outside = fake.base.join("outside");
     for reads in [
-        vec![read("/sys/../../dehors", "file", "x")],
-        vec![read("/../dehors", "file", "x")],
-        vec![read("/sys/block/sdz/holders", "dir", "../../../dehors")],
-        vec![read("/sys/block/sdz", "link", "../../dehors")],
+        vec![read("/sys/../../outside", "file", "x")],
+        vec![read("/../outside", "file", "x")],
+        vec![read("/sys/block/sdz/holders", "dir", "../../../outside")],
+        vec![read("/sys/block/sdz", "link", "../../outside")],
     ] {
         let refused = replay::build_tree(&base, &reads).err().map(|e| e.kind());
         assert_eq!(refused, Some(std::io::ErrorKind::InvalidData), "{reads:?}");

@@ -37,7 +37,7 @@ fn usb_key_mounted_by_the_user_is_offered() -> Result<(), Box<dyn Error>> {
     desktop(&fake)?;
     usb_stick(&fake)?;
     let mut info = fs::read_to_string(fake.base.join("proc/self/mountinfo"))?;
-    info.push_str("90 44 8:17 / /run/media/alice/CLE rw,nosuid shared:2 - vfat /dev/sdb1 rw\n");
+    info.push_str("90 44 8:17 / /run/media/alice/KEY rw,nosuid shared:2 - vfat /dev/sdb1 rw\n");
     fake.mountinfo(&info)?;
     let disks = enumerate(&fake.roots())?;
     let usb = find(&disks, "/dev/sdb")?;
@@ -45,8 +45,8 @@ fn usb_key_mounted_by_the_user_is_offered() -> Result<(), Box<dyn Error>> {
     assert!(usb.removable_flag);
     assert_eq!(usb.model, "SanDisk Cruzer Blade");
     assert_eq!(usb.id, "usb-SanDisk_Cruzer_Blade_4C530001-0:0");
-    assert_eq!(usb.partitions[0].label.as_deref(), Some("CLE"));
-    assert_eq!(usb.partitions[0].mount_points, ["/run/media/alice/CLE"]);
+    assert_eq!(usb.partitions[0].label.as_deref(), Some("KEY"));
+    assert_eq!(usb.partitions[0].mount_points, ["/run/media/alice/KEY"]);
     assert_eq!(usb.logical_block_size, Some(512));
     assert_eq!(
         usb.location.as_deref(),
@@ -133,12 +133,12 @@ fn mount_point_with_a_space() -> Result<(), Box<dyn Error>> {
     desktop(&fake)?;
     usb_stick(&fake)?;
     let mut info = fs::read_to_string(fake.base.join("proc/self/mountinfo"))?;
-    info.push_str("90 44 8:17 / /run/media/alice/MA\\040CLE rw - vfat /dev/sdb1 rw\n");
+    info.push_str("90 44 8:17 / /run/media/alice/MY\\040KEY rw - vfat /dev/sdb1 rw\n");
     fake.mountinfo(&info)?;
     let disks = enumerate(&fake.roots())?;
     assert_eq!(
         find(&disks, "/dev/sdb")?.partitions[0].mount_points,
-        ["/run/media/alice/MA CLE"]
+        ["/run/media/alice/MY KEY"]
     );
     Ok(())
 }
