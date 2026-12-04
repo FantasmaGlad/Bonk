@@ -168,26 +168,27 @@ mod tests {
                 bios_boot: false,
             }))
         );
-        assert_eq!(parse_line("pas du json"), None);
+        assert_eq!(parse_line("not json"), None);
         assert_eq!(parse_line(r#"{"event":"plan"}"#), None);
         assert_eq!(parse_line(r#"{"event":"progress"}"#), None);
     }
 
     #[test]
     fn failure_from_the_error_output() {
-        let stderr = "2026-10-29T10:00:00.000Z WARN cli quelque chose\nbonk: error: disque introuvable : « x » [E1003]\n";
+        let stderr =
+            "2026-10-29T10:00:00.000Z WARN cli something\nbonk: error: disk not found: x [E1003]\n";
         assert_eq!(
             parse_failure(stderr, "exit status: 1"),
             Outcome::Failed {
                 code: Some("E1003".into()),
-                message: "disque introuvable : « x »".into()
+                message: "disk not found: x".into()
             }
         );
         assert_eq!(
-            parse_failure("bonk: error: sans code\n", "exit status: 1"),
+            parse_failure("bonk: error: no code\n", "exit status: 1"),
             Outcome::Failed {
                 code: None,
-                message: "sans code".into()
+                message: "no code".into()
             }
         );
         let silent = parse_failure("", "signal: 9");
@@ -198,12 +199,12 @@ mod tests {
 
     #[test]
     fn error_event_gives_its_code_and_an_unknown_phase_is_ignored() {
-        let line = r#"{"event":"error","code":"E3005","message":"empreinte fausse"}"#;
+        let line = r#"{"event":"error","code":"E3005","message":"wrong hash"}"#;
         assert_eq!(
             parse_line(line),
             Some(Event::Finished(Outcome::Failed {
                 code: Some("E3005".into()),
-                message: "empreinte fausse".into(),
+                message: "wrong hash".into(),
             }))
         );
         let download = r#"{"event":"progress","phase":"download","bytes_done":1,"bytes_total":2,"bytes_per_second":1.0}"#;
@@ -214,7 +215,7 @@ mod tests {
                 ..
             })
         ));
-        let unknown = r#"{"event":"progress","phase":"plus_tard","bytes_done":1,"bytes_total":2}"#;
+        let unknown = r#"{"event":"progress","phase":"later","bytes_done":1,"bytes_total":2}"#;
         assert_eq!(parse_line(unknown), None);
     }
 
@@ -255,17 +256,17 @@ mod tests {
     #[test]
     fn process_failing_with_its_code() {
         let events = iced::futures::executor::block_on(collect(
-            "echo 'bonk: error: cible refusée [E2001]' >&2; exit 3",
+            "echo 'bonk: error: target refused [E2001]' >&2; exit 3",
         ));
         assert_eq!(
             events.last(),
             Some(&Event::Finished(Outcome::Failed {
                 code: Some("E2001".into()),
-                message: "cible refusée".into()
+                message: "target refused".into()
             }))
         );
         let events = iced::futures::executor::block_on(collect(
-            r#"echo '{"event":"result","write":{"bytes":1}}'; echo 'bonk: error: après coup [E4001]' >&2; exit 1"#,
+            r#"echo '{"event":"result","write":{"bytes":1}}'; echo 'bonk: error: afterwards [E4001]' >&2; exit 1"#,
         ));
         assert!(matches!(
             events.last(),
@@ -277,7 +278,7 @@ mod tests {
     #[test]
     fn program_not_found_and_cancel() {
         let events = iced::futures::executor::block_on(async {
-            spawn(Path::new("/n/existe/pas"), &[])
+            spawn(Path::new("/does/not/exist"), &[])
                 .collect::<Vec<_>>()
                 .await
         });
@@ -294,7 +295,7 @@ mod tests {
                 _ => None,
             }
         })
-        .expect("le processus démarre");
+        .expect("the process starts");
         cancel(pid);
         let end = iced::futures::executor::block_on(stream.collect::<Vec<_>>());
         assert!(matches!(

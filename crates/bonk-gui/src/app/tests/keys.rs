@@ -5,7 +5,7 @@ pub(super) fn nav(app: &mut App, nav: Nav) {
     let _ = app.update(Message::Nav(nav));
 }
 
-pub(super) fn avec_tout_affiche() -> App {
+pub(super) fn with_all_shown() -> App {
     let mut app = loaded(sample());
     let _ = app.update(Message::ToggleAll(true));
     let _ = app.update(Message::ToggleInternal(true));
@@ -15,30 +15,30 @@ pub(super) fn avec_tout_affiche() -> App {
 
 #[test]
 fn tab_walks_the_commands_then_the_disks_and_wraps() {
-    let mut app = avec_tout_affiche();
-    let mut vus = Vec::new();
+    let mut app = with_all_shown();
+    let mut seen = Vec::new();
     for _ in 0..16 {
         nav(&mut app, Nav::Next);
-        vus.push(app.focus.clone());
+        seen.push(app.focus.clone());
     }
     assert_eq!(
-        vus,
+        seen,
         [
             Some(Focus::Tor),
             Some(Focus::Catalog),
             Some(Focus::Library),
             Some(Focus::Settings),
-            Some(Focus::Disk("nvme-systeme".to_owned())),
-            Some(Focus::Disk("usb-cle".to_owned())),
-            Some(Focus::Disk("sata-libre".to_owned())),
+            Some(Focus::Disk("nvme-system".to_owned())),
+            Some(Focus::Disk("usb-key".to_owned())),
+            Some(Focus::Disk("sata-free".to_owned())),
             Some(Focus::Copy),
             Some(Focus::Tor),
             Some(Focus::Catalog),
             Some(Focus::Library),
             Some(Focus::Settings),
-            Some(Focus::Disk("nvme-systeme".to_owned())),
-            Some(Focus::Disk("usb-cle".to_owned())),
-            Some(Focus::Disk("sata-libre".to_owned())),
+            Some(Focus::Disk("nvme-system".to_owned())),
+            Some(Focus::Disk("usb-key".to_owned())),
+            Some(Focus::Disk("sata-free".to_owned())),
             Some(Focus::Copy),
         ]
     );
@@ -46,7 +46,7 @@ fn tab_walks_the_commands_then_the_disks_and_wraps() {
 
 #[test]
 fn incognito_button_toggles_tor_by_keyboard_or_leads_to_the_project() {
-    let mut app = avec_tout_affiche();
+    let mut app = with_all_shown();
     app.focus = Some(Focus::Tor);
     let effects = app.model.update(Message::Nav(Nav::Activate));
     assert_eq!(
@@ -64,20 +64,20 @@ fn incognito_button_toggles_tor_by_keyboard_or_leads_to_the_project() {
 
 #[test]
 fn offline_the_incognito_button_leaves_the_order() {
-    let mut app = avec_tout_affiche();
+    let mut app = with_all_shown();
     let _ = app.update(Message::Settings(SettingsMessage::Offline(true)));
     assert!(!app.focus_order().contains(&Focus::Tor));
 }
 
 #[test]
 fn shift_tab_goes_back_and_starts_with_the_last() {
-    let mut app = avec_tout_affiche();
+    let mut app = with_all_shown();
     nav(&mut app, Nav::Previous);
     assert_eq!(app.focus, Some(Focus::Copy));
     nav(&mut app, Nav::Previous);
-    assert_eq!(app.focus, Some(Focus::Disk("sata-libre".to_owned())));
+    assert_eq!(app.focus, Some(Focus::Disk("sata-free".to_owned())));
     nav(&mut app, Nav::Previous);
-    assert_eq!(app.focus, Some(Focus::Disk("usb-cle".to_owned())));
+    assert_eq!(app.focus, Some(Focus::Disk("usb-key".to_owned())));
 }
 
 #[test]
@@ -95,9 +95,9 @@ fn space_acts_like_a_click() {
     assert!(app.show_all);
 
     let _ = app.update(Message::Settings(SettingsMessage::Close));
-    app.focus = Some(Focus::Disk("usb-cle".to_owned()));
+    app.focus = Some(Focus::Disk("usb-key".to_owned()));
     nav(&mut app, Nav::Activate);
-    assert_eq!(app.selected.as_deref(), Some("usb-cle"));
+    assert_eq!(app.selected.as_deref(), Some("usb-key"));
     nav(&mut app, Nav::Activate);
     assert_eq!(app.selected, None);
 
@@ -118,46 +118,46 @@ fn nothing_is_activated_without_focus() {
 
 #[test]
 fn arrows_move_between_disks() {
-    let mut app = avec_tout_affiche();
+    let mut app = with_all_shown();
     app.focus = Some(Focus::Settings);
     nav(&mut app, Nav::Down);
-    assert_eq!(app.focus, Some(Focus::Disk("nvme-systeme".to_owned())));
+    assert_eq!(app.focus, Some(Focus::Disk("nvme-system".to_owned())));
     nav(&mut app, Nav::Down);
     nav(&mut app, Nav::Down);
-    assert_eq!(app.focus, Some(Focus::Disk("sata-libre".to_owned())));
+    assert_eq!(app.focus, Some(Focus::Disk("sata-free".to_owned())));
     nav(&mut app, Nav::Down);
-    assert_eq!(app.focus, Some(Focus::Disk("sata-libre".to_owned())));
+    assert_eq!(app.focus, Some(Focus::Disk("sata-free".to_owned())));
     nav(&mut app, Nav::Up);
     nav(&mut app, Nav::Up);
     nav(&mut app, Nav::Up);
-    assert_eq!(app.focus, Some(Focus::Disk("nvme-systeme".to_owned())));
+    assert_eq!(app.focus, Some(Focus::Disk("nvme-system".to_owned())));
 }
 
 #[test]
 fn escape_closes_the_detail_then_drops_focus() {
     let mut app = loaded(sample());
-    let _ = app.update(Message::Select("usb-cle".to_owned()));
+    let _ = app.update(Message::Select("usb-key".to_owned()));
     nav(&mut app, Nav::Escape);
     assert_eq!(app.selected, None);
-    assert_eq!(app.focus, Some(Focus::Disk("usb-cle".to_owned())));
+    assert_eq!(app.focus, Some(Focus::Disk("usb-key".to_owned())));
     nav(&mut app, Nav::Escape);
     assert_eq!(app.focus, None);
 }
 
 #[test]
 fn focus_leaves_a_disappearing_disk() {
-    let mut app = avec_tout_affiche();
-    app.focus = Some(Focus::Disk("sata-libre".to_owned()));
+    let mut app = with_all_shown();
+    app.focus = Some(Focus::Disk("sata-free".to_owned()));
     let _ = app.update(Message::Settings(SettingsMessage::Open));
     let _ = app.update(Message::ToggleInternal(false));
     assert_eq!(app.focus, Some(Focus::Internal));
     let _ = app.update(Message::Settings(SettingsMessage::Close));
-    app.focus = Some(Focus::Disk("sata-libre".to_owned()));
+    app.focus = Some(Focus::Disk("sata-free".to_owned()));
     let _ = app.update(Message::Loaded(Ok(vec![])));
     assert_eq!(app.focus, None);
-    let mut app = avec_tout_affiche();
-    app.focus = Some(Focus::Disk("usb-cle".to_owned()));
-    let _ = app.update(Message::Loaded(Err("panne".to_owned())));
+    let mut app = with_all_shown();
+    app.focus = Some(Focus::Disk("usb-key".to_owned()));
+    let _ = app.update(Message::Loaded(Err("failure".to_owned())));
     assert_eq!(app.focus, None);
     nav(&mut app, Nav::Next);
     nav(&mut app, Nav::Previous);
@@ -167,8 +167,8 @@ fn focus_leaves_a_disappearing_disk() {
 #[test]
 fn click_gives_focus_to_the_widget() {
     let mut app = loaded(sample());
-    let _ = app.update(Message::Select("usb-cle".to_owned()));
-    assert_eq!(app.focus, Some(Focus::Disk("usb-cle".to_owned())));
+    let _ = app.update(Message::Select("usb-key".to_owned()));
+    assert_eq!(app.focus, Some(Focus::Disk("usb-key".to_owned())));
     let _ = app.update(Message::Settings(SettingsMessage::Open));
     let _ = app.update(Message::ToggleAll(true));
     assert_eq!(app.focus, Some(Focus::All));
@@ -215,14 +215,14 @@ fn keys_to_actions() {
 
 #[test]
 fn up_from_the_copy_button_returns_to_the_last_disk() {
-    let mut app = avec_tout_affiche();
+    let mut app = with_all_shown();
     app.focus = Some(Focus::Copy);
     nav(&mut app, Nav::Up);
-    assert_eq!(app.focus, Some(Focus::Disk("sata-libre".to_owned())));
+    assert_eq!(app.focus, Some(Focus::Disk("sata-free".to_owned())));
     nav(&mut app, Nav::Down);
-    assert_eq!(app.focus, Some(Focus::Disk("sata-libre".to_owned())));
-    let mut vide = loaded(vec![]);
-    vide.focus = Some(Focus::Copy);
-    nav(&mut vide, Nav::Up);
-    assert_eq!(vide.focus, Some(Focus::Copy));
+    assert_eq!(app.focus, Some(Focus::Disk("sata-free".to_owned())));
+    let mut empty = loaded(vec![]);
+    empty.focus = Some(Focus::Copy);
+    nav(&mut empty, Nav::Up);
+    assert_eq!(empty.focus, Some(Focus::Copy));
 }

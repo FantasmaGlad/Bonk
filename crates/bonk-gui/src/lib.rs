@@ -139,7 +139,7 @@ fn launch(start: Start) -> Result<(), String> {
         .window_size(Size::new(960.0, 640.0))
         .centered()
         .run()
-        .map_err(|erreur| erreur.to_string())
+        .map_err(|error| error.to_string())
 }
 
 fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
@@ -188,20 +188,20 @@ mod tests {
 
     use super::display_available;
 
-    fn avec(definies: &[(&'static str, &'static str)]) -> impl Fn(&str) -> Option<OsString> {
-        let definies: Vec<_> = definies.to_vec();
-        move |nom| {
-            definies
+    fn with_vars(defined: &[(&'static str, &'static str)]) -> impl Fn(&str) -> Option<OsString> {
+        let defined: Vec<_> = defined.to_vec();
+        move |name| {
+            defined
                 .iter()
-                .find(|(n, _)| *n == nom)
+                .find(|(n, _)| *n == name)
                 .map(|(_, v)| OsString::from(v))
         }
     }
 
     #[test]
     fn software_fallback_is_allowed_once_and_without_a_user_choice() {
-        let env = |definies: &'static [&'static str]| {
-            move |nom: &str| definies.contains(&nom).then(|| OsString::from("x"))
+        let env = |defined: &'static [&'static str]| {
+            move |name: &str| defined.contains(&name).then(|| OsString::from("x"))
         };
         assert!(super::fallback_allowed(env(&[])));
         assert!(!super::fallback_allowed(env(&["ICED_BACKEND"])));
@@ -210,115 +210,118 @@ mod tests {
 
     #[test]
     fn panic_message_from_each_payload() {
-        let texte: Box<dyn std::any::Any + Send> = Box::new("wgpu error");
-        let chaine: Box<dyn std::any::Any + Send> = Box::new(String::from("surface invalide"));
-        let autre: Box<dyn std::any::Any + Send> = Box::new(42_u8);
-        assert_eq!(super::panic_message(texte.as_ref()), "wgpu error");
-        assert_eq!(super::panic_message(chaine.as_ref()), "surface invalide");
+        let text: Box<dyn std::any::Any + Send> = Box::new("wgpu error");
+        let string: Box<dyn std::any::Any + Send> = Box::new(String::from("invalid surface"));
+        let other: Box<dyn std::any::Any + Send> = Box::new(42_u8);
+        assert_eq!(super::panic_message(text.as_ref()), "wgpu error");
+        assert_eq!(super::panic_message(string.as_ref()), "invalid surface");
         assert_eq!(
-            super::panic_message(autre.as_ref()),
+            super::panic_message(other.as_ref()),
             "panic without a message"
         );
     }
 
     #[test]
     fn rendering_panic_becomes_an_error() {
-        let hook_avant = std::panic::take_hook();
+        let previous_hook = std::panic::take_hook();
         std::panic::set_hook(Box::new(|_| {}));
         let capture = std::panic::catch_unwind(|| panic!("wgpu error: Invalid surface"));
-        std::panic::set_hook(hook_avant);
+        std::panic::set_hook(previous_hook);
         let message = capture.map_err(|p| super::panic_message(p.as_ref()));
         assert_eq!(message, Err("wgpu error: Invalid surface".to_owned()));
     }
 
     #[test]
     fn display_recognized_by_its_variables() {
-        assert!(display_available(avec(&[("DISPLAY", ":0")])));
-        assert!(display_available(avec(&[("WAYLAND_DISPLAY", "wayland-0")])));
-        assert!(display_available(avec(&[("WAYLAND_SOCKET", "3")])));
+        assert!(display_available(with_vars(&[("DISPLAY", ":0")])));
+        assert!(display_available(with_vars(&[(
+            "WAYLAND_DISPLAY",
+            "wayland-0"
+        )])));
+        assert!(display_available(with_vars(&[("WAYLAND_SOCKET", "3")])));
     }
 
     #[test]
     fn no_variable_or_empty_variable_means_no_display() {
-        assert!(!display_available(avec(&[])));
-        assert!(!display_available(avec(&[("DISPLAY", "")])));
+        assert!(!display_available(with_vars(&[])));
+        assert!(!display_available(with_vars(&[("DISPLAY", "")])));
     }
 }
 
 #[cfg(test)]
-mod repli_tests {
+mod fallback_tests {
     use std::cell::Cell;
 
     use super::run_with_fallback;
 
     #[test]
     fn opening_window_restarts_nothing() {
-        let relances = Cell::new(0);
-        let resultat = run_with_fallback(
+        let relaunches = Cell::new(0);
+        let result = run_with_fallback(
             || Ok(()),
             true,
             || {
-                relances.set(relances.get() + 1);
+                relaunches.set(relaunches.get() + 1);
                 Ok(())
             },
         );
-        assert_eq!(resultat, Ok(()));
-        assert_eq!(relances.get(), 0);
+        assert_eq!(result, Ok(()));
+        assert_eq!(relaunches.get(), 0);
     }
 
     #[test]
     fn ordinary_error_is_not_replayed_in_software() {
-        let relances = Cell::new(0);
-        let resultat = run_with_fallback(
-            || Err("pas de rendu".to_owned()),
+        let relaunches = Cell::new(0);
+        let result = run_with_fallback(
+            || Err("no renderer".to_owned()),
             true,
             || {
-                relances.set(relances.get() + 1);
+                relaunches.set(relaunches.get() + 1);
                 Ok(())
             },
         );
-        assert_eq!(resultat, Err("pas de rendu".to_owned()));
-        assert_eq!(relances.get(), 0);
+        assert_eq!(result, Err("no renderer".to_owned()));
+        assert_eq!(relaunches.get(), 0);
     }
 
     #[test]
     fn panic_restarts_once_in_software() {
-        let relances = Cell::new(0);
-        let resultat = run_with_fallback(
+        let relaunches = Cell::new(0);
+        let result = run_with_fallback(
             || panic!("wgpu error: Invalid surface"),
             true,
             || {
-                relances.set(relances.get() + 1);
+                relaunches.set(relaunches.get() + 1);
                 Ok(())
             },
         );
-        assert_eq!(resultat, Ok(()));
-        assert_eq!(relances.get(), 1);
+        assert_eq!(result, Ok(()));
+        assert_eq!(relaunches.get(), 1);
     }
 
     #[test]
     fn software_rendering_failure_is_returned_as_is() {
-        let resultat = run_with_fallback(
+        let result = run_with_fallback(
             || panic!("wgpu error"),
             true,
-            || Err("le rendu logiciel a échoué aussi".to_owned()),
+            || Err("the software renderer failed too".to_owned()),
         );
-        assert_eq!(resultat, Err("le rendu logiciel a échoué aussi".to_owned()));
+        assert_eq!(result, Err("the software renderer failed too".to_owned()));
     }
 
     #[test]
     fn without_an_allowed_fallback_the_panic_becomes_the_error() {
-        let relances = Cell::new(0);
-        let resultat = run_with_fallback(
+        let relaunches = Cell::new(0);
+        let result = run_with_fallback(
             || panic!("wgpu error: Invalid surface"),
             false,
             || {
-                relances.set(relances.get() + 1);
+                relaunches.set(relaunches.get() + 1);
                 Ok(())
             },
         );
-        assert_eq!(resultat, Err("wgpu error: Invalid surface".to_owned()));
-        assert_eq!(relances.get(), 0);
+        assert_eq!(result, Err("wgpu error: Invalid surface".to_owned()));
+        assert_eq!(relaunches.get(), 0);
     }
 }
 

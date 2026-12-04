@@ -51,7 +51,7 @@ mod tests {
 
     #[test]
     fn panicking_job_returns_an_error() {
-        let done = block_on(off_thread_result::<()>(|| panic!("panique simulée")));
+        let done = block_on(off_thread_result::<()>(|| panic!("simulated panic")));
         assert!(done.is_err());
     }
 }
