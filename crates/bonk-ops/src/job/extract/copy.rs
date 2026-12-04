@@ -5,7 +5,7 @@ use bonk_core::format::fat32::Volume;
 use bonk_core::format::fat32::tree::{self, Layout};
 use bonk_core::format::table::{self, TableKind};
 use bonk_core::format::{Filesystem, Ids};
-use bonk_core::write::{Control, Phase, Progress};
+use bonk_core::write::{Control, PacedFlush, Phase, Progress};
 
 use super::image::{ItemReader, WindowsImage};
 use super::{ExtractVerify, Extraction, Firmware, LABEL, format_failure, partition_plan};
@@ -50,6 +50,7 @@ pub(super) fn write_files(
     started: Instant,
     report: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<Vec<String>, JobError> {
+    let device = &mut PacedFlush::new(device);
     let mut sums = Vec::with_capacity(prepared.items.len());
     let mut advance = Advance {
         phase: Phase::Write,

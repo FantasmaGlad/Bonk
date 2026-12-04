@@ -187,6 +187,7 @@ pub fn write_image(
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<WriteReport, WriteError> {
     ensure_room(dev, size_hint)?;
+    let dev = &mut PacedFlush::new(dev);
     let block = u64::from(dev.block_size());
     let mut buf = vec![0u8; chunk_for(chunk, dev.block_size())];
     let mut hasher = Sha256::new();
@@ -222,7 +223,9 @@ pub fn write_image(
     })
 }
 
+mod paced;
 mod verify;
+pub use paced::*;
 pub use verify::*;
 
 #[cfg(test)]
