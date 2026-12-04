@@ -1,8 +1,8 @@
 {
-  "description": "Poste Windows : disque système SATA, disque de données, disque dur USB signalé « fixe », Windows To Go sur USB. Jeu écrit à la main, pas une capture.",
+  "description": "Windows workstation: SATA system disk, data disk, USB hard disk reported as fixed, Windows To Go on USB. Written by hand, not a capture.",
   "disks": [
     {
-      "id": "sata-systeme",
+      "id": "sata-system",
       "path": "\\\\.\\PhysicalDrive0",
       "model": "Samsung SSD 860 EVO",
       "serial": "S3Z9NB0K",
@@ -15,7 +15,7 @@
       ]
     },
     {
-      "id": "sata-donnees",
+      "id": "sata-data",
       "path": "\\\\.\\PhysicalDrive1",
       "model": "WDC WD40EZRZ",
       "serial": "WD-WCC4E7",
@@ -27,7 +27,7 @@
       ]
     },
     {
-      "id": "sata-sans-lettre",
+      "id": "sata-no-letter",
       "path": "\\\\.\\PhysicalDrive4",
       "model": "ST1000DM010",
       "serial": "ZN1A2B",
@@ -39,7 +39,7 @@
       ]
     },
     {
-      "id": "usb-disque-dur-signale-fixe",
+      "id": "usb-hard-disk-reported-fixed",
       "path": "\\\\.\\PhysicalDrive2",
       "model": "My Passport 25E2",
       "serial": "575834314145",
@@ -66,7 +66,7 @@
       ]
     },
     {
-      "id": "usb-dossier-monte",
+      "id": "usb-mounted-folder",
       "path": "\\\\.\\PhysicalDrive5",
       "model": "Ultra USB 3.0",
       "serial": "4C530002",
@@ -75,15 +75,15 @@
       "kind": "physical",
       "removable_flag": true,
       "partitions": [
-        { "path": "\\\\.\\PhysicalDrive5\\Partition1", "fs_type": "ntfs", "size_bytes": 32014630912, "mount_points": ["E:\\Montages\\cle"] }
+        { "path": "\\\\.\\PhysicalDrive5\\Partition1", "fs_type": "ntfs", "size_bytes": 32014630912, "mount_points": ["E:\\Mounts\\key"] }
       ]
     }
   ],
   "scenarios": [
     {
-      "name": "defaut",
+      "name": "default",
       "expected": {
-        "sata-systeme": {
+        "sata-system": {
           "verdict": "excluded",
           "reasons": [
             { "reason": "active_esp", "partition": "\\\\.\\PhysicalDrive0\\Partition1" },
@@ -91,14 +91,14 @@
             { "reason": "mounted_outside_user_paths", "partition": "\\\\.\\PhysicalDrive0\\Partition2", "mount": "C:\\" }
           ]
         },
-        "sata-donnees": {
+        "sata-data": {
           "verdict": "excluded",
           "reasons": [
             { "reason": "mounted_outside_user_paths", "partition": "\\\\.\\PhysicalDrive1\\Partition1", "mount": "D:\\" }
           ]
         },
-        "sata-sans-lettre": { "verdict": "hidden", "reason": "internal_bus" },
-        "usb-disque-dur-signale-fixe": { "verdict": "offered", "warning": "none" },
+        "sata-no-letter": { "verdict": "hidden", "reason": "internal_bus" },
+        "usb-hard-disk-reported-fixed": { "verdict": "offered", "warning": "none" },
         "usb-windows-to-go": {
           "verdict": "excluded",
           "reasons": [
@@ -106,19 +106,19 @@
             { "reason": "system_volume", "partition": "\\\\.\\PhysicalDrive3\\Partition2" }
           ]
         },
-        "usb-dossier-monte": {
+        "usb-mounted-folder": {
           "verdict": "excluded",
           "reasons": [
-            { "reason": "mounted_outside_user_paths", "partition": "\\\\.\\PhysicalDrive5\\Partition1", "mount": "E:\\Montages\\cle" }
+            { "reason": "mounted_outside_user_paths", "partition": "\\\\.\\PhysicalDrive5\\Partition1", "mount": "E:\\Mounts\\key" }
           ]
         }
       }
     },
     {
-      "name": "disques-internes-affiches",
+      "name": "internal-disks-shown",
       "options": { "show_internal": true },
       "expected": {
-        "sata-systeme": {
+        "sata-system": {
           "verdict": "excluded",
           "reasons": [
             { "reason": "active_esp", "partition": "\\\\.\\PhysicalDrive0\\Partition1" },
@@ -126,14 +126,14 @@
             { "reason": "mounted_outside_user_paths", "partition": "\\\\.\\PhysicalDrive0\\Partition2", "mount": "C:\\" }
           ]
         },
-        "sata-donnees": {
+        "sata-data": {
           "verdict": "excluded",
           "reasons": [
             { "reason": "mounted_outside_user_paths", "partition": "\\\\.\\PhysicalDrive1\\Partition1", "mount": "D:\\" }
           ]
         },
-        "sata-sans-lettre": { "verdict": "offered", "warning": "internal_disk" },
-        "usb-disque-dur-signale-fixe": { "verdict": "offered", "warning": "none" },
+        "sata-no-letter": { "verdict": "offered", "warning": "internal_disk" },
+        "usb-hard-disk-reported-fixed": { "verdict": "offered", "warning": "none" },
         "usb-windows-to-go": {
           "verdict": "excluded",
           "reasons": [
@@ -141,10 +141,10 @@
             { "reason": "system_volume", "partition": "\\\\.\\PhysicalDrive3\\Partition2" }
           ]
         },
-        "usb-dossier-monte": {
+        "usb-mounted-folder": {
           "verdict": "excluded",
           "reasons": [
-            { "reason": "mounted_outside_user_paths", "partition": "\\\\.\\PhysicalDrive5\\Partition1", "mount": "E:\\Montages\\cle" }
+            { "reason": "mounted_outside_user_paths", "partition": "\\\\.\\PhysicalDrive5\\Partition1", "mount": "E:\\Mounts\\key" }
           ]
         }
       }

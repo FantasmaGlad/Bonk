@@ -21,7 +21,7 @@ fn unreadable_mounts_fail() -> Result<(), Box<dyn Error>> {
         enumerate(&fake.roots()),
         Err(EnumerateError::Io { .. })
     ));
-    fake.mountinfo("ligne sans separateur\n")?;
+    fake.mountinfo("line without separator\n")?;
     assert!(matches!(
         enumerate(&fake.roots()),
         Err(EnumerateError::Malformed { .. })
@@ -50,7 +50,7 @@ fn source_reads_are_recorded_with_their_content() -> Result<(), Box<dyn Error>> 
     let mountinfo = reads
         .iter()
         .find(|r| r.path.ends_with("proc/self/mountinfo"))
-        .ok_or("mountinfo non enregistré")?;
+        .ok_or("mountinfo not recorded")?;
     assert!(mountinfo.ok && mountinfo.kind == "file");
     assert!(
         mountinfo
@@ -100,7 +100,7 @@ fn replayed_capture_gives_back_the_same_disks() -> Result<(), Box<dyn Error>> {
         reads
             .iter()
             .any(|r| r.kind == "link" && r.path.ends_with("sys/block/sdb")),
-        "liens non enregistrés"
+        "links not recorded"
     );
     let replayed = enumerate_from_reads(&reads)?;
     assert_eq!(replayed, original);

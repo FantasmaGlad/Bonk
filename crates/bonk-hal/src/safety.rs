@@ -401,7 +401,7 @@ mod tests {
     fn excluded(verdict: &Eligibility) -> &[Exclusion] {
         match verdict {
             Eligibility::Excluded { reasons } => reasons,
-            autre => panic!("attendu Excluded, obtenu {autre:?}"),
+            other => panic!("expected Excluded, got {other:?}"),
         }
     }
 
@@ -423,7 +423,7 @@ mod tests {
             "/",
             "/boot",
             "/boot/efi",
-            "/mnt/cle",
+            "/mnt/key",
             "/media",
             "/media/",
             "/run/media",
@@ -444,18 +444,18 @@ mod tests {
         for mount in ["E:", "E:\\", "e:/"] {
             assert!(is_user_mount(mount, Bus::Usb), "{mount}");
             assert!(is_user_mount(mount, Bus::Sd), "{mount}");
-            assert!(!is_user_mount(mount, Bus::Sata), "{mount} sur bus interne");
+            assert!(!is_user_mount(mount, Bus::Sata), "{mount} on internal bus");
             assert!(
                 !is_user_mount(mount, Bus::Unknown),
-                "{mount} sur bus inconnu"
+                "{mount} on unknown bus"
             );
         }
         for mount in [
-            "E:\\dossier",
+            "E:\\folder",
             "E:\\..\\Windows",
             "EE:\\",
             "1:\\",
-            "\\\\serveur\\partage",
+            "\\\\server\\share",
         ] {
             assert!(!is_user_mount(mount, Bus::Usb), "{mount}");
         }
@@ -568,9 +568,9 @@ mod tests {
         nu.fs_type = Some("zfs_member".to_owned());
         assert!(!evaluate(&nu, FilterOptions::default()).is_writable());
 
-        let mut empile = disk(Bus::Usb, vec![]);
-        empile.holders = vec!["md0".to_owned()];
-        assert!(!evaluate(&empile, FilterOptions::default()).is_writable());
+        let mut stacked = disk(Bus::Usb, vec![]);
+        stacked.holders = vec!["md0".to_owned()];
+        assert!(!evaluate(&stacked, FilterOptions::default()).is_writable());
     }
 
     #[test]

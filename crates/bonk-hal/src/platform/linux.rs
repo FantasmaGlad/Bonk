@@ -297,7 +297,7 @@ mod tests {
         ));
     }
 
-    fn cle_montee() -> Disk {
+    fn mounted_usb_key() -> Disk {
         Disk {
             id: "usb-a".to_owned(),
             path: "/dev/sdz".to_owned(),
@@ -335,7 +335,7 @@ mod tests {
                 )))
             },
         };
-        let error = unmount_all_with(&cle_montee(), Elevation::Auto, &system).err();
+        let error = unmount_all_with(&mounted_usb_key(), Elevation::Auto, &system).err();
         assert!(
             matches!(error, Some(OpenTargetError::Unmount(ref m)) if m.contains("superuser") && m.contains("Not authorized")),
             "{error:?}"
@@ -354,8 +354,8 @@ mod tests {
                 Ok(())
             },
         };
-        assert!(unmount_all_with(&cle_montee(), Elevation::Auto, &system).is_ok());
-        assert!(asked.get(), "le service n'a pas été sollicité");
+        assert!(unmount_all_with(&mounted_usb_key(), Elevation::Auto, &system).is_ok());
+        assert!(asked.get(), "the service was not asked");
     }
 
     #[test]

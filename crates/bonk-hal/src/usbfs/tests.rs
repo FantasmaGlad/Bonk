@@ -17,7 +17,7 @@ fn serial_read_from_a_string_descriptor() {
     assert_eq!(string_of(&[4, 3, 0x00, 0xD8]), None);
 }
 
-fn stockage() -> Vec<u8> {
+fn storage_descriptor() -> Vec<u8> {
     let mut bytes = vec![18, 1];
     bytes.extend([0; 16]);
     bytes.extend([9, 2, 32, 0, 1, 1, 0, 0x80, 50]);
@@ -40,7 +40,7 @@ fn stockage() -> Vec<u8> {
 #[test]
 fn finds_the_interface_and_its_two_endpoints() {
     assert_eq!(
-        find_storage_interface(&stockage()),
+        find_storage_interface(&storage_descriptor()),
         Some(StorageInterface {
             number: 3,
             endpoint_in: 0x81,
@@ -53,7 +53,7 @@ fn finds_the_interface_and_its_two_endpoints() {
 fn skips_another_class_and_takes_the_next_storage() {
     let mut bytes = vec![9, 4, 0, 0, 1, 3, 1, 1, 0];
     bytes.extend([7, 5, 0x83, 3, 8, 0, 10]);
-    bytes.extend(stockage());
+    bytes.extend(storage_descriptor());
     assert_eq!(find_storage_interface(&bytes).map(|i| i.number), Some(3));
 }
 
@@ -61,9 +61,9 @@ fn skips_another_class_and_takes_the_next_storage() {
 fn refuses_uas_a_missing_endpoint_and_truncated_descriptors() {
     let uas = [9, 4, 0, 0, 2, CLASS_STORAGE, SUBCLASS_SCSI, 0x62, 0];
     assert_eq!(find_storage_interface(&uas), None);
-    let complet = stockage();
-    assert_eq!(find_storage_interface(&complet[..complet.len() - 7]), None);
-    assert_eq!(find_storage_interface(&complet[..complet.len() - 3]), None);
+    let full = storage_descriptor();
+    assert_eq!(find_storage_interface(&full[..full.len() - 7]), None);
+    assert_eq!(find_storage_interface(&full[..full.len() - 3]), None);
     assert_eq!(find_storage_interface(&[0, 0]), None);
     assert_eq!(find_storage_interface(&[]), None);
 }
@@ -149,8 +149,8 @@ fn another_error_reduces_nothing() {
 
 #[test]
 fn system_errors_keep_their_meaning() {
-    let erreur = |code| bulk_error(io::Error::from_raw_os_error(code));
-    assert!(matches!(erreur(libc::EPIPE), BulkError::Stall));
-    assert!(matches!(erreur(libc::ENODEV), BulkError::Disconnected));
-    assert!(matches!(erreur(libc::EIO), BulkError::Other(_)));
+    let error = |code| bulk_error(io::Error::from_raw_os_error(code));
+    assert!(matches!(error(libc::EPIPE), BulkError::Stall));
+    assert!(matches!(error(libc::ENODEV), BulkError::Disconnected));
+    assert!(matches!(error(libc::EIO), BulkError::Other(_)));
 }

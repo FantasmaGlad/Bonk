@@ -387,7 +387,7 @@ mod tests {
         }
     }
 
-    fn poste() -> WindowsFacts {
+    fn workstation() -> WindowsFacts {
         WindowsFacts {
             system_drive: Some("C:".to_owned()),
             disks: vec![
@@ -413,7 +413,7 @@ mod tests {
             ],
             volumes: vec![
                 volume("sys", &["c:\\"], "NTFS", &[(0, 1 << 30)]),
-                volume("cle", &["E:\\"], "FAT32", &[(1, 1 << 20)]),
+                volume("key", &["E:\\"], "FAT32", &[(1, 1 << 20)]),
             ],
         }
     }
@@ -444,7 +444,7 @@ mod tests {
 
     #[test]
     fn system_disk_is_forbidden_and_the_key_offered() -> Result<(), EnumerateError> {
-        let disks = normalize(&poste())?;
+        let disks = normalize(&workstation())?;
         assert_eq!(disks[0].path, r"\\.\PhysicalDrive0");
         assert!(disks[0].partitions[1].is_system_volume);
         assert!(disks[0].partitions[0].is_active_esp);
@@ -462,7 +462,7 @@ mod tests {
 
     #[test]
     fn usb_hard_disk_reported_fixed_stays_usb() -> Result<(), EnumerateError> {
-        let mut facts = poste();
+        let mut facts = workstation();
         facts.disks[1].removable = false;
         assert!(matches!(
             verdict(&normalize(&facts)?[1]),
@@ -473,20 +473,20 @@ mod tests {
 
     #[test]
     fn without_a_found_system_volume_the_enumeration_fails() {
-        let mut inconnu = poste();
-        inconnu.system_drive = None;
-        assert!(normalize(&inconnu).is_err());
-        let mut absent = poste();
+        let mut unknown = workstation();
+        unknown.system_drive = None;
+        assert!(normalize(&unknown).is_err());
+        let mut absent = workstation();
         absent.system_drive = Some("Z:".to_owned());
         assert!(normalize(&absent).is_err());
-        let mut sous_dossier = poste();
-        sous_dossier.volumes[0].mount_points = vec!["C:\\mnt\\x\\".to_owned()];
-        assert!(normalize(&sous_dossier).is_err());
+        let mut subfolder = workstation();
+        subfolder.volumes[0].mount_points = vec!["C:\\mnt\\x\\".to_owned()];
+        assert!(normalize(&subfolder).is_err());
     }
 
     #[test]
     fn spanned_volume_forbids_all_its_disks() -> Result<(), EnumerateError> {
-        let mut facts = poste();
+        let mut facts = workstation();
         facts
             .volumes
             .push(volume("span", &["F:\\"], "NTFS", &[(1, 1 << 20), (0, 9)]));
@@ -499,7 +499,7 @@ mod tests {
     #[test]
     fn dynamic_disks_and_storage_spaces_are_forbidden() -> Result<(), EnumerateError> {
         for gpt in [GPT_LDM[0], GPT_LDM[1], GPT_SPACES] {
-            let mut facts = poste();
+            let mut facts = workstation();
             facts.disks[1].partitions[0].gpt_type = Some(gpt.to_owned());
             assert!(
                 matches!(
@@ -509,7 +509,7 @@ mod tests {
                 "{gpt}"
             );
         }
-        let mut facts = poste();
+        let mut facts = workstation();
         facts.disks[1].partitions[0].mbr_type = Some(MBR_LDM);
         assert!(matches!(
             verdict(&normalize(&facts)?[1]),
@@ -520,7 +520,7 @@ mod tests {
 
     #[test]
     fn vhd_is_virtual_and_unknown_bus_stays_internal() -> Result<(), EnumerateError> {
-        let mut facts = poste();
+        let mut facts = workstation();
         facts.disks[1].bus_type = 15;
         let disks = normalize(&facts)?;
         assert_eq!(
@@ -534,7 +534,7 @@ mod tests {
 
     #[test]
     fn ids_without_serial_and_duplicates() -> Result<(), EnumerateError> {
-        let mut facts = poste();
+        let mut facts = workstation();
         facts.disks[1].serial = None;
         facts.disks[1].instance =
             Some(r"\\?\SCSI#Disk&Ven_Msft&Prod_VD#2&1f&0&000#{53f56307-b6bf}".to_owned());
@@ -559,12 +559,12 @@ mod tests {
 
     #[test]
     fn capture_replays_and_masks_what_identifies() -> Result<(), Box<dyn std::error::Error>> {
-        let mut facts = poste();
-        facts.volumes[1].label = Some("PERSONNEL".to_owned());
-        let propre = sanitize(&serde_json::to_string(&facts)?);
+        let mut facts = workstation();
+        facts.volumes[1].label = Some("PERSONAL".to_owned());
+        let sanitized = sanitize(&serde_json::to_string(&facts)?);
         assert!(
-            !propre.contains("S0") && !propre.contains("PERSONNEL"),
-            "{propre}"
+            !sanitized.contains("S0") && !sanitized.contains("PERSONAL"),
+            "{sanitized}"
         );
         assert_eq!(sanitize("illisible"), "");
         let read = SourceRead {
@@ -574,7 +574,7 @@ mod tests {
             bytes: None,
             error: None,
             micros: 0,
-            content: Some(propre),
+            content: Some(sanitized),
         };
         let disks = from_capture(std::slice::from_ref(&read)).ok_or("capture")??;
         assert_eq!(disks.len(), 2);

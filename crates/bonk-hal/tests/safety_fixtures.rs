@@ -67,16 +67,13 @@ fn check_scenario(
         let verdict = evaluate(disk, scenario.options);
         let (traced, trace) = evaluate_traced(disk, scenario.options);
         if traced != verdict || trace.is_empty() {
-            failures.push(format!(
-                "{label} / {} : évaluation tracée différente",
-                disk.id
-            ));
+            failures.push(format!("{label} / {}: traced evaluation differs", disk.id));
         }
         let actual = serde_json::to_value(verdict)?;
         match expected.get(&disk.id) {
             Some(want) if want != &actual => {
                 failures.push(format!(
-                    "{label} / {} : attendu {want}, obtenu {actual}",
+                    "{label} / {}: expected {want}, got {actual}",
                     disk.id
                 ));
             }
@@ -94,21 +91,21 @@ fn check_fixture(path: &PathBuf) -> Result<Vec<String>, Box<dyn Error>> {
     let mut failures = Vec::new();
     let ids: BTreeSet<&str> = fixture.disks.iter().map(|d| d.id.as_str()).collect();
     if ids.len() != fixture.disks.len() {
-        failures.push(format!("{file} : identifiants de disque en double"));
+        failures.push(format!("{file}: duplicate disk identifiers"));
     }
     for scenario in &fixture.scenarios {
         let label = format!("{file} / {}", scenario.name);
         let expected = match expected_of(&fixture, scenario) {
             Ok(map) => map,
             Err(reason) => {
-                failures.push(format!("{label} : {reason}"));
+                failures.push(format!("{label}: {reason}"));
                 continue;
             }
         };
         let expected_ids: BTreeSet<&str> = expected.keys().map(String::as_str).collect();
         if expected_ids != ids {
             failures.push(format!(
-                "{label} : verdicts attendus et disques différents (disques {ids:?}, attendus {expected_ids:?})"
+                "{label}: expected verdicts and disks differ (disks {ids:?}, expected {expected_ids:?})"
             ));
         }
         check_scenario(&fixture, scenario, expected, &label, &mut failures)?;
@@ -119,7 +116,7 @@ fn check_fixture(path: &PathBuf) -> Result<Vec<String>, Box<dyn Error>> {
 #[test]
 fn verdicts_match_the_enumeration_sets() -> Result<(), Box<dyn Error>> {
     let paths = fixture_paths()?;
-    assert!(paths.len() >= 5, "jeux trouvés : {paths:?}");
+    assert!(paths.len() >= 5, "sets found: {paths:?}");
     let mut failures = Vec::new();
     for path in &paths {
         failures.extend(check_fixture(path)?);

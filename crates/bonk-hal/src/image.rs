@@ -303,7 +303,7 @@ mod tests {
         fs::write(&img.0, b"important")?;
         match FileDevice::create(&img.0, 4 * 512, 512) {
             Err(BlockError::Io(err)) => assert_eq!(err.kind(), io::ErrorKind::AlreadyExists),
-            autre => panic!("attendu AlreadyExists, obtenu {autre:?}"),
+            other => panic!("expected AlreadyExists, got {other:?}"),
         }
         assert_eq!(fs::read(&img.0)?, b"important");
         Ok(())
@@ -313,7 +313,7 @@ mod tests {
     fn open_refuses_a_directory() {
         match FileDevice::open(&std::env::temp_dir(), Access::ReadOnly, 512) {
             Err(BlockError::Io(err)) => assert_eq!(err.kind(), io::ErrorKind::InvalidInput),
-            autre => panic!("attendu InvalidInput, obtenu {autre:?}"),
+            other => panic!("expected InvalidInput, got {other:?}"),
         }
     }
 
@@ -322,13 +322,13 @@ mod tests {
     fn open_refuses_a_special_file() {
         match FileDevice::open(Path::new("/dev/null"), Access::ReadWrite, 512) {
             Err(BlockError::Io(err)) => assert_eq!(err.kind(), io::ErrorKind::InvalidInput),
-            autre => panic!("attendu InvalidInput, obtenu {autre:?}"),
+            other => panic!("expected InvalidInput, got {other:?}"),
         }
     }
 
     #[test]
     fn open_refuses_a_size_not_multiple_of_the_block() -> Result<(), BlockError> {
-        let img = TempImage::new("taille-impaire");
+        let img = TempImage::new("odd-size");
         fs::write(&img.0, vec![0; 1000])?;
         assert!(matches!(
             FileDevice::open(&img.0, Access::ReadOnly, 512),

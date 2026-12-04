@@ -9,7 +9,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let [path, command, rest @ ..] = args.as_slice() else {
-        return Err("usage: essai_usbfs <device> info|read|write ...".into());
+        return Err("usage: usbfs_probe <device> info|read|write ...".into());
     };
     let path = Path::new(path);
     if *command == "info" {

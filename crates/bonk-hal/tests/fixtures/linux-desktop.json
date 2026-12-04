@@ -1,8 +1,8 @@
 {
-  "description": "Poste Linux de bureau : NVMe système, deux disques SATA, clés USB, carte SD. Jeu écrit à la main d'après la structure de lsblk, pas une capture.",
+  "description": "Linux desktop: system NVMe, two SATA disks, USB drives, SD card. Written by hand after the structure of lsblk, not a capture.",
   "disks": [
     {
-      "id": "nvme-systeme",
+      "id": "nvme-system",
       "path": "/dev/nvme0n1",
       "model": "Samsung SSD 980",
       "serial": "S6B0NX0T",
@@ -16,7 +16,7 @@
       ]
     },
     {
-      "id": "sata-donnees",
+      "id": "sata-data",
       "path": "/dev/sda",
       "model": "WDC WD10EZEX",
       "serial": "WD-WCC6Y1",
@@ -24,11 +24,11 @@
       "bus": "sata",
       "kind": "physical",
       "partitions": [
-        { "path": "/dev/sda1", "fs_type": "ext4", "size_bytes": 1000204886016, "mount_points": ["/home/alice/donnees"] }
+        { "path": "/dev/sda1", "fs_type": "ext4", "size_bytes": 1000204886016, "mount_points": ["/home/alice/data"] }
       ]
     },
     {
-      "id": "sata-libre",
+      "id": "sata-free",
       "path": "/dev/sde",
       "model": "ST2000DM008",
       "serial": "ZFL7K2",
@@ -40,7 +40,7 @@
       ]
     },
     {
-      "id": "usb-cle-montee",
+      "id": "usb-key-mounted",
       "path": "/dev/sdb",
       "model": "Cruzer Blade",
       "serial": "4C530001",
@@ -49,11 +49,11 @@
       "kind": "physical",
       "removable_flag": true,
       "partitions": [
-        { "path": "/dev/sdb1", "label": "CLE", "fs_type": "vfat", "size_bytes": 16007561216, "mount_points": ["/run/media/alice/CLE"] }
+        { "path": "/dev/sdb1", "label": "KEY", "fs_type": "vfat", "size_bytes": 16007561216, "mount_points": ["/run/media/alice/CLE"] }
       ]
     },
     {
-      "id": "usb-cle-libre",
+      "id": "usb-key-free",
       "path": "/dev/sdc",
       "model": "DataTraveler 3.0",
       "serial": "0019E0",
@@ -66,7 +66,7 @@
       ]
     },
     {
-      "id": "sd-carte",
+      "id": "sd-card",
       "path": "/dev/mmcblk0",
       "model": "SD SU32G",
       "size_bytes": 31914983424,
@@ -78,7 +78,7 @@
       ]
     },
     {
-      "id": "usb-monte-a-la-main",
+      "id": "usb-mounted-by-hand",
       "path": "/dev/sdd",
       "model": "Ultra Fit",
       "serial": "4C531001",
@@ -87,15 +87,15 @@
       "kind": "physical",
       "removable_flag": true,
       "partitions": [
-        { "path": "/dev/sdd1", "fs_type": "ext4", "size_bytes": 32014630912, "mount_points": ["/mnt/cle"] }
+        { "path": "/dev/sdd1", "fs_type": "ext4", "size_bytes": 32014630912, "mount_points": ["/mnt/key"] }
       ]
     }
   ],
   "scenarios": [
     {
-      "name": "defaut",
+      "name": "default",
       "expected": {
-        "nvme-systeme": {
+        "nvme-system": {
           "verdict": "excluded",
           "reasons": [
             { "reason": "active_esp", "partition": "/dev/nvme0n1p1" },
@@ -105,29 +105,29 @@
             { "reason": "swap", "partition": "/dev/nvme0n1p3" }
           ]
         },
-        "sata-donnees": {
+        "sata-data": {
           "verdict": "excluded",
           "reasons": [
-            { "reason": "mounted_outside_user_paths", "partition": "/dev/sda1", "mount": "/home/alice/donnees" }
+            { "reason": "mounted_outside_user_paths", "partition": "/dev/sda1", "mount": "/home/alice/data" }
           ]
         },
-        "sata-libre": { "verdict": "hidden", "reason": "internal_bus" },
-        "usb-cle-montee": { "verdict": "offered", "warning": "none" },
-        "usb-cle-libre": { "verdict": "offered", "warning": "none" },
-        "sd-carte": { "verdict": "offered", "warning": "none" },
-        "usb-monte-a-la-main": {
+        "sata-free": { "verdict": "hidden", "reason": "internal_bus" },
+        "usb-key-mounted": { "verdict": "offered", "warning": "none" },
+        "usb-key-free": { "verdict": "offered", "warning": "none" },
+        "sd-card": { "verdict": "offered", "warning": "none" },
+        "usb-mounted-by-hand": {
           "verdict": "excluded",
           "reasons": [
-            { "reason": "mounted_outside_user_paths", "partition": "/dev/sdd1", "mount": "/mnt/cle" }
+            { "reason": "mounted_outside_user_paths", "partition": "/dev/sdd1", "mount": "/mnt/key" }
           ]
         }
       }
     },
     {
-      "name": "disques-internes-affiches",
+      "name": "internal-disks-shown",
       "options": { "show_internal": true },
       "expected": {
-        "nvme-systeme": {
+        "nvme-system": {
           "verdict": "excluded",
           "reasons": [
             { "reason": "active_esp", "partition": "/dev/nvme0n1p1" },
@@ -137,20 +137,20 @@
             { "reason": "swap", "partition": "/dev/nvme0n1p3" }
           ]
         },
-        "sata-donnees": {
+        "sata-data": {
           "verdict": "excluded",
           "reasons": [
-            { "reason": "mounted_outside_user_paths", "partition": "/dev/sda1", "mount": "/home/alice/donnees" }
+            { "reason": "mounted_outside_user_paths", "partition": "/dev/sda1", "mount": "/home/alice/data" }
           ]
         },
-        "sata-libre": { "verdict": "offered", "warning": "internal_disk" },
-        "usb-cle-montee": { "verdict": "offered", "warning": "none" },
-        "usb-cle-libre": { "verdict": "offered", "warning": "none" },
-        "sd-carte": { "verdict": "offered", "warning": "none" },
-        "usb-monte-a-la-main": {
+        "sata-free": { "verdict": "offered", "warning": "internal_disk" },
+        "usb-key-mounted": { "verdict": "offered", "warning": "none" },
+        "usb-key-free": { "verdict": "offered", "warning": "none" },
+        "sd-card": { "verdict": "offered", "warning": "none" },
+        "usb-mounted-by-hand": {
           "verdict": "excluded",
           "reasons": [
-            { "reason": "mounted_outside_user_paths", "partition": "/dev/sdd1", "mount": "/mnt/cle" }
+            { "reason": "mounted_outside_user_paths", "partition": "/dev/sdd1", "mount": "/mnt/key" }
           ]
         }
       }

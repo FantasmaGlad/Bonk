@@ -330,20 +330,20 @@ mod tests {
     fn mac() -> Vec<RawMedia> {
         let mut container = whole("disk3", "PCI-Express");
         container.physical_stores = vec!["disk0s2".to_owned()];
-        let mut systeme = part("disk3s1", "disk3", "41504653");
-        systeme.mount = Some("/".to_owned());
-        systeme.physical_stores = vec!["disk0s2".to_owned()];
-        let mut cle = part("disk2s1", "disk2", "Microsoft Basic Data");
-        cle.mount = Some("/Volumes/CLE".to_owned());
-        cle.file_system = Some("msdos".to_owned());
+        let mut system_volume = part("disk3s1", "disk3", "41504653");
+        system_volume.mount = Some("/".to_owned());
+        system_volume.physical_stores = vec!["disk0s2".to_owned()];
+        let mut usb_key = part("disk2s1", "disk2", "Microsoft Basic Data");
+        usb_key.mount = Some("/Volumes/KEY".to_owned());
+        usb_key.file_system = Some("msdos".to_owned());
         vec![
             whole("disk0", "PCI-Express"),
             part("disk0s1", "disk0", "EFI"),
             part("disk0s2", "disk0", "Apple_APFS"),
             container,
-            systeme,
+            system_volume,
             whole("disk2", "USB"),
-            cle,
+            usb_key,
         ]
     }
 
@@ -373,9 +373,9 @@ mod tests {
             .filter(|m| m.device != "disk3s1")
             .collect();
         assert!(normalize(&sans).is_err());
-        let mut ailleurs = mac();
-        ailleurs[4].mount = Some("/Volumes/x".to_owned());
-        assert!(normalize(&ailleurs).is_err());
+        let mut elsewhere = mac();
+        elsewhere[4].mount = Some("/Volumes/x".to_owned());
+        assert!(normalize(&elsewhere).is_err());
     }
 
     #[test]
@@ -473,8 +473,8 @@ mod tests {
         assert_eq!(disks[1].id, "usb-Media-1099511627776-disk2");
         assert_eq!(disks[2].id, "usb-Media-1099511627776-disk5");
 
-        let propre = sanitize(&serde_json::to_string(&mac())?);
-        assert!(!propre.contains("/Volumes/CLE"), "{propre}");
+        let sanitized = sanitize(&serde_json::to_string(&mac())?);
+        assert!(!sanitized.contains("/Volumes/KEY"), "{sanitized}");
         assert_eq!(sanitize("illisible"), "");
         let read = SourceRead {
             path: SOURCE.to_owned(),
@@ -483,7 +483,7 @@ mod tests {
             bytes: None,
             error: None,
             micros: 0,
-            content: Some(propre),
+            content: Some(sanitized),
         };
         assert_eq!(
             from_capture(std::slice::from_ref(&read))

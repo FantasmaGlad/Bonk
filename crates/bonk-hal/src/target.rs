@@ -214,7 +214,7 @@ mod tests {
     fn disk_that_became_forbidden_is_refused_even_with_the_same_identity() {
         let expected = TargetIdentity::from(&usb());
         let mut now = usb();
-        now.partitions = vec![part("/dev/sdb1", &["/mnt/cle"], false)];
+        now.partitions = vec![part("/dev/sdb1", &["/mnt/key"], false)];
         let disks = vec![now];
         assert!(matches!(
             reverify(&expected, &disks, FilterOptions::default()),
