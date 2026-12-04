@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use bonk_core::efi::Loader;
 use bonk_core::format::table::TableKind;
 use bonk_core::route::Way;
-use bonk_core::write::VerifyReport;
+use bonk_core::write::{Phase, Progress, VerifyReport};
 use bonk_hal::format_size;
 
 use super::args::*;
@@ -41,13 +41,17 @@ pub(crate) fn run_write(
     job.mode = crate::catalog::mode_for(job.mode, hybrid);
     log::debug!(target: "bonk::cli", target_kind = if args.common.simulate { "image" } else { "disk" }, dry_run = args.dry_run; "command write");
     let mut notices = Notices::new(args.notify);
+    let mut download: Option<Progress> = None;
     let result = {
         let mut shown = sink(
             progress_mode(args.common.progress, quiet),
             &mut *out,
             &mut *err,
         );
-        let mut progress = |update: &bonk_core::write::Progress| {
+        let mut progress = |update: &Progress| {
+            if update.phase == Phase::Download {
+                download = Some(update.clone());
+            }
             notices.progress(update);
             shown(update)
         };
@@ -69,7 +73,7 @@ pub(crate) fn run_write(
         |outcome, out| match outcome {
             WriteOutcome::Plan(plan) => plan_lines(plan, out),
             WriteOutcome::Extracted(done) => extracted_lines(done, out),
-            WriteOutcome::Done(done) => done_lines(done, no_repair_gpt, out),
+            WriteOutcome::Done(done) => done_lines(done, download.as_ref(), no_repair_gpt, out),
         },
     );
     if code == 0 {
@@ -166,13 +170,20 @@ fn extracted_lines(done: &job::ExtractDone, out: &mut dyn Write) -> io::Result<(
     Ok(())
 }
 
-fn done_lines(done: &job::WriteDone, no_repair_gpt: bool, out: &mut dyn Write) -> io::Result<()> {
+fn done_lines(
+    done: &job::WriteDone,
+    download: Option<&Progress>,
+    no_repair_gpt: bool,
+    out: &mut dyn Write,
+) -> io::Result<()> {
     writeln!(
         out,
-        "Write finished: {} in {} ({}/s)",
-        format_size(done.write.bytes, bonk_hal::Lang::En),
-        seconds(done.write.elapsed_ms),
-        format_size(done.write.bytes_per_second as u64, bonk_hal::Lang::En)
+        "Write finished: {}",
+        speed(
+            done.write.bytes,
+            done.write.elapsed_ms,
+            done.write.bytes_per_second
+        )
     )?;
     writeln!(out, "  Target: {}", target_line(&done.target))?;
     writeln!(
@@ -180,6 +191,14 @@ fn done_lines(done: &job::WriteDone, no_repair_gpt: bool, out: &mut dyn Write) -
         "  Source: {} ({})",
         done.source.path, done.source.format
     )?;
+    if let Some(d) = download {
+        writeln!(
+            out,
+            "  Download: {} via {}",
+            speed(d.bytes_done, d.elapsed_ms, d.bytes_per_second),
+            bonk_net::route_shown()
+        )?;
+    }
     writeln!(out, "  Image: {}", image_line(&done.image))?;
     loader_lines(&done.efi_loaders, out)?;
     if done.sha256_checked {
@@ -191,7 +210,11 @@ fn done_lines(done: &job::WriteDone, no_repair_gpt: bool, out: &mut dyn Write) -
     writeln!(out, "  SHA-256: {}", done.write.sha256)?;
     match &done.verify {
         Some(v) => {
-            writeln!(out, "  Verification: passed ({} bytes read back)", v.bytes)?;
+            writeln!(
+                out,
+                "  Verification: passed, read back {}",
+                speed(v.bytes, v.elapsed_ms, v.bytes_per_second)
+            )?;
             cache_warning(v, out)?;
         }
         None => writeln!(out, "  Verification: not requested")?,
@@ -266,6 +289,15 @@ pub(super) fn loader_lines(loaders: &[Loader], out: &mut dyn Write) -> io::Resul
         )?;
     }
     Ok(())
+}
+
+fn speed(bytes: u64, elapsed_ms: u64, per_second: f64) -> String {
+    format!(
+        "{} in {} ({}/s)",
+        format_size(bytes, bonk_hal::Lang::En),
+        seconds(elapsed_ms),
+        format_size(per_second as u64, bonk_hal::Lang::En)
+    )
 }
 
 pub(super) fn cache_warning(report: &VerifyReport, out: &mut dyn Write) -> io::Result<()> {
