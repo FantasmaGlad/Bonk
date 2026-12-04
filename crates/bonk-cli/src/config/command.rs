@@ -82,7 +82,7 @@ pub(crate) fn run(
             let value = normalize(key, value).map_err(invalid)?;
             stored.values.insert(key.name.to_owned(), value.clone());
             save(need_path(path)?, &stored)?;
-            writeln!(out, "{} = {value}", key.name)?;
+            writeln!(out, "{} = {}", key.name, shown(key, &value))?;
             Ok(())
         }
         ConfigAction::Reset { key } => {

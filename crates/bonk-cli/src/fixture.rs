@@ -12,20 +12,16 @@ pub(crate) struct GlobalArgs {
     #[arg(long, value_name = "FILE", global = true)]
     fixture: Option<PathBuf>,
 
-    /// Send all network traffic through this proxy (`BONK_PROXY`): socks5h:// only, such as Tor at
-    /// socks5h://127.0.0.1:9050. If it cannot be reached, Bonk fails instead of connecting directly
+    /// Send all network traffic through this proxy instead of the proxy setting: socks5h:// or http://,
+    /// user:password@ allowed, such as Tor at socks5h://127.0.0.1:9050. If it cannot be reached, Bonk fails
+    /// instead of connecting directly. Keep a password in the setting: other users can read a command line
     #[arg(long, value_name = "URL", global = true)]
     proxy: Option<String>,
 }
 
 impl GlobalArgs {
-    /// The option, else the variable: a forgotten setting must not let traffic out directly.
-    pub(crate) fn proxy(&self, vars: &[(String, String)]) -> Option<String> {
-        self.proxy.clone().or_else(|| {
-            vars.iter()
-                .find(|(name, _)| name == "BONK_PROXY")
-                .map(|(_, value)| value.clone())
-        })
+    pub(crate) fn proxy(&self) -> Option<&str> {
+        self.proxy.as_deref()
     }
 
     pub(crate) fn path(&self) -> Option<&Path> {

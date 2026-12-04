@@ -50,7 +50,8 @@ pub(crate) fn load(path: &Path) -> Result<Stored, String> {
     }
 }
 
-/// In one step (temporary file, then rename): a cut never leaves a half-written file.
+/// In one step (temporary file, then rename): a cut never leaves a half-written file. Private to its owner: it
+/// may hold a proxy password.
 pub(crate) fn save(path: &Path, stored: &Stored) -> io::Result<()> {
     let fail = |e: io::Error| {
         io::Error::new(
@@ -62,7 +63,11 @@ pub(crate) fn save(path: &Path, stored: &Stored) -> io::Result<()> {
         fs::create_dir_all(parent).map_err(fail)?;
     }
     let tmp = path.with_extension("json.tmp");
-    let mut file = fs::File::create(&tmp).map_err(fail)?;
+    match fs::remove_file(&tmp) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(fail(e)),
+        _ => {}
+    }
+    let mut file = bonk_hal::private_file::create_private(&tmp).map_err(fail)?;
     let body = serde_json::to_string_pretty(&Stored {
         version: 1,
         values: stored.values.clone(),
@@ -94,7 +99,7 @@ pub(crate) fn effective(stored: &Stored, vars: &[(String, String)]) -> Vec<Effec
             };
             Effective {
                 key: key.name,
-                value,
+                value: shown(key, &value),
                 origin,
                 variable,
                 help: key.help,

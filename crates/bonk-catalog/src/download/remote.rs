@@ -62,7 +62,7 @@ impl RemoteFile {
     /// # Errors
     /// Refused address or status, network, or a server that does not answer range requests.
     pub fn open(url: &str) -> Result<Self, DownloadError> {
-        let agent = bonk_net::agent(https_required(url)?);
+        let agent = bonk_net::agent(https_required(url)?)?;
         let first = fetch_part(&agent, url, 0, BLOCK, None)?;
         let mut blocks = Blocks::default();
         blocks.keep(0, first.bytes);

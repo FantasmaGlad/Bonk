@@ -70,6 +70,12 @@ impl DownloadError {
     }
 }
 
+impl From<bonk_net::Blocked> for DownloadError {
+    fn from(blocked: bonk_net::Blocked) -> Self {
+        Self::Network(blocked.to_string())
+    }
+}
+
 impl From<io::Error> for DownloadError {
     fn from(err: io::Error) -> Self {
         Self::Io(err)
@@ -100,7 +106,7 @@ enum Attempt {
 /// # Errors
 /// Refused address or response, network after every attempt, local write, or cancel.
 pub fn download(url: &str, dest: &Path, hooks: &mut Hooks<'_>) -> Result<u64, DownloadError> {
-    let agent = bonk_net::agent(https_required(url)?);
+    let agent = bonk_net::agent(https_required(url)?)?;
     if let Some(parent) = dest.parent() {
         fs::create_dir_all(parent)?;
     }
