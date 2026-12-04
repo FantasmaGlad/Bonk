@@ -1,6 +1,8 @@
 mod client;
+mod proxy;
 mod route;
 pub mod tor;
 
 pub use client::agent;
-pub use route::set_proxy;
+pub use proxy::{ProxyAddress, ProxyError, Scheme};
+pub use route::{Blocked, block, route_through};

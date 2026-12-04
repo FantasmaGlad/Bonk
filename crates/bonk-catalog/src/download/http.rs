@@ -44,7 +44,7 @@ pub fn fetch_bytes(url: &str) -> Result<Vec<u8>, DownloadError> {
 /// # Errors
 /// Refused address, status other than 200, network, or more than `limit` bytes.
 pub fn fetch_limited(url: &str, limit: u64) -> Result<Vec<u8>, DownloadError> {
-    let agent = bonk_net::agent(https_required(url)?);
+    let agent = bonk_net::agent(https_required(url)?)?;
     let mut response = agent
         .get(url)
         .call()

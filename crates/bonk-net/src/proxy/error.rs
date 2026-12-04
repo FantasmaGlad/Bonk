@@ -1,0 +1,41 @@
+use std::fmt;
+
+/// No message repeats the address: it may hold a password.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProxyError {
+    NoScheme,
+    UnknownScheme,
+    ResolvesLocally,
+    Socks4,
+    TlsToProxy,
+    Path,
+    Host,
+    Port,
+    Credentials,
+    Refused,
+}
+
+impl fmt::Display for ProxyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NoScheme => "proxy address without a scheme: write socks5h://host:port or http://host:port",
+            Self::UnknownScheme => "unknown proxy scheme: use socks5h:// or http://",
+            Self::ResolvesLocally => {
+                "socks5:// resolves names on this machine, outside the proxy: use socks5h://"
+            }
+            Self::Socks4 => "SOCKS4 carries no password and no name: use socks5h://",
+            Self::TlsToProxy => {
+                "https:// proxies are not supported on every system: use socks5h:// or http://"
+            }
+            Self::Path => "a proxy address has no path, query or fragment",
+            Self::Host => "proxy host missing or malformed",
+            Self::Port => "proxy port missing or not between 1 and 65535",
+            Self::Credentials => {
+                "proxy user or password malformed: write user:password@, special characters percent-encoded"
+            }
+            Self::Refused => "proxy address refused by the HTTP client",
+        })
+    }
+}
+
+impl std::error::Error for ProxyError {}

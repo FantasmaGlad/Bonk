@@ -1,23 +1,53 @@
+use std::fmt;
 use std::sync::{PoisonError, RwLock};
 
 use ureq::Proxy;
 
-static PROXY: RwLock<Option<Proxy>> = RwLock::new(None);
+use crate::{ProxyAddress, ProxyError};
 
-/// `socks5h://` only: any other scheme resolves names outside the proxy, and the anonymity Tor promises would
-/// be false. An unreachable proxy is an error, never a direct connection.
+enum Route {
+    Direct,
+    Proxy(Proxy),
+    Blocked(String),
+}
+
+static ROUTE: RwLock<Route> = RwLock::new(Route::Direct);
+
+/// The network is closed for the process: an unknown route must never fall back to a direct connection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Blocked(String);
+
+impl fmt::Display for Blocked {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "network closed: {}", self.0)
+    }
+}
+
+impl std::error::Error for Blocked {}
+
+/// Every later request of the process goes through `address`; an unreachable proxy is an error, never a
+/// direct connection.
 ///
 /// # Errors
-/// Malformed address, or a scheme other than `socks5h://`.
-pub fn set_proxy(url: &str) -> Result<(), String> {
-    if !url.starts_with("socks5h://") {
-        return Err(format!("{url}: only socks5h:// is accepted"));
-    }
-    let proxy = Proxy::new(url).map_err(|e| format!("{url}: {e}"))?;
-    *PROXY.write().unwrap_or_else(PoisonError::into_inner) = Some(proxy);
+/// Address refused by the HTTP client.
+pub fn route_through(address: &ProxyAddress) -> Result<(), ProxyError> {
+    let proxy = Proxy::new(&address.secret_url()).map_err(|_| ProxyError::Refused)?;
+    set(Route::Proxy(proxy));
     Ok(())
 }
 
-pub(crate) fn proxy() -> Option<Proxy> {
-    PROXY.read().unwrap_or_else(PoisonError::into_inner).clone()
+pub fn block(reason: &str) {
+    set(Route::Blocked(reason.to_owned()));
+}
+
+fn set(route: Route) {
+    *ROUTE.write().unwrap_or_else(PoisonError::into_inner) = route;
+}
+
+pub(crate) fn proxy() -> Result<Option<Proxy>, Blocked> {
+    match &*ROUTE.read().unwrap_or_else(PoisonError::into_inner) {
+        Route::Direct => Ok(None),
+        Route::Proxy(proxy) => Ok(Some(proxy.clone())),
+        Route::Blocked(reason) => Err(Blocked(reason.clone())),
+    }
 }

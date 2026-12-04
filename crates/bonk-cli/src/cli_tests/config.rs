@@ -19,6 +19,7 @@ fn lancer_config(
         catalog: crate::catalog::Access::default(),
         privileged: bonk_hal::platform::current().is_privileged(),
         windowless: false,
+        installs_route: false,
     };
     let code = execute(
         std::iter::once("bonk").chain(args.iter().copied()),
@@ -144,5 +145,54 @@ fn config_non_enregistrable_est_une_erreur_d_ecriture() -> Result<(), Box<dyn st
     assert_eq!(r.code, crate::errors::EXIT_RUNTIME_ERROR, "{}", r.err);
     assert!(r.err.trim_end().ends_with("[E5004]"), "{}", r.err);
     std::fs::remove_dir_all(dossier)?;
+    Ok(())
+}
+
+#[test]
+fn proxy_password_stays_in_a_private_file() -> Result<(), Box<dyn std::error::Error>> {
+    let file = fichier_de_config("proxy");
+    let proxy = "socks5h://me:secret@127.0.0.1:9050";
+    let r = lancer_config(&["config", "set", "proxy", proxy], &file, &[], vec![]);
+    assert_eq!(
+        (r.code, r.out.trim()),
+        (0, "proxy = socks5h://me:***@127.0.0.1:9050"),
+        "{}",
+        r.err
+    );
+    for args in [
+        &["config", "list"][..],
+        &["config", "list", "--json"],
+        &["config", "get", "proxy"],
+    ] {
+        let r = lancer_config(args, &file, &[], vec![]);
+        assert!(
+            r.out.contains("me:***@") && !r.out.contains("secret"),
+            "{args:?} : {}",
+            r.out
+        );
+    }
+    assert!(std::fs::read_to_string(&file)?.contains(proxy));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            std::fs::metadata(&file)?.permissions().mode() & 0o777,
+            0o600
+        );
+    }
+    let refused = lancer_config(
+        &["config", "set", "proxy", "socks5://me:secret@h:1"],
+        &file,
+        &[],
+        vec![],
+    );
+    assert!(
+        refused.code != 0 && !refused.err.contains("secret"),
+        "{}",
+        refused.err
+    );
+    if let Some(dir) = file.parent() {
+        std::fs::remove_dir_all(dir)?;
+    }
     Ok(())
 }

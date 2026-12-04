@@ -1,15 +1,20 @@
 mod command;
+mod proxy;
 mod store;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use command::*;
+pub(crate) use proxy::*;
 pub(crate) use store::*;
 
 pub(crate) enum Kind {
     Bool,
     Choice(&'static [&'static str]),
+    Proxy,
 }
+
+pub(crate) const PROXY: &str = "proxy";
 
 pub(crate) struct Key {
     pub(crate) name: &'static str,
@@ -66,6 +71,12 @@ pub(crate) const KEYS: &[Key] = &[
         kind: Kind::Bool,
         default: "false",
         help: "window: start in incognito; nothing reaches the network until a local Tor answers",
+    },
+    Key {
+        name: PROXY,
+        kind: Kind::Proxy,
+        default: "",
+        help: "route every connection through this proxy, socks5h:// or http://, user:password@ allowed; empty: direct; in the window, incognito's Tor wins",
     },
     Key {
         name: "notifications",
@@ -126,6 +137,10 @@ pub(crate) fn normalize(key: &Key, value: &str) -> Result<String, String> {
                 key.name
             )),
         },
+        Kind::Proxy if value.is_empty() => Ok(String::new()),
+        Kind::Proxy => bonk_net::ProxyAddress::parse(value)
+            .map(|_| value.to_owned())
+            .map_err(|e| format!("{}: {e}", key.name)),
         Kind::Choice(choices) => {
             let lower = value.to_lowercase();
             if choices.contains(&lower.as_str()) {
@@ -138,5 +153,15 @@ pub(crate) fn normalize(key: &Key, value: &str) -> Result<String, String> {
                 ))
             }
         }
+    }
+}
+
+/// What `bonk config` prints: a proxy password never leaves the file.
+pub(crate) fn shown(key: &Key, value: &str) -> String {
+    match key.kind {
+        Kind::Proxy => bonk_net::ProxyAddress::parse(value)
+            .map(|address| address.to_string())
+            .unwrap_or_default(),
+        Kind::Bool | Kind::Choice(_) => value.to_owned(),
     }
 }
