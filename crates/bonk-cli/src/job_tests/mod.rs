@@ -49,7 +49,7 @@ fn usb(serial: &str) -> Disk {
     Disk {
         id: "usb-a".to_owned(),
         path: "/dev/sdb".to_owned(),
-        model: "Cle".to_owned(),
+        model: "Key".to_owned(),
         serial: Some(serial.to_owned()),
         size_bytes: DISK_SIZE as u64,
         bus: Bus::Usb,
@@ -85,7 +85,7 @@ impl TempSource {
             data[510] = 0x55;
             data[511] = 0xAA;
         }
-        std::fs::write(&path, data).expect("écriture de l'image de test");
+        std::fs::write(&path, data).expect("test image write");
         Self(path)
     }
     fn dir(label: &str) -> Self {
@@ -94,14 +94,14 @@ impl TempSource {
     fn from_bytes(label: &str, data: &[u8]) -> Self {
         let path =
             std::env::temp_dir().join(format!("bonk-job-{}-{label}.img", std::process::id()));
-        std::fs::write(&path, data).expect("écriture de l'image de test");
+        std::fs::write(&path, data).expect("test image write");
         Self(path)
     }
     fn arg(&self) -> String {
         self.0.display().to_string()
     }
     fn bytes(&self) -> Vec<u8> {
-        std::fs::read(&self.0).expect("lecture de l'image de test")
+        std::fs::read(&self.0).expect("test image read")
     }
 }
 
@@ -286,7 +286,7 @@ impl Scenario {
             log.borrow_mut()
                 .push(format!("open:{}:{access:?}", path.display()));
             match open {
-                Err(kind) => Err(BlockError::Io(io::Error::new(kind, "refusé"))),
+                Err(kind) => Err(BlockError::Io(io::Error::new(kind, "refused"))),
                 Ok(()) => {
                     let inner: Box<dyn BlockDevice> = Box::new(Faulty {
                         inner: device.clone(),
@@ -325,7 +325,7 @@ impl Scenario {
             // The service cannot reread the table of a disk still opened exclusively.
             let call = match open_devices.get() {
                 0 => "rescan",
-                _ => "rescan_disque_encore_ouvert",
+                _ => "rescan_disk_still_open",
             };
             log.borrow_mut().push(format!("{call}:{}", path.display()));
             if rescan_fails {

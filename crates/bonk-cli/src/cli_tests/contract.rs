@@ -3,11 +3,11 @@ use super::*;
 #[test]
 fn word_splitting_like_a_shell() {
     assert_eq!(
-        split_words("bonk info 'clé usb' --json").ok(),
+        split_words("bonk info 'café key' --json").ok(),
         Some(vec![
             "bonk".into(),
             "info".into(),
-            "clé usb".into(),
+            "café key".into(),
             "--json".into()
         ])
     );
@@ -19,24 +19,24 @@ fn word_splitting_like_a_shell() {
         split_words("a  ''  b").ok(),
         Some(vec!["a".into(), String::new(), "b".into()])
     );
-    assert!(split_words("bonk info 'ouvert").is_err());
+    assert!(split_words("bonk info 'open").is_err());
 }
 
 #[test]
 fn valid_line_is_accepted_and_invalid_refused() {
     assert!(check_command_line("bonk list --all --show-internal").is_ok());
-    assert!(check_command_line("bonk disk info usb-cle").is_ok());
-    assert!(check_command_line("bonk efface --tout").is_err());
+    assert!(check_command_line("bonk disk info usb-key").is_ok());
+    assert!(check_command_line("bonk wipe --all").is_err());
     assert!(check_command_line("bonk info").is_err());
 }
 
 #[test]
 fn every_error_carries_its_code_at_the_end() {
-    let (_, _, err) = lancer(&["info", "absent"], sample());
+    let (_, _, err) = run_cli(&["info", "absent"], sample());
     assert!(err.trim_end().ends_with("[E1003]"), "{err}");
-    let r = lancer_avec(&["list"], Some("gui=bavard"), sample(), Ok(()));
+    let r = run_with(&["list"], Some("gui=chatty"), sample(), Ok(()));
     assert!(r.err.trim_end().ends_with("[E5001]"), "{}", r.err);
-    let r = lancer_avec(&[], None, vec![], Err("x".to_owned()));
+    let r = run_with(&[], None, vec![], Err("x".to_owned()));
     assert!(r.err.trim_end().ends_with("[E5003]"), "{}", r.err);
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = execute(
@@ -58,13 +58,13 @@ fn every_error_carries_its_code_at_the_end() {
 
 #[test]
 fn explain_gives_the_meaning_of_a_code_and_refuses_an_unknown_one() {
-    let (code, out, _) = lancer(&["explain", "E1003"], vec![]);
+    let (code, out, _) = run_cli(&["explain", "E1003"], vec![]);
     assert_eq!(code, 0);
     assert!(out.starts_with("E1003: Disk not found"), "{out}");
-    let (code, out, _) = lancer(&["explain"], vec![]);
+    let (code, out, _) = run_cli(&["explain"], vec![]);
     assert_eq!(code, 0);
     assert!(out.lines().count() >= 20, "{out}");
-    let (code, out, err) = lancer(&["explain", "E9999"], vec![]);
+    let (code, out, err) = run_cli(&["explain", "E9999"], vec![]);
     assert_eq!(code, EXIT_USAGE);
     assert!(out.is_empty() && err.contains("unknown code"), "{err}");
     assert!(err.trim_end().ends_with("[E0001]"), "{err}");
@@ -72,14 +72,14 @@ fn explain_gives_the_meaning_of_a_code_and_refuses_an_unknown_one() {
 
 #[test]
 fn schema_lists_and_describes() -> Result<(), serde_json::Error> {
-    let (code, out, _) = lancer(&["schema"], vec![]);
+    let (code, out, _) = run_cli(&["schema"], vec![]);
     assert_eq!(code, 0);
     assert!(out.lines().any(|l| l == "list") && out.lines().any(|l| l == "debug-layout"));
-    let (code, out, _) = lancer(&["schema", "list"], vec![]);
+    let (code, out, _) = run_cli(&["schema", "list"], vec![]);
     assert_eq!(code, 0);
     let json: Value = serde_json::from_str(&out)?;
     assert_eq!(json["type"], "object");
-    let (code, _, err) = lancer(&["schema", "inconnu"], vec![]);
+    let (code, _, err) = run_cli(&["schema", "unknown"], vec![]);
     assert_eq!(code, EXIT_USAGE);
     assert!(
         err.contains("schemas:") && err.trim_end().ends_with("[E0001]"),
@@ -90,9 +90,9 @@ fn schema_lists_and_describes() -> Result<(), serde_json::Error> {
 
 #[test]
 fn json_output_matches_its_schema() -> Result<(), serde_json::Error> {
-    let (_, out, _) = lancer(&["list", "--json", "--all"], sample());
+    let (_, out, _) = run_cli(&["list", "--json", "--all"], sample());
     let real: Value = serde_json::from_str(&out)?;
-    let (_, schema, _) = lancer(&["schema", "list"], vec![]);
+    let (_, schema, _) = run_cli(&["schema", "list"], vec![]);
     let schema: Value = serde_json::from_str(&schema)?;
     let props = schema["properties"]
         .as_object()
@@ -112,10 +112,10 @@ fn json_output_matches_its_schema() -> Result<(), serde_json::Error> {
 #[test]
 fn completions_for_each_shell() {
     for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
-        let (code, out, err) = lancer(&["completions", shell], vec![]);
+        let (code, out, err) = run_cli(&["completions", shell], vec![]);
         assert_eq!(code, 0, "{shell} : {err}");
         assert!(out.contains("bonk") && out.contains("diagnose"), "{shell}");
     }
-    let (code, _, _) = lancer(&["completions", "tcsh"], vec![]);
+    let (code, _, _) = run_cli(&["completions", "tcsh"], vec![]);
     assert_eq!(code, EXIT_USAGE);
 }

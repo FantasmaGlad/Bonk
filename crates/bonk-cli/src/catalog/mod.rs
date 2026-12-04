@@ -240,7 +240,7 @@ mod tests {
         assert_eq!(
             ids(&catalog, &by(SortBy::Size)),
             ["u22", "u26", "w"],
-            "sans taille : en dernier"
+            "without size: last"
         );
     }
 
@@ -248,7 +248,7 @@ mod tests {
     fn each_use_accepts_what_boots_it() {
         use Destination::{Cache, Drive, Vault};
         // (starts from a drive, from a vault, use, refusal naming)
-        let cas = [
+        let cases = [
             (true, false, Drive, None),
             (false, false, Drive, Some("CD only")),
             (
@@ -262,13 +262,13 @@ mod tests {
             (true, false, Vault, None),
             (false, false, Cache, None),
         ];
-        for (usb, vault, destination, refus) in cas {
+        for (usb, vault, destination, refusal) in cases {
             let mut catalog = catalog();
             catalog.images[1].usb_boot = usb;
             catalog.images[1].vault = vault;
             catalog.images[1].note = Some("CD only".to_owned());
             let found = resolve_image(&catalog, "u22", destination).map_err(|e| e.message);
-            match refus {
+            match refusal {
                 None => assert!(found.is_ok(), "{usb} {vault} {destination:?}: {found:?}"),
                 Some(text) => assert!(
                     found.as_ref().is_err_and(|m| m.contains(text)),
@@ -287,7 +287,7 @@ mod tests {
         let found = resolve_image(&catalog, "u22", Destination::Drive)?;
         assert!(found.hybrid);
         assert_eq!(mode_for(Auto, true), Hybrid);
-        assert_eq!(mode_for(Raw, true), Raw, "le mode demandé l'emporte");
+        assert_eq!(mode_for(Raw, true), Raw, "the requested mode wins");
         assert_eq!(mode_for(Auto, false), Auto);
         Ok(())
     }
@@ -301,11 +301,11 @@ mod tests {
             .collect();
         assert_eq!(ids, ["u22", "u26", "w"]);
         assert_eq!(sorted(&catalog, &of_family("windows")).len(), 1);
-        let mut tardive = catalog.clone();
-        tardive.images[1].version = "24.04.5".to_owned();
-        tardive.images[1].released = "2027-01-01".to_owned();
-        tardive.images[2].version = "26.04.1".to_owned();
-        let ids: Vec<&str> = sorted(&tardive, &of_family("ubuntu"))
+        let mut late = catalog.clone();
+        late.images[1].version = "24.04.5".to_owned();
+        late.images[1].released = "2027-01-01".to_owned();
+        late.images[2].version = "26.04.1".to_owned();
+        let ids: Vec<&str> = sorted(&late, &of_family("ubuntu"))
             .iter()
             .map(|i| i.id.as_str())
             .collect();
@@ -320,10 +320,10 @@ mod tests {
             (source.url.to_str(), source.sha256.len()),
             (Some("https://h/x.iso"), 64)
         );
-        let inconnue = resolve_image(&catalog, "absente", Destination::Drive)
+        let unknown = resolve_image(&catalog, "missing", Destination::Drive)
             .err()
             .map(|e| e.code);
-        assert_eq!(inconnue, Some(Code::InvalidArgument));
+        assert_eq!(unknown, Some(Code::InvalidArgument));
         let page = resolve_image(&catalog, "w", Destination::Drive)
             .err()
             .map(|e| e.message)

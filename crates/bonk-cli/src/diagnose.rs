@@ -145,7 +145,7 @@ pub(crate) fn build_with_capture(
 ) -> Result<Value, serde_json::Error> {
     let (ok, error, disks) = match enumeration {
         Ok(disks) => (true, None, disks.as_slice()),
-        Err(erreur) => (false, Some(erreur.to_string()), [].as_slice()),
+        Err(error) => (false, Some(error.to_string()), [].as_slice()),
     };
     let report = Report {
         schema_version: SCHEMA_VERSION,
@@ -294,7 +294,7 @@ fn sanitize_reads(reads: &[SourceRead]) -> Vec<SourceRead> {
 }
 
 /// Masks serials everywhere, `by-id` ids included, and the user name as a whole path component
-/// (`/run/media/alice/CLE`), so other words stay intact.
+/// (`/run/media/alice/KEY`), so other words stay intact.
 fn redact(value: &mut Value, serials: &[&str], user: Option<&str>) {
     match value {
         Value::String(text) => {
@@ -379,10 +379,10 @@ mod tests {
             holders: vec![],
             partitions: vec![Partition {
                 path: "/dev/sdb1".to_owned(),
-                label: Some("CLE".to_owned()),
+                label: Some("KEY".to_owned()),
                 fs_type: Some("vfat".to_owned()),
                 size_bytes: 15_000_000_000,
-                mount_points: vec!["/run/media/alice/CLE".to_owned()],
+                mount_points: vec!["/run/media/alice/KEY".to_owned()],
                 holders: vec![],
                 is_system_volume: false,
                 is_active_esp: false,
@@ -438,12 +438,12 @@ mod tests {
         );
         assert_eq!(
             report["enumeration"]["disks"][0]["partitions"][0]["mount_points"][0],
-            "/run/media/<user>/CLE"
+            "/run/media/<user>/KEY"
         );
         assert_eq!(report["enumeration"]["disks"][0]["model"], "SanDisk Cruzer");
         assert_eq!(
             report["enumeration"]["disks"][0]["partitions"][0]["label"],
-            "CLE"
+            "KEY"
         );
         Ok(())
     }
@@ -482,7 +482,7 @@ mod tests {
         let mut short = env();
         short.user = Some("al".to_owned());
         let report = build(&args(false), &short, &Ok(vec![disk()]))?;
-        assert!(report.to_string().contains("/run/media/alice/CLE"));
+        assert!(report.to_string().contains("/run/media/alice/KEY"));
         Ok(())
     }
 
@@ -540,8 +540,8 @@ mod tests {
         ];
         let failed = Err(EnumerateError::Unsupported { os: "test" });
         let text = build_with_capture(&args(false), &env(), &failed, Some(&reads))?.to_string();
-        for numero in ["S4X9NF0M123456", "4C530001"] {
-            assert!(!text.contains(numero), "numéro laissé en clair");
+        for serial in ["S4X9NF0M123456", "4C530001"] {
+            assert!(!text.contains(serial), "serial left in clear");
         }
         Ok(())
     }
@@ -549,40 +549,40 @@ mod tests {
     #[test]
     fn capture_masks_what_identifies_hardware_and_keeps_what_replay_needs()
     -> Result<(), serde_json::Error> {
-        let udev = "S:disk/by-id/usb-SanDisk_Cruzer_4C530001-0:0\nS:disk/by-id/wwn-0x5000cca\nS:disk/by-uuid/1DCD-D51A\nS:disk/by-label/MA_CLE\nE:ID_SERIAL_SHORT=4C530001\nE:ID_WWN=0x5000cca\nE:ID_FS_UUID=1DCD-D51A\nE:ID_FS_LABEL=MA_CLE\nE:ID_FS_TYPE=vfat\nE:ID_BUS=usb\nE:ID_PART_ENTRY_TYPE=c12a7328\n";
+        let udev = "S:disk/by-id/usb-SanDisk_Cruzer_4C530001-0:0\nS:disk/by-id/wwn-0x5000cca\nS:disk/by-uuid/1DCD-D51A\nS:disk/by-label/MY_KEY\nE:ID_SERIAL_SHORT=4C530001\nE:ID_WWN=0x5000cca\nE:ID_FS_UUID=1DCD-D51A\nE:ID_FS_LABEL=MA_CLE\nE:ID_FS_TYPE=vfat\nE:ID_BUS=usb\nE:ID_PART_ENTRY_TYPE=c12a7328\n";
         let reads = vec![
             udev_read("/run/udev/data/b8:17", udev),
             udev_read(
                 "/proc/self/mountinfo",
-                "90 44 8:17 / /run/media/alice/CLE rw - vfat /dev/sdb1 rw\n",
+                "90 44 8:17 / /run/media/alice/KEY rw - vfat /dev/sdb1 rw\n",
             ),
         ];
         let report = build_with_capture(&args(false), &env(), &Ok(vec![disk()]), Some(&reads))?;
         let text = report.to_string();
-        for (champ, valeur) in [
-            ("numéro de série", "4C530001"),
+        for (field, value) in [
+            ("serial number", "4C530001"),
             ("WWN", "0x5000cca"),
-            ("UUID du système de fichiers", "1DCD-D51A"),
-            ("étiquette", "MA_CLE"),
-            ("nom d'utilisateur", "alice"),
+            ("file system UUID", "1DCD-D51A"),
+            ("label", "MY_KEY"),
+            ("user name", "alice"),
         ] {
-            assert!(!text.contains(valeur), "{champ} présent dans la capture");
+            assert!(!text.contains(value), "{field} present in the capture");
         }
         let udev_out = report["capture"]["reads"][0]["content"]
             .as_str()
-            .ok_or_else(|| serde_json::Error::io(std::io::Error::other("contenu")))?;
+            .ok_or_else(|| serde_json::Error::io(std::io::Error::other("content")))?;
         for kept in [
             "E:ID_FS_TYPE=vfat",
             "E:ID_BUS=usb",
             "E:ID_PART_ENTRY_TYPE=c12a7328",
             "S:disk/by-id/",
         ] {
-            assert!(udev_out.contains(kept), "{kept} perdu : {udev_out}");
+            assert!(udev_out.contains(kept), "{kept} lost: {udev_out}");
         }
         assert_eq!(report["capture"]["kind"], "bonk-capture");
         assert_eq!(
             report["capture"]["reads"][1]["content"],
-            "90 44 8:17 / /run/media/<user>/CLE rw - vfat /dev/sdb1 rw\n"
+            "90 44 8:17 / /run/media/<user>/KEY rw - vfat /dev/sdb1 rw\n"
         );
         assert!(build(&args(false), &env(), &Ok(vec![]))?["capture"].is_null());
         Ok(())

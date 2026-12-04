@@ -45,10 +45,10 @@ fn verify_lines(done: &job::VerifyDone, out: &mut dyn Write) -> std::io::Result<
         cache_warning(&done.verify, out)?;
         return writeln!(out, "  SHA-256: {}", done.verify.sha256);
     }
-    let octets: u64 = done.ignored_ranges.iter().map(|r| r.length).sum();
+    let excluded: u64 = done.ignored_ranges.iter().map(|r| r.length).sum();
     writeln!(
         out,
-        "  Excluded from the comparison: {octets} bytes of GPT fields its repair rewrites"
+        "  Excluded from the comparison: {excluded} bytes of GPT fields its repair rewrites"
     )?;
     cache_warning(&done.verify, out)?;
     // Repaired bytes are zeroed on both sides, so this hash never matches the publisher's.

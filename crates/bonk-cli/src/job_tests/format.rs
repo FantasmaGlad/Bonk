@@ -22,7 +22,7 @@ fn usb_with_new_partition(fs: &str) -> Disk {
 #[test]
 fn formatting_a_key_goes_through_every_safeguard_then_reads_back() {
     let scenario = Scenario::new();
-    let (code, out, err) = scenario.run(&["format", "usb-a", "--label", "cle", "--yes", "--json"]);
+    let (code, out, err) = scenario.run(&["format", "usb-a", "--label", "key", "--yes", "--json"]);
     assert_eq!(code, 0, "{err}");
     assert_eq!(
         scenario.log(),
@@ -37,7 +37,7 @@ fn formatting_a_key_goes_through_every_safeguard_then_reads_back() {
     let value: serde_json::Value = serde_json::from_str(&out).expect("JSON");
     assert_eq!(value["filesystem"], "fat32");
     assert_eq!(value["table"], "gpt");
-    assert_eq!(value["label"], "CLE");
+    assert_eq!(value["label"], "KEY");
     assert_eq!(value["verified"], true);
     assert_eq!(value["written_by"], "bonk");
     let written = scenario.written(1024);
@@ -48,7 +48,7 @@ fn formatting_a_key_goes_through_every_safeguard_then_reads_back() {
 fn exfat_is_written_by_bonk_without_a_host_tool() {
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&[
-        "format", "usb-a", "--fs", "exfat", "--label", "Clé", "--yes", "--json",
+        "format", "usb-a", "--fs", "exfat", "--label", "Café", "--yes", "--json",
     ]);
     assert_eq!(code, 0, "{err}");
     assert!(
@@ -93,13 +93,7 @@ fn formatting_a_system_or_internal_disk_obeys_the_filter_and_force() {
 #[test]
 fn invalid_label_refused_before_any_action() {
     let scenario = Scenario::new();
-    let (code, _, err) = scenario.run(&[
-        "format",
-        "usb-a",
-        "--yes",
-        "--label",
-        "beaucoup trop longue",
-    ]);
+    let (code, _, err) = scenario.run(&["format", "usb-a", "--yes", "--label", "far too long"]);
     assert_eq!(code, EXIT_USAGE, "{err}");
     assert!(scenario.log().is_empty());
 }
@@ -140,14 +134,15 @@ fn ntfs_never_formats_the_old_still_visible_partition() {
         vec![usb_with_new_partition("")],
         vec![usb_with_new_partition("ntfs")],
     ];
-    let (code, _, err) =
-        scenario.run(&["format", "usb-a", "--fs", "ntfs", "--label", "Clé", "--yes"]);
+    let (code, _, err) = scenario.run(&[
+        "format", "usb-a", "--fs", "ntfs", "--label", "Café", "--yes",
+    ]);
     assert_eq!(code, 0, "{err}");
     let log = scenario.log();
     assert!(log.contains(&"rescan:/dev/sdb".to_owned()), "{log:?}");
     assert_eq!(
         log.last().map(String::as_str),
-        Some("format:/dev/sdb1:ntfs:Clé")
+        Some("format:/dev/sdb1:ntfs:Café")
     );
 }
 
@@ -155,15 +150,15 @@ fn ntfs_never_formats_the_old_still_visible_partition() {
 fn ntfs_does_not_format_another_key_that_arrived_meanwhile() {
     let mut scenario = Scenario::new();
     scenario.capabilities = vec![ntfs_capability(true)];
-    let mut autre = usb_with_new_partition("");
-    autre.serial = Some("S2".to_owned());
+    let mut other = usb_with_new_partition("");
+    other.serial = Some("S2".to_owned());
     scenario.enumerations = vec![
         vec![usb("S1")],
         vec![usb("S1")],
         vec![usb("S1")],
         vec![usb("S1")],
         vec![usb_with_new_partition("")],
-        vec![autre],
+        vec![other],
     ];
     let (code, _, err) = scenario.run(&["format", "usb-a", "--fs", "ntfs", "--yes"]);
     assert_eq!(code, EXIT_TARGET_REFUSED, "{err}");
@@ -255,16 +250,16 @@ fn fat32_states_its_per_file_limit_and_offers_exfat() {
     assert!(value["file_size_limit_bytes"].is_null(), "{json}");
 }
 
-fn cle_a_reparer() -> Scenario {
+fn key_to_repair() -> Scenario {
     use bonk_core::format::table::{TableKind, write_table};
     use bonk_core::format::{Filesystem, Ids};
-    let mut image = MemoryDevice::new(8 << 20, 512).expect("géométrie valide");
+    let mut image = MemoryDevice::new(8 << 20, 512).expect("valid geometry");
     write_table(
         &mut image,
         TableKind::Gpt,
         Filesystem::Fat32,
         None,
-        &Ids::from_seed(b"cle"),
+        &Ids::from_seed(b"key"),
         false,
     )
     .expect("table");
@@ -274,13 +269,13 @@ fn cle_a_reparer() -> Scenario {
         .0
         .borrow_mut()
         .write_at(0, image.as_bytes())
-        .expect("copie");
+        .expect("copy");
     scenario
 }
 
 #[test]
 fn repair_reads_back_the_table_on_the_key_and_through_the_system() {
-    let scenario = cle_a_reparer();
+    let scenario = key_to_repair();
     let (code, out, err) = scenario.run(&["repair-gpt", "usb-a", "--yes", "--json"]);
     assert_eq!((code, err.as_str()), (0, ""), "{out}");
     let value: serde_json::Value = serde_json::from_str(&out).unwrap();
@@ -303,7 +298,7 @@ fn repair_reads_back_the_table_on_the_key_and_through_the_system() {
 
 #[test]
 fn repair_the_key_does_not_keep_fails() {
-    let mut scenario = cle_a_reparer();
+    let mut scenario = key_to_repair();
     scenario.faults.lost_after = Some(32 << 20);
     let (code, _, err) = scenario.run(&["repair-gpt", "usb-a", "--yes"]);
     assert_eq!(code, crate::errors::EXIT_RUNTIME_ERROR, "{err}");

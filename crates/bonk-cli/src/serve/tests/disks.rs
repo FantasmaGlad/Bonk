@@ -65,7 +65,7 @@ fn disk_watching() {
     assert_eq!(
         events.len(),
         2,
-        "un événement initial puis un changement : {events:?}"
+        "an initial event then a change: {events:?}"
     );
     assert_eq!(events[0]["initial"], true);
     assert_eq!(events[0]["report"]["disks"].as_array().unwrap().len(), 1);

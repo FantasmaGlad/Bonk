@@ -4,14 +4,14 @@ use crate::*;
 
 pub fn check_command_line(command: &str) -> Result<Vec<String>, String> {
     let words = split_words(command)?;
-    Cli::try_parse_from(&words).map_err(|erreur| erreur.to_string())?;
+    Cli::try_parse_from(&words).map_err(|error| error.to_string())?;
     Ok(words)
 }
 
 pub fn check_args(args: &[String]) -> Result<(), String> {
     Cli::try_parse_from(std::iter::once("bonk").chain(args.iter().map(String::as_str)))
         .map(drop)
-        .map_err(|erreur| erreur.to_string())
+        .map_err(|error| error.to_string())
 }
 
 /// POSIX-shell-like splitting: spaces, single quotes, double quotes. Variables and substitutions are not

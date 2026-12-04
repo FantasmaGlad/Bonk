@@ -252,6 +252,6 @@ pub(crate) fn run_capabilities(
 ) -> u8 {
     match write_capabilities(args, (deps.io.capabilities)(), out) {
         Ok(()) => 0,
-        Err(erreur) => report(err, Code::OutputFailed, erreur),
+        Err(error) => report(err, Code::OutputFailed, error),
     }
 }

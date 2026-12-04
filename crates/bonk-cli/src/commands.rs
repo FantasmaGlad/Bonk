@@ -33,13 +33,13 @@ where
     log::debug!(target: "bonk::cli", "opening the window");
     match gui(request) {
         Ok(()) => 0,
-        Err(erreur) => {
-            log::debug!(target: "bonk::cli", reason = erreur.as_str(); "window failed to open");
+        Err(error) => {
+            log::debug!(target: "bonk::cli", reason = error.as_str(); "window failed to open");
             report(
                 err,
                 Code::WindowUnavailable,
                 format!(
-                    "could not open the graphical interface: {erreur}\n\
+                    "could not open the graphical interface: {error}\n\
                      Use the command line: bonk --help"
                 ),
             )
@@ -57,7 +57,7 @@ pub(crate) fn run_config<O: Write, E: Write>(
     match config::run(action, env.config_path.as_deref(), &env.vars, out) {
         Ok(()) => 0,
         Err(config::ConfigError::Invalid(message)) => report(err, Code::ConfigInvalid, message),
-        Err(config::ConfigError::Output(erreur)) => report(err, Code::OutputFailed, erreur),
+        Err(config::ConfigError::Output(error)) => report(err, Code::OutputFailed, error),
     }
 }
 
@@ -69,7 +69,7 @@ pub(crate) fn run_schema<O: Write, E: Write>(args: &SchemaArgs, out: &mut O, err
             Code::InvalidArgument,
             schema::unknown_message(args.name().unwrap_or_default()),
         ),
-        Err(erreur) => report(err, Code::OutputFailed, erreur),
+        Err(error) => report(err, Code::OutputFailed, error),
     }
 }
 
@@ -82,7 +82,7 @@ pub(crate) fn run_completions<O: Write, E: Write>(
     clap_complete::generate(shell, &mut Cli::command(), "bonk", &mut buffer);
     match out.write_all(&buffer) {
         Ok(()) => 0,
-        Err(erreur) => report(err, Code::OutputFailed, erreur),
+        Err(error) => report(err, Code::OutputFailed, error),
     }
 }
 
@@ -112,7 +112,7 @@ pub(crate) fn run_explain<O: Write, E: Write>(args: &ExplainArgs, out: &mut O, e
             Code::InvalidArgument,
             errors::unknown_code_message(args.code().unwrap_or_default()),
         ),
-        Err(erreur) => report(err, Code::OutputFailed, erreur),
+        Err(error) => report(err, Code::OutputFailed, error),
     }
 }
 
@@ -129,8 +129,8 @@ pub(crate) fn run_diagnose<O: Write, E: Write>(
     } else {
         (enumerate(), None)
     };
-    if let Err(erreur) = &result {
-        log::debug!(target: "bonk::cli", reason = erreur.to_string().as_str(); "enumeration failed (reported in the report)");
+    if let Err(error) = &result {
+        log::debug!(target: "bonk::cli", reason = error.to_string().as_str(); "enumeration failed (reported in the report)");
     }
     match diagnose::run(
         args,
@@ -140,10 +140,10 @@ pub(crate) fn run_diagnose<O: Write, E: Write>(
         out,
     ) {
         Ok(()) => 0,
-        Err(erreur) => report(
+        Err(error) => report(
             err,
             Code::OutputFailed,
-            format!("could not write the report: {erreur}"),
+            format!("could not write the report: {error}"),
         ),
     }
 }
@@ -153,9 +153,9 @@ where
     E: Write,
     F: Fn() -> Result<Vec<Disk>, EnumerateError>,
 {
-    enumerate().map_err(|erreur| {
-        log::debug!(target: "bonk::cli", reason = erreur.to_string().as_str(); "enumeration failed");
-        report(err, Code::of_enumeration(&erreur), erreur)
+    enumerate().map_err(|error| {
+        log::debug!(target: "bonk::cli", reason = error.to_string().as_str(); "enumeration failed");
+        report(err, Code::of_enumeration(&error), error)
     })
 }
 
@@ -185,7 +185,7 @@ where
     match outcome {
         Ok(Outcome::Done) => 0,
         Ok(Outcome::Failed(code, message)) => report(err, code, message),
-        Err(erreur) => report(err, Code::OutputFailed, erreur),
+        Err(error) => report(err, Code::OutputFailed, error),
     }
 }
 
@@ -206,7 +206,7 @@ where
     };
     match list::run(args, view, &disks, out) {
         Ok(()) => 0,
-        Err(erreur) => report(err, Code::OutputFailed, erreur),
+        Err(error) => report(err, Code::OutputFailed, error),
     }
 }
 
@@ -240,6 +240,6 @@ where
                 args.target()
             ),
         ),
-        Err(erreur) => report(err, Code::OutputFailed, erreur),
+        Err(error) => report(err, Code::OutputFailed, error),
     }
 }

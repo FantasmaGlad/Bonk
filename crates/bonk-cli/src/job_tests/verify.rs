@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn wrong_read_back_fails_the_verify() {
-    let source = TempSource::new("defectueux", 1 << 20);
+    let source = TempSource::new("faulty", 1 << 20);
     let mut scenario = Scenario::new();
     scenario.faults.reads = true;
     let (code, _, err) = scenario.run(&[
@@ -56,7 +56,7 @@ fn verify_command_compares_without_writing() {
         .0
         .borrow_mut()
         .write_at(0, &[0xAA; 512])
-        .expect("écriture de test");
+        .expect("test write");
     let (code, _, err) = scenario.run(&["verify", "usb-a", &source.arg(), "--progress", "none"]);
     assert_eq!(code, EXIT_VERIFY_FAILED);
     assert!(err.trim_end().ends_with("[E4002]"), "{err}");
@@ -77,9 +77,9 @@ fn verify_json_and_json_progress() {
     assert_eq!(code, 0);
     let lines: Vec<serde_json::Value> = out
         .lines()
-        .map(|l| serde_json::from_str(l).expect("chaque ligne est du JSON"))
+        .map(|l| serde_json::from_str(l).expect("each line is JSON"))
         .collect();
-    let (last, progress) = lines.split_last().expect("des lignes");
+    let (last, progress) = lines.split_last().expect("some lines");
     assert_eq!(last["event"], "result");
     assert_eq!(last["write"]["bytes"], 2 << 20);
     assert!(
@@ -102,7 +102,7 @@ fn verify_json_and_json_progress() {
 fn verify_of_a_gpt_image_succeeds_after_gpt_repair() {
     use bonk_core::partition::testing::{LINUX, gpt_image};
 
-    let image = gpt_image(2048, &[(64, 1023, LINUX, "donnees")]);
+    let image = gpt_image(2048, &[(64, 1023, LINUX, "data")]);
     let source = TempSource::from_bytes("gpt-verify", &image);
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&[
@@ -122,7 +122,7 @@ fn verify_of_a_gpt_image_succeeds_after_gpt_repair() {
         .0
         .borrow_mut()
         .write_at(4096, &[0xAA; 512])
-        .expect("écriture de test");
+        .expect("test write");
     let (code, _, err) = scenario.run(&["verify", "usb-a", &source.arg(), "--progress", "none"]);
     assert_eq!(code, EXIT_VERIFY_FAILED);
     assert!(err.trim_end().ends_with("[E4002]"), "{err}");
@@ -134,7 +134,7 @@ fn verify_of_a_gpt_image_succeeds_after_gpt_repair() {
 
 #[test]
 fn wrong_then_right_read_back_says_the_media_is_unstable() {
-    let source = TempSource::new("instable", 1 << 20);
+    let source = TempSource::new("unstable", 1 << 20);
     let mut scenario = Scenario::new();
     scenario.faults.first_read = true;
     let (code, _, err) = scenario.run(&[
@@ -168,7 +168,7 @@ fn check_read_back_never_reads_the_cache() {
     assert!(
         !scenario
             .log()
-            .contains(&"lecture_avant_vidage_du_cache".to_owned()),
+            .contains(&"read_before_cache_drop".to_owned()),
         "{:?}",
         scenario.log()
     );
@@ -183,7 +183,7 @@ fn check_read_back_never_reads_the_cache() {
 
 #[test]
 fn without_requested_repair_the_gpt_is_not_called_healthy() {
-    let source = TempSource::new("sans-gpt", 4096);
+    let source = TempSource::new("without-gpt", 4096);
     let (code, out, err) =
         Scenario::new().run(&["write", "usb-a", &source.arg(), "--yes", "--no-repair-gpt"]);
     assert_eq!(code, 0, "{err}");
@@ -195,7 +195,7 @@ fn without_requested_repair_the_gpt_is_not_called_healthy() {
 fn verify_after_repair_says_what_its_hash_covers() {
     use bonk_core::format::table::{TableKind, write_table};
     use bonk_core::format::{Filesystem, Ids};
-    let mut image = MemoryDevice::new(8 << 20, 512).expect("géométrie valide");
+    let mut image = MemoryDevice::new(8 << 20, 512).expect("valid geometry");
     write_table(
         &mut image,
         TableKind::Gpt,
@@ -205,7 +205,7 @@ fn verify_after_repair_says_what_its_hash_covers() {
         false,
     )
     .expect("table");
-    let source = TempSource::from_bytes("gpt-a-reparer", image.as_bytes());
+    let source = TempSource::from_bytes("gpt-to-repair", image.as_bytes());
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&[
         "write",
@@ -223,7 +223,7 @@ fn verify_after_repair_says_what_its_hash_covers() {
     assert!(out.contains("Excluded from the comparison"), "{out}");
     assert!(
         out.contains("differs from the image's own hash"),
-        "l'empreinte doit dire qu'elle n'est pas celle de l'image : {out}"
+        "the hash must say it is not the image's own: {out}"
     );
 }
 
@@ -254,7 +254,7 @@ fn hybrid_iso_keeps_its_gpt_as_published() {
     assert_eq!(
         &scenario.written(iso.len())[..],
         &iso[..],
-        "l'ISO telle que publiée"
+        "the ISO as published"
     );
     let (code, out, err) = scenario.run(&["verify", "usb-a", &source.arg(), "--progress", "none"]);
     assert_eq!((code, err.as_str()), (0, ""), "{out}");

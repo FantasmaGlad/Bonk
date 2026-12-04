@@ -63,9 +63,9 @@ pub(crate) fn sources(
     }
     Ok(match result {
         Ok(_) => Outcome::Done,
-        Err(erreur) => Outcome::Failed(
-            Code::of_enumeration(erreur),
-            format!("enumeration failed: {erreur}"),
+        Err(error) => Outcome::Failed(
+            Code::of_enumeration(error),
+            format!("enumeration failed: {error}"),
         ),
     })
 }

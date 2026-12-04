@@ -10,7 +10,7 @@ impl Shared {
 
     pub(super) fn sized(size: u64) -> Self {
         Self(Rc::new(RefCell::new(
-            MemoryDevice::new(size, 512).expect("géométrie valide"),
+            MemoryDevice::new(size, 512).expect("valid geometry"),
         )))
     }
 }
@@ -59,7 +59,7 @@ impl BlockDevice for Logged {
         if !self.cache_clean.get() {
             self.log
                 .borrow_mut()
-                .push("lecture_avant_vidage_du_cache".to_owned());
+                .push("read_before_cache_drop".to_owned());
         }
         self.inner.read_at(offset, buf)
     }
