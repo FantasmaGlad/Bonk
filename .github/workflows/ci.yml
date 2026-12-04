@@ -69,8 +69,8 @@ jobs:
       # Off in published builds: checked here so it does not rot.
       - name: Android write bench
         run: |
-          cargo clippy -p bonk-android --features banc --all-targets --locked -- -D warnings
-          cargo test -p bonk-android --features banc --locked
+          cargo clippy -p bonk-android --features bench --all-targets --locked -- -D warnings
+          cargo test -p bonk-android --features bench --locked
       # fuzz/ is outside the workspace: an API change in bonk-core would otherwise break it unnoticed.
       - name: Fuzz targets (compile)
         run: cargo check --manifest-path fuzz/Cargo.toml --locked

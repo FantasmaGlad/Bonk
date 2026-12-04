@@ -5,9 +5,9 @@ use bonk_core::{BlockDevice, BlockError};
 use sha2::{Digest, Sha256};
 
 /// Far from the start: an image already on the key stays intact.
-#[cfg(any(feature = "banc", test))]
+#[cfg(any(feature = "bench", test))]
 const BENCH_OFFSET: u64 = 16 << 30;
-#[cfg(any(feature = "banc", test))]
+#[cfg(any(feature = "bench", test))]
 const BENCH_BYTES: usize = 64 << 20;
 
 /// Hash and throughput of an area read on the key.
@@ -30,7 +30,7 @@ pub fn read_hash(
 }
 
 /// Pseudo-random: test data must not be compressible by the key.
-#[cfg(feature = "banc")]
+#[cfg(feature = "bench")]
 fn pattern(length: usize) -> Vec<u8> {
     let mut state = 0x9E37_79B9_7F4A_7C15_u64;
     let mut data = Vec::with_capacity(length + 8);
@@ -44,7 +44,7 @@ fn pattern(length: usize) -> Vec<u8> {
     data
 }
 
-#[cfg(feature = "banc")]
+#[cfg(feature = "bench")]
 fn write_and_check(disk: &mut dyn BlockDevice, data: &[u8]) -> Result<bool, BlockError> {
     disk.write_at(BENCH_OFFSET, data)?;
     disk.flush()?;
@@ -53,7 +53,7 @@ fn write_and_check(disk: &mut dyn BlockDevice, data: &[u8]) -> Result<bool, Bloc
     Ok(back == data)
 }
 
-#[cfg(feature = "banc")]
+#[cfg(feature = "bench")]
 /// Writes 64 MiB at 16 GiB, reads back, then restores the area and checks it. The restore is tried even after
 /// a failure, and its result is always in the report.
 ///
@@ -126,7 +126,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "banc")]
+    #[cfg(feature = "bench")]
     #[test]
     fn area_gets_its_content_back() -> Result<(), BlockError> {
         let mut disk = memory(false);
@@ -137,7 +137,7 @@ mod tests {
         Ok(())
     }
 
-    #[cfg(feature = "banc")]
+    #[cfg(feature = "bench")]
     #[test]
     fn refused_write_is_reported() -> Result<(), BlockError> {
         let report = write_bench(&mut memory(true))?;
@@ -147,7 +147,7 @@ mod tests {
         Ok(())
     }
 
-    #[cfg(feature = "banc")]
+    #[cfg(feature = "bench")]
     #[test]
     fn key_too_small_is_not_touched() {
         let mut disk = memory(false);

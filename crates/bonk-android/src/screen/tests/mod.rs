@@ -58,15 +58,15 @@ fn link_picks_a_catalog_image_without_writing() {
 
 #[test]
 fn poisoned_lock_is_recovered() {
-    let etat = std::sync::Arc::new(Mutex::new(1));
-    let partage = std::sync::Arc::clone(&etat);
+    let state = std::sync::Arc::new(Mutex::new(1));
+    let shared = std::sync::Arc::clone(&state);
     let _ = std::thread::spawn(move || {
-        let _garde = partage.lock();
-        panic!("panique pendant la mise à jour");
+        let _guard = shared.lock();
+        panic!("panic during the update");
     })
     .join();
-    assert!(etat.is_poisoned());
-    assert_eq!(*lock(&etat), 1);
+    assert!(state.is_poisoned());
+    assert_eq!(*lock(&state), 1);
 }
 
 #[test]

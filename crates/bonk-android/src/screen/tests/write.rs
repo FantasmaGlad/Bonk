@@ -8,7 +8,7 @@ fn button_waits_for_the_image_and_the_three_seconds() {
     assert_eq!(
         state(&model)["panel"]["enabled"],
         false,
-        "délai de réflexion"
+        "cooling-off delay"
     );
     if let WriteState::Draft { opened, .. } = &mut model.write {
         *opened = Instant::now()
@@ -48,7 +48,7 @@ fn app_failure_carries_its_code() -> Result<(), Box<dyn std::error::Error>> {
     let _ = model.update(Message::StartWrite);
     let _ = model.update(Message::Write(Event::Started(0)));
     let failed = json!({"type": "failed", "code": "E4003", "message": "cancelled"});
-    let message = message_of(&failed, &model).ok_or("message refusé")?;
+    let message = message_of(&failed, &model).ok_or("message refused")?;
     let _ = model.update(message);
     let shown = state(&model)["panel"]["message"]
         .as_str()

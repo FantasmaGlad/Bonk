@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn file_not_received_keeps_its_cause() {
-        let cas = [
+        let cases = [
             (b"x".to_vec(), "", Ok(b"x".to_vec())),
             (
                 Vec::new(),
@@ -145,22 +145,22 @@ mod tests {
             ),
             (Vec::new(), "", Err("empty answer".to_owned())),
         ];
-        for (octets, cause, attendu) in cas {
-            assert_eq!(received(octets, cause.to_owned()), attendu, "{cause}");
+        for (bytes, cause, expected) in cases {
+            assert_eq!(received(bytes, cause.to_owned()), expected, "{cause}");
         }
     }
 
     #[test]
     fn without_a_verified_copy_the_error_gives_the_cause_not_the_network() {
         let dir = std::env::temp_dir().join(format!("bonk-android-cause-{}", std::process::id()));
-        let erreur = load(
+        let error = load(
             &dir.to_string_lossy(),
             Err("HTTP 404: catalog.json".to_owned()),
             Err("HTTP 404: catalog.json.sig".to_owned()),
         )
         .err()
         .unwrap_or_default();
-        assert!(erreur.contains("HTTP 404: catalog.json"), "{erreur}");
+        assert!(error.contains("HTTP 404: catalog.json"), "{error}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -189,7 +189,7 @@ mod tests {
             missing[0]["url"],
             format!("{}icons/debian.png", manifest::DEFAULT_BASE)
         );
-        assert!(store_icon(&dir_text, LOGO_SHA256, b"autre").is_err());
+        assert!(store_icon(&dir_text, LOGO_SHA256, b"other").is_err());
         store_icon(&dir_text, LOGO_SHA256, logo)?;
         assert_eq!(missing_icons(&dir_text), json!([]));
         let shown = match &screen::lock(&screen::MODEL).catalog {

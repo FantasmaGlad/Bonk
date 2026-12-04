@@ -149,7 +149,7 @@ fn kotlin_protocol_follows_its_samples() -> Result<(), Box<dyn std::error::Error
     }) {
         assert!(
             message_of(message, &model).is_some(),
-            "refusé par Rust : {message}"
+            "refused by Rust: {message}"
         );
     }
     let states = state_samples();
@@ -265,15 +265,15 @@ fn message_samples() -> Vec<Value> {
 
 fn check_contract(text: &str) -> Result<(), Box<dyn std::error::Error>> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../android/app/src/test/resources/protocole.json");
+        .join("../../android/app/src/test/resources/protocol.json");
     if std::env::var_os("BONK_UPDATE_PROTOCOL").is_some() {
-        std::fs::create_dir_all(path.parent().ok_or("chemin sans dossier")?)?;
+        std::fs::create_dir_all(path.parent().ok_or("path without a folder")?)?;
         std::fs::write(&path, text)?;
     }
     let written = std::fs::read_to_string(&path).unwrap_or_default();
     assert!(
         written == text,
-        "{} n'est plus à jour : BONK_UPDATE_PROTOCOL=1 cargo test -p bonk-android",
+        "{} is out of date: BONK_UPDATE_PROTOCOL=1 cargo test -p bonk-android",
         path.display()
     );
     Ok(())

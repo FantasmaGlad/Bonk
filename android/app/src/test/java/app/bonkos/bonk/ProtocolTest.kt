@@ -9,11 +9,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
-/** Samples come from the Rust code (`screen/tests/protocole.rs`): these tests prove both sides speak the same. */
+/** Samples come from the Rust code (`screen/tests/protocol.rs`): these tests prove both sides speak the same. */
 class ProtocolTest {
     private val samples: JsonObject =
         Json.parseToJsonElement(
-            checkNotNull(javaClass.classLoader?.getResource("protocole.json")) { "protocole.json absent" }.readText(),
+            checkNotNull(javaClass.classLoader?.getResource("protocol.json")) { "protocol.json absent" }.readText(),
         ).jsonObject
 
     @Test

@@ -68,8 +68,8 @@ fn partitions_read_on_the_key_reach_the_screen() -> Result<(), Box<dyn std::erro
         &mut dev,
         TableKind::Gpt,
         Filesystem::Fat32,
-        Some("DONNEES"),
-        &Ids::from_seed(b"cle"),
+        Some("DATA"),
+        &Ids::from_seed(b"key"),
         false,
     )?;
     let partitions = partitions_of(&bonk_core::partition::inspect(&dev)?);
@@ -85,7 +85,7 @@ fn partitions_read_on_the_key_reach_the_screen() -> Result<(), Box<dyn std::erro
         .as_str()
         .unwrap_or_default()
         .to_owned();
-    assert!(facts.contains("DONNEES"), "{facts}");
+    assert!(facts.contains("DATA"), "{facts}");
     let blank = MemoryDevice::new(64 << 20, 512)?;
     assert!(partitions_of(&bonk_core::partition::inspect(&blank)?).is_empty());
     Ok(())
