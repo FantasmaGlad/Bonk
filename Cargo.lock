@@ -398,6 +398,7 @@ dependencies = [
  "bonk-catalog",
  "bonk-core",
  "bonk-hal",
+ "bonk-net",
  "bonk-ops",
  "bonk-ui",
  "jni",
@@ -412,10 +413,10 @@ name = "bonk-catalog"
 version = "0.1.7"
 dependencies = [
  "bonk-core",
+ "bonk-net",
  "flate2",
  "log",
  "ring",
- "rustls",
  "schemars",
  "serde",
  "serde_json",
@@ -429,6 +430,7 @@ dependencies = [
  "bonk-catalog",
  "bonk-core",
  "bonk-hal",
+ "bonk-net",
  "bonk-ops",
  "clap",
  "clap_complete",
@@ -461,6 +463,7 @@ dependencies = [
  "bonk-catalog",
  "bonk-core",
  "bonk-hal",
+ "bonk-net",
  "bonk-ui",
  "iced",
  "iced_test",
@@ -485,6 +488,14 @@ dependencies = [
  "serde_json",
  "windows-sys 0.61.2",
  "zbus",
+]
+
+[[package]]
+name = "bonk-net"
+version = "0.1.7"
+dependencies = [
+ "rustls",
+ "ureq",
 ]
 
 [[package]]

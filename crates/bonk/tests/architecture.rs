@@ -44,6 +44,7 @@ fn each_crate_depends_only_on_what_its_layer_allows() {
                 "bonk-cli",
                 "bonk-gui",
                 "bonk-catalog",
+                "bonk-net",
                 "libc",
                 "clap",
                 "iced",
@@ -61,7 +62,28 @@ fn each_crate_depends_only_on_what_its_layer_allows() {
         ),
         (
             "bonk-ops",
-            &["bonk-catalog", "bonk-cli", "bonk-gui", "clap", "iced"][..],
+            &[
+                "bonk-catalog",
+                "bonk-net",
+                "bonk-cli",
+                "bonk-gui",
+                "clap",
+                "iced",
+            ][..],
+        ),
+        (
+            "bonk-net",
+            &[
+                "bonk-core",
+                "bonk-hal",
+                "bonk-ops",
+                "bonk-catalog",
+                "bonk-cli",
+                "bonk-gui",
+                "bonk-ui",
+                "clap",
+                "iced",
+            ][..],
         ),
         ("bonk-cli", &["bonk-gui", "iced"][..]),
         (
@@ -177,6 +199,7 @@ fn system_specific_code_stays_in_bonk_hal() {
         "bonk-gui",
         "bonk-ui",
         "bonk-catalog",
+        "bonk-net",
     ] {
         let mut files = Vec::new();
         sources(&crates_dir().join(name).join("src"), &mut files);
@@ -223,6 +246,7 @@ fn only_the_write_gate_opens_a_disk_for_writing() {
         "bonk-gui",
         "bonk-ui",
         "bonk-catalog",
+        "bonk-net",
         "bonk-android",
     ] {
         let mut files = Vec::new();

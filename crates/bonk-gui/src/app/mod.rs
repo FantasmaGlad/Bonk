@@ -140,7 +140,7 @@ impl App {
                 )
             }
             Effect::DetectTor => {
-                let detected = off_thread(bonk_catalog::tor::detect);
+                let detected = off_thread(bonk_net::tor::detect);
                 Task::perform(async { detected.await.flatten() }, Message::TorDetected)
             }
             Effect::Copy(text) => iced::clipboard::write(text),

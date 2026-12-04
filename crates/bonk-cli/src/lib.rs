@@ -170,7 +170,7 @@ where
         }
     };
     if let Some(proxy) = cli.global.proxy(&env.vars)
-        && let Err(erreur) = bonk_catalog::set_proxy(&proxy)
+        && let Err(erreur) = bonk_net::set_proxy(&proxy)
     {
         return Err(report(err, Code::InvalidArgument, erreur));
     }

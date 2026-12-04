@@ -13,7 +13,7 @@ mod remote;
 mod stream;
 
 use http::*;
-pub use http::{fetch_bytes, fetch_limited, fetch_text, is_url, set_proxy};
+pub use http::{fetch_bytes, fetch_limited, fetch_text, is_url};
 use partial::*;
 pub use remote::RemoteFile;
 use stream::*;
@@ -100,7 +100,7 @@ enum Attempt {
 /// # Errors
 /// Refused address or response, network after every attempt, local write, or cancel.
 pub fn download(url: &str, dest: &Path, hooks: &mut Hooks<'_>) -> Result<u64, DownloadError> {
-    let agent = agent(https_required(url)?)?;
+    let agent = bonk_net::agent(https_required(url)?);
     if let Some(parent) = dest.parent() {
         fs::create_dir_all(parent)?;
     }

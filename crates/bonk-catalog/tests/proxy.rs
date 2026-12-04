@@ -41,16 +41,16 @@ fn echange(flux: &mut TcpStream, noms: &mpsc::Sender<String>) -> std::io::Result
 fn name_goes_through_the_proxy_and_without_a_proxy_nothing_leaves()
 -> Result<(), Box<dyn std::error::Error>> {
     assert!(
-        bonk_catalog::set_proxy("socks5://127.0.0.1:1").is_err(),
+        bonk_net::set_proxy("socks5://127.0.0.1:1").is_err(),
         "le DNS partirait en direct"
     );
-    assert!(bonk_catalog::set_proxy("http://127.0.0.1:1").is_err());
+    assert!(bonk_net::set_proxy("http://127.0.0.1:1").is_err());
 
     let socks = TcpListener::bind("127.0.0.1:0")?;
     let port = socks.local_addr()?.port();
     let (noms, recus) = mpsc::channel();
     faux_socks(socks, noms);
-    bonk_catalog::set_proxy(&format!("socks5h://127.0.0.1:{port}"))?;
+    bonk_net::set_proxy(&format!("socks5h://127.0.0.1:{port}"))?;
     let page = bonk_catalog::fetch_text("http://localhost:9/page")?;
     assert_eq!(page, "ok");
     assert_eq!(recus.recv_timeout(Duration::from_secs(5))?, "localhost");
@@ -61,7 +61,7 @@ fn name_goes_through_the_proxy_and_without_a_proxy_nothing_leaves()
     let direct = TcpListener::bind("127.0.0.1:0")?;
     direct.set_nonblocking(true)?;
     let adresse = format!("http://localhost:{}/page", direct.local_addr()?.port());
-    bonk_catalog::set_proxy(&format!("socks5h://127.0.0.1:{port_ferme}"))?;
+    bonk_net::set_proxy(&format!("socks5h://127.0.0.1:{port_ferme}"))?;
     assert!(bonk_catalog::fetch_text(&adresse).is_err());
     assert!(
         direct.accept().is_err(),

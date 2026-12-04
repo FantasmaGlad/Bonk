@@ -60,7 +60,7 @@ pub(super) fn effects_out(
 fn in_rust(model: &mut Model, effect: Effect) {
     let message = match effect {
         // Orbot listens on the phone's loopback, as Tor does on a computer.
-        Effect::DetectTor => Message::TorDetected(bonk_catalog::tor::detect()),
+        Effect::DetectTor => Message::TorDetected(bonk_net::tor::detect()),
         Effect::InspectImage(image) => {
             let report =
                 bonk_ops::job::inspect(std::path::Path::new(&image), &crate::vault::families())

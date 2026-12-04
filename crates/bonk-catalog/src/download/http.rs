@@ -1,10 +1,6 @@
 use std::io::Read;
-use std::sync::{Arc, PoisonError, RwLock};
-use std::time::Duration;
 
 use ureq::http::StatusCode;
-use ureq::tls::{RootCerts, TlsConfig};
-use ureq::{Agent, Proxy};
 
 use super::{DownloadError, TEXT_LIMIT};
 
@@ -29,39 +25,6 @@ pub fn is_url(text: &str) -> bool {
     text.starts_with("https://") || text.starts_with("http://")
 }
 
-static PROXY: RwLock<Option<Proxy>> = RwLock::new(None);
-
-/// `socks5h://` only: any other scheme resolves names outside the proxy, and the anonymity Tor promises would
-/// be false. An unreachable proxy is an error, never a direct connection.
-///
-/// # Errors
-/// Malformed address, or a scheme other than `socks5h://`.
-pub fn set_proxy(url: &str) -> Result<(), String> {
-    if !url.starts_with("socks5h://") {
-        return Err(format!("{url}: only socks5h:// is accepted"));
-    }
-    let proxy = Proxy::new(url).map_err(|e| format!("{url}: {e}"))?;
-    *PROXY.write().unwrap_or_else(PoisonError::into_inner) = Some(proxy);
-    Ok(())
-}
-
-pub(super) fn agent(https_only: bool) -> Result<Agent, DownloadError> {
-    let tls = TlsConfig::builder()
-        .root_certs(RootCerts::PlatformVerifier)
-        .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
-        .build();
-    Ok(Agent::config_builder()
-        .https_only(https_only)
-        .proxy(PROXY.read().unwrap_or_else(PoisonError::into_inner).clone())
-        .tls_config(tls)
-        .timeout_connect(Some(Duration::from_secs(30)))
-        .timeout_recv_response(Some(Duration::from_secs(60)))
-        .http_status_as_error(false)
-        .user_agent(concat!("bonk/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .new_agent())
-}
-
 /// # Errors
 /// Refused address, status other than 200, network, or text too long.
 pub fn fetch_text(url: &str) -> Result<String, DownloadError> {
@@ -81,7 +44,7 @@ pub fn fetch_bytes(url: &str) -> Result<Vec<u8>, DownloadError> {
 /// # Errors
 /// Refused address, status other than 200, network, or more than `limit` bytes.
 pub fn fetch_limited(url: &str, limit: u64) -> Result<Vec<u8>, DownloadError> {
-    let agent = agent(https_required(url)?)?;
+    let agent = bonk_net::agent(https_required(url)?);
     let mut response = agent
         .get(url)
         .call()
