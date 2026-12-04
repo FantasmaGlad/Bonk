@@ -177,21 +177,21 @@ mod imp {
 
         #[test]
         fn sector_size_and_partition_read_under_the_given_root() -> io::Result<()> {
-            let racine = std::env::temp_dir().join(format!("bonk-node-{}", std::process::id()));
-            let disque = racine.join("class/block/sdz");
-            fs::create_dir_all(disque.join("queue"))?;
-            fs::create_dir_all(racine.join("class/block/sdz1"))?;
-            fs::write(disque.join("queue/logical_block_size"), "4096\n")?;
-            fs::write(racine.join("class/block/sdz1/partition"), "1\n")?;
+            let root = std::env::temp_dir().join(format!("bonk-node-{}", std::process::id()));
+            let disk = root.join("class/block/sdz");
+            fs::create_dir_all(disk.join("queue"))?;
+            fs::create_dir_all(root.join("class/block/sdz1"))?;
+            fs::write(disk.join("queue/logical_block_size"), "4096\n")?;
+            fs::write(root.join("class/block/sdz1/partition"), "1\n")?;
             let roots = LinuxRoots {
-                sys: racine.clone(),
+                sys: root.clone(),
                 ..LinuxRoots::system()
             };
             assert_eq!(logical_block_size(&roots, "sdz"), 4096);
             assert_eq!(logical_block_size(&roots, "absent"), 512);
             assert!(is_partition(&roots, "sdz1"));
             assert!(!is_partition(&roots, "sdz"));
-            fs::remove_dir_all(&racine)
+            fs::remove_dir_all(&root)
         }
     }
 }
@@ -210,9 +210,9 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{path} : {e}"))
         };
         for path in ["/dev/null", "/proc/self/mountinfo"] {
-            let refus = BlockNode::from_fd(fd(path), Path::new(path), Access::ReadOnly);
+            let refusal = BlockNode::from_fd(fd(path), Path::new(path), Access::ReadOnly);
             assert!(
-                matches!(refus, Err(BlockError::Io(ref e)) if e.kind() == std::io::ErrorKind::InvalidInput),
+                matches!(refusal, Err(BlockError::Io(ref e)) if e.kind() == std::io::ErrorKind::InvalidInput),
                 "{path}"
             );
         }
@@ -232,7 +232,7 @@ mod tests {
         assert_eq!(kind("/proc"), Some(std::io::ErrorKind::InvalidInput));
         assert_eq!(kind("/dev/null"), Some(std::io::ErrorKind::InvalidInput));
         assert_eq!(
-            kind("/dev/disque-inexistant"),
+            kind("/dev/missing-disk"),
             Some(std::io::ErrorKind::NotFound)
         );
     }

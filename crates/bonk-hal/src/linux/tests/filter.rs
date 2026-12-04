@@ -14,13 +14,13 @@ fn nvme_system_disk_is_excluded() -> Result<(), Box<dyn Error>> {
     assert_eq!(nvme.serial.as_deref(), Some("S6Z4"));
     assert_eq!(nvme.id, "nvme-SAMSUNG_MZVL2512HDJD-00BH1_S6Z4");
     let [esp, root] = nvme.partitions.as_slice() else {
-        return Err(format!("deux partitions attendues : {:?}", nvme.partitions).into());
+        return Err(format!("two partitions expected: {:?}", nvme.partitions).into());
     };
     assert!(esp.is_active_esp && !esp.is_system_volume);
     assert_eq!(esp.mount_points, ["/boot/efi"]);
     assert!(root.is_system_volume && !root.is_active_esp);
     let Eligibility::Excluded { reasons } = verdict(nvme) else {
-        return Err("le disque système doit être exclu".into());
+        return Err("the system disk must be excluded".into());
     };
     assert!(reasons.contains(&Exclusion::SystemVolume {
         partition: "/dev/nvme0n1p2".to_owned()
@@ -99,12 +99,12 @@ fn file_system_on_the_whole_disk_stays_visible() -> Result<(), Box<dyn Error>> {
     )?;
     fake.udev("8:32", "E:ID_FS_TYPE=ext4\n")?;
     let mut info = fs::read_to_string(fake.base.join("proc/self/mountinfo"))?;
-    info.push_str("91 44 8:32 / /mnt/cle rw - ext4 /dev/sdc rw\n");
+    info.push_str("91 44 8:32 / /mnt/key rw - ext4 /dev/sdc rw\n");
     fake.mountinfo(&info)?;
     let disks = enumerate(&fake.roots())?;
     let sdc = find(&disks, "/dev/sdc")?;
     assert!(sdc.partitions.len() == 1 && sdc.partitions[0].path == "/dev/sdc");
-    assert_eq!(sdc.partitions[0].mount_points, ["/mnt/cle"]);
+    assert_eq!(sdc.partitions[0].mount_points, ["/mnt/key"]);
     assert!(!verdict(sdc).is_writable());
     Ok(())
 }
@@ -118,11 +118,11 @@ fn btrfs_mount_found_by_its_source() -> Result<(), Box<dyn Error>> {
     fs::write(fake.base.join("dev/sdb1"), "")?;
     symlink("../../sdb1", fake.base.join("dev/disk/by-uuid/abcd"))?;
     let mut info = fs::read_to_string(fake.base.join("proc/self/mountinfo"))?;
-    info.push_str("92 44 0:50 /sous-volume /mnt/donnees rw - btrfs /dev/disk/by-uuid/abcd rw\n");
+    info.push_str("92 44 0:50 /subvolume /mnt/data rw - btrfs /dev/disk/by-uuid/abcd rw\n");
     fake.mountinfo(&info)?;
     let disks = enumerate(&fake.roots())?;
     let usb = find(&disks, "/dev/sdb")?;
-    assert_eq!(usb.partitions[0].mount_points, ["/mnt/donnees"]);
+    assert_eq!(usb.partitions[0].mount_points, ["/mnt/data"]);
     assert!(!verdict(usb).is_writable());
     Ok(())
 }

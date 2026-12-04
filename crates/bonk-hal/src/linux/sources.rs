@@ -113,7 +113,7 @@ pub(super) fn traced_list(path: &Path) -> io::Result<Vec<String>> {
         started,
         joined
             .as_ref()
-            .map_err(|erreur| *erreur)
+            .map_err(|error| *error)
             .map(|text| (text.len(), text.as_str())),
     );
     result
