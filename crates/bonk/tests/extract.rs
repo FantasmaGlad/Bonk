@@ -8,13 +8,13 @@ use bonk_core::udf::testing::build;
 
 mod common;
 
-struct Dossier(PathBuf);
+struct TempDir(PathBuf);
 
-impl Dossier {
+impl TempDir {
     fn new(label: &str) -> Self {
         let path = std::env::temp_dir().join(format!("bonk-win-{}-{label}", std::process::id()));
         let _ = fs::remove_dir_all(&path);
-        fs::create_dir_all(&path).expect("dossier de test");
+        fs::create_dir_all(&path).expect("test folder");
         Self(path)
     }
     fn file(&self, name: &str) -> String {
@@ -22,7 +22,7 @@ impl Dossier {
     }
 }
 
-impl Drop for Dossier {
+impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
@@ -32,7 +32,7 @@ fn bonk(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_bonk"))
         .args(args)
         .output()
-        .expect("lancement de bonk")
+        .expect("bonk launch")
 }
 
 fn loader(machine: u16) -> Vec<u8> {
@@ -54,16 +54,16 @@ fn windows_iso_with(loader_path: &str, machine: u16) -> Vec<u8> {
     build(&[
         (loader_path, &loader(machine)),
         ("sources/install.wim", &content),
-        ("Un nom assez long pour une entree longue.txt", b"contenu"),
+        ("A name long enough for a long entry.txt", b"content"),
         ("setup.exe", b"MZ"),
     ])
 }
 
 #[cfg(target_os = "linux")]
-fn volume_of(dossier: &Dossier, image: &str) -> String {
-    let bytes = fs::read(image).expect("lecture de l'image");
-    let path = dossier.file("volume.fat");
-    fs::write(&path, &bytes[1 << 20..]).expect("écriture du volume");
+fn volume_of(folder: &TempDir, image: &str) -> String {
+    let bytes = fs::read(image).expect("image read");
+    let path = folder.file("volume.fat");
+    fs::write(&path, &bytes[1 << 20..]).expect("volume write");
     path
 }
 
@@ -71,13 +71,13 @@ fn volume_of(dossier: &Dossier, image: &str) -> String {
 #[cfg(target_os = "linux")]
 #[test]
 fn auto_recognizes_a_windows_iso_and_announces_extraction() {
-    let d = Dossier::new("auto-plan");
-    let (iso, cle) = (d.file("win.iso"), d.file("cle.img"));
-    fs::write(&iso, windows_iso(0x8664)).expect("écriture de l'ISO");
+    let d = TempDir::new("auto-plan");
+    let (iso, key) = (d.file("win.iso"), d.file("key.img"));
+    fs::write(&iso, windows_iso(0x8664)).expect("ISO write");
     let plan = bonk(&[
         "write",
         "--simulate",
-        &cle,
+        &key,
         &iso,
         "--size",
         "134217728",
@@ -87,22 +87,22 @@ fn auto_recognizes_a_windows_iso_and_announces_extraction() {
     assert!(plan.status.success(), "{text}");
     assert!(text.contains("extraction, 4 files"), "{text}");
     assert!(text.contains("unsigned loader"), "{text}");
-    assert!(!PathBuf::from(&cle).exists());
+    assert!(!PathBuf::from(&key).exists());
 }
 
 #[cfg(target_os = "linux")]
 #[test]
 fn auto_writes_a_valid_fat32_volume() {
-    if !common::outil_disponible("fsck.vfat") {
+    if !common::tool_available("fsck.vfat") {
         return;
     }
-    let d = Dossier::new("auto");
-    let (iso, cle) = (d.file("win.iso"), d.file("cle.img"));
-    fs::write(&iso, windows_iso(0x8664)).expect("écriture de l'ISO");
+    let d = TempDir::new("auto");
+    let (iso, key) = (d.file("win.iso"), d.file("key.img"));
+    fs::write(&iso, windows_iso(0x8664)).expect("ISO write");
     let done = bonk(&[
         "write",
         "--simulate",
-        &cle,
+        &key,
         &iso,
         "--size",
         "134217728",
@@ -126,7 +126,7 @@ fn auto_writes_a_valid_fat32_volume() {
     );
     assert!(value["gpt_repair"].is_null());
     let check = Command::new("fsck.vfat")
-        .args(["-n", &volume_of(&d, &cle)])
+        .args(["-n", &volume_of(&d, &key)])
         .output()
         .expect("fsck.vfat");
     assert!(
@@ -138,13 +138,13 @@ fn auto_writes_a_valid_fat32_volume() {
     assert!(listing.contains("files"), "{listing}");
 }
 
-fn plan(d: &Dossier, iso_bytes: Vec<u8>) -> Output {
-    let (iso, cle) = (d.file("win.iso"), d.file("cle.img"));
-    fs::write(&iso, iso_bytes).expect("écriture de l'ISO");
+fn plan(d: &TempDir, iso_bytes: Vec<u8>) -> Output {
+    let (iso, key) = (d.file("win.iso"), d.file("key.img"));
+    fs::write(&iso, iso_bytes).expect("ISO write");
     bonk(&[
         "write",
         "--simulate",
-        &cle,
+        &key,
         &iso,
         "--size",
         "134217728",
@@ -159,7 +159,7 @@ fn arm64_or_x86_iso_is_written_with_its_architecture() {
         ("arm64", "efi/boot/bootaa64.efi", 0xAA64, "arm64"),
         ("x86", "efi/boot/bootia32.efi", 0x14C, "x86"),
     ] {
-        let d = Dossier::new(label);
+        let d = TempDir::new(label);
         let out = plan(&d, windows_iso_with(path, machine));
         let text = String::from_utf8_lossy(&out.stdout);
         assert!(out.status.success(), "{label}: {text}");
@@ -174,13 +174,13 @@ fn arm64_or_x86_iso_is_written_with_its_architecture() {
 
 #[test]
 fn loader_lying_about_its_chip_stays_refused() {
-    let d = Dossier::new("ment");
-    let iso = d.file("ment.iso");
-    fs::write(&iso, windows_iso_with("efi/boot/bootaa64.efi", 0x8664)).expect("écriture");
+    let d = TempDir::new("lie");
+    let iso = d.file("lie.iso");
+    fs::write(&iso, windows_iso_with("efi/boot/bootaa64.efi", 0x8664)).expect("write");
     let forced = bonk(&[
         "write",
         "--simulate",
-        &d.file("cle.img"),
+        &d.file("key.img"),
         &iso,
         "--size",
         "134217728",
@@ -194,13 +194,13 @@ fn loader_lying_about_its_chip_stays_refused() {
 
 #[test]
 fn target_too_small_is_refused_without_writing() {
-    let d = Dossier::new("petite");
-    let (iso, cle) = (d.file("win.iso"), d.file("cle.img"));
-    fs::write(&iso, windows_iso(0x8664)).expect("écriture de l'ISO");
+    let d = TempDir::new("petite");
+    let (iso, key) = (d.file("win.iso"), d.file("key.img"));
+    fs::write(&iso, windows_iso(0x8664)).expect("ISO write");
     let out = bonk(&[
         "write",
         "--simulate",
-        &cle,
+        &key,
         &iso,
         "--size",
         "1048576",
@@ -224,14 +224,14 @@ fn windows_iso_bios(loader_path: &str, machine: u16) -> Vec<u8> {
 
 #[test]
 fn mbr_table_carries_bios_code_and_bootmgr_keeps_its_short_name() {
-    let d = Dossier::new("bios");
-    let (iso, cle) = (d.file("win.iso"), d.file("cle.img"));
-    fs::write(&iso, windows_iso_bios("efi/boot/bootx64.efi", 0x8664)).expect("écriture de l'ISO");
+    let d = TempDir::new("bios");
+    let (iso, key) = (d.file("win.iso"), d.file("key.img"));
+    fs::write(&iso, windows_iso_bios("efi/boot/bootx64.efi", 0x8664)).expect("ISO write");
     let write = |table: &str, extra: &[&str]| {
         let mut args = vec![
             "write",
             "--simulate",
-            &cle,
+            &key,
             &iso,
             "--size",
             "134217728",
@@ -259,7 +259,7 @@ fn mbr_table_carries_bios_code_and_bootmgr_keeps_its_short_name() {
         serde_json::json!(["uefi", "bios"])
     );
 
-    let bytes = fs::read(&cle).expect("lecture de la clé");
+    let bytes = fs::read(&key).expect("key read");
     assert_eq!(&bytes[..440], &bonk_core::boot::MBR[..]);
     assert_eq!(bytes[446], 0x80);
     let volume = &bytes[1 << 20..];
@@ -271,18 +271,18 @@ fn mbr_table_carries_bios_code_and_bootmgr_keeps_its_short_name() {
         .0
         .iter()
         .any(|entry| &entry[..11] == b"BOOTMGR    " && entry[11] & 0x18 == 0);
-    assert!(short, "entrée courte BOOTMGR absente");
+    assert!(short, "short BOOTMGR entry missing");
 }
 
 #[test]
 fn iso_without_x86_bootmgr_stays_uefi_only() {
-    let d = Dossier::new("arm-bios");
-    let (iso, cle) = (d.file("win.iso"), d.file("cle.img"));
-    fs::write(&iso, windows_iso_bios("efi/boot/bootaa64.efi", 0xAA64)).expect("écriture");
+    let d = TempDir::new("arm-bios");
+    let (iso, key) = (d.file("win.iso"), d.file("key.img"));
+    fs::write(&iso, windows_iso_bios("efi/boot/bootaa64.efi", 0xAA64)).expect("write");
     let out = bonk(&[
         "write",
         "--simulate",
-        &cle,
+        &key,
         &iso,
         "--size",
         "134217728",
@@ -299,7 +299,7 @@ fn iso_without_x86_bootmgr_stays_uefi_only() {
 
 #[test]
 fn windows_key_uses_mbr_by_default() {
-    let d = Dossier::new("defaut");
+    let d = TempDir::new("default");
     let out = plan(&d, windows_iso_bios("efi/boot/bootx64.efi", 0x8664));
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(out.status.success(), "{text}");
@@ -314,19 +314,19 @@ fn windows_key_uses_mbr_by_default() {
 /// A rescue compilation built on Windows PE has no installer image, only its system in `sources/boot.wim`.
 #[test]
 fn windows_pe_iso_is_written_by_extraction() {
-    let d = Dossier::new("winpe");
-    let (iso, cle) = (d.file("pe.iso"), d.file("cle.img"));
+    let d = TempDir::new("winpe");
+    let (iso, key) = (d.file("pe.iso"), d.file("key.img"));
     let content: Vec<u8> = (0..200_000u32).map(|i| i as u8).collect();
     let pe = build(&[
         ("efi/boot/bootx64.efi", &loader(0x8664)),
         ("sources/boot.wim", &content),
         ("bootmgr", b"bootmgr"),
     ]);
-    fs::write(&iso, pe).expect("écriture de l'ISO");
+    fs::write(&iso, pe).expect("ISO write");
     let plan = bonk(&[
         "write",
         "--simulate",
-        &cle,
+        &key,
         &iso,
         "--size",
         "134217728",
@@ -339,23 +339,23 @@ fn windows_pe_iso_is_written_by_extraction() {
         String::from_utf8_lossy(&plan.stderr)
     );
     assert!(text.contains("extraction, 3 files"), "{text}");
-    let sans_wim = build(&[
+    let without_wim = build(&[
         ("efi/boot/bootx64.efi", &loader(0x8664)),
-        ("lisez-moi.txt", b"x"),
+        ("readme.txt", b"x"),
     ]);
-    fs::write(&iso, sans_wim).expect("écriture de l'ISO");
-    let refus = bonk(&[
+    fs::write(&iso, without_wim).expect("ISO write");
+    let refusal = bonk(&[
         "write",
         "--simulate",
-        &cle,
+        &key,
         &iso,
         "--size",
         "134217728",
         "--dry-run",
     ]);
     assert!(
-        !refus.status.success(),
+        !refusal.status.success(),
         "{}",
-        String::from_utf8_lossy(&refus.stdout)
+        String::from_utf8_lossy(&refusal.stdout)
     );
 }

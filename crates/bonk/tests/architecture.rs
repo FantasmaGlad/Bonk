@@ -9,7 +9,7 @@ fn crates_dir() -> PathBuf {
 
 fn dependencies(name: &str) -> Vec<String> {
     let text = fs::read_to_string(crates_dir().join(name).join("Cargo.toml")).unwrap_or_default();
-    assert!(!text.is_empty(), "Cargo.toml de {name} illisible");
+    assert!(!text.is_empty(), "Cargo.toml of {name} unreadable");
     let mut inside = false;
     let mut found = Vec::new();
     for line in text.lines() {
@@ -93,11 +93,11 @@ fn each_crate_depends_only_on_what_its_layer_allows() {
         ("bonk-gui", &["bonk-cli", "clap", "libc"][..]),
     ] {
         let deps = dependencies(name);
-        assert!(!deps.is_empty(), "{name} : aucune dépendance lue");
+        assert!(!deps.is_empty(), "{name}: no dependency read");
         for dep in forbidden {
             assert!(
                 !deps.iter().any(|d| d == dep),
-                "{name} ne doit pas dépendre de {dep}"
+                "{name} must not depend on {dep}"
             );
         }
     }
@@ -186,7 +186,7 @@ const SYSTEM_MARKERS: &[&str] = &[
 const SYSTEM_EXCEPTIONS: &[(&str, &[&str], &str)] = &[(
     "bonk-gui/src/lib.rs",
     &["target_os", "cfg(all(unix", "cfg(not("],
-    "variables d'affichage d'une session graphique Unix et réception du lien bonk:// sous macOS, lues avant l'ouverture de la fenêtre",
+    "display variables of a Unix graphical session and the bonk:// link on macOS, read before the window opens",
 )];
 
 #[test]
@@ -203,7 +203,7 @@ fn system_specific_code_stays_in_bonk_hal() {
     ] {
         let mut files = Vec::new();
         sources(&crates_dir().join(name).join("src"), &mut files);
-        assert!(!files.is_empty(), "{name} : aucune source lue");
+        assert!(!files.is_empty(), "{name}: no source read");
         for file in files {
             let text = production(&file);
             let relative = file
@@ -220,9 +220,9 @@ fn system_specific_code_stays_in_bonk_hal() {
                     .position(|(path, allowed, _)| *path == relative && allowed.contains(marker));
                 match excepted {
                     Some(index) => used[index] = true,
-                    None => panic!(
-                        "{relative} contient {marker} : à placer derrière bonk_hal::Platform"
-                    ),
+                    None => {
+                        panic!("{relative} contains {marker}: move it behind bonk_hal::Platform")
+                    }
                 }
             }
         }
@@ -230,7 +230,7 @@ fn system_specific_code_stays_in_bonk_hal() {
     for ((path, marker, _), used) in SYSTEM_EXCEPTIONS.iter().zip(used) {
         assert!(
             used,
-            "exception sans objet, à retirer : {path} ({marker:?})"
+            "exception no longer needed, remove it: {path} ({marker:?})"
         );
     }
 }
@@ -262,7 +262,7 @@ fn only_the_write_gate_opens_a_disk_for_writing() {
             }
             assert!(
                 !production(&file).contains("Access::ReadWrite"),
-                "{relative} ouvre un disque en écriture hors de bonk_ops::job"
+                "{relative} opens a disk for writing outside bonk_ops::job"
             );
         }
     }
@@ -271,38 +271,38 @@ fn only_the_write_gate_opens_a_disk_for_writing() {
 /// A file over this cap, tests apart, gets split: that is where catch-all files are born.
 #[test]
 fn no_production_file_exceeds_the_cap() {
-    const PLAFOND: usize = 700;
-    fn parcourir(dossier: &std::path::Path, trouves: &mut Vec<(usize, String)>) {
-        for entree in std::fs::read_dir(dossier).into_iter().flatten().flatten() {
-            let chemin = entree.path();
-            let nom = chemin.to_string_lossy().into_owned();
-            if chemin.is_dir() {
-                if !nom.ends_with("job_tests") && !nom.ends_with("target") {
-                    parcourir(&chemin, trouves);
+    const CEILING: usize = 700;
+    fn walk(folder: &std::path::Path, found: &mut Vec<(usize, String)>) {
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let file_path = entry.path();
+            let name = file_path.to_string_lossy().into_owned();
+            if file_path.is_dir() {
+                if !name.ends_with("job_tests") && !name.ends_with("target") {
+                    walk(&file_path, found);
                 }
-            } else if nom.ends_with(".rs")
-                && !nom.ends_with("tests.rs")
-                && !chemin.components().any(|c| c.as_os_str() == "tests")
+            } else if name.ends_with(".rs")
+                && !name.ends_with("tests.rs")
+                && !file_path.components().any(|c| c.as_os_str() == "tests")
             {
                 // Windows checks out sources with CRLF line endings.
-                let texte = std::fs::read_to_string(&chemin)
+                let text = std::fs::read_to_string(&file_path)
                     .unwrap_or_default()
                     .replace("\r\n", "\n");
-                let production = texte
+                let production = text
                     .split("#[cfg(test)]\nmod tests {")
                     .next()
                     .unwrap_or_default();
-                let lignes = production.lines().count();
-                if lignes > PLAFOND {
-                    trouves.push((lignes, nom));
+                let lines = production.lines().count();
+                if lines > CEILING {
+                    found.push((lines, name));
                 }
             }
         }
     }
     let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let mut trouves = Vec::new();
-    parcourir(&crates, &mut trouves);
-    assert!(trouves.is_empty(), "{trouves:?}");
+    let mut found = Vec::new();
+    walk(&crates, &mut found);
+    assert!(found.is_empty(), "{found:?}");
 }
 
 #[test]
@@ -432,7 +432,7 @@ fn only_known_hosts_are_written_in_the_code() {
         .collect();
     assert!(
         unknown.is_empty(),
-        "hôte absent de KNOWN_HOSTS : {unknown:#?}"
+        "host missing from KNOWN_HOSTS: {unknown:#?}"
     );
 }
 

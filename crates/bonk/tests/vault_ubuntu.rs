@@ -7,7 +7,7 @@ use std::process::Command;
 
 use bonk_core::vault::CASPER_SCRIPT;
 
-type Res = Result<(), Box<dyn std::error::Error>>;
+type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn executable(path: &Path, body: &str) -> std::io::Result<()> {
     fs::write(path, body)?;
@@ -65,8 +65,8 @@ fn scratch(name: &str) -> std::io::Result<std::path::PathBuf> {
 }
 
 #[test]
-fn key_slow_to_appear_is_waited_for() -> Res {
-    let root = scratch("lente")?;
+fn key_slow_to_appear_is_waited_for() -> TestResult {
+    let root = scratch("slow")?;
     let output = run_step(&root, 3)?;
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
@@ -79,8 +79,8 @@ fn key_slow_to_appear_is_waited_for() -> Res {
 }
 
 #[test]
-fn without_a_partition_the_wait_ends_in_a_refusal() -> Res {
-    let root = scratch("absente")?;
+fn without_a_partition_the_wait_ends_in_a_refusal() -> TestResult {
+    let root = scratch("missing")?;
     let output = run_step(&root, u32::MAX)?;
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stdout).contains("No BonkVault partition found"));

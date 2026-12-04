@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 mod common;
 
-type Resultat = Result<(), Box<dyn std::error::Error>>;
+type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 struct Client {
     child: Child,
@@ -33,12 +33,12 @@ impl Client {
     }
 
     fn next(&mut self) -> Result<Value, Box<dyn std::error::Error>> {
-        let line = self.lines.next().ok_or("le service s'est arrêté")??;
+        let line = self.lines.next().ok_or("the service stopped")??;
         Ok(serde_json::from_str(&line)?)
     }
 
-    fn send(&mut self, request: &Value) -> Resultat {
-        let stdin = self.stdin.as_mut().ok_or("entrée fermée")?;
+    fn send(&mut self, request: &Value) -> TestResult {
+        let stdin = self.stdin.as_mut().ok_or("input closed")?;
         writeln!(stdin, "{request}")?;
         stdin.flush()?;
         Ok(())
@@ -69,104 +69,98 @@ impl Client {
 }
 
 #[test]
-fn service_answers_and_stops_when_input_closes() -> Resultat {
+fn service_answers_and_stops_when_input_closes() -> TestResult {
     let mut client = Client::start()?;
     let ready = client.next()?;
     assert_eq!(ready["event"], "ready");
     assert_eq!(ready["protocol"], 1);
     let pong = client.call(1, "ping", &json!({}))?;
-    assert_eq!(pong.last().ok_or("réponse")?["result"]["pong"], true);
+    assert_eq!(pong.last().ok_or("response")?["result"]["pong"], true);
     let methods = client.call(2, "methods", &json!({}))?;
     assert!(
-        methods.last().ok_or("réponse")?["result"]
+        methods.last().ok_or("response")?["result"]
             .as_array()
             .is_some_and(|m| m.len() >= 19)
     );
-    let inconnu = client.call(3, "inexistante", &json!({}))?;
-    assert_eq!(inconnu.last().ok_or("réponse")?["error"]["code"], "E6001");
-    let toujours = client.call(4, "ping", &json!({}))?;
-    assert_eq!(toujours.last().ok_or("réponse")?["result"]["pong"], true);
+    let unknown = client.call(3, "nonexistent", &json!({}))?;
+    assert_eq!(unknown.last().ok_or("response")?["error"]["code"], "E6001");
+    let still = client.call(4, "ping", &json!({}))?;
+    assert_eq!(still.last().ok_or("response")?["result"]["pong"], true);
     assert_eq!(client.close()?, Some(0));
     Ok(())
 }
 
-fn verification(cible: &std::path::Path, source: &std::path::Path) -> serde_json::Value {
-    json!({"target": cible.display().to_string(), "simulate": true, "source": source.display().to_string()})
+fn verification(target: &std::path::Path, source: &std::path::Path) -> serde_json::Value {
+    json!({"target": target.display().to_string(), "simulate": true, "source": source.display().to_string()})
 }
 
 #[test]
-fn simulated_write_through_the_service() -> Resultat {
+fn simulated_write_through_the_service() -> TestResult {
     let dir = std::env::temp_dir().join(format!("bonk-serve-e2e-{}", std::process::id()));
     fs::create_dir_all(&dir)?;
-    let (source, cible) = (dir.join("src.img"), dir.join("out.img"));
+    let (source, target) = (dir.join("src.img"), dir.join("out.img"));
     let data: Vec<u8> = (0..(5 << 20)).map(|i| (i * 3 % 251) as u8).collect();
     fs::write(&source, &data)?;
 
     let mut client = Client::start()?;
     client.next()?; // ready
     let params = json!({
-        "target": cible.display().to_string(), "simulate": true, "size": 6 << 20,
+        "target": target.display().to_string(), "simulate": true, "size": 6 << 20,
         "source": source.display().to_string(), "yes": true, "mode": "raw",
     });
     let messages = client.call(10, "disk.write", &params)?;
-    let (reponse, evenements) = messages.split_last().ok_or("messages")?;
-    assert_eq!(reponse["result"]["event"], "result");
-    assert_eq!(reponse["result"]["write"]["bytes"], data.len());
-    assert_eq!(evenements[0]["event"], "job_started");
-    assert!(
-        evenements
-            .iter()
-            .filter(|e| e["event"] == "progress")
-            .count()
-            >= 4
-    );
-    assert_eq!(&fs::read(&cible)?[..data.len()], data.as_slice());
+    let (response, events) = messages.split_last().ok_or("messages")?;
+    assert_eq!(response["result"]["event"], "result");
+    assert_eq!(response["result"]["write"]["bytes"], data.len());
+    assert_eq!(events[0]["event"], "job_started");
+    assert!(events.iter().filter(|e| e["event"] == "progress").count() >= 4);
+    assert_eq!(&fs::read(&target)?[..data.len()], data.as_slice());
 
-    let ok = client.call(11, "disk.verify", &verification(&cible, &source))?;
-    assert_eq!(ok.last().ok_or("réponse")?["result"]["event"], "result");
-    let mut abime = fs::read(&cible)?;
-    abime[777] ^= 1;
-    fs::write(&cible, abime)?;
-    let ko = client.call(12, "disk.verify", &verification(&cible, &source))?;
-    let erreur = &ko.last().ok_or("réponse")?["error"];
+    let ok = client.call(11, "disk.verify", &verification(&target, &source))?;
+    assert_eq!(ok.last().ok_or("response")?["result"]["event"], "result");
+    let mut damaged = fs::read(&target)?;
+    damaged[777] ^= 1;
+    fs::write(&target, damaged)?;
+    let ko = client.call(12, "disk.verify", &verification(&target, &source))?;
+    let error = &ko.last().ok_or("response")?["error"];
     assert_eq!(
-        (erreur["code"].as_str(), erreur["exit_code"].as_u64()),
+        (error["code"].as_str(), error["exit_code"].as_u64()),
         (Some("E4002"), Some(4)),
-        "{erreur}"
+        "{error}"
     );
 
-    let sans_yes = client.call(
+    let without_yes = client.call(
         13,
         "disk.write",
-        &json!({"target": "n-importe-quel-disque", "source": source.display().to_string()}),
+        &json!({"target": "any-disk", "source": source.display().to_string()}),
     )?;
-    assert!(sans_yes.last().ok_or("réponse")?["error"]["code"].is_string());
+    assert!(without_yes.last().ok_or("response")?["error"]["code"].is_string());
     assert_eq!(client.close()?, Some(0));
     fs::remove_dir_all(&dir)?;
     Ok(())
 }
 
 #[test]
-fn chained_operations_without_waiting_are_never_refused() -> Resultat {
+fn chained_operations_without_waiting_are_never_refused() -> TestResult {
     let dir = std::env::temp_dir().join(format!("bonk-serve-chain-{}", std::process::id()));
     fs::create_dir_all(&dir)?;
-    let (source, cible) = (dir.join("src.img"), dir.join("out.img"));
+    let (source, target) = (dir.join("src.img"), dir.join("out.img"));
     fs::write(&source, vec![7u8; 4096])?;
     let params = json!({
-        "target": cible.display().to_string(), "simulate": true, "size": 8192,
+        "target": target.display().to_string(), "simulate": true, "size": 8192,
         "source": source.display().to_string(), "yes": true, "mode": "raw",
     });
     let mut client = Client::start()?;
     client.next()?; // ready
-    let ecrit = client.call(1, "disk.write", &params)?;
-    assert_eq!(ecrit.last().ok_or("réponse")?["result"]["event"], "result");
+    let written = client.call(1, "disk.write", &params)?;
+    assert_eq!(
+        written.last().ok_or("response")?["result"]["event"],
+        "result"
+    );
     for id in 2..200 {
-        let reponse = client.call(id, "disk.verify", &params)?;
-        let derniere = reponse.last().ok_or("réponse")?;
-        assert_eq!(
-            derniere["result"]["event"], "result",
-            "requête {id} : {derniere}"
-        );
+        let response = client.call(id, "disk.verify", &params)?;
+        let last = response.last().ok_or("response")?;
+        assert_eq!(last["result"]["event"], "result", "request {id}: {last}");
     }
     assert_eq!(client.close()?, Some(0));
     fs::remove_dir_all(&dir)?;
@@ -174,14 +168,14 @@ fn chained_operations_without_waiting_are_never_refused() -> Resultat {
 }
 
 #[test]
-fn service_describes_its_messages_with_schemas() -> Resultat {
-    for nom in ["serve-request", "serve-response"] {
-        let sortie = Command::new(env!("CARGO_BIN_EXE_bonk"))
-            .args(["schema", nom])
+fn service_describes_its_messages_with_schemas() -> TestResult {
+    for name in ["serve-request", "serve-response"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_bonk"))
+            .args(["schema", name])
             .output()?;
-        common::assert_code(&sortie, 0);
-        let schema: Value = serde_json::from_slice(&sortie.stdout)?;
-        assert_eq!(schema["type"], "object", "{nom}");
+        common::assert_code(&output, 0);
+        let schema: Value = serde_json::from_slice(&output.stdout)?;
+        assert_eq!(schema["type"], "object", "{name}");
     }
     Ok(())
 }

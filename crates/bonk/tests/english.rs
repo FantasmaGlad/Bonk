@@ -1,6 +1,6 @@
 use std::process::Command;
 
-const COMMANDES: &[&[&str]] = &[
+const COMMANDS: &[&[&str]] = &[
     &["--help"],
     &["disk", "--help"],
     &["disk", "list", "--help"],
@@ -70,7 +70,7 @@ const COMMANDES: &[&[&str]] = &[
 ];
 
 /// Common French words with no English homograph. Accents are checked separately.
-const MOTS: &[&str] = &[
+const WORDS: &[&str] = &[
     "le",
     "la",
     "les",
@@ -101,17 +101,17 @@ const MOTS: &[&str] = &[
     "non",
 ];
 
-fn francais(texte: &str) -> Option<String> {
-    for ligne in texte.lines() {
-        if !ligne.is_ascii() {
-            return Some(ligne.to_owned());
+fn french_line(text: &str) -> Option<String> {
+    for line in text.lines() {
+        if !line.is_ascii() {
+            return Some(line.to_owned());
         }
-        let minuscule = ligne.to_lowercase();
-        let mots: Vec<&str> = minuscule
+        let lowercase = line.to_lowercase();
+        let words: Vec<&str> = lowercase
             .split(|c: char| !c.is_ascii_alphanumeric() && c != '-')
             .collect();
-        if MOTS.iter().any(|m| mots.contains(m)) {
-            return Some(ligne.to_owned());
+        if WORDS.iter().any(|m| words.contains(m)) {
+            return Some(line.to_owned());
         }
     }
     None
@@ -119,42 +119,42 @@ fn francais(texte: &str) -> Option<String> {
 
 #[test]
 fn every_output_is_in_english() -> Result<(), Box<dyn std::error::Error>> {
-    let dossier = std::env::temp_dir().join(format!("bonk-anglais-{}", std::process::id()));
-    std::fs::create_dir_all(&dossier)?;
-    let mut fautes = Vec::new();
-    for arguments in COMMANDES {
-        let sortie = Command::new(env!("CARGO_BIN_EXE_bonk"))
+    let folder = std::env::temp_dir().join(format!("bonk-english-{}", std::process::id()));
+    std::fs::create_dir_all(&folder)?;
+    let mut faults = Vec::new();
+    for arguments in COMMANDS {
+        let output = Command::new(env!("CARGO_BIN_EXE_bonk"))
             .args(*arguments)
-            .current_dir(&dossier)
-            .env("BONK_CONFIG", dossier.join("config.json"))
+            .current_dir(&folder)
+            .env("BONK_CONFIG", folder.join("config.json"))
             .output()?;
-        for flux in [&sortie.stdout, &sortie.stderr] {
-            if let Some(ligne) = francais(&String::from_utf8_lossy(flux)) {
-                fautes.push(format!("bonk {} : {ligne}", arguments.join(" ")));
+        for stream in [&output.stdout, &output.stderr] {
+            if let Some(line) = french_line(&String::from_utf8_lossy(stream)) {
+                faults.push(format!("bonk {} : {line}", arguments.join(" ")));
             }
         }
     }
-    let noms = Command::new(env!("CARGO_BIN_EXE_bonk"))
+    let names = Command::new(env!("CARGO_BIN_EXE_bonk"))
         .arg("schema")
         .output()?;
-    let noms = String::from_utf8_lossy(&noms.stdout).into_owned();
-    assert!(noms.lines().count() > 10, "{noms}");
-    for nom in noms.lines() {
-        let sortie = Command::new(env!("CARGO_BIN_EXE_bonk"))
-            .args(["schema", nom])
+    let names = String::from_utf8_lossy(&names.stdout).into_owned();
+    assert!(names.lines().count() > 10, "{names}");
+    for name in names.lines() {
+        let output = Command::new(env!("CARGO_BIN_EXE_bonk"))
+            .args(["schema", name])
             .output()?;
-        if let Some(ligne) = francais(&String::from_utf8_lossy(&sortie.stdout)) {
-            fautes.push(format!("bonk schema {nom} : {ligne}"));
+        if let Some(line) = french_line(&String::from_utf8_lossy(&output.stdout)) {
+            faults.push(format!("bonk schema {name} : {line}"));
         }
     }
-    std::fs::remove_dir_all(&dossier)?;
-    assert!(fautes.is_empty(), "{}", fautes.join("\n"));
+    std::fs::remove_dir_all(&folder)?;
+    assert!(faults.is_empty(), "{}", faults.join("\n"));
     Ok(())
 }
 
 #[test]
 fn detector_recognizes_french() {
-    assert!(francais("Liste les disques").is_some());
-    assert!(francais("write failed: voilà").is_some());
-    assert!(francais("List the disks Bonk can write").is_none());
+    assert!(french_line("Liste les disques").is_some());
+    assert!(french_line("write failed: voilà").is_some());
+    assert!(french_line("List the disks Bonk can write").is_none());
 }
