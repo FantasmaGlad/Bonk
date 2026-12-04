@@ -1,19 +1,19 @@
-use super::menu::{etagere, versions_du_catalogue};
-use super::panel::app_avec_panneau;
-use super::rendering::contient;
+use super::menu::{catalog_versions, shelf};
+use super::panel::app_with_panel;
+use super::rendering::shows;
 use super::*;
 
 const UBUNTU: &str = "ubuntu-26.04-desktop-x86_64";
 
-fn brouillon(app: &App) -> Option<(&str, &str)> {
+fn draft(app: &App) -> Option<(&str, &str)> {
     match &app.write {
         WriteState::Draft { image, hash, .. } => Some((image.as_str(), hash.as_str())),
         _ => None,
     }
 }
 
-fn catalogue_lu(app: &mut App) {
-    let _ = app.update(Message::CatalogLoaded(Ok(etagere())));
+fn catalog_read(app: &mut App) {
+    let _ = app.update(Message::CatalogLoaded(Ok(shelf())));
 }
 
 #[test]
@@ -24,7 +24,7 @@ fn requested_image_reads_the_catalog_without_waiting_for_a_disk() {
         effects.contains(&Effect::LoadCatalog { proxy: None }),
         "{effects:?}"
     );
-    assert!(contient(
+    assert!(shows(
         &app,
         "Lecture du catalogue pour trouver ubuntu-26.04-desktop-x86_64..."
     ));
@@ -35,40 +35,40 @@ fn requested_image_reads_the_catalog_without_waiting_for_a_disk() {
 fn without_a_disk_the_image_waits_says_so_then_fills_the_draft() {
     let mut app = App::default();
     let _ = app.model.request_image(UBUNTU.to_owned());
-    catalogue_lu(&mut app);
+    catalog_read(&mut app);
     assert!(matches!(app.write, WriteState::Idle));
-    assert!(contient(
+    assert!(shows(
         &app,
         "Ubuntu 26.04.1 desktop LTS est choisi : sélectionnez le disque où l'écrire."
     ));
     let _ = app.update(Message::Loaded(Ok(sample())));
-    let _ = app.update(Message::Select("usb-cle".to_owned()));
+    let _ = app.update(Message::Select("usb-key".to_owned()));
     assert_eq!(
-        brouillon(&app),
+        draft(&app),
         Some(("https://u/26.iso", "a".repeat(64).as_str()))
     );
-    assert!(!contient(&app, "sélectionnez le disque où l'écrire"));
-    assert!(contient(&app, "Ubuntu 26.04.1 desktop LTS"));
+    assert!(!shows(&app, "sélectionnez le disque où l'écrire"));
+    assert!(shows(&app, "Ubuntu 26.04.1 desktop LTS"));
 }
 
 #[test]
 fn already_chosen_disk_gets_the_image_when_the_catalog_is_read() {
-    let mut app = app_avec_panneau();
+    let mut app = app_with_panel();
     let _ = app.model.request_image(UBUNTU.to_owned());
-    assert_eq!(brouillon(&app), Some(("", "")));
-    catalogue_lu(&mut app);
+    assert_eq!(draft(&app), Some(("", "")));
+    catalog_read(&mut app);
     assert_eq!(
-        brouillon(&app),
+        draft(&app),
         Some(("https://u/26.iso", "a".repeat(64).as_str()))
     );
 }
 
 #[test]
 fn requested_image_never_writes_by_itself() {
-    let mut app = app_avec_panneau();
+    let mut app = app_with_panel();
     let effects = app.model.request_image(UBUNTU.to_owned());
     assert!(!effects.iter().any(|e| matches!(e, Effect::StartWrite(_))));
-    let effects = app.model.update(Message::CatalogLoaded(Ok(etagere())));
+    let effects = app.model.update(Message::CatalogLoaded(Ok(shelf())));
     assert!(effects.is_empty(), "{effects:?}");
     assert!(matches!(app.write, WriteState::Draft { .. }));
     let effects = app.model.update(Message::StartWrite);
@@ -78,56 +78,53 @@ fn requested_image_never_writes_by_itself() {
 
 #[test]
 fn user_choice_wins_over_the_requested_image() {
-    let mut app = app_avec_panneau();
-    let _ = app.update(Message::ImageInput("/tmp/autre.iso".to_owned()));
+    let mut app = app_with_panel();
+    let _ = app.update(Message::ImageInput("/tmp/other.iso".to_owned()));
     let _ = app.model.request_image(UBUNTU.to_owned());
-    catalogue_lu(&mut app);
-    assert_eq!(
-        brouillon(&app).map(|(image, _)| image),
-        Some("/tmp/autre.iso")
-    );
+    catalog_read(&mut app);
+    assert_eq!(draft(&app).map(|(image, _)| image), Some("/tmp/other.iso"));
 
-    let mut app = app_avec_panneau();
+    let mut app = app_with_panel();
     let _ = app.model.request_image(UBUNTU.to_owned());
-    catalogue_lu(&mut app);
-    let autre = versions_du_catalogue()[0].choices[1].clone();
-    let _ = app.update(Message::MenuChose(Box::new(autre)));
+    catalog_read(&mut app);
+    let other = catalog_versions()[0].choices[1].clone();
+    let _ = app.update(Message::MenuChose(Box::new(other)));
     assert_eq!(app.requested, None);
-    let _ = app.update(Message::Select("usb-cle".to_owned()));
-    let _ = app.update(Message::Select("usb-cle".to_owned()));
-    assert_eq!(brouillon(&app), Some(("", "")));
+    let _ = app.update(Message::Select("usb-key".to_owned()));
+    let _ = app.update(Message::Select("usb-key".to_owned()));
+    assert_eq!(draft(&app), Some(("", "")));
 }
 
 #[test]
 fn requested_image_follows_a_disk_change() {
-    let mut app = app_avec_panneau();
+    let mut app = app_with_panel();
     let _ = app.model.request_image(UBUNTU.to_owned());
-    catalogue_lu(&mut app);
-    let _ = app.update(Message::Select("usb-cle".to_owned()));
+    catalog_read(&mut app);
+    let _ = app.update(Message::Select("usb-key".to_owned()));
     assert!(matches!(app.write, WriteState::Idle));
-    let _ = app.update(Message::Select("usb-cle".to_owned()));
+    let _ = app.update(Message::Select("usb-key".to_owned()));
     assert_eq!(
-        brouillon(&app).map(|(image, _)| image),
+        draft(&app).map(|(image, _)| image),
         Some("https://u/26.iso")
     );
 }
 
 #[test]
 fn unknown_or_unwritable_image_is_reported_and_fills_nothing() {
-    let mut app = app_avec_panneau();
-    let _ = app.model.request_image("absente-1".to_owned());
-    catalogue_lu(&mut app);
-    assert_eq!(brouillon(&app), Some(("", "")));
-    assert!(contient(
+    let mut app = app_with_panel();
+    let _ = app.model.request_image("missing-1".to_owned());
+    catalog_read(&mut app);
+    assert_eq!(draft(&app), Some(("", "")));
+    assert!(shows(
         &app,
-        "Le catalogue n'a pas d'image nommée absente-1."
+        "Le catalogue n'a pas d'image nommée missing-1."
     ));
 
-    let mut app = app_avec_panneau();
+    let mut app = app_with_panel();
     let _ = app.model.request_image("ubuntu-11".to_owned());
-    catalogue_lu(&mut app);
-    assert_eq!(brouillon(&app), Some(("", "")));
-    assert!(contient(
+    catalog_read(&mut app);
+    assert_eq!(draft(&app), Some(("", "")));
+    assert!(shows(
         &app,
         "Ubuntu 11 ne peut pas être récupéré et écrit sur une clé par Bonk."
     ));
@@ -137,8 +134,8 @@ fn unknown_or_unwritable_image_is_reported_and_fills_nothing() {
 fn unreadable_catalog_is_reported_for_the_requested_image() {
     let mut app = App::default();
     let _ = app.model.request_image(UBUNTU.to_owned());
-    let _ = app.update(Message::CatalogLoaded(Err("hors ligne".to_owned())));
-    assert!(contient(
+    let _ = app.update(Message::CatalogLoaded(Err("offline".to_owned())));
+    assert!(shows(
         &app,
         "Le catalogue n'a pas pu être lu : ubuntu-26.04-desktop-x86_64 n'est pas choisi."
     ));
@@ -146,12 +143,12 @@ fn unreadable_catalog_is_reported_for_the_requested_image() {
 
 #[test]
 fn link_received_while_the_window_runs_picks_the_image() {
-    let mut app = app_avec_panneau();
-    catalogue_lu(&mut app);
+    let mut app = app_with_panel();
+    catalog_read(&mut app);
     let _ = app.update(Message::RequestImage(UBUNTU.to_owned()));
     assert_eq!(app.requested.as_deref(), Some(UBUNTU));
     assert_eq!(
-        brouillon(&app),
+        draft(&app),
         Some(("https://u/26.iso", "a".repeat(64).as_str()))
     );
 }

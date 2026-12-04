@@ -211,7 +211,7 @@ pub(crate) mod tests {
             ] {
                 assert!(
                     contrast(front, back) >= 4.5,
-                    "{theme} : {front:?} sur {back:?} ({:.2})",
+                    "{theme}: {front:?} on {back:?} ({:.2})",
                     contrast(front, back)
                 );
             }

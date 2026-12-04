@@ -16,8 +16,8 @@ impl App {
         entries: Vec<(&'a Disk, Eligibility)>,
         panels: bool,
     ) -> Element<'a, Message> {
-        if let Some(erreur) = &self.error {
-            self.detection_error(erreur)
+        if let Some(error) = &self.error {
+            self.detection_error(error)
         } else if entries.is_empty() {
             container(text(self.empty_line()).size(14).color(theme::muted()))
                 .padding(12)
@@ -48,7 +48,7 @@ impl App {
         }
     }
 
-    fn detection_error<'a>(&'a self, erreur: &'a str) -> Element<'a, Message> {
+    fn detection_error<'a>(&'a self, error: &'a str) -> Element<'a, Message> {
         let lang = self.lang;
         container(
             column![
@@ -57,7 +57,7 @@ impl App {
                     "ERREUR : les disques n'ont pas pu être détectés."
                 ))
                 .size(16),
-                text(technical(erreur)).size(14).color(theme::muted()),
+                text(technical(error)).size(14).color(theme::muted()),
                 text(lang.pick(
                     "No disk is offered while detection fails.",
                     "Aucun disque n'est proposé tant que la détection échoue."

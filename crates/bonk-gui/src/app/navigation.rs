@@ -2,7 +2,7 @@ use iced::keyboard::{self, Key, key::Named};
 
 use super::{Message, Nav};
 
-pub(super) const LIST: &str = "disques";
+pub(super) const LIST: &str = "disks";
 
 /// Combinations with Ctrl, Alt or Logo are left to the system.
 pub(crate) fn map_key(key: &Key, modifiers: keyboard::Modifiers, repeat: bool) -> Option<Message> {

@@ -6,19 +6,19 @@ fn equivalent_command_follows_the_view() {
     assert_eq!(app.equivalents(), ["bonk list"]);
     let _ = app.update(Message::ToggleAll(true));
     let _ = app.update(Message::ToggleInternal(true));
-    let _ = app.update(Message::Select("usb-cle".to_owned()));
+    let _ = app.update(Message::Select("usb-key".to_owned()));
     assert_eq!(
         app.equivalents(),
         [
             "bonk list --show-internal --all",
-            "bonk info usb-cle --show-internal"
+            "bonk info usb-key --show-internal"
         ]
     );
-    assert!(contient(
+    assert!(shows(
         &app,
-        "bonk list --show-internal --all\nbonk info usb-cle --show-internal"
+        "bonk list --show-internal --all\nbonk info usb-key --show-internal"
     ));
-    assert!(contient(&app, "Commande équivalente"));
+    assert!(shows(&app, "Commande équivalente"));
 }
 
 #[test]
@@ -40,8 +40,8 @@ fn interface_events_logged() {
         Some(("toggle_internal", "true".to_owned()))
     );
     assert_eq!(
-        ui_event(&Message::Select("usb-cle".to_owned())),
-        Some(("select_disk", "usb-cle".to_owned()))
+        ui_event(&Message::Select("usb-key".to_owned())),
+        Some(("select_disk", "usb-key".to_owned()))
     );
     assert_eq!(
         ui_event(&Message::Nav(Nav::Next)),

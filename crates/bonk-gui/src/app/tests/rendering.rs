@@ -1,25 +1,25 @@
 use super::*;
 
-pub(super) fn contient(app: &App, texte: &str) -> bool {
-    Simulator::new(app.view()).find(texte).is_ok()
+pub(super) fn shows(app: &App, text: &str) -> bool {
+    Simulator::new(app.view()).find(text).is_ok()
 }
 
 #[test]
 fn window_shows_the_key_and_not_the_system_disk() {
     let app = loaded(sample());
-    assert!(contient(&app, "Cle de test"));
-    assert!(contient(&app, "PROPOSÉ"));
-    assert!(!contient(&app, "Disque systeme"));
-    assert!(!contient(&app, "Écrire"));
+    assert!(shows(&app, "Test key"));
+    assert!(shows(&app, "PROPOSÉ"));
+    assert!(!shows(&app, "System disk"));
+    assert!(!shows(&app, "Écrire"));
 }
 
 #[test]
 fn settings_leave_the_main_page() {
     let mut app = loaded(sample());
     for absent in ["Actualiser", "English", "Disques internes non système"] {
-        assert!(!contient(&app, absent), "{absent}");
+        assert!(!shows(&app, absent), "{absent}");
     }
-    assert!(contient(&app, "Paramètres"));
+    assert!(shows(&app, "Paramètres"));
     let _ = app.update(Message::Settings(bonk_ui::settings::SettingsMessage::Open));
     for present in [
         "Langue",
@@ -29,17 +29,17 @@ fn settings_leave_the_main_page() {
         "Disques internes non système",
         "Bonk redémarre aussitôt pour l'appliquer.",
     ] {
-        assert!(contient(&app, present), "{present}");
+        assert!(shows(&app, present), "{present}");
     }
-    assert!(!contient(&app, "Cle de test"));
+    assert!(!shows(&app, "Test key"));
 }
 
 #[test]
 fn window_explains_why_a_disk_is_left_out() {
     let mut app = loaded(sample());
     let _ = app.update(Message::ToggleAll(true));
-    assert!(contient(&app, "INTERDIT"));
-    assert!(contient(
+    assert!(shows(&app, "INTERDIT"));
+    assert!(shows(
         &app,
         "interdit : volume système (/dev/nvme0n1p2) ; /dev/nvme0n1p2 monté sur /"
     ));
@@ -48,78 +48,78 @@ fn window_explains_why_a_disk_is_left_out() {
 #[test]
 fn click_on_the_card_opens_the_detail() -> Result<(), Box<dyn std::error::Error>> {
     let mut app = loaded(sample());
-    let mut simulateur = Simulator::new(app.view());
-    simulateur.click("Cle de test")?;
-    let messages: Vec<Message> = simulateur.into_messages().collect();
+    let mut simulator = Simulator::new(app.view());
+    simulator.click("Test key")?;
+    let messages: Vec<Message> = simulator.into_messages().collect();
     assert!(
-        matches!(messages.as_slice(), [Message::Select(id)] if id == "usb-cle"),
+        matches!(messages.as_slice(), [Message::Select(id)] if id == "usb-key"),
         "{messages:?}"
     );
     for message in messages {
         let _ = app.update(message);
     }
-    let serie = "Série : 4C530001   Nature : physique   Drapeau amovible du système : oui";
-    assert!(contient(&app, "16,0 Go   CLE   USB"));
-    assert!(!contient(&app, serie));
-    let mut simulateur = Simulator::new(app.view());
-    simulateur.click("Détails techniques")?;
-    for message in simulateur.into_messages() {
+    let serial = "Série : 4C530001   Nature : physique   Drapeau amovible du système : oui";
+    assert!(shows(&app, "16,0 Go   KEY   USB"));
+    assert!(!shows(&app, serial));
+    let mut simulator = Simulator::new(app.view());
+    simulator.click("Détails techniques")?;
+    for message in simulator.into_messages() {
         let _ = app.update(message);
     }
-    assert!(contient(&app, serie));
-    assert!(contient(&app, "Masquer les détails techniques"));
+    assert!(shows(&app, serial));
+    assert!(shows(&app, "Masquer les détails techniques"));
     Ok(())
 }
 
 #[test]
 fn failure_shows_in_plain_words() {
     let mut app = App::default();
-    let _ = app.update(Message::Loaded(Err("base udev introuvable".to_owned())));
-    assert!(contient(
+    let _ = app.update(Message::Loaded(Err("udev database not found".to_owned())));
+    assert!(shows(
         &app,
         "ERREUR : les disques n'ont pas pu être détectés."
     ));
-    assert!(contient(&app, "Base udev introuvable"));
+    assert!(shows(&app, "Udev database not found"));
 }
 
 /// Writes PNG captures of the window to the directory `BONK_GUI_CAPTURES` names, to look at. Without the
 /// variable the test does nothing: no image is compared or versioned.
 #[test]
 fn optional_captures() -> Result<(), Box<dyn std::error::Error>> {
-    let Some(dossier) = std::env::var_os("BONK_GUI_CAPTURES") else {
+    let Some(dir) = std::env::var_os("BONK_GUI_CAPTURES") else {
         return Ok(());
     };
-    let dossier = std::path::PathBuf::from(dossier);
-    captures_fenetre(&dossier)?;
-    captures_ecriture(&dossier)?;
-    captures_coffre(&dossier)?;
-    captures_incognito(&dossier)?;
-    captures_catalogue(&dossier)?;
-    capture(&avec_une_image(), 640.0, &dossier, "fenetre-bibliotheque")
+    let dir = std::path::PathBuf::from(dir);
+    captures_window(&dir)?;
+    captures_writing(&dir)?;
+    captures_vault(&dir)?;
+    captures_incognito(&dir)?;
+    captures_catalog(&dir)?;
+    capture(&with_one_image(), 640.0, &dir, "window-library")
 }
 
-fn avec_le_catalogue() -> App {
+fn with_the_catalog() -> App {
     let mut app = loaded(sample());
-    app.catalog = bonk_ui::catalog::CatalogState::Ready(super::menu::versions_du_catalogue());
+    app.catalog = bonk_ui::catalog::CatalogState::Ready(super::menu::catalog_versions());
     let _ = app.update(Message::Browse(bonk_ui::browse::BrowseMessage::Open));
     app
 }
 
-fn captures_catalogue(dossier: &std::path::Path) -> Capture {
+fn captures_catalog(dir: &std::path::Path) -> Capture {
     use bonk_ui::browse::BrowseMessage;
-    let mut app = avec_le_catalogue();
-    capture(&app, 640.0, dossier, "fenetre-catalogue")?;
+    let mut app = with_the_catalog();
+    capture(&app, 640.0, dir, "window-catalog")?;
     let _ = app.update(Message::Browse(BrowseMessage::OpenSystem(
         "Ubuntu".to_owned(),
     )));
-    capture(&app, 640.0, dossier, "fenetre-catalogue-systeme")?;
-    let _ = app.update(Message::Browse(BrowseMessage::Download(premiere_variante(
+    capture(&app, 640.0, dir, "window-catalog-system")?;
+    let _ = app.update(Message::Browse(BrowseMessage::Download(first_variant(
         &app,
     ))));
-    capture(&app, 640.0, dossier, "fenetre-catalogue-telechargement")
+    capture(&app, 640.0, dir, "window-catalog-download")
 }
 
-fn premiere_variante(app: &App) -> String {
+fn first_variant(app: &App) -> String {
     app.opened_system()
         .and_then(|system| system.choices.first())
         .map(|choice| choice.id.clone())
@@ -129,56 +129,56 @@ fn premiere_variante(app: &App) -> String {
 #[test]
 fn catalog_tab_shows_systems_then_their_variants() {
     use bonk_ui::browse::BrowseMessage;
-    let mut app = avec_le_catalogue();
-    assert!(contient(&app, "Ubuntu"));
+    let mut app = with_the_catalog();
+    assert!(shows(&app, "Ubuntu"));
     let _ = app.update(Message::Browse(BrowseMessage::Search("zzz".to_owned())));
-    assert!(contient(&app, "Aucun système ne correspond."));
+    assert!(shows(&app, "Aucun système ne correspond."));
     let _ = app.update(Message::Browse(BrowseMessage::Search(String::new())));
     let _ = app.update(Message::Browse(BrowseMessage::OpenSystem(
         "Ubuntu".to_owned(),
     )));
-    assert!(contient(&app, "Écrire cette image"));
-    assert!(contient(&app, "Tous les systèmes"));
-    assert!(contient(&app, "Télécharger"));
+    assert!(shows(&app, "Écrire cette image"));
+    assert!(shows(&app, "Tous les systèmes"));
+    assert!(shows(&app, "Télécharger"));
 }
 
 #[test]
 fn download_shows_on_the_system_page_then_its_result() {
     use bonk_ui::browse::BrowseMessage;
     use bonk_ui::event::Event;
-    let mut app = avec_le_catalogue();
+    let mut app = with_the_catalog();
     let _ = app.update(Message::Browse(BrowseMessage::OpenSystem(
         "Ubuntu".to_owned(),
     )));
-    let _ = app.update(Message::Browse(BrowseMessage::Download(premiere_variante(
+    let _ = app.update(Message::Browse(BrowseMessage::Download(first_variant(
         &app,
     ))));
-    assert!(contient(&app, "Début du téléchargement..."));
-    assert!(contient(&app, "Annuler"));
+    assert!(shows(&app, "Début du téléchargement..."));
+    assert!(shows(&app, "Annuler"));
     let _ = app.update(Message::Browse(BrowseMessage::DownloadEvent(
         Event::Finished(Outcome::Downloaded {
             path: "/c/ubuntu.iso".to_owned(),
             bytes: 3_000_000_000,
         }),
     )));
-    assert!(contient(
+    assert!(shows(
         &app,
         "Image téléchargée et contrôlée, gardée dans la bibliothèque (3,0 Go)."
     ));
 }
 
-fn captures_incognito(dossier: &std::path::Path) -> Capture {
+fn captures_incognito(dir: &std::path::Path) -> Capture {
     let mut app = loaded(sample());
-    capture(&app, 640.0, dossier, "fenetre-sans-tor")?;
+    capture(&app, 640.0, dir, "window-without-tor")?;
     let _ = app.update(Message::TorDetected(Some(
         "socks5h://127.0.0.1:9050".to_owned(),
     )));
-    let _ = app.update(Message::Select("usb-cle".to_owned()));
-    capture(&app, 640.0, dossier, "fenetre-tor-desactive")?;
+    let _ = app.update(Message::Select("usb-key".to_owned()));
+    capture(&app, 640.0, dir, "window-tor-off")?;
     let _ = app.update(Message::ToggleTor(true));
     for palette in ["incognito_light", "incognito_dark"] {
         crate::theme::palette_tests::draw_with(palette, || {
-            capture(&app, 640.0, dossier, &format!("fenetre-{palette}"))
+            capture(&app, 640.0, dir, &format!("window-{palette}"))
         })?;
     }
     Ok(())
@@ -186,71 +186,71 @@ fn captures_incognito(dossier: &std::path::Path) -> Capture {
 
 type Capture = Result<(), Box<dyn std::error::Error>>;
 
-fn capture(app: &App, height: f32, dossier: &std::path::Path, nom: &str) -> Capture {
-    capture_a(app, Size::new(960.0, height), dossier, nom)
+fn capture(app: &App, height: f32, dir: &std::path::Path, name: &str) -> Capture {
+    capture_a(app, Size::new(960.0, height), dir, name)
 }
 
-fn capture_a(app: &App, size: Size, dossier: &std::path::Path, nom: &str) -> Capture {
+fn capture_a(app: &App, size: Size, dir: &std::path::Path, name: &str) -> Capture {
     Simulator::with_size(iced::Settings::default(), size, app.view())
         .snapshot(&crate::theme::bonk())?
-        .matches_image(dossier.join(nom))?;
+        .matches_image(dir.join(name))?;
     Ok(())
 }
 
-fn captures_fenetre(dossier: &std::path::Path) -> Capture {
+fn captures_window(dir: &std::path::Path) -> Capture {
     let mut app = loaded(sample());
-    let _ = app.update(Message::Select("usb-cle".to_owned()));
-    capture(&app, 640.0, dossier, "fenetre-cle")?;
+    let _ = app.update(Message::Select("usb-key".to_owned()));
+    capture(&app, 640.0, dir, "window-key")?;
     let _ = app.update(Message::Settings(bonk_ui::settings::SettingsMessage::Open));
-    capture(&app, 640.0, dossier, "fenetre-parametres")?;
+    capture(&app, 640.0, dir, "window-settings")?;
     crate::theme::palette_tests::draw_with("dark", || {
-        capture(&app, 640.0, dossier, "fenetre-parametres-sombre")
+        capture(&app, 640.0, dir, "window-settings-dark")
     })?;
     app.focus = Some(Focus::Virtual);
-    capture(&app, 640.0, dossier, "fenetre-focus-case")?;
+    capture(&app, 640.0, dir, "window-focus-checkbox")?;
     let _ = app.update(Message::ToggleAll(true));
     let _ = app.update(Message::ToggleInternal(true));
     let _ = app.update(Message::Settings(bonk_ui::settings::SettingsMessage::Close));
-    capture(&app, 640.0, dossier, "fenetre-tout")?;
-    let _ = app.update(Message::Select("usb-cle".to_owned()));
+    capture(&app, 640.0, dir, "window-all")?;
+    let _ = app.update(Message::Select("usb-key".to_owned()));
     nav(&mut app, Nav::Escape);
     nav(&mut app, Nav::Previous);
     nav(&mut app, Nav::Previous);
-    capture(&app, 640.0, dossier, "fenetre-focus")?;
-    let mut erreur = App::default();
-    let _ = erreur.update(Message::Loaded(Err("base udev introuvable".to_owned())));
-    capture(&erreur, 640.0, dossier, "fenetre-erreur")
+    capture(&app, 640.0, dir, "window-focus")?;
+    let mut error = App::default();
+    let _ = error.update(Message::Loaded(Err("udev database not found".to_owned())));
+    capture(&error, 640.0, dir, "window-error")
 }
 
-fn captures_ecriture(dossier: &std::path::Path) -> Capture {
-    let mut ecriture = loaded(sample());
-    let _ = ecriture.update(Message::Select("usb-cle".to_owned()));
-    let _ = ecriture.update(Message::ImageInput(
+fn captures_writing(dir: &std::path::Path) -> Capture {
+    let mut writing = loaded(sample());
+    let _ = writing.update(Message::Select("usb-key".to_owned()));
+    let _ = writing.update(Message::ImageInput(
         "/home/alice/images/debian-12.iso".to_owned(),
     ));
     capture_a(
-        &ecriture,
+        &writing,
         Size::new(640.0, 900.0),
-        dossier,
-        "fenetre-ecriture-etroite",
+        dir,
+        "window-writing-narrow",
     )?;
-    vieillir_le_panneau(&mut ecriture);
-    ecriture.focus = Some(Focus::Action);
-    capture(&ecriture, 760.0, dossier, "fenetre-ecriture")?;
-    ecriture.program = Some(PathBuf::from("/n/existe/pas"));
-    let _ = ecriture.update(Message::StartWrite);
-    let _ = ecriture.update(Message::Write(transfer::Event::Progress {
+    age_the_panel(&mut writing);
+    writing.focus = Some(Focus::Action);
+    capture(&writing, 760.0, dir, "window-writing")?;
+    writing.program = Some(PathBuf::from("/does/not/exist"));
+    let _ = writing.update(Message::StartWrite);
+    let _ = writing.update(Message::Write(transfer::Event::Progress {
         phase: Phase::Write,
         done: 1_300_000_000,
         total: Some(2_100_000_000),
         rate: 41e6,
     }));
-    capture(&ecriture, 760.0, dossier, "fenetre-progression")
+    capture(&writing, 760.0, dir, "window-progress")
 }
 
-fn captures_coffre(dossier: &std::path::Path) -> Capture {
-    let mut coffre = loaded(sample());
-    let _ = coffre.update(Message::Select("usb-cle".to_owned()));
+fn captures_vault(dir: &std::path::Path) -> Capture {
+    let mut vault_app = loaded(sample());
+    let _ = vault_app.update(Message::Select("usb-key".to_owned()));
     let images = vec![
         (
             "debian-live-13.1.0-amd64-standard.iso".to_owned(),
@@ -258,26 +258,26 @@ fn captures_coffre(dossier: &std::path::Path) -> Capture {
         ),
         ("archlinux-x86_64.iso".to_owned(), 1_391_000_000),
     ];
-    let disk_id = || "usb-cle".to_owned();
-    for (nom, etat) in [
+    let disk_id = || "usb-key".to_owned();
+    for (name, state) in [
         (
-            "fenetre-coffre",
+            "window-vault",
             VaultState::Ready {
                 disk_id: disk_id(),
                 images,
             },
         ),
         (
-            "fenetre-coffre-absent",
+            "window-vault-missing",
             VaultState::NotVault { disk_id: disk_id() },
         ),
         (
-            "fenetre-coffre-confirmer",
+            "window-vault-confirm",
             VaultState::Confirming { disk_id: disk_id() },
         ),
     ] {
-        coffre.vault = etat;
-        capture(&coffre, 760.0, dossier, nom)?;
+        vault_app.vault = state;
+        capture(&vault_app, 760.0, dir, name)?;
     }
     Ok(())
 }
@@ -285,23 +285,23 @@ fn captures_coffre(dossier: &std::path::Path) -> Capture {
 #[test]
 fn vault_shows_under_its_disk() {
     let mut app = loaded(sample());
-    let _ = app.update(Message::Select("usb-cle".to_owned()));
+    let _ = app.update(Message::Select("usb-key".to_owned()));
     app.vault = VaultState::Ready {
-        disk_id: "usb-cle".to_owned(),
+        disk_id: "usb-key".to_owned(),
         images: vec![("archlinux-x86_64.iso".to_owned(), 1_391_000_000)],
     };
-    assert!(contient(&app, "archlinux-x86_64.iso"));
+    assert!(shows(&app, "archlinux-x86_64.iso"));
     app.vault = VaultState::Confirming {
-        disk_id: "usb-cle".to_owned(),
+        disk_id: "usb-key".to_owned(),
     };
-    assert!(contient(&app, "Effacer et préparer") || contient(&app, "Erase and prepare"));
+    assert!(shows(&app, "Effacer et préparer") || shows(&app, "Erase and prepare"));
     app.vault = VaultState::NotVault {
-        disk_id: "usb-cle".to_owned(),
+        disk_id: "usb-key".to_owned(),
     };
-    let avis = |lang| bonk_ui::vault::VaultWords::new(lang).secure_boot;
-    assert!(contient(&app, avis(Lang::Fr)) || contient(&app, avis(Lang::En)));
+    let notice = |lang| bonk_ui::vault::VaultWords::new(lang).secure_boot;
+    assert!(shows(&app, notice(Lang::Fr)) || shows(&app, notice(Lang::En)));
     app.vault = VaultState::NotVault {
-        disk_id: "ailleurs".to_owned(),
+        disk_id: "elsewhere".to_owned(),
     };
-    assert!(!contient(&app, "Préparer en coffre") && !contient(&app, "Prepare as a vault"));
+    assert!(!shows(&app, "Préparer en coffre") && !shows(&app, "Prepare as a vault"));
 }

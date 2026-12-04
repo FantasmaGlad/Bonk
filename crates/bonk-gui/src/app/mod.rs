@@ -129,7 +129,7 @@ impl App {
     fn accomplish(&self, effect: Effect) -> Task<Message> {
         match effect {
             Effect::Enumerate => Task::perform(
-                off_thread_result(|| enumerate_disks().map_err(|erreur| erreur.to_string())),
+                off_thread_result(|| enumerate_disks().map_err(|error| error.to_string())),
                 Message::Loaded,
             ),
             Effect::LoadCatalog { proxy } => {

@@ -1,9 +1,9 @@
 use super::*;
 
-pub(super) fn en_cours_d_ecriture() -> App {
-    let mut app = app_avec_panneau();
+pub(super) fn writing_in_progress() -> App {
+    let mut app = app_with_panel();
     app.write = WriteState::Running {
-        disk_id: "usb-cle".into(),
+        disk_id: "usb-key".into(),
         pid: Some(7),
         phase: Phase::Write,
         done: 1,
@@ -15,35 +15,35 @@ pub(super) fn en_cours_d_ecriture() -> App {
 
 #[test]
 fn write_stays_visible_if_the_disk_leaves_the_list() {
-    let mut app = en_cours_d_ecriture();
+    let mut app = writing_in_progress();
     let _ = app.update(Message::Loaded(Ok(Vec::new())));
-    assert!(contient(&app, "Annuler"));
+    assert!(shows(&app, "Annuler"));
     assert!(app.focus_order().contains(&Focus::Action));
-    let mut app = en_cours_d_ecriture();
+    let mut app = writing_in_progress();
     let _ = app.update(Message::Loaded(Err("service absent".into())));
-    assert!(contient(&app, "Annuler"));
+    assert!(shows(&app, "Annuler"));
 }
 
 #[test]
 fn result_stays_until_closed() {
-    let mut app = en_cours_d_ecriture();
+    let mut app = writing_in_progress();
     let _ = app.update(Message::Write(transfer::Event::Finished(Outcome::Failed {
         code: Some("E4001".into()),
-        message: "clé débranchée".into(),
+        message: "drive unplugged".into(),
     })));
     let _ = app.update(Message::Loaded(Ok(Vec::new())));
-    assert!(contient(
+    assert!(shows(
         &app,
-        "ÉCHEC : Échec de l'écriture [E4001]. Clé débranchée. Voir « bonk explain E4001 »."
+        "ÉCHEC : Échec de l'écriture [E4001]. Drive unplugged. Voir « bonk explain E4001 »."
     ));
     assert!(matches!(app.write, WriteState::Finished { .. }));
-    let _ = app.update(Message::Select("sata-libre".to_owned()));
+    let _ = app.update(Message::Select("sata-free".to_owned()));
     assert!(matches!(app.write, WriteState::Finished { .. }));
 }
 
 #[test]
 fn closing_the_result_does_not_reopen_the_panel() {
-    let mut app = en_cours_d_ecriture();
+    let mut app = writing_in_progress();
     let _ = app.update(Message::Write(transfer::Event::Finished(Outcome::Done {
         bytes: 2,
         verified: true,
@@ -58,7 +58,7 @@ fn closing_the_result_does_not_reopen_the_panel() {
 
 #[test]
 fn log_does_not_carry_the_image_path() {
-    let mut app = app_avec_panneau();
+    let mut app = app_with_panel();
     let _ = app.update(Message::ImageInput("/home/alice/secret.iso".into()));
     assert!(app.equivalents().iter().any(|c| c.contains("secret.iso")));
     assert!(!app.logged_equivalents().contains("secret.iso"));
@@ -66,13 +66,13 @@ fn log_does_not_carry_the_image_path() {
 
 #[test]
 fn hash_and_raw_mode_reach_the_command() {
-    let mut app = app_avec_panneau();
+    let mut app = app_with_panel();
     let _ = app.update(Message::ImageInput("https://a.org/x.iso".into()));
     let _ = app.update(Message::HashInput("https://a.org/SHA256SUMS".into()));
     let _ = app.update(Message::ToggleRaw(true));
-    let commandes = app.equivalents().join("\n");
+    let commands = app.equivalents().join("\n");
     assert!(
-        commandes.contains("--sha256-file https://a.org/SHA256SUMS --mode raw"),
-        "{commandes}"
+        commands.contains("--sha256-file https://a.org/SHA256SUMS --mode raw"),
+        "{commands}"
     );
 }
