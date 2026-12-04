@@ -50,6 +50,16 @@ pub(crate) fn load(path: &Path) -> Result<Stored, String> {
     }
 }
 
+pub(crate) fn lock(path: &Path) -> io::Result<fs::File> {
+    let lock = path.with_extension("lock");
+    let fail =
+        |e: io::Error| io::Error::new(e.kind(), format!("{}: could not lock: {e}", lock.display()));
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(fail)?;
+    }
+    bonk_hal::private_file::lock_exclusive(&lock).map_err(fail)
+}
+
 /// In one step (temporary file, then rename): a cut never leaves a half-written file. Private to its owner: it
 /// may hold a proxy password.
 pub(crate) fn save(path: &Path, stored: &Stored) -> io::Result<()> {

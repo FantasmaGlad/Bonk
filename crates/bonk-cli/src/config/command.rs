@@ -1,13 +1,15 @@
+use std::fmt;
 use std::io::{self, Write};
 use std::path::Path;
 
+use bonk_net::Secret;
 use clap::Subcommand;
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::*;
 
-#[derive(Debug, Subcommand)]
+#[derive(Subcommand)]
 pub(crate) enum ConfigAction {
     /// List the settings with their effective value and its origin
     List {
@@ -17,10 +19,36 @@ pub(crate) enum ConfigAction {
     },
     /// Effective value of a setting
     Get { key: String },
-    /// Set a value in the configuration file
-    Set { key: String, value: String },
+    /// Set a value in the configuration file; without VALUE, one line is read from standard input
+    Set { key: String, value: Option<String> },
     /// Restore a setting (or all) to its default value
     Reset { key: Option<String> },
+}
+
+impl ConfigAction {
+    pub(crate) fn name(&self) -> &'static str {
+        match self {
+            Self::List { .. } => "list",
+            Self::Get { .. } => "get",
+            Self::Set { .. } => "set",
+            Self::Reset { .. } => "reset",
+        }
+    }
+}
+
+/// The value is never shown: it may hold a proxy password.
+impl fmt::Debug for ConfigAction {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::List { json } => f.debug_struct("List").field("json", json).finish(),
+            Self::Get { key } => f.debug_struct("Get").field("key", key).finish(),
+            Self::Set { key, .. } => f
+                .debug_struct("Set")
+                .field("key", key)
+                .finish_non_exhaustive(),
+            Self::Reset { key } => f.debug_struct("Reset").field("key", key).finish(),
+        }
+    }
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -61,15 +89,11 @@ pub(crate) fn run(
     vars: &[(String, String)],
     out: &mut dyn Write,
 ) -> Result<(), ConfigError> {
-    let mut stored = match path {
-        Some(p) => load(p).map_err(invalid)?,
-        None => Stored::default(),
-    };
     match action {
-        ConfigAction::List { json } => list(effective(&stored, vars), path, *json, out),
+        ConfigAction::List { json } => list(effective(&read(path)?, vars), path, *json, out),
         ConfigAction::Get { key } => {
             let key = key_of(key)?;
-            let settings = effective(&stored, vars);
+            let settings = effective(&read(path)?, vars);
             writeln!(
                 out,
                 "{}",
@@ -79,24 +103,50 @@ pub(crate) fn run(
         }
         ConfigAction::Set { key, value } => {
             let key = key_of(key)?;
-            let value = normalize(key, value).map_err(invalid)?;
-            stored.values.insert(key.name.to_owned(), value.clone());
-            save(need_path(path)?, &stored)?;
-            writeln!(out, "{} = {}", key.name, shown(key, &value))?;
+            let given = match value {
+                Some(text) => Secret::from(text.as_str()),
+                None => stdin_value()?,
+            };
+            let value = normalize(key, given.expose()).map_err(invalid)?;
+            let shown = shown(key, &value);
+            update(path, |stored| {
+                stored.values.insert(key.name.to_owned(), value);
+                Ok(())
+            })?;
+            writeln!(out, "{} = {shown}", key.name)?;
             Ok(())
         }
         ConfigAction::Reset { key } => {
-            match key {
-                Some(name) => {
-                    stored.values.remove(key_of(name)?.name);
+            update(path, |stored| {
+                match key {
+                    Some(name) => {
+                        stored.values.remove(key_of(name)?.name);
+                    }
+                    None => stored.values.clear(),
                 }
-                None => stored.values.clear(),
-            }
-            save(need_path(path)?, &stored)?;
+                Ok(())
+            })?;
             writeln!(out, "Settings restored to their default values.")?;
             Ok(())
         }
     }
+}
+
+fn read(path: Option<&Path>) -> Result<Stored, ConfigError> {
+    path.map_or_else(|| Ok(Stored::default()), |p| load(p).map_err(invalid))
+}
+
+/// Read, change and write under one exclusive lock: two writers never lose each other's change.
+fn update(
+    path: Option<&Path>,
+    change: impl FnOnce(&mut Stored) -> Result<(), ConfigError>,
+) -> Result<(), ConfigError> {
+    let path = need_path(path)?;
+    let _lock = lock(path)?;
+    let mut stored = load(path).map_err(invalid)?;
+    change(&mut stored)?;
+    save(path, &stored)?;
+    Ok(())
 }
 
 pub(super) fn list(

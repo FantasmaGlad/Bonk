@@ -115,3 +115,46 @@ fn a_refused_proxy_variable_stops_before_any_connection() -> Outcome {
     std::fs::remove_dir_all(&dir)?;
     Ok(())
 }
+
+fn config_set_from_stdin(dir: &Path, line: &[u8]) -> std::io::Result<Output> {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_bonk"))
+        .args(["-vv", "config", "set", "proxy"])
+        .env("BONK_CONFIG", dir.join("config.json"))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(line)?;
+    }
+    child.wait_with_output()
+}
+
+#[test]
+fn a_proxy_read_from_standard_input_is_stored_and_never_shown() -> Outcome {
+    let dir = scratch("stdin")?;
+    let output = config_set_from_stdin(&dir, b"socks5h://u:hunter2@127.0.0.1:9050\n")?;
+    let (stdout, stderr) = (
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+    assert!(output.status.success(), "{stderr}");
+    assert!(
+        stdout.contains("proxy = socks5h://u:***@127.0.0.1:9050"),
+        "{stdout}"
+    );
+    assert!(
+        !stdout.contains("hunter2") && !stderr.contains("hunter2"),
+        "{stderr}"
+    );
+    let stored = std::fs::read_to_string(dir.join("config.json"))?;
+    assert!(
+        stored.contains("socks5h://u:hunter2@127.0.0.1:9050"),
+        "{stored}"
+    );
+    let cleared = config_set_from_stdin(&dir, b"\n")?;
+    assert!(cleared.status.success());
+    assert!(!std::fs::read_to_string(dir.join("config.json"))?.contains("hunter2"));
+    std::fs::remove_dir_all(&dir)?;
+    Ok(())
+}

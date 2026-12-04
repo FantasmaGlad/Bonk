@@ -101,7 +101,7 @@ fn set(key: &str, value: &str, path: &Path) -> Result<String, String> {
     texte(
         &ConfigAction::Set {
             key: key.into(),
-            value: value.into(),
+            value: Some(value.into()),
         },
         path,
         &[],
@@ -164,7 +164,7 @@ fn set_refuse_cle_inconnue_et_valeur_invalide_sans_toucher_au_fichier() -> Resul
     let erreur = texte(
         &ConfigAction::Set {
             key: "n.importe.quoi".into(),
-            value: "1".into(),
+            value: Some("1".into()),
         },
         &file.0,
         &[],
@@ -174,7 +174,7 @@ fn set_refuse_cle_inconnue_et_valeur_invalide_sans_toucher_au_fichier() -> Resul
     let erreur = texte(
         &ConfigAction::Set {
             key: "lang".into(),
-            value: "de".into(),
+            value: Some("de".into()),
         },
         &file.0,
         &[],
@@ -196,7 +196,7 @@ fn fichier_corrompu_signale_et_non_ecrase() -> Result<(), Box<dyn std::error::Er
         texte(
             &ConfigAction::Set {
                 key: "lang".into(),
-                value: "fr".into()
+                value: Some("fr".into())
             },
             &file.0,
             &[]
@@ -243,4 +243,30 @@ fn emplacement_par_defaut() {
         );
         assert_eq!(default_path(&var(&[])), None);
     }
+}
+
+#[test]
+fn concurrent_writers_keep_every_change() -> Result<(), String> {
+    let file = TempFile::new("concurrent");
+    let keys = [
+        "view.show_internal",
+        "view.show_all",
+        "view.allow_virtual",
+        "network.offline",
+        "network.incognito",
+    ];
+    std::thread::scope(|scope| {
+        for key in keys {
+            let path = &file.0;
+            scope.spawn(move || {
+                for _ in 0..20 {
+                    let _ = set(key, "true", path);
+                }
+            });
+        }
+    });
+    for key in keys {
+        assert_eq!(get(key, &file.0, &[])?, "true\n", "{key}");
+    }
+    Ok(())
 }
