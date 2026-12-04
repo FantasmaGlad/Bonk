@@ -2,7 +2,7 @@ use super::vault::*;
 use super::*;
 
 #[test]
-fn une_iso_que_le_menu_ne_demarre_pas_est_refusee_avant_le_disque() {
+fn iso_the_menu_cannot_boot_is_refused_before_the_disk() {
     let (scenario, _cache) = vault_scenario(Some(GRUB), "cache-refus");
     let inconnue = iso_file("inconnue.iso", &[("boot/vmlinuz", 1)]);
     let extension = iso_file(
@@ -24,7 +24,7 @@ fn une_iso_que_le_menu_ne_demarre_pas_est_refusee_avant_le_disque() {
 }
 
 #[test]
-fn le_menu_du_coffre_suit_les_familles_du_catalogue() {
+fn vault_menu_follows_the_catalog_families() {
     let mut families = bonk_core::vault::default_families();
     families.retain(|family| family.id != "arch");
     let served = format!(
@@ -61,7 +61,7 @@ fn le_menu_du_coffre_suit_les_familles_du_catalogue() {
 }
 
 #[test]
-fn ajouter_reconnait_une_famille_que_seul_le_catalogue_enregistre_connait() {
+fn add_recognizes_a_family_only_the_saved_catalog_knows() {
     let mut families = bonk_core::vault::default_families();
     families.push(bonk_core::vault::VaultFamily {
         id: "mint".to_owned(),
@@ -129,7 +129,7 @@ fn with_mint() -> Vec<bonk_core::vault::VaultFamily> {
 }
 
 #[test]
-fn des_familles_candidates_d_un_fichier_preparent_le_coffre_et_y_font_entrer_l_iso() {
+fn candidate_families_from_a_file_prepare_the_vault_and_admit_the_iso() {
     let mut scenario = Scenario::sized(VAULT_DISK);
     scenario.catalog = served_catalog_with(&[("x86_64", GRUB)], None, "");
     let cache = TempSource::dir("cache-familles-candidates");
@@ -171,7 +171,7 @@ fn des_familles_candidates_d_un_fichier_preparent_le_coffre_et_y_font_entrer_l_i
 }
 
 #[test]
-fn un_fichier_de_familles_refuse_ou_illisible_n_ecrit_rien() {
+fn refused_or_unreadable_families_file_writes_nothing() {
     let mut hostile = with_mint();
     hostile[0].options = "quiet; reboot".to_owned();
     let cases = [
@@ -197,7 +197,7 @@ fn un_fichier_de_familles_refuse_ou_illisible_n_ecrit_rien() {
 }
 
 #[test]
-fn l_aide_et_les_erreurs_du_coffre_ne_figent_aucune_famille() {
+fn vault_help_and_errors_fix_no_family() {
     use clap::CommandFactory;
     let mut cli = crate::Cli::command();
     let help = cli

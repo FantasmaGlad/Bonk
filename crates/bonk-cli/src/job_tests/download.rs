@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn une_adresse_se_telecharge_et_s_ecrit_puis_sert_le_cache() {
+fn url_downloads_and_writes_then_serves_the_cache() {
     let body = vec![0xCD; 1 << 20];
     let (url, hits) = serve_file(body.clone());
     let sha = sha256_of(&body);
@@ -30,7 +30,7 @@ fn une_adresse_se_telecharge_et_s_ecrit_puis_sert_le_cache() {
 }
 
 #[test]
-fn une_empreinte_fausse_n_ecrit_rien_et_oublie_le_fichier() {
+fn wrong_hash_writes_nothing_and_drops_the_file() {
     let (url, hits) = serve_file(vec![0xCD; 1 << 20]);
     let faux = "0".repeat(64);
     let cache = TempSource::dir("cache-faux");
@@ -60,7 +60,7 @@ fn une_empreinte_fausse_n_ecrit_rien_et_oublie_le_fichier() {
 }
 
 #[test]
-fn une_adresse_sans_empreinte_ou_sans_confirmation_ne_telecharge_rien() {
+fn url_without_hash_or_confirmation_downloads_nothing() {
     let (url, hits) = serve_file(vec![0; 16]);
     let cache = TempSource::dir("cache-refus");
     let scenario = Scenario::new();
@@ -95,7 +95,7 @@ fn une_adresse_sans_empreinte_ou_sans_confirmation_ne_telecharge_rien() {
 }
 
 #[test]
-fn l_empreinte_se_lit_dans_un_fichier_d_empreintes_local_ou_distant() {
+fn hash_reads_from_a_local_or_remote_sums_file() {
     let body = vec![0xEF; 1 << 20];
     let (url, _) = serve_file(body.clone());
     let sha = sha256_of(&body);
@@ -132,7 +132,7 @@ fn l_empreinte_se_lit_dans_un_fichier_d_empreintes_local_ou_distant() {
 }
 
 #[test]
-fn une_coupure_definitive_se_dit_par_son_code_sans_toucher_au_support() {
+fn permanent_cut_is_reported_by_its_code_without_touching_the_media() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!(
         "http://127.0.0.1:{}/image.img",
@@ -158,7 +158,7 @@ fn une_coupure_definitive_se_dit_par_son_code_sans_toucher_au_support() {
 }
 
 #[test]
-fn le_flux_json_finit_par_un_evenement_d_erreur_avec_son_code() {
+fn json_stream_ends_with_an_error_event_and_its_code() {
     let source = TempSource::new("flux-erreur", 4096);
     let faux = "0".repeat(64);
     let scenario = Scenario::new();
@@ -182,7 +182,7 @@ fn le_flux_json_finit_par_un_evenement_d_erreur_avec_son_code() {
 }
 
 #[test]
-fn une_adresse_de_partage_se_garde_sous_le_nom_donne() {
+fn share_url_is_kept_under_the_given_name() {
     let body = vec![0xAB; 1 << 20];
     let (url, hits) = serve_file(body.clone());
     let sha = sha256_of(&body);
@@ -221,7 +221,7 @@ fn une_adresse_de_partage_se_garde_sous_le_nom_donne() {
 }
 
 #[test]
-fn bonk_info_lit_une_iso_distante_par_morceaux_et_dit_sa_famille_du_coffre() {
+fn bonk_info_reads_a_remote_iso_by_pieces_and_gives_its_vault_family() {
     let iso = bonk_core::iso9660::testing::image(
         "d-live 13",
         &[("live/vmlinuz", 1), ("live/initrd.img", 1)],
@@ -240,7 +240,7 @@ fn bonk_info_lit_une_iso_distante_par_morceaux_et_dit_sa_famille_du_coffre() {
 }
 
 #[test]
-fn bonk_info_refuse_un_serveur_qui_renverrait_toute_l_image() {
+fn bonk_info_refuses_a_server_that_would_send_the_whole_image() {
     let (url, hits) = serve_file(vec![0; 1 << 20]);
     let (code, out, err) = Scenario::new().run(&["info", &url]);
     assert_ne!(code, 0);
@@ -253,7 +253,7 @@ fn bonk_info_refuse_un_serveur_qui_renverrait_toute_l_image() {
 }
 
 #[test]
-fn une_image_du_catalogue_absente_chez_l_editeur_dit_que_le_catalogue_la_reprendra() {
+fn catalog_image_missing_at_the_publisher_says_the_catalog_will_pick_it_up() {
     use crate::errors::Code;
     use bonk_catalog::DownloadError;
     let url = "https://h/x.iso".to_owned();

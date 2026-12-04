@@ -343,7 +343,7 @@ mod tests {
     }
 
     #[test]
-    fn dates_utc() {
+    fn utc_dates() {
         assert_eq!(iso8601(at(0, 0)), "1970-01-01T00:00:00.000Z");
         assert_eq!(iso8601(at(1_700_000_000, 42)), "2023-11-14T22:13:20.042Z");
         // 29 February of a leap year, and the 1 March after.
@@ -353,7 +353,7 @@ mod tests {
     }
 
     #[test]
-    fn composants_d_apres_la_cible() {
+    fn components_from_the_target() {
         assert_eq!(component_of("bonk_gui::app"), "gui");
         assert_eq!(component_of("bonk_hal::linux"), "hal");
         assert_eq!(component_of("bonk_core::block"), "io");
@@ -365,7 +365,7 @@ mod tests {
     }
 
     #[test]
-    fn niveaux_par_defaut_selon_v() -> Result<(), String> {
+    fn default_levels_per_v() -> Result<(), String> {
         let sans = Filter::new(0, None)?;
         assert_eq!(sans.level_of("hal"), LevelFilter::Warn);
         assert_eq!(sans.level_of("render"), LevelFilter::Off);
@@ -383,7 +383,7 @@ mod tests {
     }
 
     #[test]
-    fn bonk_log_regle_chaque_composant() -> Result<(), String> {
+    fn bonk_log_sets_each_component() -> Result<(), String> {
         let filter = Filter::new(0, Some("gui=debug, hal=trace"))?;
         assert_eq!(filter.level_of("gui"), LevelFilter::Debug);
         assert_eq!(filter.level_of("hal"), LevelFilter::Trace);
@@ -396,7 +396,7 @@ mod tests {
     }
 
     #[test]
-    fn bonk_log_invalide_est_refuse_avec_un_message_clair() {
+    fn invalid_bonk_log_is_refused_with_a_clear_message() {
         let erreur = Filter::new(0, Some("gui=bavard")).err().unwrap_or_default();
         assert!(erreur.contains("unknown log level"), "{erreur}");
         let erreur = Filter::new(0, Some("disque=debug"))
@@ -407,7 +407,7 @@ mod tests {
     }
 
     #[test]
-    fn sans_reglage_rien_de_plus_que_les_avertissements() -> Result<(), String> {
+    fn without_a_setting_nothing_beyond_warnings() -> Result<(), String> {
         let filter = Filter::new(0, None)?;
         assert_eq!(filter.max_level(), LevelFilter::Warn);
         Ok(())
@@ -430,7 +430,7 @@ mod tests {
     }
 
     #[test]
-    fn evenement_au_format_texte() {
+    fn event_in_text_format() {
         let line = avec_enregistrement(
             format_args!("disk verdict"),
             Level::Debug,
@@ -445,7 +445,7 @@ mod tests {
     }
 
     #[test]
-    fn evenement_au_format_json() -> Result<(), serde_json::Error> {
+    fn event_in_json_format() -> Result<(), serde_json::Error> {
         let line = avec_enregistrement(
             format_args!("click"),
             Level::Info,
@@ -465,7 +465,7 @@ mod tests {
     }
 
     #[test]
-    fn un_message_multiligne_reste_sur_une_ligne_json() -> Result<(), serde_json::Error> {
+    fn multiline_message_stays_on_one_json_line() -> Result<(), serde_json::Error> {
         let line = avec_enregistrement(format_args!("a\nb"), Level::Warn, "bonk_cli", &[], |rec| {
             format_event(LogFormat::Json, at(0, 0), "s", rec)
         });

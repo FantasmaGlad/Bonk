@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn une_relecture_fausse_fait_echouer_la_verification() {
+fn wrong_read_back_fails_the_verify() {
     let source = TempSource::new("defectueux", 1 << 20);
     let mut scenario = Scenario::new();
     scenario.faults.reads = true;
@@ -32,7 +32,7 @@ fn une_relecture_fausse_fait_echouer_la_verification() {
 }
 
 #[test]
-fn la_commande_verify_compare_sans_ecrire() {
+fn verify_command_compares_without_writing() {
     let source = TempSource::new("verify", 1 << 20);
     let scenario = Scenario::new();
     scenario.run(&[
@@ -63,7 +63,7 @@ fn la_commande_verify_compare_sans_ecrire() {
 }
 
 #[test]
-fn verify_json_et_progression_json() {
+fn verify_json_and_json_progress() {
     let source = TempSource::new("json", 2 << 20);
     let scenario = Scenario::new();
     let (code, out, _) = scenario.run(&[
@@ -99,7 +99,7 @@ fn verify_json_et_progression_json() {
 }
 
 #[test]
-fn verify_d_une_image_gpt_reussit_apres_la_reparation_du_gpt() {
+fn verify_of_a_gpt_image_succeeds_after_gpt_repair() {
     use bonk_core::partition::testing::{LINUX, gpt_image};
 
     let image = gpt_image(2048, &[(64, 1023, LINUX, "donnees")]);
@@ -133,7 +133,7 @@ fn verify_d_une_image_gpt_reussit_apres_la_reparation_du_gpt() {
 }
 
 #[test]
-fn une_relecture_fausse_puis_juste_dit_que_le_support_est_instable() {
+fn wrong_then_right_read_back_says_the_media_is_unstable() {
     let source = TempSource::new("instable", 1 << 20);
     let mut scenario = Scenario::new();
     scenario.faults.first_read = true;
@@ -152,7 +152,7 @@ fn une_relecture_fausse_puis_juste_dit_que_le_support_est_instable() {
 /// Without dropping the cache before the read-back, the check reads the kernel, not the drive (2,193 MB/s
 /// measured on a USB 2.0 key): a write the key lost would go unseen.
 #[test]
-fn la_relecture_de_controle_ne_lit_jamais_le_cache() {
+fn check_read_back_never_reads_the_cache() {
     let source = TempSource::new("cache", 1 << 20);
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&[
@@ -182,7 +182,7 @@ fn la_relecture_de_controle_ne_lit_jamais_le_cache() {
 }
 
 #[test]
-fn sans_reparation_demandee_le_gpt_n_est_pas_dit_sain() {
+fn without_requested_repair_the_gpt_is_not_called_healthy() {
     let source = TempSource::new("sans-gpt", 4096);
     let (code, out, err) =
         Scenario::new().run(&["write", "usb-a", &source.arg(), "--yes", "--no-repair-gpt"]);
@@ -192,7 +192,7 @@ fn sans_reparation_demandee_le_gpt_n_est_pas_dit_sain() {
 }
 
 #[test]
-fn la_verification_apres_reparation_dit_ce_que_couvre_son_empreinte() {
+fn verify_after_repair_says_what_its_hash_covers() {
     use bonk_core::format::table::{TableKind, write_table};
     use bonk_core::format::{Filesystem, Ids};
     let mut image = MemoryDevice::new(8 << 20, 512).expect("géométrie valide");
@@ -228,7 +228,7 @@ fn la_verification_apres_reparation_dit_ce_que_couvre_son_empreinte() {
 }
 
 #[test]
-fn une_iso_hybride_garde_sa_gpt_telle_que_publiee() {
+fn hybrid_iso_keeps_its_gpt_as_published() {
     use bonk_core::partition::testing::{ESP, gpt_image};
 
     let mut iso = gpt_image(2048, &[(128, 1023, ESP, "EFI")]);

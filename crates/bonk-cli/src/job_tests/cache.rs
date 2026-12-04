@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn le_cache_se_liste_et_se_vide_sans_toucher_au_reste() {
+fn cache_lists_and_clears_without_touching_the_rest() {
     let body = vec![0xCD; 1 << 20];
     let (url, _) = serve_file(body.clone());
     let sha = sha256_of(&body);
@@ -48,7 +48,7 @@ fn le_cache_se_liste_et_se_vide_sans_toucher_au_reste() {
 }
 
 #[test]
-fn une_seule_image_du_cache_se_retire_et_chacune_a_sa_date() {
+fn one_cached_image_is_removed_and_each_has_its_date() {
     let cache = TempSource::dir("cache-une");
     let images = std::path::Path::new(&cache.arg()).join("images");
     let (gardee, retiree) = ("a".repeat(64), "b".repeat(64));

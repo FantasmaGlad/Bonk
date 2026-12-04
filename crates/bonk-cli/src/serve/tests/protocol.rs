@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn chaque_methode_a_un_nom_unique() {
+fn every_method_has_a_unique_name() {
     let noms: std::collections::BTreeSet<_> = Method::ALL.iter().map(|m| m.name()).collect();
     assert_eq!(noms.len(), Method::ALL.len());
     for m in Method::ALL {
@@ -11,7 +11,7 @@ fn chaque_methode_a_un_nom_unique() {
 }
 
 #[test]
-fn demarrage_ping_version_methodes() {
+fn startup_ping_version_methods() {
     let out = quick_session(&[
         r#"{"id":1,"method":"ping"}"#,
         r#"{"id":2,"method":"version"}"#,
@@ -27,7 +27,7 @@ fn demarrage_ping_version_methodes() {
 }
 
 #[test]
-fn l_id_est_rendu_tel_quel_quel_que_soit_son_type() {
+fn id_is_returned_as_is_whatever_its_type() {
     let out = quick_session(&[
         r#"{"id":"abc","method":"ping"}"#,
         r#"{"id":{"x":[1]},"method":"ping"}"#,
@@ -39,7 +39,7 @@ fn l_id_est_rendu_tel_quel_quel_que_soit_son_type() {
 }
 
 #[test]
-fn erreurs_de_protocole_avec_leur_code() {
+fn protocol_errors_with_their_code() {
     let out = quick_session(&[
         "ceci n'est pas du json",
         r#"{"id":1,"method":"unknown"}"#,
@@ -63,7 +63,7 @@ fn erreurs_de_protocole_avec_leur_code() {
 }
 
 #[test]
-fn explain_schema_et_configuration() {
+fn explain_schema_and_configuration() {
     let file = std::env::temp_dir().join(format!("bonk-serve-config-{}.json", std::process::id()));
     let _ = std::fs::remove_file(&file);
     let mut fake = fake(false, fixed());
@@ -109,7 +109,7 @@ fn explain_schema_et_configuration() {
 }
 
 #[test]
-fn une_requete_trop_longue_est_sautee_sans_etre_gardee() {
+fn too_long_request_is_skipped_without_being_kept() {
     let mut input =
         Cursor::new(b"{\"a\":1}\nxxxxxxxxxxxxxxxxxxxx\n{\"b\":2}\nyyyyyyyyyyyy".to_vec());
     let lines: Vec<_> = std::iter::from_fn(|| next_line(&mut input, 10)).collect();

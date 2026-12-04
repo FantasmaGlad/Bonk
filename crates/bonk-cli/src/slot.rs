@@ -42,7 +42,7 @@ mod tests {
     type Resultat = Result<(), &'static str>;
 
     #[test]
-    fn un_emplacement_pris_refuse_le_suivant() {
+    fn taken_slot_refuses_the_next() {
         let slot = JobSlot::default();
         let guard = slot.try_acquire();
         assert!(guard.is_some() && slot.is_busy());
@@ -50,7 +50,7 @@ mod tests {
     }
 
     #[test]
-    fn l_emplacement_est_rendu_a_la_destruction() {
+    fn slot_is_released_on_drop() {
         let slot = JobSlot::default();
         drop(slot.try_acquire());
         assert!(!slot.is_busy());
@@ -58,7 +58,7 @@ mod tests {
     }
 
     #[test]
-    fn la_reponse_part_apres_la_liberation() -> Resultat {
+    fn answer_leaves_after_the_release() -> Resultat {
         let slot = JobSlot::default();
         let guard = slot.try_acquire().ok_or("emplacement libre attendu")?;
         let obtenu = guard.release_then(|| slot.try_acquire().is_some());
@@ -67,7 +67,7 @@ mod tests {
     }
 
     #[test]
-    fn une_operation_qui_panique_rend_l_emplacement() -> Resultat {
+    fn panicking_operation_releases_the_slot() -> Resultat {
         let slot = JobSlot::default();
         let guard = slot.try_acquire().ok_or("emplacement libre attendu")?;
         let fil = std::thread::spawn(move || {
@@ -80,7 +80,7 @@ mod tests {
     }
 
     #[test]
-    fn une_seule_requete_simultanee_obtient_l_emplacement() -> Resultat {
+    fn only_one_concurrent_request_gets_the_slot() -> Resultat {
         let slot = JobSlot::default();
         let depart = Arc::new(Barrier::new(8));
         let fils: Vec<_> = (0..8)

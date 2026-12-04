@@ -29,14 +29,14 @@ fn texte(action: &ConfigAction, path: &Path, vars: &[(String, String)]) -> Resul
 }
 
 #[test]
-fn variables_d_environnement() {
+fn environment_variables() {
     assert_eq!(variable_name("view.show_all"), "BONK_VIEW_SHOW_ALL");
     assert_eq!(variable_name("lang"), "BONK_LANG");
     assert_eq!(variable_name("log.format"), "BONK_LOG_FORMAT");
 }
 
 #[test]
-fn normalisation_des_valeurs() -> Result<(), String> {
+fn value_normalization() -> Result<(), String> {
     let bool_key = find_key("view.show_all").ok_or("clé")?;
     for yes in ["true", "TRUE", "1", "oui", " yes "] {
         assert_eq!(normalize(bool_key, yes)?, "true");
@@ -54,7 +54,7 @@ fn normalisation_des_valeurs() -> Result<(), String> {
 }
 
 #[test]
-fn priorite_variable_fichier_defaut() {
+fn priority_variable_file_default() {
     let mut stored = Stored::default();
     stored.values.insert("view.show_all".into(), "true".into());
     stored
@@ -87,7 +87,7 @@ fn priorite_variable_fichier_defaut() {
 }
 
 #[test]
-fn une_valeur_invalide_dans_le_fichier_ou_l_environnement_est_ignoree() {
+fn invalid_value_in_the_file_or_environment_is_ignored() {
     let mut stored = Stored::default();
     stored.values.insert("view.show_all".into(), "bof".into());
     let vars = vec![("BONK_LANG".to_owned(), "klingon".to_owned())];
@@ -127,7 +127,7 @@ fn reset(key: Option<&str>, path: &Path) -> Result<String, String> {
 }
 
 #[test]
-fn set_get_list_reset_de_bout_en_bout() -> Result<(), String> {
+fn set_get_list_reset_end_to_end() -> Result<(), String> {
     let file = TempFile::new("cycle");
     let path = &file.0;
     let defaults = list(path, &[])?;
@@ -159,7 +159,7 @@ fn set_get_list_reset_de_bout_en_bout() -> Result<(), String> {
 }
 
 #[test]
-fn set_refuse_cle_inconnue_et_valeur_invalide_sans_toucher_au_fichier() -> Result<(), String> {
+fn set_refuses_unknown_key_and_invalid_value_without_touching_the_file() -> Result<(), String> {
     let file = TempFile::new("refus");
     let erreur = texte(
         &ConfigAction::Set {
@@ -186,7 +186,7 @@ fn set_refuse_cle_inconnue_et_valeur_invalide_sans_toucher_au_fichier() -> Resul
 }
 
 #[test]
-fn fichier_corrompu_signale_et_non_ecrase() -> Result<(), Box<dyn std::error::Error>> {
+fn corrupt_file_reported_and_not_overwritten() -> Result<(), Box<dyn std::error::Error>> {
     let file = TempFile::new("corrompu");
     fs::create_dir_all(file.0.parent().ok_or("parent")?)?;
     fs::write(&file.0, "{ pas du json")?;
@@ -208,7 +208,7 @@ fn fichier_corrompu_signale_et_non_ecrase() -> Result<(), Box<dyn std::error::Er
 }
 
 #[test]
-fn json_de_la_liste_versionne() -> Result<(), Box<dyn std::error::Error>> {
+fn list_json_versioned() -> Result<(), Box<dyn std::error::Error>> {
     let file = TempFile::new("json");
     let out = texte(&ConfigAction::List { json: true }, &file.0, &[])?;
     let value: serde_json::Value = serde_json::from_str(&out)?;
@@ -219,7 +219,7 @@ fn json_de_la_liste_versionne() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn emplacement_par_defaut() {
+fn default_location() {
     let var = |m: &'static [(&'static str, &'static str)]| {
         move |n: &str| {
             m.iter()

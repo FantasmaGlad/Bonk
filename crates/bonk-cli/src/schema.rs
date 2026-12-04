@@ -99,7 +99,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chaque_schema_decrit_un_objet_versionne() {
+    fn every_schema_describes_a_versioned_object() {
         for (name, make) in registry() {
             let schema = make();
             assert_eq!(schema["type"], "object", "{name}");
@@ -119,7 +119,7 @@ mod tests {
     }
 
     #[test]
-    fn le_schema_de_list_decrit_les_champs_reels() {
+    fn list_schema_describes_the_real_fields() {
         let schema = list::schema();
         let text = schema.to_string();
         for field in [
@@ -134,7 +134,7 @@ mod tests {
     }
 
     #[test]
-    fn liste_inconnu_et_sortie() -> io::Result<()> {
+    fn list_unknown_and_exit() -> io::Result<()> {
         let mut out = Vec::new();
         assert!(run(&SchemaArgs { name: None }, &mut out)?);
         assert!(

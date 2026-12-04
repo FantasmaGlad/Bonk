@@ -72,8 +72,7 @@ fn vue_de_la_fenetre(file: &std::path::Path) -> ViewDefaults {
 }
 
 #[test]
-fn config_set_puis_list_puis_effet_sur_list_et_la_fenetre() -> Result<(), Box<dyn std::error::Error>>
-{
+fn config_set_then_list_then_effect_on_list_and_window() -> Result<(), Box<dyn std::error::Error>> {
     let file = fichier_de_config("effet");
     let _ = std::fs::remove_dir_all(file.parent().ok_or("parent")?);
     let r = lancer_config(
@@ -105,7 +104,7 @@ fn config_set_puis_list_puis_effet_sur_list_et_la_fenetre() -> Result<(), Box<dy
 }
 
 #[test]
-fn config_refuse_une_valeur_invalide_avec_le_code_d_usage() {
+fn config_refuses_an_invalid_value_with_the_usage_code() {
     let file = fichier_de_config("refus");
     let r = lancer_config(&["config", "set", "lang", "de"], &file, &[], vec![]);
     assert_eq!(r.code, EXIT_USAGE);
@@ -120,7 +119,7 @@ fn config_refuse_une_valeur_invalide_avec_le_code_d_usage() {
 }
 
 #[test]
-fn un_fichier_de_config_illisible_n_empeche_pas_list() -> Result<(), Box<dyn std::error::Error>> {
+fn unreadable_config_file_does_not_block_list() -> Result<(), Box<dyn std::error::Error>> {
     let file = fichier_de_config("casse");
     std::fs::create_dir_all(file.parent().ok_or("parent")?)?;
     std::fs::write(&file, "{ casse")?;
@@ -135,7 +134,7 @@ fn un_fichier_de_config_illisible_n_empeche_pas_list() -> Result<(), Box<dyn std
 }
 
 #[test]
-fn config_non_enregistrable_est_une_erreur_d_ecriture() -> Result<(), Box<dyn std::error::Error>> {
+fn unsavable_config_is_a_write_error() -> Result<(), Box<dyn std::error::Error>> {
     let file = fichier_de_config("ecriture");
     let dossier = file.parent().ok_or("parent")?;
     std::fs::create_dir_all(dossier)?;

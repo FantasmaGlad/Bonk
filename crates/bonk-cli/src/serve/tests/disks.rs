@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn disk_list_meme_contenu_que_la_cli() {
+fn disk_list_same_content_as_the_cli() {
     let out = quick_session(&[
         r#"{"id":1,"method":"disk.list"}"#,
         r#"{"id":2,"method":"disk.list","params":{"all":true}}"#,
@@ -19,7 +19,7 @@ fn disk_list_meme_contenu_que_la_cli() {
 }
 
 #[test]
-fn info_et_debug_filter() {
+fn info_and_debug_filter() {
     let out = quick_session(&[
         r#"{"id":1,"method":"disk.info","params":{"target":"usb-a"}}"#,
         r#"{"id":2,"method":"disk.info","params":{"target":"absent"}}"#,
@@ -39,7 +39,7 @@ fn info_et_debug_filter() {
 }
 
 #[test]
-fn surveillance_des_disques() {
+fn disk_watching() {
     let calls = Arc::new(AtomicUsize::new(0));
     let counter = Arc::clone(&calls);
     let enumerate: EnumerateFn = Arc::new(move || {
@@ -85,7 +85,7 @@ fn surveillance_des_disques() {
 }
 
 #[test]
-fn echec_d_enumeration_rapporte_avec_son_code() {
+fn enumeration_failure_reported_with_its_code() {
     let broken: EnumerateFn = Arc::new(|| Err(EnumerateError::Unsupported { os: "test" }));
     let out = session(
         &[

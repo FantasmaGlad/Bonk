@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn liste_par_defaut_ne_montre_que_les_disques_proposes() {
+fn default_list_shows_only_offered_disks() {
     let (code, out, err) = lancer(&["list"], sample());
     assert_eq!((code, err.as_str()), (0, ""));
     assert!(out.contains("usb-cle"), "{out}");
@@ -11,7 +11,7 @@ fn liste_par_defaut_ne_montre_que_les_disques_proposes() {
 }
 
 #[test]
-fn all_montre_les_ecartes_avec_la_raison() {
+fn all_shows_the_excluded_with_the_reason() {
     let (code, out, _) = lancer(&["list", "--all"], sample());
     assert_eq!(code, 0);
     assert!(
@@ -23,7 +23,7 @@ fn all_montre_les_ecartes_avec_la_raison() {
 }
 
 #[test]
-fn show_internal_propose_le_disque_interne_avec_avertissement() {
+fn show_internal_offers_the_internal_disk_with_a_warning() {
     let (_, out, _) = lancer(&["list", "--show-internal"], sample());
     assert!(out.contains("sata-libre"), "{out}");
     assert!(out.contains("stronger confirmation"), "{out}");
@@ -31,7 +31,7 @@ fn show_internal_propose_le_disque_interne_avec_avertissement() {
 }
 
 #[test]
-fn aucun_disque_donne_un_message_et_le_code_zero() {
+fn no_disk_gives_a_message_and_code_zero() {
     let (code, out, _) = lancer(&["list"], vec![]);
     assert_eq!(code, 0);
     assert!(out.contains("No disk offered."), "{out}");
@@ -39,7 +39,7 @@ fn aucun_disque_donne_un_message_et_le_code_zero() {
 }
 
 #[test]
-fn colonnes_alignees() {
+fn aligned_columns() {
     let (_, out, _) = lancer(&["list", "--all"], sample());
     let columns: Vec<usize> = out
         .lines()
@@ -53,7 +53,7 @@ fn colonnes_alignees() {
 }
 
 #[test]
-fn json_est_valide_et_versionne() -> Result<(), serde_json::Error> {
+fn json_is_valid_and_versioned() -> Result<(), serde_json::Error> {
     let (code, out, _) = lancer(&["list", "--json", "--all"], sample());
     assert_eq!(code, 0);
     let json: Value = serde_json::from_str(&out)?;
@@ -68,7 +68,7 @@ fn json_est_valide_et_versionne() -> Result<(), serde_json::Error> {
 }
 
 #[test]
-fn json_par_defaut_ne_contient_que_les_disques_proposes() -> Result<(), serde_json::Error> {
+fn default_json_holds_only_offered_disks() -> Result<(), serde_json::Error> {
     let (_, out, _) = lancer(&["list", "--json"], sample());
     let json: Value = serde_json::from_str(&out)?;
     assert_eq!(json["disks"].as_array().map_or(0, Vec::len), 1);
@@ -77,7 +77,7 @@ fn json_par_defaut_ne_contient_que_les_disques_proposes() -> Result<(), serde_js
 }
 
 #[test]
-fn json_sans_disque_reste_du_json_valide() -> Result<(), serde_json::Error> {
+fn json_without_disks_stays_valid_json() -> Result<(), serde_json::Error> {
     let (code, out, _) = lancer(&["list", "--json"], vec![]);
     assert_eq!(code, 0);
     let json: Value = serde_json::from_str(&out)?;
@@ -86,7 +86,7 @@ fn json_sans_disque_reste_du_json_valide() -> Result<(), serde_json::Error> {
 }
 
 #[test]
-fn echec_de_l_enumeration_donne_le_code_un_et_rien_sur_stdout() {
+fn enumeration_failure_gives_code_one_and_nothing_on_stdout() {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = execute(
         ["bonk", "list"],
@@ -104,14 +104,14 @@ fn echec_de_l_enumeration_donne_le_code_un_et_rien_sur_stdout() {
 }
 
 #[test]
-fn option_inconnue_donne_le_code_d_usage() {
+fn unknown_option_gives_the_usage_code() {
     let (code, out, _) = lancer(&["list", "--efface-tout"], sample());
     assert_eq!(code, EXIT_USAGE);
     assert!(out.is_empty());
 }
 
 #[test]
-fn disk_list_et_list_sont_equivalents() {
+fn disk_list_and_list_are_equivalent() {
     let court = lancer(&["list", "--all"], sample());
     let long = lancer(&["disk", "list", "--all"], sample());
     assert_eq!(court, long);
@@ -119,7 +119,7 @@ fn disk_list_et_list_sont_equivalents() {
 }
 
 #[test]
-fn info_par_identifiant_ou_par_chemin() {
+fn info_by_id_or_by_path() {
     for cible in ["usb-cle", "/dev/sdb"] {
         let (code, out, err) = lancer(&["info", cible], sample());
         assert_eq!((code, err.as_str()), (0, ""), "{cible}");
@@ -135,7 +135,7 @@ fn info_par_identifiant_ou_par_chemin() {
 }
 
 #[test]
-fn info_montre_les_partitions_et_les_motifs() {
+fn info_shows_partitions_and_reasons() {
     let (code, out, _) = lancer(&["info", "nvme-systeme"], sample());
     assert_eq!(code, 0);
     assert!(out.contains("Partitions:"), "{out}");
@@ -145,7 +145,7 @@ fn info_montre_les_partitions_et_les_motifs() {
 }
 
 #[test]
-fn info_suit_les_reglages_du_filtre() {
+fn info_follows_the_filter_settings() {
     let (_, defaut, _) = lancer(&["info", "sata-libre"], sample());
     assert!(defaut.contains("hidden"), "{defaut}");
     let (_, interne, _) = lancer(&["info", "sata-libre", "--show-internal"], sample());
@@ -153,7 +153,7 @@ fn info_suit_les_reglages_du_filtre() {
 }
 
 #[test]
-fn info_json_est_versionne() -> Result<(), serde_json::Error> {
+fn info_json_is_versioned() -> Result<(), serde_json::Error> {
     let (code, out, _) = lancer(&["info", "usb-cle", "--json"], sample());
     assert_eq!(code, 0);
     let json: Value = serde_json::from_str(&out)?;
@@ -164,7 +164,7 @@ fn info_json_est_versionne() -> Result<(), serde_json::Error> {
 }
 
 #[test]
-fn info_d_un_disque_inconnu_echoue_sans_rien_ecrire_sur_stdout() {
+fn info_of_an_unknown_disk_fails_without_writing_to_stdout() {
     let (code, out, err) = lancer(&["info", "n-existe-pas"], sample());
     assert_eq!(code, EXIT_RUNTIME_ERROR);
     assert!(out.is_empty());
@@ -173,7 +173,7 @@ fn info_d_un_disque_inconnu_echoue_sans_rien_ecrire_sur_stdout() {
 }
 
 #[test]
-fn info_exige_une_cible() {
+fn info_requires_a_target() {
     let (code, _, _) = lancer(&["info"], sample());
     assert_eq!(code, EXIT_USAGE);
 }

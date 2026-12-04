@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn decoupage_des_mots_comme_un_shell() {
+fn word_splitting_like_a_shell() {
     assert_eq!(
         split_words("bonk info 'clé usb' --json").ok(),
         Some(vec![
@@ -23,7 +23,7 @@ fn decoupage_des_mots_comme_un_shell() {
 }
 
 #[test]
-fn une_ligne_valide_est_acceptee_et_une_invalide_refusee() {
+fn valid_line_is_accepted_and_invalid_refused() {
     assert!(check_command_line("bonk list --all --show-internal").is_ok());
     assert!(check_command_line("bonk disk info usb-cle").is_ok());
     assert!(check_command_line("bonk efface --tout").is_err());
@@ -31,7 +31,7 @@ fn une_ligne_valide_est_acceptee_et_une_invalide_refusee() {
 }
 
 #[test]
-fn toute_erreur_porte_son_code_en_fin_de_message() {
+fn every_error_carries_its_code_at_the_end() {
     let (_, _, err) = lancer(&["info", "absent"], sample());
     assert!(err.trim_end().ends_with("[E1003]"), "{err}");
     let r = lancer_avec(&["list"], Some("gui=bavard"), sample(), Ok(()));
@@ -57,7 +57,7 @@ fn toute_erreur_porte_son_code_en_fin_de_message() {
 }
 
 #[test]
-fn explain_donne_le_sens_d_un_code_et_refuse_un_code_inconnu() {
+fn explain_gives_the_meaning_of_a_code_and_refuses_an_unknown_one() {
     let (code, out, _) = lancer(&["explain", "E1003"], vec![]);
     assert_eq!(code, 0);
     assert!(out.starts_with("E1003: Disk not found"), "{out}");
@@ -71,7 +71,7 @@ fn explain_donne_le_sens_d_un_code_et_refuse_un_code_inconnu() {
 }
 
 #[test]
-fn schema_liste_et_decrit() -> Result<(), serde_json::Error> {
+fn schema_lists_and_describes() -> Result<(), serde_json::Error> {
     let (code, out, _) = lancer(&["schema"], vec![]);
     assert_eq!(code, 0);
     assert!(out.lines().any(|l| l == "list") && out.lines().any(|l| l == "debug-layout"));
@@ -89,7 +89,7 @@ fn schema_liste_et_decrit() -> Result<(), serde_json::Error> {
 }
 
 #[test]
-fn la_sortie_json_correspond_a_son_schema() -> Result<(), serde_json::Error> {
+fn json_output_matches_its_schema() -> Result<(), serde_json::Error> {
     let (_, out, _) = lancer(&["list", "--json", "--all"], sample());
     let real: Value = serde_json::from_str(&out)?;
     let (_, schema, _) = lancer(&["schema", "list"], vec![]);
@@ -110,7 +110,7 @@ fn la_sortie_json_correspond_a_son_schema() -> Result<(), serde_json::Error> {
 }
 
 #[test]
-fn completions_pour_chaque_shell() {
+fn completions_for_each_shell() {
     for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
         let (code, out, err) = lancer(&["completions", shell], vec![]);
         assert_eq!(code, 0, "{shell} : {err}");

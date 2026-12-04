@@ -114,7 +114,7 @@ pub(super) fn init_args<'a>(cache: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
 }
 
 #[test]
-fn preparer_un_coffre_ecrit_grub_du_catalogue_puis_relit() {
+fn preparing_a_vault_writes_catalog_grub_then_reads_back() {
     let (scenario, cache) = vault_scenario(Some(GRUB), "cache-preparer");
     let cache = cache.arg();
     let (code, out, err) = scenario.run(&init_args(&cache, &[]));
@@ -152,7 +152,7 @@ fn preparer_un_coffre_ecrit_grub_du_catalogue_puis_relit() {
 }
 
 #[test]
-fn grub_en_cache_sert_sans_reseau() {
+fn cached_grub_serves_offline() {
     let (mut scenario, cache) = vault_scenario(Some(GRUB), "cache-hors-ligne");
     let cache = cache.arg();
     assert_eq!(scenario.run(&init_args(&cache, &[])).0, 0);
@@ -163,7 +163,7 @@ fn grub_en_cache_sert_sans_reseau() {
 }
 
 #[test]
-fn sans_grub_au_catalogue_rien_n_est_ecrit() {
+fn without_catalog_grub_nothing_is_written() {
     let (scenario, cache) = vault_scenario(None, "cache-sans-grub");
     let cache = cache.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &[]));
@@ -173,7 +173,7 @@ fn sans_grub_au_catalogue_rien_n_est_ecrit() {
 }
 
 #[test]
-fn grub_local_controle_contre_le_catalogue() {
+fn local_grub_checked_against_the_catalog() {
     let (scenario, cache) = vault_scenario(Some(GRUB), "cache-local");
     let cache = cache.arg();
     let folder = TempSource::dir("grub-local");
@@ -190,7 +190,7 @@ fn grub_local_controle_contre_le_catalogue() {
 }
 
 #[test]
-fn grub_de_chaque_processeur_ecrit_et_controle() {
+fn grub_for_each_processor_written_and_checked() {
     const ARM: &[u8] = b"MZ grub arm64 de test";
     let mut scenario = Scenario::sized(VAULT_DISK);
     scenario.catalog =
@@ -219,7 +219,7 @@ fn grub_de_chaque_processeur_ecrit_et_controle() {
 }
 
 #[test]
-fn sans_confirmation_ou_en_plan_rien_n_est_ecrit() {
+fn without_confirmation_or_as_a_plan_nothing_is_written() {
     let scenario = Scenario::sized(VAULT_DISK);
     let (code, _, err) = scenario.run(&["vault", "init", "usb-a"]);
     assert_eq!(code, EXIT_USAGE, "{err}");
@@ -236,7 +236,7 @@ fn sans_confirmation_ou_en_plan_rien_n_est_ecrit() {
 }
 
 #[test]
-fn un_disque_trop_petit_ou_systeme_est_refuse_avant_tout_geste() {
+fn disk_too_small_or_system_is_refused_before_any_action() {
     let mut scenario = Scenario::new();
     scenario.catalog = served_catalog(Some(GRUB));
     let cache = TempSource::dir("cache-petit");
@@ -257,7 +257,7 @@ fn un_disque_trop_petit_ou_systeme_est_refuse_avant_tout_geste() {
 }
 
 #[test]
-fn lister_un_disque_qui_n_est_pas_un_coffre_donne_e7003() {
+fn listing_a_disk_that_is_not_a_vault_gives_e7003() {
     let scenario = Scenario::sized(VAULT_DISK);
     let (code, _, err) = scenario.run(&["vault", "list", "usb-a"]);
     assert_eq!(code, 1, "{err}");
@@ -270,7 +270,7 @@ fn lister_un_disque_qui_n_est_pas_un_coffre_donne_e7003() {
 }
 
 #[test]
-fn le_coffre_refuse_fixture_sur_un_vrai_disque() {
+fn vault_refuses_fixture_on_a_real_disk() {
     use clap::Parser;
 
     let conflict = |args: &[&str]| {
@@ -284,7 +284,7 @@ fn le_coffre_refuse_fixture_sur_un_vrai_disque() {
 }
 
 #[test]
-fn la_fenetre_refuse_fixture() {
+fn window_refuses_fixture() {
     use clap::Parser;
 
     let conflict = |args: &[&str]| {
@@ -304,7 +304,7 @@ pub(super) fn iso_file(name: &str, files: &[(&str, u32)]) -> std::path::PathBuf 
 }
 
 #[test]
-fn ajouter_puis_retirer_une_iso_sur_le_coffre() {
+fn add_then_remove_an_iso_on_the_vault() {
     let (scenario, cache) = vault_scenario(Some(GRUB), "cache-ajout");
     let cache = cache.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &[]));
@@ -356,7 +356,7 @@ fn ajouter_puis_retirer_une_iso_sur_le_coffre() {
 }
 
 #[test]
-fn un_installateur_anaconda_entre_au_coffre_avec_son_emplacement() {
+fn anaconda_installer_enters_the_vault_with_its_slot() {
     let (scenario, cache) = vault_scenario(Some(GRUB), "cache-anaconda");
     let cache = cache.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &[]));
@@ -382,7 +382,7 @@ fn un_installateur_anaconda_entre_au_coffre_avec_son_emplacement() {
 }
 
 #[test]
-fn une_image_du_catalogue_ne_se_telecharge_pas_sans_confirmation() {
+fn catalog_image_does_not_download_without_confirmation() {
     let (scenario, _cache) = vault_scenario(Some(GRUB), "cache-sans-oui");
     let (code, _, err) = scenario.run(&[
         "vault",
@@ -405,7 +405,7 @@ fn une_image_du_catalogue_ne_se_telecharge_pas_sans_confirmation() {
 }
 
 #[test]
-fn une_iso_dont_le_nom_a_des_espaces_entre_avec_des_soulignes() {
+fn iso_with_spaces_in_its_name_enters_with_underscores() {
     let (scenario, cache) = vault_scenario(Some(GRUB), "cache-espace");
     let cache = cache.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &[]));
@@ -444,7 +444,7 @@ fn update_json(scenario: &Scenario, cache: &str, extra: &[&str]) -> serde_json::
 }
 
 #[test]
-fn mettre_a_jour_grub_garde_les_iso() {
+fn updating_grub_keeps_the_isos() {
     let (mut scenario, cache) = vault_scenario(Some(GRUB), "cache-maj");
     let cache = cache.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &[]));
@@ -492,7 +492,7 @@ fn bios_images() -> (Vec<u8>, Vec<u8>) {
 }
 
 #[test]
-fn le_coffre_demarre_aussi_en_bios_quand_le_catalogue_offre_grub_pour_le_bios() {
+fn vault_also_boots_bios_when_the_catalog_offers_bios_grub() {
     let (boot, core) = bios_images();
     let (mut scenario, cache) = vault_scenario(Some(GRUB), "cache-bios");
     scenario.catalog = served_catalog_with(&[("x86_64", GRUB)], Some((&boot, &core)), "");

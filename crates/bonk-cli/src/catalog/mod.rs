@@ -164,7 +164,7 @@ mod tests {
     }
 
     #[test]
-    fn filtres_par_categorie_architecture_et_cycle_de_vie() {
+    fn filters_by_category_architecture_and_lifecycle() {
         let mut catalog = catalog();
         catalog.families[0].category = Some("Debian derivatives".to_owned());
         catalog.images[1].arch = "aarch64".to_owned();
@@ -195,7 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn recherche_par_mots_usage_bureau_et_support_comme_la_fenetre() {
+    fn search_by_words_use_desktop_and_media_like_the_window() {
         let mut catalog = catalog();
         catalog.families[0].uses = vec!["office".to_owned()];
         catalog.images[1].name = "Kubuntu".to_owned();
@@ -229,7 +229,7 @@ mod tests {
     }
 
     #[test]
-    fn tris_par_date_nom_et_taille() {
+    fn sorting_by_date_name_and_size() {
         let catalog = catalog();
         let by = |sort| Query {
             sort,
@@ -245,7 +245,7 @@ mod tests {
     }
 
     #[test]
-    fn chaque_usage_accepte_ce_qui_en_demarre() {
+    fn each_use_accepts_what_boots_it() {
         use Destination::{Cache, Drive, Vault};
         // (starts from a drive, from a vault, use, refusal naming)
         let cas = [
@@ -279,7 +279,7 @@ mod tests {
     }
 
     #[test]
-    fn une_image_hybride_s_ecrit_sur_cle_dans_son_mode() -> Result<(), JobError> {
+    fn hybrid_image_is_written_to_a_key_in_its_mode() -> Result<(), JobError> {
         use bonk_ops::job::WriteMode::{Auto, Hybrid, Raw};
         let mut catalog = catalog();
         catalog.images[1].usb_boot = false;
@@ -293,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn systemes_dans_l_ordre_et_versions_recentes_d_abord() {
+    fn systems_in_order_and_newest_versions_first() {
         let catalog = catalog();
         let ids: Vec<&str> = sorted(&catalog, &Query::default())
             .iter()
@@ -313,7 +313,7 @@ mod tests {
     }
 
     #[test]
-    fn une_image_se_resout_ou_se_refuse_en_disant_pourquoi() -> Result<(), JobError> {
+    fn image_resolves_or_is_refused_saying_why() -> Result<(), JobError> {
         let catalog = catalog();
         let source = resolve_image(&catalog, "u26", Destination::Drive)?;
         assert_eq!(
@@ -333,7 +333,7 @@ mod tests {
     }
 
     #[test]
-    fn adresse_donnee_puis_variable_puis_defaut() {
+    fn given_url_then_variable_then_default() {
         assert_eq!(
             base_url(Some("https://a/b"), Some("https://c/".into())),
             "https://a/b/"
@@ -343,7 +343,7 @@ mod tests {
     }
 
     #[test]
-    fn tableau_lisible_en_anglais() -> io::Result<()> {
+    fn readable_english_table() -> io::Result<()> {
         let mut out = Vec::new();
         write_table(&catalog(), &Query::default(), &mut out)?;
         let text = String::from_utf8_lossy(&out);

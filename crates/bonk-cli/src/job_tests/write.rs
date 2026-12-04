@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn ecriture_complete_dans_l_ordre_des_garde_fous() {
+fn full_write_in_safeguard_order() {
     let source = TempSource::new("ordre", 1 << 20);
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&[
@@ -31,7 +31,7 @@ fn ecriture_complete_dans_l_ordre_des_garde_fous() {
 }
 
 #[test]
-fn une_table_non_relue_n_enleve_rien_a_l_ecriture() {
+fn unread_table_takes_nothing_from_the_write() {
     let source = TempSource::new("table-non-relue", 1 << 20);
     let mut scenario = Scenario::new();
     scenario.rescan_fails = true;
@@ -53,7 +53,7 @@ fn une_table_non_relue_n_enleve_rien_a_l_ecriture() {
 }
 
 #[test]
-fn une_ecriture_simulee_ne_fait_relire_aucune_table() {
+fn simulated_write_rereads_no_table() {
     let source = TempSource::new("simulee-source", 4096);
     let cible = TempSource::from_bytes("simulee-cible", &[0; 4096]);
     let scenario = Scenario::new();
@@ -71,7 +71,7 @@ fn une_ecriture_simulee_ne_fait_relire_aucune_table() {
 }
 
 #[test]
-fn une_simulation_vers_sa_propre_source_est_refusee() {
+fn simulation_to_its_own_source_is_refused() {
     let source = TempSource::new("meme-fichier", 4096);
     let avant = source.bytes();
     let scenario = Scenario::new();
@@ -103,7 +103,7 @@ fn une_simulation_vers_sa_propre_source_est_refusee() {
 }
 
 #[test]
-fn sans_yes_rien_n_est_touche() {
+fn without_yes_nothing_is_touched() {
     let source = TempSource::new("sans-yes", 4096);
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&["write", "usb-a", &source.arg()]);
@@ -116,7 +116,7 @@ fn sans_yes_rien_n_est_touche() {
 }
 
 #[test]
-fn dry_run_decrit_sans_rien_faire() {
+fn dry_run_describes_without_doing_anything() {
     let source = TempSource::new("dry", 4096);
     let scenario = Scenario::new();
     let (code, out, _) = scenario.run(&["write", "usb-a", &source.arg(), "--dry-run"]);
@@ -141,7 +141,7 @@ fn dry_run_decrit_sans_rien_faire() {
 }
 
 #[test]
-fn un_disque_interdit_est_refuse_avant_toute_action() {
+fn forbidden_disk_is_refused_before_any_action() {
     let source = TempSource::new("forbidden", 4096);
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&[
@@ -162,7 +162,7 @@ fn un_disque_interdit_est_refuse_avant_toute_action() {
 }
 
 #[test]
-fn seul_l_identifiant_stable_designe_une_cible() {
+fn only_the_stable_id_names_a_target() {
     let source = TempSource::new("chemin", 4096);
     let scenario = Scenario::new();
     let (code, _, err) = scenario.run(&["write", "/dev/sdb", &source.arg(), "--yes"]);
@@ -172,7 +172,7 @@ fn seul_l_identifiant_stable_designe_une_cible() {
 }
 
 #[test]
-fn un_disque_remplace_entre_les_deux_enumerations_n_est_pas_ecrit() {
+fn disk_replaced_between_the_two_enumerations_is_not_written() {
     let source = TempSource::new("remplace", 4096);
     let mut scenario = Scenario::new();
     scenario.enumerations = vec![vec![usb("S1")], vec![usb("S2")]];
@@ -194,7 +194,7 @@ fn un_disque_remplace_entre_les_deux_enumerations_n_est_pas_ecrit() {
 }
 
 #[test]
-fn un_disque_devenu_interdit_entre_les_deux_enumerations_n_est_pas_ecrit() {
+fn disk_forbidden_between_the_two_enumerations_is_not_written() {
     let source = TempSource::new("devenu", 4096);
     let mut scenario = Scenario::new();
     let mut now_system = usb("S1");
@@ -214,7 +214,7 @@ fn un_disque_devenu_interdit_entre_les_deux_enumerations_n_est_pas_ecrit() {
 }
 
 #[test]
-fn echec_de_demontage_empeche_l_ouverture() {
+fn unmount_failure_prevents_opening() {
     let source = TempSource::new("demontage", 4096);
     let mut scenario = Scenario::new();
     scenario.unmount = Err("could not unmount /run/media/u/A: target is busy".to_owned());
@@ -235,7 +235,7 @@ fn echec_de_demontage_empeche_l_ouverture() {
 }
 
 #[test]
-fn droits_insuffisants_a_l_ouverture() {
+fn insufficient_rights_at_open() {
     let source = TempSource::new("droits", 4096);
     let mut scenario = Scenario::new();
     scenario.open = Err(io::ErrorKind::PermissionDenied);
@@ -252,7 +252,7 @@ fn droits_insuffisants_a_l_ouverture() {
 }
 
 #[test]
-fn image_connue_trop_grande_refusee_avant_le_demontage() {
+fn known_image_too_large_refused_before_unmounting() {
     let source = TempSource::new("grande", DISK_SIZE + 512);
     let scenario = Scenario::new();
     let (code, _, err) = scenario.run(&[
@@ -272,7 +272,7 @@ fn image_connue_trop_grande_refusee_avant_le_demontage() {
 }
 
 #[test]
-fn annulation_avant_toute_ecriture() {
+fn cancel_before_any_write() {
     let source = TempSource::new("annule", 1 << 20);
     let mut scenario = Scenario::new();
     scenario.cancel = true;
@@ -290,7 +290,7 @@ fn annulation_avant_toute_ecriture() {
 }
 
 #[test]
-fn un_refus_d_autorisation_ne_demonte_rien() {
+fn authorization_refusal_unmounts_nothing() {
     let source = TempSource::new("refus", 1 << 20);
     let mut scenario = Scenario::new();
     scenario.prepare = Err("authorization cancelled".to_owned());
@@ -303,7 +303,7 @@ fn un_refus_d_autorisation_ne_demonte_rien() {
 }
 
 #[test]
-fn annuler_pendant_l_autorisation_laisse_la_cle_montee() {
+fn cancelling_during_authorization_leaves_the_key_mounted() {
     let source = TempSource::new("annule-autorisation", 4096);
     let mut scenario = Scenario::new();
     scenario.cancel_on_prepare = true;
@@ -313,7 +313,7 @@ fn annuler_pendant_l_autorisation_laisse_la_cle_montee() {
 }
 
 #[test]
-fn le_refus_d_elever_va_jusqu_au_demontage() {
+fn elevation_refusal_reaches_the_unmount() {
     let source = TempSource::new("sans-elevation", 4096);
     let scenario = Scenario::new();
     let (code, _, err) = scenario.run(&[
@@ -329,7 +329,7 @@ fn le_refus_d_elever_va_jusqu_au_demontage() {
 }
 
 #[test]
-fn l_empreinte_porte_sur_le_fichier_ecrit_meme_remplace_entre_temps() {
+fn hash_covers_the_written_file_even_if_replaced_meanwhile() {
     let ecrit = TempSource::from_bytes("piege-empreinte", &[0xAB; 1 << 20]);
     let attendu = TempSource::new("attendu-empreinte", 1 << 20);
     let mut lecteur = std::fs::File::open(&attendu.0).unwrap();
@@ -361,7 +361,7 @@ fn l_empreinte_porte_sur_le_fichier_ecrit_meme_remplace_entre_temps() {
 }
 
 #[test]
-fn un_vidage_refuse_fait_echouer_l_ecriture() {
+fn refused_flush_fails_the_write() {
     let source = TempSource::new("vidage", 1 << 20);
     let mut scenario = Scenario::new();
     scenario.faults.flush = true;
@@ -382,7 +382,7 @@ fn un_vidage_refuse_fait_echouer_l_ecriture() {
 }
 
 #[test]
-fn une_cle_debranchee_en_ecriture_arrete_tout() {
+fn key_unplugged_during_write_stops_everything() {
     let source = TempSource::new("debranchee", 8 << 20);
     let mut scenario = Scenario::new();
     scenario.faults.unplugged_after = Some(4 << 20);
@@ -411,7 +411,7 @@ fn une_cle_debranchee_en_ecriture_arrete_tout() {
 }
 
 #[test]
-fn une_iso_dvd_s_ecrit_hybride_et_seulement_sur_demande() {
+fn dvd_iso_is_written_hybrid_only_on_request() {
     let iso = bonk_core::hybrid::testing::dvd_iso(128);
     let source = TempSource::from_bytes("dvd", &iso);
     let scenario = Scenario::new();
@@ -444,7 +444,7 @@ fn une_iso_dvd_s_ecrit_hybride_et_seulement_sur_demande() {
 }
 
 #[test]
-fn le_chargeur_efi_et_secure_boot_sont_dits_avant_et_apres_l_ecriture() {
+fn efi_loader_and_secure_boot_are_reported_before_and_after_the_write() {
     use bonk_core::fat::{Kind, testing::small};
     use bonk_core::pe::{
         THIRD_PARTY_CAS,
@@ -486,7 +486,7 @@ fn le_chargeur_efi_et_secure_boot_sont_dits_avant_et_apres_l_ecriture() {
 }
 
 #[test]
-fn bonk_info_dit_la_voie_d_une_image_et_son_chargeur_sans_disque() {
+fn bonk_info_gives_the_route_and_loader_of_an_image_without_a_disk() {
     use bonk_core::fat::{Kind, testing::small};
     use bonk_core::pe::testing::{X86_64, pe};
     let fat = small(Kind::Fat12, &[("EFI/BOOT/BOOTX64.EFI", &pe(X86_64, &[]))]);
@@ -518,7 +518,7 @@ fn bonk_info_dit_la_voie_d_une_image_et_son_chargeur_sans_disque() {
 }
 
 #[test]
-fn une_image_efi_au_dela_du_premier_mio_est_mesuree_dans_l_iso() {
+fn efi_image_past_the_first_mib_is_measured_in_the_iso() {
     use bonk_core::hybrid::testing::{FAR_EFI_BLOCK, FAR_EFI_SECTORS, dvd_iso_with_far_efi};
     let iso = dvd_iso_with_far_efi();
     assert!(FAR_EFI_BLOCK as usize * 2048 > bonk_core::analysis::HEAD_LEN);
@@ -543,7 +543,7 @@ fn une_image_efi_au_dela_du_premier_mio_est_mesuree_dans_l_iso() {
 }
 
 #[test]
-fn une_iso_dont_le_premier_secteur_est_occupe_n_est_pas_rendue_hybride() {
+fn iso_with_a_used_first_sector_is_not_made_hybrid() {
     let mut iso = bonk_core::hybrid::testing::dvd_iso(128);
     iso[0] = 0xEB;
     let source = TempSource::from_bytes("dvd-occupee", &iso);

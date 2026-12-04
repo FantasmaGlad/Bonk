@@ -29,7 +29,7 @@ fn cut_iso(sectors: u32) -> Vec<u8> {
 }
 
 #[test]
-fn image_compressee_coupee_a_l_interieur_n_aboutit_pas_a_un_succes() {
+fn compressed_image_cut_inside_does_not_end_in_success() {
     let source = TempSource::from_bytes("coupee-gz", &gzip_stored(&cut_iso(2048)));
     let scenario = Scenario::new();
     let (code, _, err) = scenario.run(&["write", "usb-a", &source.arg(), "--yes"]);
@@ -41,7 +41,7 @@ fn image_compressee_coupee_a_l_interieur_n_aboutit_pas_a_un_succes() {
 }
 
 #[test]
-fn image_compressee_annoncee_plus_grande_que_la_cible_ne_touche_a_rien() {
+fn compressed_image_announced_larger_than_the_target_touches_nothing() {
     let source = TempSource::from_bytes("grande-gz", &gzip_stored(&cut_iso(100_000)));
     let scenario = Scenario::new();
     let (code, _, err) = scenario.run(&["write", "usb-a", &source.arg(), "--yes"]);
@@ -53,7 +53,7 @@ fn image_compressee_annoncee_plus_grande_que_la_cible_ne_touche_a_rien() {
 }
 
 #[test]
-fn image_vide_refusee_meme_en_mode_brut() {
+fn empty_image_refused_even_in_raw_mode() {
     for source in [
         TempSource::from_bytes("vide", &[]),
         TempSource::from_bytes("vide-gz", &gzip_stored(&[])),
@@ -70,7 +70,7 @@ fn image_vide_refusee_meme_en_mode_brut() {
 const LONG_IMAGE: usize = 6 << 20;
 
 #[test]
-fn des_donnees_apres_le_flux_sont_refusees_avant_toute_ecriture() {
+fn data_after_the_stream_is_refused_before_any_write() {
     let mut image = gzip_stored(&vec![0xAB; LONG_IMAGE]);
     image.extend_from_slice(&[1; 4096]);
     let source = TempSource::from_bytes("flux-suivi", &image);
@@ -92,7 +92,7 @@ fn des_donnees_apres_le_flux_sont_refusees_avant_toute_ecriture() {
 }
 
 #[test]
-fn une_image_compressee_saine_s_ecrit_apres_le_passage_a_blanc() {
+fn sound_compressed_image_is_written_after_the_dry_pass() {
     let source = TempSource::from_bytes("flux-sain", &gzip_stored(&vec![0xAB; LONG_IMAGE]));
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&[
