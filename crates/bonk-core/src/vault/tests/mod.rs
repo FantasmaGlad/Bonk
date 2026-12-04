@@ -105,7 +105,7 @@ fn updating_the_boot_keeps_the_isos() -> Result<(), FormatError> {
         &mut |_| true,
     )?;
     assert!(boot_matches(&dev, &plan, &boot())?);
-    let newer = boot_with(&b"MZ grub x86_64, version suivante".repeat(2000))?;
+    let newer = boot_with(&b"MZ grub x86_64, next version".repeat(2000))?;
     assert!(!boot_matches(&dev, &plan, &newer)?);
     let without_bios = VaultBoot {
         bios: None,
@@ -113,7 +113,7 @@ fn updating_the_boot_keeps_the_isos() -> Result<(), FormatError> {
     };
     assert!(boot_matches(&dev, &plan, &without_bios)?);
 
-    let ids = Ids::from_seed(b"mise a jour");
+    let ids = Ids::from_seed(b"update");
     write_boot(&mut dev, &plan, &ids, &newer)?;
     verify_boot(&dev, &plan, &ids, &newer)?;
     assert!(boot_matches(&dev, &plan, &newer)?);
@@ -190,13 +190,13 @@ fn written_read_back_and_recognized_in_mbr_and_gpt() -> Result<(), Box<dyn std::
 fn partition_types_and_names() -> Result<(), Box<dyn std::error::Error>> {
     let mut dev = MemoryDevice::new(256 * MIB, 512)?;
     init(&mut dev, TableKind::Gpt)?;
-    let gpt = inspect(&dev)?.gpt.ok_or("pas de GPT")?;
+    let gpt = inspect(&dev)?.gpt.ok_or("no GPT")?;
     assert_eq!(gpt.entries[0].name, "BonkVault");
     assert_eq!(gpt.entries[1].name, "BonkEFI");
     assert_eq!(gpt.entries[1].type_guid, ESP_GUID_TEXT);
     let mut dev = MemoryDevice::new(256 * MIB, 512)?;
     init(&mut dev, TableKind::Mbr)?;
-    let mbr = inspect(&dev)?.mbr.ok_or("pas de MBR")?;
+    let mbr = inspect(&dev)?.mbr.ok_or("no MBR")?;
     let kinds: Vec<u8> = mbr.entries.iter().map(|e| e.kind).collect();
     assert_eq!(kinds, [0x07, 0xEF]);
     let active: Vec<bool> = mbr.entries.iter().map(|e| e.bootable).collect();
@@ -244,7 +244,7 @@ fn lists_isos_without_the_other_files() -> Result<(), Box<dyn std::error::Error>
         &[
             file("debian-13.iso", 4 * MIB),
             file("Linux/Fedora.ISO", MIB),
-            file("Linux/lisez-moi.txt", 10),
+            file("Linux/readme.txt", 10),
         ],
         &[],
     )?;
@@ -426,7 +426,7 @@ fn unfitting_label_lets_the_next_family_try() -> std::io::Result<()> {
 #[test]
 fn texts_written_to_the_vault_have_only_lf_line_ends() {
     let files = boot().files;
-    let textes = files
+    let texts = files
         .iter()
         .filter(|file| !file.path.starts_with("EFI/BOOT/BOOT"))
         .map(|file| {
@@ -435,9 +435,7 @@ fn texts_written_to_the_vault_have_only_lf_line_ends() {
                 String::from_utf8_lossy(&file.data).into_owned(),
             )
         });
-    for (chemin, texte) in
-        textes.chain(INITRD_SCRIPTS.map(|(chemin, texte)| (chemin, texte.to_owned())))
-    {
-        assert!(!texte.contains('\r'), "{chemin} contient un retour chariot");
+    for (path, text) in texts.chain(INITRD_SCRIPTS.map(|(path, text)| (path, text.to_owned()))) {
+        assert!(!text.contains('\r'), "{path} contains a carriage return");
     }
 }

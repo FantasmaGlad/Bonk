@@ -203,7 +203,7 @@ mod tests {
                     check_geometry(size, block),
                     Err(BlockError::InvalidGeometry { .. })
                 ),
-                "{size} octets, bloc {block}"
+                "{size} bytes, block {block}"
             );
         }
     }

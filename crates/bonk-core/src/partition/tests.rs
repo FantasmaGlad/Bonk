@@ -41,13 +41,13 @@ fn crc32_reference_values() {
 fn valid_gpt_without_serious_finding() -> Result<(), Box<dyn std::error::Error>> {
     let layout = inspect_bytes(gpt_image(
         4096,
-        &[(2048, 2559, ESP, "EFI"), (2560, 4000, LINUX, "racine")],
+        &[(2048, 2559, ESP, "EFI"), (2560, 4000, LINUX, "root")],
     ))?;
     assert_eq!(layout.logical_block_size, 512);
-    let gpt = layout.gpt.as_ref().ok_or("GPT attendu")?;
+    let gpt = layout.gpt.as_ref().ok_or("GPT expected")?;
     let (primary, backup) = (
-        gpt.primary.as_ref().ok_or("principal")?,
-        gpt.backup.as_ref().ok_or("secours")?,
+        gpt.primary.as_ref().ok_or("primary")?,
+        gpt.backup.as_ref().ok_or("backup")?,
     );
     assert!(primary.header_crc_ok && primary.entries_crc_ok);
     assert!(backup.header_crc_ok && backup.entries_crc_ok);
@@ -58,8 +58,8 @@ fn valid_gpt_without_serious_finding() -> Result<(), Box<dyn std::error::Error>>
         "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
     );
     assert_eq!(gpt.entries[0].name, "EFI");
-    assert_eq!(gpt.entries[1].name, "racine");
-    let mbr = layout.mbr.as_ref().ok_or("MBR attendu")?;
+    assert_eq!(gpt.entries[1].name, "root");
+    let mbr = layout.mbr.as_ref().ok_or("MBR expected")?;
     assert!(mbr.signature_valid && mbr.protective);
     assert!(
         layout.findings.iter().all(|f| f.severity == Severity::Info),
@@ -171,7 +171,7 @@ fn classic_mbr() -> Result<(), Box<dyn std::error::Error>> {
     }
     let layout = inspect_bytes(img)?;
     assert!(layout.gpt.is_none());
-    let mbr = layout.mbr.as_ref().ok_or("MBR attendu")?;
+    let mbr = layout.mbr.as_ref().ok_or("MBR expected")?;
     assert_eq!(mbr.entries.len(), 2);
     assert!(mbr.entries[0].bootable && !mbr.entries[1].bootable);
     assert_eq!(
@@ -230,7 +230,7 @@ fn logical_4096_byte_sector_detected() -> Result<(), Box<dyn std::error::Error>>
     put_u32(h, 84, 128);
     let layout = inspect_bytes(img)?;
     assert_eq!(layout.logical_block_size, 4096);
-    let primary = layout.gpt.and_then(|g| g.primary).ok_or("en-tête absent")?;
+    let primary = layout.gpt.and_then(|g| g.primary).ok_or("header missing")?;
     assert_eq!((primary.read_at_lba, primary.my_lba), (1, 1));
     Ok(())
 }

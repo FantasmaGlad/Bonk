@@ -41,7 +41,7 @@ fn boot_img_names_core_img_and_keeps_the_table() -> Result<(), FormatError> {
     assert_eq!(&core[list + 10..list + 12], &0x820u16.to_le_bytes());
     assert!(
         core[list - LIST_SIZE..list].iter().all(|b| *b == 0),
-        "ancienne liste effacée"
+        "old list erased"
     );
     assert!(core[3 * SECTOR - 100..].iter().all(|b| *b == 0));
     Ok(())

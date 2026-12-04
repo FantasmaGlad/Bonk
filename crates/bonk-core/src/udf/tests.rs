@@ -14,14 +14,14 @@ fn tree_reads_with_its_three_content_forms() {
     assert_eq!(names(&tree), ["SOURCES/boot.wim", "readme.txt"]);
     assert_eq!(
         tree.directories,
-        [vec!["SOURCES".to_owned()], vec!["vide".to_owned()]]
+        [vec!["SOURCES".to_owned()], vec!["empty".to_owned()]]
     );
 
     let inline = tree.find(&["README.TXT"]).unwrap();
     assert_eq!(inline.size, 5);
     let mut buf = [0; 5];
     read_content(image.as_slice(), &inline.content, 0, &mut buf).unwrap();
-    assert_eq!(&buf, b"salut");
+    assert_eq!(&buf, b"hello");
 
     let parts = tree.find(&["sources", "boot.wim"]).unwrap();
     assert_eq!(parts.size, 3000);

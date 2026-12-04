@@ -182,9 +182,9 @@ fn unreadable_or_refused_served_family_is_left_out() {
     let mut debian = serde_json::to_value(&default_families()[0]).unwrap_or_default();
     let mut unsafe_family = debian.clone();
     unsafe_family["options"] = serde_json::json!("boot=live; reboot");
-    debian["id"] = serde_json::json!("debian_bis");
+    debian["id"] = serde_json::json!("debian_copy");
     let served = [serde_json::json!({"id": 3}), unsafe_family, debian];
     let kept: Vec<String> = families_from(&served).into_iter().map(|f| f.id).collect();
-    assert_eq!(kept, ["debian_bis"]);
+    assert_eq!(kept, ["debian_copy"]);
     assert_eq!(families_from(&served[..2]), default_families());
 }

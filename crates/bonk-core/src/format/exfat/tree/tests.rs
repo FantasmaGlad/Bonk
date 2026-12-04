@@ -8,7 +8,7 @@ fn volume() -> Volume<'static> {
     Volume {
         first_lba: 2048,
         sectors: (64 << 20) / 512,
-        label: Some("CLE"),
+        label: Some("KEY"),
         volume_id: 7,
     }
 }
@@ -23,10 +23,10 @@ fn file(path: &str, size: u64) -> NewFile {
 #[test]
 fn two_names_equal_in_uppercase_are_refused() {
     let v = volume();
-    let refused = layout(&v, 512, &[file("été.iso", 1), file("ÉTÉ.ISO", 1)], &[]);
+    let refused = layout(&v, 512, &[file("café.iso", 1), file("CAFÉ.ISO", 1)], &[]);
     assert!(matches!(refused, Err(FormatError::Name(_))));
     assert!(layout(&v, 512, &[file("a:b", 1)], &[]).is_err());
-    assert!(layout(&v, 512, &[file("été.iso", 1), file("ete.iso", 1)], &[]).is_ok());
+    assert!(layout(&v, 512, &[file("café.iso", 1), file("cafe.iso", 1)], &[]).is_ok());
 }
 
 /// Checksum and name hash recomputed by hand from the specification.
@@ -59,7 +59,7 @@ fn copy_and_read_back_detect_a_changed_byte() {
     let content: Vec<u8> = (0..100_000u32).map(|i| i as u8).collect();
     let files = [
         file("isos/debian/debian.iso", content.len() as u64),
-        file("vide.txt", 0),
+        file("empty.txt", 0),
     ];
     let v = volume();
     let plan = layout(&v, 512, &files, &[vec!["boot".to_owned()]]).unwrap();
@@ -87,7 +87,7 @@ fn copy_and_read_back_detect_a_changed_byte() {
 fn volume_too_small_for_the_files_is_refused() {
     let v = volume();
     assert!(matches!(
-        layout(&v, 512, &[file("gros.iso", 1 << 30)], &[]),
+        layout(&v, 512, &[file("big.iso", 1 << 30)], &[]),
         Err(FormatError::TooSmall(_))
     ));
 }

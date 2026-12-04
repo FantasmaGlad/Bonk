@@ -42,7 +42,7 @@ fn head(entries: &[(u8, u32, u16)]) -> Vec<u8> {
 /// As the published NixOS 25.11 aarch64 ISO: EFI image at block 55, 6144 sectors (`xorriso -report_el_torito`).
 #[test]
 fn efi_image_becomes_the_mbr_efi_partition() {
-    let mbr = hybrid_mbr(head(&[(PLATFORM_EFI, 55, 6144)]).as_slice()).expect("hybride");
+    let mbr = hybrid_mbr(head(&[(PLATFORM_EFI, 55, 6144)]).as_slice()).expect("hybrid");
     assert_eq!(mbr[446 + 4], 0xEF);
     assert_eq!(&mbr[446 + 1..446 + 4], &[0x03, 0x20, 0x00], "LBA 220");
     assert_eq!(
@@ -52,7 +52,7 @@ fn efi_image_becomes_the_mbr_efi_partition() {
     assert_eq!(&mbr[446 + 8..446 + 12], &220u32.to_le_bytes());
     assert_eq!(&mbr[446 + 12..446 + 16], &6144u32.to_le_bytes());
     assert_eq!(&mbr[510..], &[0x55, 0xAA]);
-    assert!(mbr[462..510].iter().all(|b| *b == 0), "une seule partition");
+    assert!(mbr[462..510].iter().all(|b| *b == 0), "a single partition");
 }
 
 fn fat_at(head: &mut [u8], block: usize, total: u32) {
@@ -71,7 +71,7 @@ fn efi_image_too_large_for_its_entry_takes_its_fat_size() {
     let mut iso = head(&[(0, 30, 4), (PLATFORM_EFI, 34, 0)]);
     iso.resize(40 * SECTOR, 0);
     fat_at(&mut iso, 34, 69632);
-    let mbr = hybrid_mbr(iso.as_slice()).expect("hybride");
+    let mbr = hybrid_mbr(iso.as_slice()).expect("hybrid");
     assert_eq!(&mbr[446 + 8..446 + 12], &136u32.to_le_bytes());
     assert_eq!(&mbr[446 + 12..446 + 16], &69632u32.to_le_bytes());
 }
@@ -96,7 +96,7 @@ fn efi_image_without_size_or_readable_fat_is_refused() {
 #[test]
 fn section_efi_entry_is_found_after_the_bios_entry() {
     let mbr =
-        hybrid_mbr(head(&[(0, 30, 4), (PLATFORM_EFI, 39, 18140)]).as_slice()).expect("hybride");
+        hybrid_mbr(head(&[(0, 30, 4), (PLATFORM_EFI, 39, 18140)]).as_slice()).expect("hybrid");
     assert_eq!(&mbr[446 + 8..446 + 12], &156u32.to_le_bytes());
 }
 
@@ -125,7 +125,7 @@ fn what_cannot_become_hybrid_is_refused_saying_so() {
 #[test]
 fn bench_dvd_iso_becomes_hybrid() {
     let iso = testing::dvd_iso(128);
-    let mbr = hybrid_mbr(iso.as_slice()).expect("hybride");
+    let mbr = hybrid_mbr(iso.as_slice()).expect("hybrid");
     assert_eq!(
         &mbr[446 + 8..446 + 12],
         &(testing::EFI_BLOCK * 4).to_le_bytes()
@@ -178,7 +178,7 @@ fn each_efi_image_carrying_a_loader_becomes_a_partition() {
     let ia32 = loader_fat(X86, "BOOTIA32.EFI");
     let blank = vec![0u8; x64.len()];
     let iso = with_fats(&[(40, &x64), (1000, &blank), (2000, &ia32)]);
-    let mbr = hybrid_mbr(iso.as_slice()).expect("hybride");
+    let mbr = hybrid_mbr(iso.as_slice()).expect("hybrid");
     assert_eq!(esp_entries(&mbr), [(160, 2880), (8000, 2880)]);
     assert_eq!(&mbr[510..], &[0x55, 0xAA]);
 }

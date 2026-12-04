@@ -98,7 +98,7 @@ fn what_is_not_fat_does_not_open() {
 fn long_name_reads_across_entries_and_ignores_case() {
     let image = fat32(&[
         ("bonk/families.json", b"[]"),
-        ("bonk/un-nom-bien-plus-long-que-treize.json", b"long"),
+        ("bonk/a-name-much-longer-than-thirteen.json", b"long"),
     ]);
     let fat = Fat::open(image.as_slice(), 0).expect("FAT");
     assert_eq!(
@@ -110,9 +110,9 @@ fn long_name_reads_across_entries_and_ignores_case() {
         Some(&b"[]"[..])
     );
     assert_eq!(
-        fat.read("bonk/un-nom-bien-plus-long-que-treize.json", 64)
+        fat.read("bonk/a-name-much-longer-than-thirteen.json", 64)
             .as_deref(),
         Some(&b"long"[..])
     );
-    assert_eq!(fat.read("bonk/un-nom-bien-plus-long-que-treize", 64), None);
+    assert_eq!(fat.read("bonk/a-name-much-longer-than-thirteen", 64), None);
 }

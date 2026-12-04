@@ -239,7 +239,7 @@ mod tests {
         Volume {
             first_lba: 2048,
             sectors,
-            label: Some("Clé"),
+            label: Some("Café"),
             volume_id: 0x1234_5678,
         }
     }

@@ -280,9 +280,9 @@ fn short_answer_does_not_swallow_the_status() -> Result<(), MscError> {
         fake.inquiry_len = len;
         let mut msc = MassStorage::new(&mut fake);
         let inquiry = msc.inquiry()?;
-        assert_eq!(inquiry.vendor, "General", "{len} octets");
-        assert_eq!(inquiry.product, "UDisk", "{len} octets");
-        assert_eq!(msc.capacity()?, (64, BLOCK as u32), "{len} octets");
+        assert_eq!(inquiry.vendor, "General", "{len} bytes");
+        assert_eq!(inquiry.product, "UDisk", "{len} bytes");
+        assert_eq!(msc.capacity()?, (64, BLOCK as u32), "{len} bytes");
     }
     Ok(())
 }
@@ -292,12 +292,12 @@ fn partly_kept_write_is_a_failure() -> Result<(), BlockError> {
     let mut fake = Fake::new(64);
     fake.fault = (0x2A, Fault::KeepsPart);
     let mut disk = UsbDisk::open(&mut fake)?;
-    let erreur = disk.write_at(0, &random(4 * BLOCK)).err();
+    let error = disk.write_at(0, &random(4 * BLOCK)).err();
     assert!(
-        erreur
+        error
             .as_ref()
             .is_some_and(|e| e.to_string().contains("short USB transfer")),
-        "{erreur:?}"
+        "{error:?}"
     );
     Ok(())
 }
@@ -351,10 +351,10 @@ fn waking_key_becomes_ready() -> Result<(), MscError> {
     assert_eq!(fake.commands.iter().filter(|c| **c == 0).count(), 3);
     assert_eq!(fake.commands.iter().filter(|c| **c == 3).count(), 2);
 
-    let mut jamais = Fake::new(16);
-    jamais.not_ready = 100;
+    let mut never_ready = Fake::new(16);
+    never_ready.not_ready = 100;
     assert!(matches!(
-        MassStorage::new(&mut jamais).wait_ready(),
+        MassStorage::new(&mut never_ready).wait_ready(),
         Err(MscError::Check(Some(Sense {
             key: 6,
             code: 0x28,
@@ -467,9 +467,9 @@ fn unplugged_key_becomes_a_recognizable_block_error() -> Result<(), BlockError> 
 fn out_of_bounds_access_never_reaches_the_bus() -> Result<(), BlockError> {
     let mut fake = Fake::new(16);
     let mut disk = UsbDisk::open(&mut fake)?;
-    let avant = disk.session.borrow().transport.commands.len();
+    let before = disk.session.borrow().transport.commands.len();
     assert!(disk.write_at(16 * BLOCK as u64, &[0; BLOCK]).is_err());
     assert!(disk.write_at(1, &[0; BLOCK]).is_err());
-    assert_eq!(disk.session.borrow().transport.commands.len(), avant);
+    assert_eq!(disk.session.borrow().transport.commands.len(), before);
     Ok(())
 }

@@ -9,7 +9,7 @@ fn volume() -> Volume<'static> {
     Volume {
         first_lba: 2048,
         sectors: (64 << 20) / 512,
-        label: Some("CLE"),
+        label: Some("KEY"),
         volume_id: 7,
         bios_boot: false,
     }
@@ -84,7 +84,7 @@ fn copy_and_read_back_detect_a_changed_byte() {
     let content: Vec<u8> = (0..100_000u32).map(|i| i as u8).collect();
     let files = [
         file("sources/install.swm", content.len() as u64),
-        file("vide.txt", 0),
+        file("empty.txt", 0),
     ];
     let v = volume();
     let plan = layout(&v, 512, &files, &[vec!["boot".to_owned()]]).unwrap();

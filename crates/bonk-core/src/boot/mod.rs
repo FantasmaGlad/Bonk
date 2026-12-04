@@ -30,8 +30,8 @@ mod tests {
 
     #[test]
     fn second_stage_fits_in_the_free_reserved_area() {
-        let secteurs = STAGE2.len() as u32 / 512;
-        assert_eq!(secteurs, 8);
-        assert!(STAGE2_SECTOR + secteurs <= 32);
+        let sectors = STAGE2.len() as u32 / 512;
+        assert_eq!(sectors, 8);
+        assert!(STAGE2_SECTOR + sectors <= 32);
     }
 }
