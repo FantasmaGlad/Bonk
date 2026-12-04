@@ -45,7 +45,7 @@ fn on_debian_page() -> Model {
 
 fn start(model: &mut Model) -> Vec<Value> {
     let input = json!({"type": "catalog_download", "action": "start", "id": "debian-live"});
-    let message = message_of(&input, model).expect("compris");
+    let message = message_of(&input, model).expect("parsed");
     let effects = model.update(message);
     effects_out(model, effects, None)
 }
@@ -63,7 +63,7 @@ fn url_and_hash_come_from_the_signed_catalog() {
             "proxy": null,
         })]
     );
-    assert!(start(&mut model).is_empty(), "un seul à la fois");
+    assert!(start(&mut model).is_empty(), "one at a time");
 }
 
 #[test]
@@ -92,9 +92,12 @@ fn progress_and_failure_go_to_the_running_download() {
         )))
     ));
     let start_write = json!({"type": "start"});
-    assert!(message_of(&start_write, &model).is_none(), "la clé attend");
-    let failed = json!({"type": "failed", "message": "coupure", "code": "E3009"});
-    let message = message_of(&failed, &model).expect("compris");
+    assert!(
+        message_of(&start_write, &model).is_none(),
+        "the drive waits"
+    );
+    let failed = json!({"type": "failed", "message": "cut", "code": "E3009"});
+    let message = message_of(&failed, &model).expect("parsed");
     let _ = model.update(message);
     assert!(matches!(
         model.browse.download,
@@ -109,8 +112,8 @@ fn progress_and_failure_go_to_the_running_download() {
 fn image_withdrawn_by_its_publisher_is_explained_as_on_the_command_line() {
     let mut model = on_debian_page();
     let _ = start(&mut model);
-    let cas = [(404, true), (410, true), (503, false)];
-    for (status, remplacee) in cas {
+    let cases = [(404, true), (410, true), (503, false)];
+    for (status, replaced) in cases {
         let failed = json!({
             "type": "failed", "message": format!("HTTP {status}"), "code": "E3008",
             "url": "https://d/debian-live.iso", "status": status,
@@ -125,7 +128,7 @@ fn image_withdrawn_by_its_publisher_is_explained_as_on_the_command_line() {
             message.starts_with("https://d/debian-live.iso: the server answers"),
             "{message}"
         );
-        assert_eq!(message.contains("next publication"), remplacee, "{message}");
+        assert_eq!(message.contains("next publication"), replaced, "{message}");
     }
 }
 
@@ -134,7 +137,7 @@ fn saved_image_says_where_it_is() {
     let mut model = on_debian_page();
     let _ = start(&mut model);
     let saved = json!({"type": "downloaded", "path": "Download/debian-live.iso", "bytes": 3_000_000_000_u64});
-    let message = message_of(&saved, &model).expect("compris");
+    let message = message_of(&saved, &model).expect("parsed");
     let _ = model.update(message);
     let page = crate::browse::state(&model);
     assert_eq!(

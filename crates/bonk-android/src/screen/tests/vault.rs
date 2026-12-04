@@ -5,7 +5,7 @@ fn vault_goes_through_kotlin_and_its_replies_go_to_the_vault()
 -> Result<(), Box<dyn std::error::Error>> {
     let mut model = loaded();
     let message = message_of(&json!({"type": "vault", "action": "open"}), &model);
-    let effects = model.update(message.ok_or("message du coffre refusé")?);
+    let effects = model.update(message.ok_or("vault message refused")?);
     let out = effects_out(&mut model, effects, None);
     assert_eq!(out.len(), 1);
     assert_eq!(out[0]["do"], "vault");
@@ -15,7 +15,7 @@ fn vault_goes_through_kotlin_and_its_replies_go_to_the_vault()
     assert!(matches!(model.write, WriteState::Draft { .. }));
     let failed =
         json!({"type": "failed", "message": "the drive is no longer connected", "code": "E1003"});
-    let _ = model.update(message_of(&failed, &model).ok_or("échec de l'application refusé")?);
+    let _ = model.update(message_of(&failed, &model).ok_or("app failure refused")?);
     assert!(matches!(
         &model.vault,
         VaultState::Finished { outcome: Outcome::Failed { code: Some(code), .. }, .. } if code == "E1003"

@@ -185,7 +185,7 @@ mod tests {
 
     #[test]
     fn unknown_choice_is_refused() {
-        let input = json!({"type": "settings", "action": "theme", "value": "bleu"});
+        let input = json!({"type": "settings", "action": "theme", "value": "blue"});
         assert!(message_of(&input).is_none());
         let input = json!({"type": "settings", "action": "language", "value": "fr"});
         assert!(matches!(

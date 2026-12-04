@@ -334,7 +334,7 @@ mod tests {
     fn grub_dirs(dir: &std::path::Path) -> (String, String) {
         let write = |name: &str, arm: &[u8]| {
             let folder = dir.join(name);
-            std::fs::create_dir_all(&folder).expect("dossier");
+            std::fs::create_dir_all(&folder).expect("folder");
             std::fs::write(folder.join("x86_64"), GRUB_BYTES).expect("GRUB");
             std::fs::write(folder.join("aarch64"), arm).expect("GRUB");
             let (boot, core) = bios_bytes();
@@ -342,7 +342,7 @@ mod tests {
             std::fs::write(folder.join(BIOS_CORE), core).expect("GRUB");
             folder.display().to_string()
         };
-        (write("grub", ARM_BYTES), write("forged", b"MZ autre GRUB"))
+        (write("grub", ARM_BYTES), write("forged", b"MZ other GRUB"))
     }
 
     fn arch_iso(dir: &std::path::Path) -> (String, Vec<u8>) {
@@ -428,7 +428,7 @@ mod tests {
 
     fn drive() -> Drive {
         Rc::new(RefCell::new(
-            MemoryDevice::new(256 << 20, 512).expect("disque"),
+            MemoryDevice::new(256 << 20, 512).expect("disk"),
         ))
     }
 
@@ -443,13 +443,13 @@ mod tests {
 
     fn scratch(label: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("bonk-android-{label}-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("dossier");
+        std::fs::create_dir_all(&dir).expect("folder");
         dir
     }
 
     #[test]
     fn vault_is_prepared_only_with_the_catalog_grub() {
-        let (key, dir) = (drive(), scratch("refus"));
+        let (key, dir) = (drive(), scratch("refused"));
         let (grub, forged) = grub_dirs(&dir);
         let refused = |code: Code| Some(code.id());
         assert_eq!(
@@ -471,7 +471,7 @@ mod tests {
 
     #[test]
     fn phone_prepares_fills_and_updates_a_vault() {
-        let (key, dir) = (drive(), scratch("coffre"));
+        let (key, dir) = (drive(), scratch("vault"));
         let ((grub, _), (iso, image)) = (grub_dirs(&dir), arch_iso(&dir));
         let offered = Some(offered_grub());
         let started = Instant::now();
@@ -479,7 +479,7 @@ mod tests {
             run(&key, &offered, &request("init", "", "", &grub)),
             Event::Finished(Outcome::Vault(VaultDone::Prepared))
         );
-        assert_eq!(key.borrow().as_bytes()[..3], [0xEB; 3], "GRUB pour le BIOS");
+        assert_eq!(key.borrow().as_bytes()[..3], [0xEB; 3], "GRUB for BIOS");
         assert!(
             started.elapsed() < Duration::from_secs(10),
             "{:?}",
