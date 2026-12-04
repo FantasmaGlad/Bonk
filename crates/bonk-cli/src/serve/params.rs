@@ -147,9 +147,9 @@ impl TransferParams {
             None => Ok(None),
             Some("metadata") => Ok(Some(TraceIo::Metadata)),
             Some("data") => Ok(Some(TraceIo::Data)),
-            Some(autre) => Err(failure(
+            Some(other) => Err(failure(
                 Code::ProtocolError,
-                format!("unknown trace_io: '{autre}' (metadata or data)"),
+                format!("unknown trace_io: '{other}' (metadata or data)"),
             )),
         }
     }
@@ -160,9 +160,9 @@ impl TransferParams {
             Some("raw") => Ok(WriteMode::Raw),
             Some("extract") => Ok(WriteMode::Extract),
             Some("hybrid") => Ok(WriteMode::Hybrid),
-            Some(autre) => Err(failure(
+            Some(other) => Err(failure(
                 Code::ProtocolError,
-                format!("unknown mode: '{autre}' (auto, raw, extract or hybrid)"),
+                format!("unknown mode: '{other}' (auto, raw, extract or hybrid)"),
             )),
         }
     }
@@ -171,9 +171,9 @@ impl TransferParams {
         match self.elevate.as_deref() {
             None | Some("never") => Ok(Elevation::Never),
             Some("auto") => Ok(Elevation::Auto),
-            Some(autre) => Err(failure(
+            Some(other) => Err(failure(
                 Code::ProtocolError,
-                format!("unknown elevate: '{autre}' (auto or never)"),
+                format!("unknown elevate: '{other}' (auto or never)"),
             )),
         }
     }

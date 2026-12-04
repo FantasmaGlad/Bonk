@@ -119,7 +119,7 @@ fn stored_settings(
 ) -> (ViewDefaults, LogFormat, Option<String>) {
     let (stored, config_error) = match stored {
         Ok(stored) => (stored.unwrap_or_default(), None),
-        Err(erreur) => (config::Stored::default(), Some(erreur)),
+        Err(error) => (config::Stored::default(), Some(error)),
     };
     let effective = config::effective(&stored, &env.vars);
     let default_format = match config::value_of(&effective, "log.format") {
@@ -177,11 +177,11 @@ where
 {
     let cli = match parse(args) {
         Ok(cli) => cli,
-        Err(erreur) => {
+        Err(error) => {
             // `print` picks the right stream: help and version on stdout, errors on stderr. A write failure
             // there must not hide the exit code.
-            let _ = erreur.print();
-            return Err(u8::try_from(erreur.exit_code()).unwrap_or(EXIT_USAGE));
+            let _ = error.print();
+            return Err(u8::try_from(error.exit_code()).unwrap_or(EXIT_USAGE));
         }
     };
     let stored = env.config_path.as_deref().map(config::load).transpose();
@@ -192,13 +192,13 @@ where
         env.installs_route,
         opens_window(&cli, env),
     )
-    .map_err(|(code, erreur)| report(err, code, erreur))?;
+    .map_err(|(code, error)| report(err, code, error))?;
     let (view, default_format, config_error) = stored_settings(stored, env);
     let settings = Settings::from_args(&cli.log, env.bonk_log.as_deref(), default_format)
-        .map_err(|erreur| report(err, Code::LogSettingInvalid, erreur))?;
-    install_log(settings).map_err(|erreur| report(err, Code::LogUnusable, erreur))?;
-    if let Some(erreur) = &config_error {
-        log::warn!(target: "bonk::cli", reason = erreur.as_str(); "configuration unreadable, using defaults");
+        .map_err(|error| report(err, Code::LogSettingInvalid, error))?;
+    install_log(settings).map_err(|error| report(err, Code::LogUnusable, error))?;
+    if let Some(error) = &config_error {
+        log::warn!(target: "bonk::cli", reason = error.as_str(); "configuration unreadable, using defaults");
     }
     log::info!(
         target: "bonk::cli",
@@ -296,7 +296,7 @@ where
         ),
         Some(Command::Gui(args)) => match args.image() {
             Ok(image) => run_gui(env.privileged, WindowRequest { view, image }, err, gui),
-            Err(erreur) => report(err, Code::InvalidArgument, erreur),
+            Err(error) => report(err, Code::InvalidArgument, error),
         },
         Some(Command::Disk { action }) => match action {
             DiskAction::List(args) => run_list(&args, &view, out, err, enumerate),
@@ -328,7 +328,7 @@ where
         Some(Command::ElevatedHelper { client_pid, pipe }) => {
             match bonk_hal::platform::run_elevated_helper(client_pid, &pipe) {
                 Ok(()) => 0,
-                Err(erreur) => report(err, Code::DeviceOpenDenied, erreur),
+                Err(error) => report(err, Code::DeviceOpenDenied, error),
             }
         }
         Some(Command::Serve) => run_serve(env, view),

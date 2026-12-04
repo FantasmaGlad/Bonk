@@ -11,9 +11,9 @@ fn manual_pages_cover_every_command() {
         Some(dir) => std::path::PathBuf::from(dir),
         None => std::env::temp_dir().join(format!("bonk-man-{}", std::process::id())),
     };
-    std::fs::create_dir_all(&dir).expect("dossier des pages");
+    std::fs::create_dir_all(&dir).expect("pages folder");
     let cmd = Cli::command().name("bonk");
-    clap_mangen::generate_to(cmd, &dir).expect("pages de manuel");
+    clap_mangen::generate_to(cmd, &dir).expect("manual pages");
     let main = std::fs::read_to_string(dir.join("bonk.1")).expect("bonk.1");
     assert!(main.contains(".TH bonk 1"), "{main}");
     for page in ["bonk-write.1", "bonk-vault-init.1", "bonk-debug-hexdump.1"] {

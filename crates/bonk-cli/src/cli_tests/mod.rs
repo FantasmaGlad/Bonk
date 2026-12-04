@@ -30,7 +30,7 @@ fn disk(id: &str, path: &str, bus: Bus, partitions: Vec<Partition>) -> Disk {
     Disk {
         id: id.to_owned(),
         path: path.to_owned(),
-        model: "Modèle de test".to_owned(),
+        model: "Test model".to_owned(),
         serial: None,
         size_bytes: 16_008_609_792,
         bus,
@@ -47,33 +47,33 @@ fn disk(id: &str, path: &str, bus: Bus, partitions: Vec<Partition>) -> Disk {
 fn sample() -> Vec<Disk> {
     vec![
         disk(
-            "nvme-systeme",
+            "nvme-system",
             "/dev/nvme0n1",
             Bus::Nvme,
             vec![partition("/dev/nvme0n1p2", &["/"], true)],
         ),
-        disk("usb-cle", "/dev/sdb", Bus::Usb, vec![]),
-        disk("sata-libre", "/dev/sda", Bus::Sata, vec![]),
+        disk("usb-key", "/dev/sdb", Bus::Usb, vec![]),
+        disk("sata-free", "/dev/sda", Bus::Sata, vec![]),
     ]
 }
 
-struct Resultat {
+struct RunResult {
     code: u8,
     out: String,
     err: String,
-    journal_installe: bool,
-    fenetre_ouverte: bool,
+    log_installed: bool,
+    window_opened: bool,
 }
 
-fn lancer_avec(
+fn run_with(
     args: &[&str],
     env_log: Option<&str>,
     disks: Vec<Disk>,
-    fenetre: Result<(), String>,
-) -> Resultat {
+    window: Result<(), String>,
+) -> RunResult {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let journal = RefCell::new(false);
-    let ouverte = RefCell::new(false);
+    let opened = RefCell::new(false);
     let code = execute(
         std::iter::once("bonk").chain(args.iter().copied()),
         &Env {
@@ -88,20 +88,20 @@ fn lancer_avec(
         },
         || Ok(disks.clone()),
         |_| {
-            *ouverte.borrow_mut() = true;
-            fenetre
+            *opened.borrow_mut() = true;
+            window
         },
     );
-    Resultat {
+    RunResult {
         code,
         out: String::from_utf8_lossy(&out).into_owned(),
         err: String::from_utf8_lossy(&err).into_owned(),
-        journal_installe: *journal.borrow(),
-        fenetre_ouverte: *ouverte.borrow(),
+        log_installed: *journal.borrow(),
+        window_opened: *opened.borrow(),
     }
 }
 
-fn lancer(args: &[&str], disks: Vec<Disk>) -> (u8, String, String) {
-    let r = lancer_avec(args, None, disks, Ok(()));
+fn run_cli(args: &[&str], disks: Vec<Disk>) -> (u8, String, String) {
+    let r = run_with(args, None, disks, Ok(()));
     (r.code, r.out, r.err)
 }

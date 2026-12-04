@@ -196,14 +196,14 @@ mod tests {
     fn kept(name: &str, content: &[u8]) -> PathBuf {
         let path =
             std::env::temp_dir().join(format!("bonk-download-{}-{name}", std::process::id()));
-        fs::write(&path, content).expect("image écrite");
+        fs::write(&path, content).expect("image written");
         path
     }
 
     #[test]
     fn matching_image_is_kept_with_its_size() {
         let path = kept("ok", b"abc");
-        let size = check(&path, ABC_SHA256, &mut |_| Control::Continue).expect("empreinte juste");
+        let size = check(&path, ABC_SHA256, &mut |_| Control::Continue).expect("right hash");
         assert_eq!(size, 3);
         assert!(path.exists());
         let _ = fs::remove_file(&path);
@@ -211,8 +211,8 @@ mod tests {
 
     #[test]
     fn altered_image_is_refused_and_removed() {
-        let path = kept("alteree", b"abd");
-        let error = check(&path, ABC_SHA256, &mut |_| Control::Continue).expect_err("refusée");
+        let path = kept("altered", b"abd");
+        let error = check(&path, ABC_SHA256, &mut |_| Control::Continue).expect_err("refused");
         assert_eq!(error.code, Code::SourceHashMismatch);
         assert!(!path.exists());
     }

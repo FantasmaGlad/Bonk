@@ -80,7 +80,7 @@ mod tests {
 
     #[test]
     fn refuses_what_is_not_a_capture() {
-        assert!(parse("pas du json").is_err_and(|e| e.contains("unreadable JSON")));
+        assert!(parse("not json").is_err_and(|e| e.contains("unreadable JSON")));
         assert!(parse(r#"{"schema_version":1}"#).is_err_and(|e| e.contains("diagnose --capture")));
         assert!(parse(r#"{"reads":[]}"#).is_err_and(|e| e.contains("empty")));
         assert!(parse(r#"{"reads":[{"path":1}]}"#).is_err());
@@ -88,6 +88,8 @@ mod tests {
 
     #[test]
     fn missing_file() {
-        assert!(load(Path::new("/n/existe/pas.json")).is_err_and(|e| e.contains("could not read")));
+        assert!(
+            load(Path::new("/does/not/exist.json")).is_err_and(|e| e.contains("could not read"))
+        );
     }
 }

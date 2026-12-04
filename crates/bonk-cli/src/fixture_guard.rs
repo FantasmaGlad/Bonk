@@ -87,11 +87,11 @@ pub(crate) fn fixture_reads<E: Write>(
         .path()
         .map(fixture::load)
         .transpose()
-        .map_err(|erreur| report(err, Code::FixtureInvalid, erreur))?;
+        .map_err(|error| report(err, Code::FixtureInvalid, error))?;
     if reads.is_some()
-        && let Some(raison) = fixture_conflict(&cli.command)
+        && let Some(reason) = fixture_conflict(&cli.command)
     {
-        return Err(report(err, Code::FixtureInvalid, raison));
+        return Err(report(err, Code::FixtureInvalid, reason));
     }
     Ok(reads)
 }

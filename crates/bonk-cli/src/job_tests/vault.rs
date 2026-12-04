@@ -40,8 +40,8 @@ pub(super) fn served_catalog_with(
     bios: Option<(&[u8], &[u8])>,
     extra: &str,
 ) -> ServedCatalog {
-    let pair = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).expect("clé de test");
-    let public: [u8; 32] = pair.public_key().as_ref().try_into().expect("32 octets");
+    let pair = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).expect("test key");
+    let public: [u8; 32] = pair.public_key().as_ref().try_into().expect("32 bytes");
     let fake = "c".repeat(64);
     let path = |arch: &str| format!("grub/2.14/{arch}.EFI");
     let efi: Vec<String> = images
@@ -65,7 +65,7 @@ pub(super) fn served_catalog_with(
     };
     let expires = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .expect("horloge")
+        .expect("clock")
         .as_secs()
         + 3600;
     let manifest = format!(
@@ -115,7 +115,7 @@ pub(super) fn init_args<'a>(cache: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
 
 #[test]
 fn preparing_a_vault_writes_catalog_grub_then_reads_back() {
-    let (scenario, cache) = vault_scenario(Some(GRUB), "cache-preparer");
+    let (scenario, cache) = vault_scenario(Some(GRUB), "cache-prepare");
     let cache = cache.arg();
     let (code, out, err) = scenario.run(&init_args(&cache, &[]));
     assert_eq!(code, 0, "{err}");
@@ -153,7 +153,7 @@ fn preparing_a_vault_writes_catalog_grub_then_reads_back() {
 
 #[test]
 fn cached_grub_serves_offline() {
-    let (mut scenario, cache) = vault_scenario(Some(GRUB), "cache-hors-ligne");
+    let (mut scenario, cache) = vault_scenario(Some(GRUB), "cache-offline");
     let cache = cache.arg();
     assert_eq!(scenario.run(&init_args(&cache, &[])).0, 0);
     scenario.catalog.files = Rc::new(HashMap::new());
@@ -164,7 +164,7 @@ fn cached_grub_serves_offline() {
 
 #[test]
 fn without_catalog_grub_nothing_is_written() {
-    let (scenario, cache) = vault_scenario(None, "cache-sans-grub");
+    let (scenario, cache) = vault_scenario(None, "cache-without-grub");
     let cache = cache.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &[]));
     assert_eq!(code, EXIT_SOURCE, "{err}");
@@ -177,14 +177,14 @@ fn local_grub_checked_against_the_catalog() {
     let (scenario, cache) = vault_scenario(Some(GRUB), "cache-local");
     let cache = cache.arg();
     let folder = TempSource::dir("grub-local");
-    std::fs::create_dir_all(&folder.0).expect("dossier");
-    std::fs::write(folder.0.join("BOOTX64.EFI"), b"autre grub").expect("fichier");
+    std::fs::create_dir_all(&folder.0).expect("folder");
+    std::fs::write(folder.0.join("BOOTX64.EFI"), b"other grub").expect("file");
     let dir = folder.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &["--grub-dir", &dir]));
     assert_eq!(code, EXIT_SOURCE, "{err}");
     assert!(err.contains("hash differs"), "{err}");
     assert!(scenario.log().is_empty(), "{:?}", scenario.log());
-    std::fs::write(folder.0.join("BOOTX64.EFI"), GRUB).expect("fichier");
+    std::fs::write(folder.0.join("BOOTX64.EFI"), GRUB).expect("file");
     let (code, _, err) = scenario.run(&init_args(&cache, &["--grub-dir", &dir]));
     assert_eq!(code, 0, "{err}");
 }
@@ -194,8 +194,8 @@ fn grub_for_each_processor_written_and_checked() {
     const ARM: &[u8] = b"MZ grub arm64 de test";
     let mut scenario = Scenario::sized(VAULT_DISK);
     scenario.catalog =
-        served_catalog_for(&[("x86_64", GRUB), ("aarch64", ARM), ("mips64", b"MZ autre")]);
-    let cache = TempSource::dir("cache-processeurs");
+        served_catalog_for(&[("x86_64", GRUB), ("aarch64", ARM), ("mips64", b"MZ other")]);
+    let cache = TempSource::dir("cache-processors");
     let cache = cache.arg();
     let (code, out, err) = scenario.run(&init_args(&cache, &[]));
     assert_eq!(code, 0, "{err}");
@@ -206,14 +206,14 @@ fn grub_for_each_processor_written_and_checked() {
     );
     assert_eq!(value["verified"], true);
 
-    let folder = TempSource::dir("grub-processeurs");
-    std::fs::create_dir_all(&folder.0).expect("dossier");
-    std::fs::write(folder.0.join("BOOTX64.EFI"), GRUB).expect("fichier");
+    let folder = TempSource::dir("grub-processors");
+    std::fs::create_dir_all(&folder.0).expect("folder");
+    std::fs::write(folder.0.join("BOOTX64.EFI"), GRUB).expect("file");
     let dir = folder.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &["--grub-dir", &dir]));
     assert_eq!(code, EXIT_SOURCE, "{err}");
     assert!(err.contains("BOOTAA64.EFI"), "{err}");
-    std::fs::write(folder.0.join("BOOTAA64.EFI"), ARM).expect("fichier");
+    std::fs::write(folder.0.join("BOOTAA64.EFI"), ARM).expect("file");
     let (code, _, err) = scenario.run(&init_args(&cache, &["--grub-dir", &dir]));
     assert_eq!(code, 0, "{err}");
 }
@@ -239,7 +239,7 @@ fn without_confirmation_or_as_a_plan_nothing_is_written() {
 fn disk_too_small_or_system_is_refused_before_any_action() {
     let mut scenario = Scenario::new();
     scenario.catalog = served_catalog(Some(GRUB));
-    let cache = TempSource::dir("cache-petit");
+    let cache = TempSource::dir("cache-small");
     let cache = cache.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &[]));
     assert_eq!(code, 1, "{err}");
@@ -274,7 +274,7 @@ fn vault_refuses_fixture_on_a_real_disk() {
     use clap::Parser;
 
     let conflict = |args: &[&str]| {
-        let cli = crate::Cli::try_parse_from(args).expect("ligne valide");
+        let cli = crate::Cli::try_parse_from(args).expect("valid line");
         crate::fixture_guard::fixture_conflict(&cli.command)
     };
     assert!(conflict(&["bonk", "vault", "list", "usb-a"]).is_some());
@@ -288,7 +288,7 @@ fn window_refuses_fixture() {
     use clap::Parser;
 
     let conflict = |args: &[&str]| {
-        let cli = crate::Cli::try_parse_from(args).expect("ligne valide");
+        let cli = crate::Cli::try_parse_from(args).expect("valid line");
         crate::fixture_guard::fixture_conflict(&cli.command)
     };
     assert!(conflict(&["bonk"]).is_some());
@@ -305,7 +305,7 @@ pub(super) fn iso_file(name: &str, files: &[(&str, u32)]) -> std::path::PathBuf 
 
 #[test]
 fn add_then_remove_an_iso_on_the_vault() {
-    let (scenario, cache) = vault_scenario(Some(GRUB), "cache-ajout");
+    let (scenario, cache) = vault_scenario(Some(GRUB), "cache-add");
     let cache = cache.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &[]));
     assert_eq!(code, 0, "{err}");
@@ -320,7 +320,7 @@ fn add_then_remove_an_iso_on_the_vault() {
     let name = arch
         .file_name()
         .and_then(|n| n.to_str())
-        .expect("nom")
+        .expect("name")
         .to_owned();
 
     let (code, _, err) = scenario.run(&["vault", "add", "usb-a", &arch_arg]);
@@ -383,7 +383,7 @@ fn anaconda_installer_enters_the_vault_with_its_slot() {
 
 #[test]
 fn catalog_image_does_not_download_without_confirmation() {
-    let (scenario, _cache) = vault_scenario(Some(GRUB), "cache-sans-oui");
+    let (scenario, _cache) = vault_scenario(Some(GRUB), "cache-without-yes");
     let (code, _, err) = scenario.run(&[
         "vault",
         "add",
@@ -406,7 +406,7 @@ fn catalog_image_does_not_download_without_confirmation() {
 
 #[test]
 fn iso_with_spaces_in_its_name_enters_with_underscores() {
-    let (scenario, cache) = vault_scenario(Some(GRUB), "cache-espace");
+    let (scenario, cache) = vault_scenario(Some(GRUB), "cache-space");
     let cache = cache.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &[]));
     assert_eq!(code, 0, "{err}");
@@ -462,7 +462,7 @@ fn updating_grub_keeps_the_isos() {
     let run = |scenario: &Scenario, extra: &[&str]| update_json(scenario, &cache, extra);
     assert_eq!(run(&scenario, &[])["up_to_date"], true);
 
-    scenario.catalog = served_catalog(Some(b"MZ grub de test, version suivante"));
+    scenario.catalog = served_catalog(Some(b"MZ test grub, next version"));
     let check = run(&scenario, &[]);
     assert_eq!(
         (check["up_to_date"].clone(), check["updated"].clone()),
@@ -478,7 +478,7 @@ fn updating_grub_keeps_the_isos() {
     let (code, out, _) = scenario.run(&["vault", "list", "usb-a", "--json"]);
     assert_eq!(code, 0);
     let value: serde_json::Value = serde_json::from_str(&out).expect("JSON");
-    let name = arch.file_name().and_then(|n| n.to_str()).expect("nom");
+    let name = arch.file_name().and_then(|n| n.to_str()).expect("name");
     assert_eq!(value["images"][0]["path"], name);
     let _ = std::fs::remove_file(&arch);
 }
@@ -518,9 +518,9 @@ fn vault_also_boots_bios_when_the_catalog_offers_bios_grub() {
         (true.into(), true.into())
     );
 
-    let folder = TempSource::dir("grub-local-sans-bios");
-    std::fs::create_dir_all(&folder.0).expect("dossier");
-    std::fs::write(folder.0.join("BOOTX64.EFI"), GRUB).expect("fichier");
+    let folder = TempSource::dir("grub-local-without-bios");
+    std::fs::create_dir_all(&folder.0).expect("folder");
+    std::fs::write(folder.0.join("BOOTX64.EFI"), GRUB).expect("file");
     let dir = folder.arg();
     let (code, out, err) = scenario.run(&init_args(&cache, &["--grub-dir", &dir]));
     assert_eq!(code, 0, "{err}");

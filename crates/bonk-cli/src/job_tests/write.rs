@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn full_write_in_safeguard_order() {
-    let source = TempSource::new("ordre", 1 << 20);
+    let source = TempSource::new("order", 1 << 20);
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&[
         "write",
@@ -32,7 +32,7 @@ fn full_write_in_safeguard_order() {
 
 #[test]
 fn unread_table_takes_nothing_from_the_write() {
-    let source = TempSource::new("table-non-relue", 1 << 20);
+    let source = TempSource::new("table-not-reread", 1 << 20);
     let mut scenario = Scenario::new();
     scenario.rescan_fails = true;
     let (code, out, err) = scenario.run(&[
@@ -54,10 +54,10 @@ fn unread_table_takes_nothing_from_the_write() {
 
 #[test]
 fn simulated_write_rereads_no_table() {
-    let source = TempSource::new("simulee-source", 4096);
-    let cible = TempSource::from_bytes("simulee-cible", &[0; 4096]);
+    let source = TempSource::new("simulated-source", 4096);
+    let target = TempSource::from_bytes("simulated-target", &[0; 4096]);
     let scenario = Scenario::new();
-    let args = ["write", "--simulate", &cible.arg(), &source.arg()];
+    let args = ["write", "--simulate", &target.arg(), &source.arg()];
     let (code, plan, err) = scenario.run(&[&args[..], &["--dry-run"]].concat());
     assert_eq!((code, err.as_str()), (0, ""), "{plan}");
     assert!(!plan.contains("reread_table"), "{plan}");
@@ -72,39 +72,35 @@ fn simulated_write_rereads_no_table() {
 
 #[test]
 fn simulation_to_its_own_source_is_refused() {
-    let source = TempSource::new("meme-fichier", 4096);
-    let avant = source.bytes();
+    let source = TempSource::new("same-file", 4096);
+    let before = source.bytes();
     let scenario = Scenario::new();
-    let chemin = std::path::PathBuf::from(source.arg());
-    let detour = chemin
+    let path = std::path::PathBuf::from(source.arg());
+    let detour = path
         .parent()
-        .map(|dossier| {
-            dossier
-                .join(".")
-                .join(chemin.file_name().unwrap_or_default())
-        })
+        .map(|folder| folder.join(".").join(path.file_name().unwrap_or_default()))
         .unwrap_or_default()
         .display()
         .to_string();
     let image = source.arg();
-    for cible in [image.clone(), detour] {
-        for fin in [&["--dry-run"][..], &["--yes", "--progress", "none"][..]] {
+    for target in [image.clone(), detour] {
+        for rest in [&["--dry-run"][..], &["--yes", "--progress", "none"][..]] {
             let args = [
-                &["write", "--simulate", cible.as_str(), image.as_str()][..],
-                fin,
+                &["write", "--simulate", target.as_str(), image.as_str()][..],
+                rest,
             ]
             .concat();
             let (code, out, err) = scenario.run(&args);
-            assert_eq!(code, EXIT_USAGE, "{cible} {fin:?} : {out}");
+            assert_eq!(code, EXIT_USAGE, "{target} {rest:?} : {out}");
             assert!(err.trim_end().ends_with("[E0001]"), "{err}");
         }
     }
-    assert_eq!(source.bytes(), avant, "l'image a été touchée");
+    assert_eq!(source.bytes(), before, "the image was touched");
 }
 
 #[test]
 fn without_yes_nothing_is_touched() {
-    let source = TempSource::new("sans-yes", 4096);
+    let source = TempSource::new("without-yes", 4096);
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&["write", "usb-a", &source.arg()]);
     assert_eq!(code, EXIT_USAGE);
@@ -131,7 +127,7 @@ fn dry_run_describes_without_doing_anything() {
     );
     assert!(scenario.log().is_empty());
     let (_, json, _) = scenario.run(&["write", "usb-a", &source.arg(), "--dry-run", "--json"]);
-    let value: serde_json::Value = serde_json::from_str(&json).expect("JSON valide");
+    let value: serde_json::Value = serde_json::from_str(&json).expect("valid JSON");
     assert_eq!(value["event"], "plan");
     assert_eq!(value["target"]["id"], "usb-a");
     assert_eq!(value["unmount"][0], "/run/media/u/A");
@@ -163,7 +159,7 @@ fn forbidden_disk_is_refused_before_any_action() {
 
 #[test]
 fn only_the_stable_id_names_a_target() {
-    let source = TempSource::new("chemin", 4096);
+    let source = TempSource::new("path", 4096);
     let scenario = Scenario::new();
     let (code, _, err) = scenario.run(&["write", "/dev/sdb", &source.arg(), "--yes"]);
     assert_eq!(code, 1);
@@ -173,7 +169,7 @@ fn only_the_stable_id_names_a_target() {
 
 #[test]
 fn disk_replaced_between_the_two_enumerations_is_not_written() {
-    let source = TempSource::new("remplace", 4096);
+    let source = TempSource::new("replaced", 4096);
     let mut scenario = Scenario::new();
     scenario.enumerations = vec![vec![usb("S1")], vec![usb("S2")]];
     let (code, out, err) = scenario.run(&[
@@ -195,7 +191,7 @@ fn disk_replaced_between_the_two_enumerations_is_not_written() {
 
 #[test]
 fn disk_forbidden_between_the_two_enumerations_is_not_written() {
-    let source = TempSource::new("devenu", 4096);
+    let source = TempSource::new("became", 4096);
     let mut scenario = Scenario::new();
     let mut now_system = usb("S1");
     now_system.partitions = vec![partition("/dev/sdb1", &["/"], true)];
@@ -215,7 +211,7 @@ fn disk_forbidden_between_the_two_enumerations_is_not_written() {
 
 #[test]
 fn unmount_failure_prevents_opening() {
-    let source = TempSource::new("demontage", 4096);
+    let source = TempSource::new("unmount", 4096);
     let mut scenario = Scenario::new();
     scenario.unmount = Err("could not unmount /run/media/u/A: target is busy".to_owned());
     let (code, _, err) = scenario.run(&[
@@ -236,7 +232,7 @@ fn unmount_failure_prevents_opening() {
 
 #[test]
 fn insufficient_rights_at_open() {
-    let source = TempSource::new("droits", 4096);
+    let source = TempSource::new("rights", 4096);
     let mut scenario = Scenario::new();
     scenario.open = Err(io::ErrorKind::PermissionDenied);
     let (code, _, err) = scenario.run(&[
@@ -253,7 +249,7 @@ fn insufficient_rights_at_open() {
 
 #[test]
 fn known_image_too_large_refused_before_unmounting() {
-    let source = TempSource::new("grande", DISK_SIZE + 512);
+    let source = TempSource::new("large", DISK_SIZE + 512);
     let scenario = Scenario::new();
     let (code, _, err) = scenario.run(&[
         "write",
@@ -267,13 +263,13 @@ fn known_image_too_large_refused_before_unmounting() {
     assert!(err.trim_end().ends_with("[E3003]"), "{err}");
     assert!(
         scenario.log().is_empty(),
-        "rien ne doit être démonté pour une image qui ne tient pas"
+        "nothing must be unmounted for an image that does not fit"
     );
 }
 
 #[test]
 fn cancel_before_any_write() {
-    let source = TempSource::new("annule", 1 << 20);
+    let source = TempSource::new("cancel", 1 << 20);
     let mut scenario = Scenario::new();
     scenario.cancel = true;
     let (code, _, err) = scenario.run(&[
@@ -291,7 +287,7 @@ fn cancel_before_any_write() {
 
 #[test]
 fn authorization_refusal_unmounts_nothing() {
-    let source = TempSource::new("refus", 1 << 20);
+    let source = TempSource::new("refusal", 1 << 20);
     let mut scenario = Scenario::new();
     scenario.prepare = Err("authorization cancelled".to_owned());
     let (code, _, err) = scenario.run(&["write", "usb-a", &source.arg(), "--yes"]);
@@ -299,12 +295,12 @@ fn authorization_refusal_unmounts_nothing() {
     assert!(err.contains("[E4004]"), "{err}");
     assert!(err.contains("authorization cancelled"), "{err}");
     let log = scenario.log.borrow();
-    assert_eq!(*log, ["prepare:/dev/sdb"], "ni démontage ni ouverture");
+    assert_eq!(*log, ["prepare:/dev/sdb"], "neither unmount nor open");
 }
 
 #[test]
 fn cancelling_during_authorization_leaves_the_key_mounted() {
-    let source = TempSource::new("annule-autorisation", 4096);
+    let source = TempSource::new("cancel-authorization", 4096);
     let mut scenario = Scenario::new();
     scenario.cancel_on_prepare = true;
     let (code, _, _) = scenario.run(&["write", "usb-a", &source.arg(), "--yes"]);
@@ -314,7 +310,7 @@ fn cancelling_during_authorization_leaves_the_key_mounted() {
 
 #[test]
 fn elevation_refusal_reaches_the_unmount() {
-    let source = TempSource::new("sans-elevation", 4096);
+    let source = TempSource::new("without-elevation", 4096);
     let scenario = Scenario::new();
     let (code, _, err) = scenario.run(&[
         "write",
@@ -330,30 +326,30 @@ fn elevation_refusal_reaches_the_unmount() {
 
 #[test]
 fn hash_covers_the_written_file_even_if_replaced_meanwhile() {
-    let ecrit = TempSource::from_bytes("piege-empreinte", &[0xAB; 1 << 20]);
-    let attendu = TempSource::new("attendu-empreinte", 1 << 20);
-    let mut lecteur = std::fs::File::open(&attendu.0).unwrap();
-    let empreinte = bonk_core::write::hash_stream(
-        &mut lecteur,
+    let written = TempSource::from_bytes("trap-hash", &[0xAB; 1 << 20]);
+    let expected = TempSource::new("expected-hash", 1 << 20);
+    let mut reader = std::fs::File::open(&expected.0).unwrap();
+    let hash = bonk_core::write::hash_stream(
+        &mut reader,
         None,
         bonk_core::write::DEFAULT_CHUNK,
         &mut |_| bonk_core::write::Control::Continue,
     )
     .unwrap();
-    let (de, vers) = (attendu.0.clone(), ecrit.0.clone());
+    let (from, to) = (expected.0.clone(), written.0.clone());
     let mut scenario = Scenario::new();
     scenario.on_first_enumeration = Some(Rc::new(move || {
-        std::fs::rename(&de, &vers).unwrap();
+        std::fs::rename(&from, &to).unwrap();
     }));
     let (code, out, err) = scenario.run(&[
         "write",
         "usb-a",
-        &ecrit.arg(),
+        &written.arg(),
         "--yes",
         "--mode",
         "raw",
         "--sha256",
-        &empreinte,
+        &hash,
     ]);
     assert_eq!(code, EXIT_SOURCE, "{out}\n{err}");
     assert!(err.contains("E3005"), "{err}");
@@ -362,7 +358,7 @@ fn hash_covers_the_written_file_even_if_replaced_meanwhile() {
 
 #[test]
 fn refused_flush_fails_the_write() {
-    let source = TempSource::new("vidage", 1 << 20);
+    let source = TempSource::new("flush", 1 << 20);
     let mut scenario = Scenario::new();
     scenario.faults.flush = true;
     let (code, out, err) = scenario.run(&[
@@ -375,15 +371,12 @@ fn refused_flush_fails_the_write() {
     ]);
     assert_ne!(code, 0, "{out}");
     assert!(err.contains("SYNCHRONIZE CACHE refused"), "{err}");
-    assert!(
-        err.trim_end().ends_with(']'),
-        "code d'erreur attendu : {err}"
-    );
+    assert!(err.trim_end().ends_with(']'), "error code expected: {err}");
 }
 
 #[test]
 fn key_unplugged_during_write_stops_everything() {
-    let source = TempSource::new("debranchee", 8 << 20);
+    let source = TempSource::new("unplugged", 8 << 20);
     let mut scenario = Scenario::new();
     scenario.faults.unplugged_after = Some(4 << 20);
     let (code, out, err) = scenario.run(&[
@@ -399,13 +392,10 @@ fn key_unplugged_during_write_stops_everything() {
         err.contains("disappeared during the write") && err.contains("[E4001]"),
         "{err}"
     );
-    assert!(
-        err.trim_end().ends_with(']'),
-        "code d'erreur attendu : {err}"
-    );
+    assert!(err.trim_end().ends_with(']'), "error code expected: {err}");
     assert!(
         !scenario.log().iter().any(|entry| entry == "drop_cache"),
-        "relecture tentée après le débranchement : {:?}",
+        "read back tried after unplugging: {:?}",
         scenario.log()
     );
 }
@@ -439,7 +429,7 @@ fn dvd_iso_is_written_hybrid_only_on_request() {
     assert_eq!(
         &disk[512..],
         &iso[512..],
-        "le reste de l'ISO tel que publié"
+        "the rest of the ISO as published"
     );
 }
 
@@ -494,7 +484,7 @@ fn bonk_info_gives_the_route_and_loader_of_an_image_without_a_disk() {
         "dvd-info",
         &bonk_core::hybrid::testing::dvd_iso_with_fat(&fat.image),
     );
-    let disk = TempSource::new("disque-info", 4096);
+    let disk = TempSource::new("disk-info", 4096);
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&["info", &dvd.arg()]);
     assert_eq!((code, err.as_str()), (0, ""), "{out}");
@@ -514,7 +504,7 @@ fn bonk_info_gives_the_route_and_loader_of_an_image_without_a_disk() {
     let (code, out, _) = scenario.run(&["info", &disk.arg()]);
     assert_eq!(code, 0);
     assert!(out.contains("Route: written as is"), "{out}");
-    assert!(scenario.log().is_empty(), "aucun disque touché");
+    assert!(scenario.log().is_empty(), "no disk touched");
 }
 
 #[test]
@@ -522,7 +512,7 @@ fn efi_image_past_the_first_mib_is_measured_in_the_iso() {
     use bonk_core::hybrid::testing::{FAR_EFI_BLOCK, FAR_EFI_SECTORS, dvd_iso_with_far_efi};
     let iso = dvd_iso_with_far_efi();
     assert!(FAR_EFI_BLOCK as usize * 2048 > bonk_core::analysis::HEAD_LEN);
-    let source = TempSource::from_bytes("dvd-efi-loin", &iso);
+    let source = TempSource::from_bytes("dvd-efi-far", &iso);
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&[
         "write",
@@ -546,7 +536,7 @@ fn efi_image_past_the_first_mib_is_measured_in_the_iso() {
 fn iso_with_a_used_first_sector_is_not_made_hybrid() {
     let mut iso = bonk_core::hybrid::testing::dvd_iso(128);
     iso[0] = 0xEB;
-    let source = TempSource::from_bytes("dvd-occupee", &iso);
+    let source = TempSource::from_bytes("dvd-busy", &iso);
     let scenario = Scenario::new();
     let (code, _, err) = scenario.run(&[
         "write",
@@ -562,7 +552,7 @@ fn iso_with_a_used_first_sector_is_not_made_hybrid() {
     assert!(err.contains("first sector is not empty"), "{err}");
     assert!(
         scenario.log().is_empty(),
-        "rien d'ouvert : {:?}",
+        "nothing open: {:?}",
         scenario.log()
     );
 }

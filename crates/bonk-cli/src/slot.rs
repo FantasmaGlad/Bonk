@@ -39,7 +39,7 @@ mod tests {
     use super::*;
     use std::sync::Barrier;
 
-    type Resultat = Result<(), &'static str>;
+    type TestResult = Result<(), &'static str>;
 
     #[test]
     fn taken_slot_refuses_the_next() {
@@ -58,47 +58,47 @@ mod tests {
     }
 
     #[test]
-    fn answer_leaves_after_the_release() -> Resultat {
+    fn answer_leaves_after_the_release() -> TestResult {
         let slot = JobSlot::default();
-        let guard = slot.try_acquire().ok_or("emplacement libre attendu")?;
-        let obtenu = guard.release_then(|| slot.try_acquire().is_some());
-        assert!(obtenu);
+        let guard = slot.try_acquire().ok_or("free slot expected")?;
+        let got = guard.release_then(|| slot.try_acquire().is_some());
+        assert!(got);
         Ok(())
     }
 
     #[test]
-    fn panicking_operation_releases_the_slot() -> Resultat {
+    fn panicking_operation_releases_the_slot() -> TestResult {
         let slot = JobSlot::default();
-        let guard = slot.try_acquire().ok_or("emplacement libre attendu")?;
-        let fil = std::thread::spawn(move || {
-            let _possede = guard;
-            panic!("opération interrompue");
+        let guard = slot.try_acquire().ok_or("free slot expected")?;
+        let handle = std::thread::spawn(move || {
+            let _owned = guard;
+            panic!("operation interrupted");
         });
-        assert!(fil.join().is_err());
+        assert!(handle.join().is_err());
         assert!(!slot.is_busy());
         Ok(())
     }
 
     #[test]
-    fn only_one_concurrent_request_gets_the_slot() -> Resultat {
+    fn only_one_concurrent_request_gets_the_slot() -> TestResult {
         let slot = JobSlot::default();
-        let depart = Arc::new(Barrier::new(8));
-        let fils: Vec<_> = (0..8)
+        let start = Arc::new(Barrier::new(8));
+        let handles: Vec<_> = (0..8)
             .map(|_| {
-                let (slot, depart) = (slot.clone(), Arc::clone(&depart));
+                let (slot, start) = (slot.clone(), Arc::clone(&start));
                 std::thread::spawn(move || {
-                    depart.wait();
+                    start.wait();
                     slot.try_acquire()
                 })
             })
             .collect();
         // Guards stay alive until counting ends: a late loser must not find the slot the winner released.
-        let mut resultats = Vec::new();
-        for fil in fils {
-            resultats.push(fil.join().map_err(|_| "fil en panique")?);
+        let mut results = Vec::new();
+        for handle in handles {
+            results.push(handle.join().map_err(|_| "thread panicked")?);
         }
-        let gagnants = resultats.iter().filter(|r| r.is_some()).count();
-        assert_eq!(gagnants, 1);
+        let winners = results.iter().filter(|r| r.is_some()).count();
+        assert_eq!(winners, 1);
         Ok(())
     }
 }

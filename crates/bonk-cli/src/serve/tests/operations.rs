@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn write_with_progress_then_result() {
-    let source = TempImage::new("ecriture", 9 << 20);
+    let source = TempImage::new("write", 9 << 20);
     let Fake { device, cfg } = fake(false, fixed());
     let small = TempImage::new("petite", 6 << 20);
     let request = format!(
@@ -31,36 +31,32 @@ fn write_with_progress_then_result() {
 
 #[test]
 fn cli_safeguards_apply_to_the_service() {
-    let source = TempImage::new("garde", 1 << 20);
+    let source = TempImage::new("kept", 1 << 20);
     let path = source.0.display().to_string();
-    let sans_yes = format!(
+    let without_yes = format!(
         r#"{{"id":1,"method":"disk.write","params":{{"mode":"raw","target":"usb-a","source":{path:?}}}}}"#
     );
-    let interdit = format!(
+    let forbidden = format!(
         r#"{{"id":2,"method":"disk.write","params":{{"mode":"raw","target":"nvme-sys","source":{path:?},"yes":true,"show_internal":true}}}}"#
     );
     let plan = format!(
         r#"{{"id":3,"method":"disk.write","params":{{"mode":"raw","target":"usb-a","source":{path:?},"dry_run":true}}}}"#
     );
-    let par_chemin = format!(
+    let by_path = format!(
         r#"{{"id":4,"method":"disk.write","params":{{"mode":"raw","target":"/dev/usb-a","source":{path:?},"yes":true}}}}"#
     );
-    let sans_source =
+    let without_source =
         r#"{"id":5,"method":"disk.write","params":{"target":"usb-a","yes":true}}"#.to_owned();
-    let empreinte_remplacee = r#"{"id":6,"method":"disk.write","params":{"target":"usb-a","image":"debian","sha256_file":"https://example.org/SHA256SUMS","yes":true}}"#;
-    let nom_remplace = r#"{"id":7,"method":"disk.write","params":{"target":"usb-a","image":"debian","file_name":"autre.iso","yes":true}}"#;
+    let replaced_hash = r#"{"id":6,"method":"disk.write","params":{"target":"usb-a","image":"debian","sha256_file":"https://example.org/SHA256SUMS","yes":true}}"#;
+    let replaced_name = r#"{"id":7,"method":"disk.write","params":{"target":"usb-a","image":"debian","file_name":"other.iso","yes":true}}"#;
     let f = fake(false, fixed());
     for (id, request, code) in [
-        (1, sans_yes, "E2004"),
-        (2, interdit, "E2001"),
-        (4, par_chemin, "E1003"),
-        (5, sans_source, "E6001"),
-        (
-            6,
-            empreinte_remplacee.to_owned(),
-            Code::InvalidArgument.id(),
-        ),
-        (7, nom_remplace.to_owned(), Code::InvalidArgument.id()),
+        (1, without_yes, "E2004"),
+        (2, forbidden, "E2001"),
+        (4, by_path, "E1003"),
+        (5, without_source, "E6001"),
+        (6, replaced_hash.to_owned(), Code::InvalidArgument.id()),
+        (7, replaced_name.to_owned(), Code::InvalidArgument.id()),
     ] {
         let out = session(&[&request], &f.cfg, Duration::ZERO);
         assert_eq!(response(&out, id)["error"]["code"], code, "{id}");
@@ -80,7 +76,7 @@ fn cli_safeguards_apply_to_the_service() {
 
 #[test]
 fn cancel_and_one_operation_at_a_time() {
-    let source = TempImage::new("annule", 7 << 20);
+    let source = TempImage::new("cancel", 7 << 20);
     let path = source.0.display().to_string();
     let write = |id: u64| {
         format!(
@@ -112,7 +108,7 @@ fn cancel_and_one_operation_at_a_time() {
         .iter()
         .filter(|b| **b != 0)
         .count();
-    assert!(written < 7 << 20, "l'écriture aurait dû s'arrêter en route");
+    assert!(written < 7 << 20, "the write should have stopped midway");
     let idle = quick_session(&[r#"{"id":1,"method":"cancel"}"#]);
     assert_eq!(response(&idle, 1)["result"]["cancelling"], false);
 }
@@ -213,10 +209,9 @@ fn vault_through_the_service() {
 
     let mut f = fake(false, fixed());
     f.cfg.catalog = served_catalog(Some(GRUB)).access();
-    let image = std::env::temp_dir().join(format!("bonk-serve-coffre-{}.img", std::process::id()));
+    let image = std::env::temp_dir().join(format!("bonk-serve-vault-{}.img", std::process::id()));
     let _ = std::fs::remove_file(&image);
-    let cache =
-        std::env::temp_dir().join(format!("bonk-serve-coffre-cache-{}", std::process::id()));
+    let cache = std::env::temp_dir().join(format!("bonk-serve-vault-cache-{}", std::process::id()));
     let target = format!("{:?}", image.display().to_string());
     let cache_arg = format!("{:?}", cache.display().to_string());
     let request = |id: u64, method: &str, extra: &str| {
@@ -249,7 +244,7 @@ fn vault_through_the_service() {
 fn panicking_operation_gives_an_error_output() {
     let job = |panics: bool| JobHandle {
         cancel: Arc::new(AtomicBool::new(false)),
-        thread: std::thread::spawn(move || assert!(!panics, "panique simulée")),
+        thread: std::thread::spawn(move || assert!(!panics, "simulated panic")),
     };
     let mut state = State {
         job: Some(job(true)),

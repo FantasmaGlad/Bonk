@@ -32,15 +32,15 @@ fn url_downloads_and_writes_then_serves_the_cache() {
 #[test]
 fn wrong_hash_writes_nothing_and_drops_the_file() {
     let (url, hits) = serve_file(vec![0xCD; 1 << 20]);
-    let faux = "0".repeat(64);
-    let cache = TempSource::dir("cache-faux");
+    let fake_sha = "0".repeat(64);
+    let cache = TempSource::dir("cache-fake");
     let scenario = Scenario::new();
     let args = [
         "write",
         "usb-a",
         &url,
         "--sha256",
-        &faux,
+        &fake_sha,
         "--cache-dir",
         &cache.arg(),
         "--yes",
@@ -62,19 +62,19 @@ fn wrong_hash_writes_nothing_and_drops_the_file() {
 #[test]
 fn url_without_hash_or_confirmation_downloads_nothing() {
     let (url, hits) = serve_file(vec![0; 16]);
-    let cache = TempSource::dir("cache-refus");
+    let cache = TempSource::dir("cache-refusal");
     let scenario = Scenario::new();
     let (code, _, err) =
         scenario.run(&["write", "usb-a", &url, "--yes", "--cache-dir", &cache.arg()]);
     assert_eq!(code, EXIT_USAGE, "{err}");
     assert!(err.contains("--sha256"), "{err}");
-    let faux = "0".repeat(64);
+    let fake_sha = "0".repeat(64);
     let (code, _, err) = scenario.run(&[
         "write",
         "usb-a",
         &url,
         "--sha256",
-        &faux,
+        &fake_sha,
         "--cache-dir",
         &cache.arg(),
     ]);
@@ -85,7 +85,7 @@ fn url_without_hash_or_confirmation_downloads_nothing() {
         "absent",
         &url,
         "--sha256",
-        &faux,
+        &fake_sha,
         "--yes",
         "--cache-dir",
         &cache.arg(),
@@ -100,13 +100,13 @@ fn hash_reads_from_a_local_or_remote_sums_file() {
     let (url, _) = serve_file(body.clone());
     let sha = sha256_of(&body);
     let line = format!("{sha}  image.img\n");
-    let local = TempSource::from_bytes("sommes", line.as_bytes());
+    let local = TempSource::from_bytes("sums", line.as_bytes());
     let (distant, _) = serve_file(line.into_bytes());
-    let vide = TempSource::from_bytes("sommes-vides", b"# rien\n");
+    let empty = TempSource::from_bytes("empty-sums", b"# nothing\n");
     let scenario = Scenario::new();
     // (checksum file, expected exit code); an empty file names the image it misses.
-    for (sums, attendu) in [(local.arg(), 0), (distant, 0), (vide.arg(), EXIT_USAGE)] {
-        let cache = TempSource::dir("cache-sommes");
+    for (sums, expected) in [(local.arg(), 0), (distant, 0), (empty.arg(), EXIT_USAGE)] {
+        let cache = TempSource::dir("cache-sums");
         let (code, out, err) = scenario.run(&[
             "write",
             "usb-a",
@@ -121,8 +121,8 @@ fn hash_reads_from_a_local_or_remote_sums_file() {
             "--progress",
             "none",
         ]);
-        assert_eq!(code, attendu, "{sums}: {out}{err}");
-        if attendu == 0 {
+        assert_eq!(code, expected, "{sums}: {out}{err}");
+        if expected == 0 {
             assert_eq!(err, "", "{sums}");
             assert_eq!(scenario.written(1 << 20), body);
         } else {
@@ -139,7 +139,7 @@ fn permanent_cut_is_reported_by_its_code_without_touching_the_media() {
         listener.local_addr().unwrap().port()
     );
     drop(listener);
-    let faux = "0".repeat(64);
+    let fake_sha = "0".repeat(64);
     let cache = TempSource::dir("cache-coupe");
     let scenario = Scenario::new();
     let (code, _, err) = scenario.run(&[
@@ -147,7 +147,7 @@ fn permanent_cut_is_reported_by_its_code_without_touching_the_media() {
         "usb-a",
         &url,
         "--sha256",
-        &faux,
+        &fake_sha,
         "--cache-dir",
         &cache.arg(),
         "--yes",
@@ -159,8 +159,8 @@ fn permanent_cut_is_reported_by_its_code_without_touching_the_media() {
 
 #[test]
 fn json_stream_ends_with_an_error_event_and_its_code() {
-    let source = TempSource::new("flux-erreur", 4096);
-    let faux = "0".repeat(64);
+    let source = TempSource::new("stream-error", 4096);
+    let fake_sha = "0".repeat(64);
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&[
         "write",
@@ -170,7 +170,7 @@ fn json_stream_ends_with_an_error_event_and_its_code() {
         "--mode",
         "raw",
         "--sha256",
-        &faux,
+        &fake_sha,
         "--progress",
         "json",
     ]);
@@ -188,11 +188,11 @@ fn share_url_is_kept_under_the_given_name() {
     let sha = sha256_of(&body);
     let scenario = Scenario::new();
     // (given name, exit code, file kept in the cache)
-    for (nom, attendu, garde) in [
+    for (name, expected, kept) in [
         ("GLF-OS-STABLE.iso", 0, Some("GLF-OS-STABLE.iso")),
         ("../evade.iso", EXIT_USAGE, None),
     ] {
-        let cache = TempSource::dir("cache-nom");
+        let cache = TempSource::dir("cache-name");
         let (code, out, err) = scenario.run(&[
             "write",
             "usb-a",
@@ -200,7 +200,7 @@ fn share_url_is_kept_under_the_given_name() {
             "--sha256",
             &sha,
             "--file-name",
-            nom,
+            name,
             "--cache-dir",
             &cache.arg(),
             "--yes",
@@ -209,10 +209,10 @@ fn share_url_is_kept_under_the_given_name() {
             "--progress",
             "none",
         ]);
-        assert_eq!(code, attendu, "{nom}: {out}{err}");
-        if let Some(garde) = garde {
-            let chemin = crate::cache::image_path(std::path::Path::new(&cache.arg()), &sha, garde);
-            assert!(chemin.is_file(), "{}", chemin.display());
+        assert_eq!(code, expected, "{name}: {out}{err}");
+        if let Some(kept) = kept {
+            let path = crate::cache::image_path(std::path::Path::new(&cache.arg()), &sha, kept);
+            assert!(path.is_file(), "{}", path.display());
         } else {
             assert!(err.contains("one path segment"), "{err}");
         }
@@ -236,7 +236,7 @@ fn bonk_info_reads_a_remote_iso_by_pieces_and_gives_its_vault_family() {
     let report: serde_json::Value = serde_json::from_str(&json).expect("JSON");
     assert_eq!(report["vault"]["family"], "debian_live");
     assert_eq!(report["vault"]["arch"], "x86_64");
-    assert!(scenario.log().is_empty(), "aucun disque touché");
+    assert!(scenario.log().is_empty(), "no disk touched");
 }
 
 #[test]

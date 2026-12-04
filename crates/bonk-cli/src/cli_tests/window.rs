@@ -14,10 +14,10 @@ fn another_thread_can_log_while_the_window_is_open() {
             ["bonk", "-v", "gui"],
             Some(|_| {
                 std::thread::spawn(|| {
-                    log::warn!(target: "bonk::gui", "journal depuis un autre fil");
+                    log::warn!(target: "bonk::gui", "log from another thread");
                 })
                 .join()
-                .map_err(|_| "le fil a paniqué".to_owned())
+                .map_err(|_| "the thread panicked".to_owned())
             }),
         );
         let _ = tx.send(code == ExitCode::SUCCESS);
@@ -25,34 +25,34 @@ fn another_thread_can_log_while_the_window_is_open() {
     assert_eq!(
         rx.recv_timeout(std::time::Duration::from_secs(10)),
         Ok(true),
-        "blocage : le journal d'un autre fil attend le verrou de stderr"
+        "deadlock: the log of another thread waits for the stderr lock"
     );
 }
 
 #[test]
 fn without_a_command_the_window_opens() {
-    let r = lancer_avec(&[], None, vec![], Ok(()));
+    let r = run_with(&[], None, vec![], Ok(()));
     assert_eq!(r.code, 0);
-    assert!(r.fenetre_ouverte && r.journal_installe);
+    assert!(r.window_opened && r.log_installed);
     assert!(r.out.is_empty());
 }
 
 #[test]
 fn verbose_without_a_command_opens_the_window_with_the_log() {
     for args in [&["-v"][..], &["-vv"], &["gui", "-v"]] {
-        let r = lancer_avec(args, None, vec![], Ok(()));
+        let r = run_with(args, None, vec![], Ok(()));
         assert_eq!(r.code, 0, "{args:?}");
-        assert!(r.fenetre_ouverte && r.journal_installe, "{args:?}");
+        assert!(r.window_opened && r.log_installed, "{args:?}");
     }
 }
 
 #[test]
 fn window_failure_points_to_the_command_line() {
-    let r = lancer_avec(&[], None, vec![], Err("aucun affichage".to_owned()));
+    let r = run_with(&[], None, vec![], Err("no display".to_owned()));
     assert_eq!(r.code, EXIT_RUNTIME_ERROR);
     assert!(
         r.err
-            .starts_with("bonk: error: could not open the graphical interface: aucun affichage"),
+            .starts_with("bonk: error: could not open the graphical interface: no display"),
         "{}",
         r.err
     );
@@ -61,7 +61,7 @@ fn window_failure_points_to_the_command_line() {
 
 #[test]
 fn log_options_are_accepted_after_the_command() {
-    let r = lancer_avec(
+    let r = run_with(
         &[
             "list",
             "-vv",
@@ -75,15 +75,15 @@ fn log_options_are_accepted_after_the_command() {
         Ok(()),
     );
     assert_eq!(r.code, 0, "{}", r.err);
-    assert!(r.journal_installe);
+    assert!(r.log_installed);
 }
 
 #[test]
 fn invalid_log_setting_is_a_usage_error() {
-    let r = lancer_avec(&["list"], Some("gui=bavard"), sample(), Ok(()));
+    let r = run_with(&["list"], Some("gui=chatty"), sample(), Ok(()));
     assert_eq!(r.code, EXIT_USAGE);
     assert!(r.err.contains("unknown log level"), "{}", r.err);
-    assert!(!r.journal_installe && r.out.is_empty());
+    assert!(!r.log_installed && r.out.is_empty());
 }
 
 #[test]
@@ -94,7 +94,7 @@ fn log_that_cannot_be_installed_is_a_runtime_error() {
         &Env::default(),
         &mut out,
         &mut err,
-        |_| Err("journal : ouverture impossible".to_owned()),
+        |_| Err("log: cannot open".to_owned()),
         || Ok(vec![]),
         |_| Ok(()),
     );
@@ -103,9 +103,9 @@ fn log_that_cannot_be_installed_is_a_runtime_error() {
 }
 
 /// Exit code, the image handed to the window (`None` if it did not open), and the error text.
-fn fenetre_demandee(args: &[&str]) -> (u8, Option<Option<String>>, String) {
+fn requested_window(args: &[&str]) -> (u8, Option<Option<String>>, String) {
     let (mut out, mut err) = (Vec::new(), Vec::new());
-    let recue = RefCell::new(None);
+    let received = RefCell::new(None);
     let code = execute(
         std::iter::once("bonk").chain(args.iter().copied()),
         &Env::default(),
@@ -114,13 +114,13 @@ fn fenetre_demandee(args: &[&str]) -> (u8, Option<Option<String>>, String) {
         |_| Ok(()),
         || Ok(vec![]),
         |request| {
-            *recue.borrow_mut() = Some(request.image);
+            *received.borrow_mut() = Some(request.image);
             Ok(())
         },
     );
     (
         code,
-        recue.into_inner(),
+        received.into_inner(),
         String::from_utf8_lossy(&err).into_owned(),
     )
 }
@@ -129,11 +129,11 @@ fn fenetre_demandee(args: &[&str]) -> (u8, Option<Option<String>>, String) {
 fn window_opens_on_the_named_image_or_on_a_link_image() {
     let image = Some(Some("ubuntu-26.04-desktop-x86_64".to_owned()));
     assert_eq!(
-        fenetre_demandee(&["gui", "--image", "ubuntu-26.04-desktop-x86_64"]).1,
+        requested_window(&["gui", "--image", "ubuntu-26.04-desktop-x86_64"]).1,
         image
     );
     assert_eq!(
-        fenetre_demandee(&[
+        requested_window(&[
             "gui",
             "--link",
             "bonk://install/ubuntu-26.04-desktop-x86_64"
@@ -141,8 +141,8 @@ fn window_opens_on_the_named_image_or_on_a_link_image() {
         .1,
         image
     );
-    assert_eq!(fenetre_demandee(&["gui"]).1, Some(None));
-    assert_eq!(fenetre_demandee(&[]).1, Some(None));
+    assert_eq!(requested_window(&["gui"]).1, Some(None));
+    assert_eq!(requested_window(&[]).1, Some(None));
 }
 
 #[test]
@@ -154,15 +154,16 @@ fn link_that_is_not_a_catalog_image_opens_nothing() {
         &["gui", "--image", "https://example.org/x.iso"],
         &["gui", "--image", "../x"],
     ] {
-        let (code, recue, err) = fenetre_demandee(args);
+        let (code, received, err) = requested_window(args);
         assert_eq!(code, EXIT_USAGE, "{args:?} {err}");
-        assert_eq!(recue, None, "{args:?}");
+        assert_eq!(received, None, "{args:?}");
         assert!(err.contains("[E"), "{err}");
     }
-    let (code, recue, _) = fenetre_demandee(&["gui", "--link", "--yes"]);
-    assert_eq!((code, recue), (EXIT_USAGE, None));
-    let (code, recue, _) = fenetre_demandee(&["gui", "--image", "a", "--link", "bonk://install/a"]);
-    assert_eq!((code, recue), (EXIT_USAGE, None));
+    let (code, received, _) = requested_window(&["gui", "--link", "--yes"]);
+    assert_eq!((code, received), (EXIT_USAGE, None));
+    let (code, received, _) =
+        requested_window(&["gui", "--image", "a", "--link", "bonk://install/a"]);
+    assert_eq!((code, received), (EXIT_USAGE, None));
 }
 
 #[test]

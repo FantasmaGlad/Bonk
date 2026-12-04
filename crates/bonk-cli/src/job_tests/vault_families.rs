@@ -3,22 +3,22 @@ use super::*;
 
 #[test]
 fn iso_the_menu_cannot_boot_is_refused_before_the_disk() {
-    let (scenario, _cache) = vault_scenario(Some(GRUB), "cache-refus");
-    let inconnue = iso_file("inconnue.iso", &[("boot/vmlinuz", 1)]);
+    let (scenario, _cache) = vault_scenario(Some(GRUB), "cache-refusal");
+    let unknown = iso_file("unknown.iso", &[("boot/vmlinuz", 1)]);
     let extension = iso_file(
         "debian-live.img",
         &[("live/vmlinuz", 1), ("live/initrd.img", 1)],
     );
-    let pas_iso = std::env::temp_dir().join(format!("bonk-job-{}-zero.iso", std::process::id()));
-    std::fs::write(&pas_iso, vec![0u8; 64 * 2048]).expect("fichier de test");
-    for path in [&inconnue, &extension, &pas_iso] {
+    let not_iso = std::env::temp_dir().join(format!("bonk-job-{}-zero.iso", std::process::id()));
+    std::fs::write(&not_iso, vec![0u8; 64 * 2048]).expect("test file");
+    for path in [&unknown, &extension, &not_iso] {
         let arg = path.display().to_string();
         let (code, _, err) = scenario.run(&["vault", "add", "usb-a", &arg, "--yes"]);
         assert_eq!(code, EXIT_USAGE, "{err}");
         assert!(err.contains("E7004"), "{err}");
     }
     assert!(scenario.log().is_empty(), "{:?}", scenario.log());
-    for path in [&inconnue, &extension, &pas_iso] {
+    for path in [&unknown, &extension, &not_iso] {
         let _ = std::fs::remove_file(path);
     }
 }
@@ -33,7 +33,7 @@ fn vault_menu_follows_the_catalog_families() {
     );
     let mut scenario = Scenario::sized(VAULT_DISK);
     scenario.catalog = served_catalog_with(&[("x86_64", GRUB)], None, &served);
-    let cache = TempSource::dir("cache-familles");
+    let cache = TempSource::dir("cache-families");
     let cache = cache.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &[]));
     assert_eq!(code, 0, "{err}");
@@ -41,10 +41,10 @@ fn vault_menu_follows_the_catalog_families() {
     let menu = bonk_core::vault::menu(&families);
     assert!(
         disk.windows(menu.len()).any(|w| w == menu.as_bytes()),
-        "menu des familles servies"
+        "menu of the served families"
     );
     let arch = iso_file(
-        "arch-sans-famille.iso",
+        "arch-without-family.iso",
         &[
             ("arch/boot/x86_64/vmlinuz-linux", 1),
             ("arch/boot/x86_64/initramfs-linux.img", 1),
@@ -83,7 +83,7 @@ fn add_recognizes_a_family_only_the_saved_catalog_knows() {
     );
     let mut scenario = Scenario::sized(VAULT_DISK);
     scenario.catalog = served_catalog_with(&[("x86_64", GRUB)], None, &served);
-    let cache = TempSource::dir("cache-famille-servie");
+    let cache = TempSource::dir("cache-served-family");
     let cache = cache.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &[]));
     assert_eq!(code, 0, "{err}");
@@ -132,10 +132,10 @@ fn with_mint() -> Vec<bonk_core::vault::VaultFamily> {
 fn candidate_families_from_a_file_prepare_the_vault_and_admit_the_iso() {
     let mut scenario = Scenario::sized(VAULT_DISK);
     scenario.catalog = served_catalog_with(&[("x86_64", GRUB)], None, "");
-    let cache = TempSource::dir("cache-familles-candidates");
+    let cache = TempSource::dir("cache-candidate-families");
     let cache = cache.arg();
     let file = TempSource::from_bytes(
-        "familles-candidates.json",
+        "candidate-families.json",
         serde_json::to_string(&with_mint())
             .expect("JSON")
             .as_bytes(),
@@ -147,7 +147,7 @@ fn candidate_families_from_a_file_prepare_the_vault_and_admit_the_iso() {
     let disk = scenario.written(VAULT_DISK as usize);
     assert!(
         disk.windows(menu.len()).any(|w| w == menu.as_bytes()),
-        "menu des familles du fichier"
+        "menu of the families from the file"
     );
     let mint = iso_file(
         "mint-candidate.iso",
@@ -176,11 +176,11 @@ fn refused_or_unreadable_families_file_writes_nothing() {
     hostile[0].options = "quiet; reboot".to_owned();
     let cases = [
         (
-            "familles-hostiles.json",
+            "hostile-families.json",
             serde_json::to_string(&hostile).expect("JSON"),
         ),
-        ("familles-vides.json", "[]".to_owned()),
-        ("familles-illisibles.json", "{".to_owned()),
+        ("empty-families.json", "[]".to_owned()),
+        ("unreadable-families.json", "{".to_owned()),
     ];
     for (name, text) in cases {
         let mut scenario = Scenario::sized(VAULT_DISK);
@@ -192,7 +192,7 @@ fn refused_or_unreadable_families_file_writes_nothing() {
         let (code, _, err) = scenario.run(&init_args(&cache, &["--families", &file]));
         assert_eq!(code, EXIT_USAGE, "{name}: {err}");
         assert!(err.contains("[E0001]"), "{name}: {err}");
-        assert!(scenario.log().is_empty(), "{name}: aucun disque touché");
+        assert!(scenario.log().is_empty(), "{name}: no disk touched");
     }
 }
 
@@ -204,7 +204,7 @@ fn vault_help_and_errors_fix_no_family() {
         .find_subcommand_mut("vault")
         .and_then(|vault| vault.find_subcommand_mut("add"))
         .map(|add| add.render_long_help().to_string())
-        .expect("aide de vault add");
+        .expect("vault add help");
     let (_, explained, _) = Scenario::new().run(&["explain", "E7004"]);
     for text in [help, explained] {
         assert!(text.contains("bonk info"), "{text}");

@@ -36,7 +36,7 @@ impl Drop for TempImage {
     }
 }
 
-fn texte(out: Vec<u8>) -> String {
+fn as_text(out: Vec<u8>) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
@@ -50,7 +50,7 @@ fn layout_of_an_mbr_image() -> Result<(), Box<dyn std::error::Error>> {
         trace_io: None,
     };
     assert!(matches!(layout(&args, &mut out)?, Outcome::Done));
-    let text = texte(out);
+    let text = as_text(out);
     assert!(
         text.contains("MBR: 55 AA signature yes, GPT protection: no"),
         "{text}"
@@ -78,7 +78,7 @@ fn layout_of_an_mbr_image() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn debug_commands_never_change_the_image() -> Result<(), Box<dyn std::error::Error>> {
-    let image = TempImage::mbr("lecture-seule")?;
+    let image = TempImage::mbr("read-only")?;
     let before = std::fs::read(&image.0)?;
     let mtime = std::fs::metadata(&image.0)?.modified()?;
     let mut sink = Vec::new();
@@ -129,7 +129,7 @@ fn hexdump_is_bounded_and_reports_the_image_end() -> Result<(), Box<dyn std::err
             )?,
             Outcome::Done
         );
-        Ok((done, texte(out)))
+        Ok((done, as_text(out)))
     };
     let (done, text) = hex(0x1c0, 32)?;
     assert!(done && text.starts_with("000001c0  00 00 83"), "{text}");
@@ -150,7 +150,7 @@ fn hexdump_is_bounded_and_reports_the_image_end() -> Result<(), Box<dyn std::err
 fn real_disk_is_refused_with_an_explanation() -> Result<(), io::Error> {
     let mut out = Vec::new();
     let args = LayoutArgs {
-        image: PathBuf::from("/dev/disque-qui-n-existe-pas"),
+        image: PathBuf::from("/dev/disk-that-does-not-exist"),
         json: false,
         trace_io: None,
     };
@@ -159,7 +159,7 @@ fn real_disk_is_refused_with_an_explanation() -> Result<(), io::Error> {
             assert_eq!(code, Code::RawDiskUnavailable);
             assert!(message.contains("does not exist"), "{message}");
         }
-        Outcome::Done => panic!("un disque réel ne doit pas être lu"),
+        Outcome::Done => panic!("a real disk must not be read"),
     }
     assert!(out.is_empty());
     let args = LayoutArgs {
@@ -191,9 +191,9 @@ fn hexdump_lines_layout() {
 
 fn one_disk() -> Vec<bonk_hal::Disk> {
     vec![bonk_hal::Disk {
-        id: "usb-cle".to_owned(),
+        id: "usb-key".to_owned(),
         path: r"\\.\PhysicalDrive2".to_owned(),
-        model: "Clé".to_owned(),
+        model: "Café".to_owned(),
         serial: None,
         size_bytes: 1 << 30,
         bus: bonk_hal::Bus::Usb,
@@ -209,17 +209,17 @@ fn one_disk() -> Vec<bonk_hal::Disk> {
 
 #[test]
 fn enumeration_failure_gives_its_code_and_reason() {
-    let echec = layout::disk_named("usb-cle", || {
+    let failure = layout::disk_named("usb-key", || {
         Err(bonk_hal::EnumerateError::Malformed {
             what: "udev".to_owned(),
-            detail: "illisible".to_owned(),
+            detail: "unreadable".to_owned(),
         })
     });
-    let Err((code, message)) = echec else {
-        panic!("l'échec d'énumération est perdu");
+    let Err((code, message)) = failure else {
+        panic!("the enumeration failure is lost");
     };
     assert_eq!(code, Code::EnumerationFailed);
-    assert!(message.contains("illisible"), "{message}");
+    assert!(message.contains("unreadable"), "{message}");
     let absent = layout::disk_named("x", || {
         Err(bonk_hal::EnumerateError::Unsupported { os: "haiku" })
     });
@@ -229,7 +229,7 @@ fn enumeration_failure_gives_its_code_and_reason() {
 #[test]
 fn disk_is_named_by_its_id_or_its_path() {
     assert!(matches!(
-        layout::disk_named("usb-cle", || Ok(one_disk())),
+        layout::disk_named("usb-key", || Ok(one_disk())),
         Ok(Some(_))
     ));
     assert!(matches!(
@@ -237,7 +237,7 @@ fn disk_is_named_by_its_id_or_its_path() {
         Ok(Some(_))
     ));
     assert!(matches!(
-        layout::disk_named("autre", || Ok(one_disk())),
+        layout::disk_named("other", || Ok(one_disk())),
         Ok(None)
     ));
 }

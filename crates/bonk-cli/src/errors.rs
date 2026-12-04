@@ -126,10 +126,10 @@ mod tests {
     fn ids_unique_ordered_and_well_formed() {
         let ids: Vec<&str> = CATALOG.iter().map(|e| e.id).collect();
         let unique: BTreeSet<&str> = ids.iter().copied().collect();
-        assert_eq!(ids.len(), unique.len(), "identifiant en double : {ids:?}");
+        assert_eq!(ids.len(), unique.len(), "duplicate identifier: {ids:?}");
         let mut sorted = ids.clone();
         sorted.sort_unstable();
-        assert_eq!(ids, sorted, "le catalogue suit l'ordre des numéros");
+        assert_eq!(ids, sorted, "the catalog follows the order of the numbers");
         for id in ids {
             assert!(
                 id.len() == 5 && id.starts_with('E') && id[1..].bytes().all(|b| b.is_ascii_digit()),
@@ -150,7 +150,7 @@ mod tests {
             assert_eq!(entry.code.entry().id, entry.id);
             assert!(
                 (1..=6).contains(&entry.exit),
-                "{} : sortie {}",
+                "{}: exit {}",
                 entry.id,
                 entry.exit
             );

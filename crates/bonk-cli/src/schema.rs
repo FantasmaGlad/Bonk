@@ -115,7 +115,7 @@ mod tests {
             };
             assert!(
                 properties.is_some_and(|p| p.contains_key(key)),
-                "{name} : pas de {key}"
+                "{name}: no {key}"
             );
         }
     }
@@ -131,7 +131,7 @@ mod tests {
             "size_bytes",
             "verdict",
         ] {
-            assert!(text.contains(field), "{field} absent du schéma de list");
+            assert!(text.contains(field), "{field} missing from the list schema");
         }
     }
 

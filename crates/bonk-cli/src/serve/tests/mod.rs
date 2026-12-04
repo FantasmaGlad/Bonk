@@ -60,7 +60,7 @@ fn usb(id: &str) -> Disk {
     Disk {
         id: id.to_owned(),
         path: format!("/dev/{id}"),
-        model: "Cle".to_owned(),
+        model: "Key".to_owned(),
         serial: Some("S1".to_owned()),
         size_bytes: DISK_SIZE as u64,
         bus: Bus::Usb,
@@ -211,7 +211,7 @@ fn session_until(requests: &[&str], cfg: &Config, needle: &str) -> Vec<Value> {
     assert_eq!(serve(input, Box::new(buffer.clone()), cfg), 0);
     let text = String::from_utf8(buffer.0.lock().unwrap().clone()).unwrap();
     text.lines()
-        .map(|l| serde_json::from_str(l).expect("chaque ligne est du JSON"))
+        .map(|l| serde_json::from_str(l).expect("each line is JSON"))
         .collect()
 }
 
@@ -225,7 +225,7 @@ fn session(requests: &[&str], cfg: &Config, wait: Duration) -> Vec<Value> {
     assert_eq!(code, 0);
     let text = String::from_utf8(buffer.0.lock().unwrap().clone()).unwrap();
     text.lines()
-        .map(|l| serde_json::from_str(l).expect("chaque ligne est du JSON"))
+        .map(|l| serde_json::from_str(l).expect("each line is JSON"))
         .collect()
 }
 
@@ -237,7 +237,7 @@ fn response(messages: &[Value], id: u64) -> &Value {
     messages
         .iter()
         .find(|m| m["id"] == id)
-        .expect("réponse attendue")
+        .expect("response expected")
 }
 
 struct TempImage(PathBuf);

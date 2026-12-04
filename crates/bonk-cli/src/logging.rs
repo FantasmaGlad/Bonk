@@ -168,7 +168,7 @@ pub(crate) fn iso8601(time: SystemTime) -> String {
     )
 }
 
-/// Structured fields of an event (`id = "usb-cle"; "message"`).
+/// Structured fields of an event (`id = "usb-key"; "message"`).
 #[derive(Default)]
 struct Fields(Vec<(String, serde_json::Value)>);
 
@@ -359,24 +359,24 @@ mod tests {
         assert_eq!(component_of("bonk_core::block"), "io");
         assert_eq!(component_of("bonk_cli::list"), "cli");
         assert_eq!(component_of("bonk::write"), "write");
-        assert_eq!(component_of("bonk::inconnu"), "cli");
+        assert_eq!(component_of("bonk::unknown"), "cli");
         assert_eq!(component_of("wgpu_hal::vulkan"), "render");
         assert_eq!(component_of("iced_winit"), "render");
     }
 
     #[test]
     fn default_levels_per_v() -> Result<(), String> {
-        let sans = Filter::new(0, None)?;
-        assert_eq!(sans.level_of("hal"), LevelFilter::Warn);
-        assert_eq!(sans.level_of("render"), LevelFilter::Off);
-        let un = Filter::new(1, None)?;
+        let default_filter = Filter::new(0, None)?;
+        assert_eq!(default_filter.level_of("hal"), LevelFilter::Warn);
+        assert_eq!(default_filter.level_of("render"), LevelFilter::Off);
+        let one = Filter::new(1, None)?;
         assert_eq!(
-            (un.level_of("gui"), un.level_of("render")),
+            (one.level_of("gui"), one.level_of("render")),
             (LevelFilter::Debug, LevelFilter::Info)
         );
-        let deux = Filter::new(2, None)?;
+        let very_verbose = Filter::new(2, None)?;
         assert_eq!(
-            (deux.level_of("io"), deux.level_of("render")),
+            (very_verbose.level_of("io"), very_verbose.level_of("render")),
             (LevelFilter::Trace, LevelFilter::Debug)
         );
         Ok(())
@@ -389,21 +389,19 @@ mod tests {
         assert_eq!(filter.level_of("hal"), LevelFilter::Trace);
         assert_eq!(filter.level_of("cli"), LevelFilter::Warn);
         assert_eq!(filter.max_level(), LevelFilter::Trace);
-        let tout = Filter::new(0, Some("debug,render=warn"))?;
-        assert_eq!(tout.level_of("io"), LevelFilter::Debug);
-        assert_eq!(tout.level_of("render"), LevelFilter::Warn);
+        let with_spec = Filter::new(0, Some("debug,render=warn"))?;
+        assert_eq!(with_spec.level_of("io"), LevelFilter::Debug);
+        assert_eq!(with_spec.level_of("render"), LevelFilter::Warn);
         Ok(())
     }
 
     #[test]
     fn invalid_bonk_log_is_refused_with_a_clear_message() {
-        let erreur = Filter::new(0, Some("gui=bavard")).err().unwrap_or_default();
-        assert!(erreur.contains("unknown log level"), "{erreur}");
-        let erreur = Filter::new(0, Some("disque=debug"))
-            .err()
-            .unwrap_or_default();
-        assert!(erreur.contains("unknown log component"), "{erreur}");
-        assert!(erreur.contains("hal"), "{erreur}");
+        let error = Filter::new(0, Some("gui=chatty")).err().unwrap_or_default();
+        assert!(error.contains("unknown log level"), "{error}");
+        let error = Filter::new(0, Some("disk=debug")).err().unwrap_or_default();
+        assert!(error.contains("unknown log component"), "{error}");
+        assert!(error.contains("hal"), "{error}");
     }
 
     #[test]
@@ -413,7 +411,7 @@ mod tests {
         Ok(())
     }
 
-    fn avec_enregistrement<R>(
+    fn with_record<R>(
         args: std::fmt::Arguments<'_>,
         level: Level,
         target: &str,
@@ -431,26 +429,26 @@ mod tests {
 
     #[test]
     fn event_in_text_format() {
-        let line = avec_enregistrement(
+        let line = with_record(
             format_args!("disk verdict"),
             Level::Debug,
             "bonk_hal::linux",
-            &[("id", "usb-cle")],
+            &[("id", "usb-key")],
             |rec| format_event(LogFormat::Text, at(1_700_000_000, 5), "s1", rec),
         );
         assert_eq!(
             line,
-            "2023-11-14T22:13:20.005Z DEBUG hal    disk verdict id=\"usb-cle\""
+            "2023-11-14T22:13:20.005Z DEBUG hal    disk verdict id=\"usb-key\""
         );
     }
 
     #[test]
     fn event_in_json_format() -> Result<(), serde_json::Error> {
-        let line = avec_enregistrement(
+        let line = with_record(
             format_args!("click"),
             Level::Info,
             "bonk_gui::app",
-            &[("id", "usb-cle")],
+            &[("id", "usb-key")],
             |rec| format_event(LogFormat::Json, at(0, 0), "s1", rec),
         );
         let json: serde_json::Value = serde_json::from_str(&line)?;
@@ -459,14 +457,14 @@ mod tests {
         assert_eq!(json["component"], "gui");
         assert_eq!(json["session"], "s1");
         assert_eq!(json["message"], "click");
-        assert_eq!(json["fields"]["id"], "usb-cle");
+        assert_eq!(json["fields"]["id"], "usb-key");
         assert!(!line.contains('\n'));
         Ok(())
     }
 
     #[test]
     fn multiline_message_stays_on_one_json_line() -> Result<(), serde_json::Error> {
-        let line = avec_enregistrement(format_args!("a\nb"), Level::Warn, "bonk_cli", &[], |rec| {
+        let line = with_record(format_args!("a\nb"), Level::Warn, "bonk_cli", &[], |rec| {
             format_event(LogFormat::Json, at(0, 0), "s", rec)
         });
         assert!(!line.contains('\n'));

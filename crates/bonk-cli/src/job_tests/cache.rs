@@ -5,7 +5,7 @@ fn cache_lists_and_clears_without_touching_the_rest() {
     let body = vec![0xCD; 1 << 20];
     let (url, _) = serve_file(body.clone());
     let sha = sha256_of(&body);
-    let cache = TempSource::dir("cache-commandes");
+    let cache = TempSource::dir("cache-commands");
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&[
         "write",
@@ -25,8 +25,8 @@ fn cache_lists_and_clears_without_touching_the_rest() {
     assert!(out.contains("bonk cache clean"), "{out}");
 
     let images = std::path::Path::new(&cache.arg()).join("images");
-    std::fs::write(images.join("a-moi.txt"), b"garde").unwrap();
-    std::fs::create_dir_all(images.join("autre")).unwrap();
+    std::fs::write(images.join("mine.txt"), b"kept").unwrap();
+    std::fs::create_dir_all(images.join("other")).unwrap();
 
     let (code, out, _) = scenario.run(&["cache", "list", "--cache-dir", &cache.arg(), "--json"]);
     assert_eq!(code, 0, "{out}");
@@ -43,16 +43,16 @@ fn cache_lists_and_clears_without_touching_the_rest() {
     let (code, out, _) = scenario.run(&["cache", "clean", "--cache-dir", &cache.arg()]);
     assert_eq!(code, 0, "{out}");
     assert!(!images.join(&sha).exists());
-    assert!(images.join("a-moi.txt").exists());
-    assert!(images.join("autre").exists());
+    assert!(images.join("mine.txt").exists());
+    assert!(images.join("other").exists());
 }
 
 #[test]
 fn one_cached_image_is_removed_and_each_has_its_date() {
-    let cache = TempSource::dir("cache-une");
+    let cache = TempSource::dir("cache-one");
     let images = std::path::Path::new(&cache.arg()).join("images");
-    let (gardee, retiree) = ("a".repeat(64), "b".repeat(64));
-    for (sha, name) in [(&gardee, "garde.iso"), (&retiree, "retire.iso")] {
+    let (kept_sha, removed_sha) = ("a".repeat(64), "b".repeat(64));
+    for (sha, name) in [(&kept_sha, "kept.iso"), (&removed_sha, "removed.iso")] {
         std::fs::create_dir_all(images.join(sha)).unwrap();
         std::fs::write(images.join(sha).join(name), b"image").unwrap();
     }
@@ -63,11 +63,11 @@ fn one_cached_image_is_removed_and_each_has_its_date() {
     let value: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert!(value["entries"][0]["modified"].as_u64().is_some(), "{out}");
 
-    let majuscules = retiree.to_ascii_uppercase();
+    let uppercase = removed_sha.to_ascii_uppercase();
     let (code, out, _) = scenario.run(&[
         "cache",
         "clean",
-        &majuscules,
+        &uppercase,
         "--cache-dir",
         &cache.arg(),
         "--json",
@@ -75,17 +75,12 @@ fn one_cached_image_is_removed_and_each_has_its_date() {
     assert_eq!(code, 0, "{out}");
     let value: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(value["removed_bytes"], 5, "{out}");
-    assert!(!images.join(&retiree).exists());
-    assert!(images.join(&gardee).join("garde.iso").exists());
+    assert!(!images.join(&removed_sha).exists());
+    assert!(images.join(&kept_sha).join("kept.iso").exists());
 
-    let (code, _, err) = scenario.run(&[
-        "cache",
-        "clean",
-        "pas-une-empreinte",
-        "--cache-dir",
-        &cache.arg(),
-    ]);
+    let (code, _, err) =
+        scenario.run(&["cache", "clean", "not-a-hash", "--cache-dir", &cache.arg()]);
     assert_ne!(code, 0);
     assert!(err.contains("invalid SHA-256"), "{err}");
-    assert!(images.join(&gardee).exists());
+    assert!(images.join(&kept_sha).exists());
 }

@@ -8,7 +8,7 @@ impl TempFile {
     fn new(label: &str) -> Self {
         let dir = std::env::temp_dir().join(format!("bonk-config-{}-{label}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
-        Self(dir.join("sous-dossier").join("config.json"))
+        Self(dir.join("subfolder").join("config.json"))
     }
 }
 impl Drop for TempFile {
@@ -19,7 +19,11 @@ impl Drop for TempFile {
     }
 }
 
-fn texte(action: &ConfigAction, path: &Path, vars: &[(String, String)]) -> Result<String, String> {
+fn run_action(
+    action: &ConfigAction,
+    path: &Path,
+    vars: &[(String, String)],
+) -> Result<String, String> {
     let mut out = Vec::new();
     match run(action, Some(path), vars, &mut out) {
         Ok(()) => Ok(String::from_utf8_lossy(&out).into_owned()),
@@ -37,19 +41,19 @@ fn environment_variables() {
 
 #[test]
 fn value_normalization() -> Result<(), String> {
-    let bool_key = find_key("view.show_all").ok_or("clé")?;
+    let bool_key = find_key("view.show_all").ok_or("key")?;
     for yes in ["true", "TRUE", "1", "oui", " yes "] {
         assert_eq!(normalize(bool_key, yes)?, "true");
     }
     for no in ["false", "0", "non", "off"] {
         assert_eq!(normalize(bool_key, no)?, "false");
     }
-    assert!(normalize(bool_key, "peut-être").is_err());
-    let lang = find_key("lang").ok_or("clé")?;
+    assert!(normalize(bool_key, "maybe").is_err());
+    let lang = find_key("lang").ok_or("key")?;
     assert_eq!(normalize(lang, "FR")?, "fr");
     assert_eq!(normalize(lang, "en")?, "en");
-    let erreur = normalize(lang, "de").err().unwrap_or_default();
-    assert!(erreur.contains("values: auto, en, fr"), "{erreur}");
+    let error = normalize(lang, "de").err().unwrap_or_default();
+    assert!(error.contains("values: auto, en, fr"), "{error}");
     Ok(())
 }
 
@@ -89,7 +93,7 @@ fn priority_variable_file_default() {
 #[test]
 fn invalid_value_in_the_file_or_environment_is_ignored() {
     let mut stored = Stored::default();
-    stored.values.insert("view.show_all".into(), "bof".into());
+    stored.values.insert("view.show_all".into(), "meh".into());
     let vars = vec![("BONK_LANG".to_owned(), "klingon".to_owned())];
     let eff = effective(&stored, &vars);
     assert!(eff.iter().all(|e| e.origin == Origin::Default));
@@ -98,7 +102,7 @@ fn invalid_value_in_the_file_or_environment_is_ignored() {
 type Vars = [(String, String)];
 
 fn set(key: &str, value: &str, path: &Path) -> Result<String, String> {
-    texte(
+    run_action(
         &ConfigAction::Set {
             key: key.into(),
             value: Some(value.into()),
@@ -109,15 +113,15 @@ fn set(key: &str, value: &str, path: &Path) -> Result<String, String> {
 }
 
 fn get(key: &str, path: &Path, vars: &Vars) -> Result<String, String> {
-    texte(&ConfigAction::Get { key: key.into() }, path, vars)
+    run_action(&ConfigAction::Get { key: key.into() }, path, vars)
 }
 
 fn list(path: &Path, vars: &Vars) -> Result<String, String> {
-    texte(&ConfigAction::List { json: false }, path, vars)
+    run_action(&ConfigAction::List { json: false }, path, vars)
 }
 
 fn reset(key: Option<&str>, path: &Path) -> Result<String, String> {
-    texte(
+    run_action(
         &ConfigAction::Reset {
             key: key.map(Into::into),
         },
@@ -160,18 +164,18 @@ fn set_get_list_reset_end_to_end() -> Result<(), String> {
 
 #[test]
 fn set_refuses_unknown_key_and_invalid_value_without_touching_the_file() -> Result<(), String> {
-    let file = TempFile::new("refus");
-    let erreur = texte(
+    let file = TempFile::new("refusal");
+    let error = run_action(
         &ConfigAction::Set {
-            key: "n.importe.quoi".into(),
+            key: "any.thing".into(),
             value: Some("1".into()),
         },
         &file.0,
         &[],
     )
     .err();
-    assert!(erreur.is_some_and(|e| e.contains("unknown setting") && e.contains("view.show_all")));
-    let erreur = texte(
+    assert!(error.is_some_and(|e| e.contains("unknown setting") && e.contains("view.show_all")));
+    let error = run_action(
         &ConfigAction::Set {
             key: "lang".into(),
             value: Some("de".into()),
@@ -180,20 +184,20 @@ fn set_refuses_unknown_key_and_invalid_value_without_touching_the_file() -> Resu
         &[],
     )
     .err();
-    assert!(erreur.is_some_and(|e| e.contains("values: auto, en, fr")));
+    assert!(error.is_some_and(|e| e.contains("values: auto, en, fr")));
     assert!(!file.0.exists());
     Ok(())
 }
 
 #[test]
 fn corrupt_file_reported_and_not_overwritten() -> Result<(), Box<dyn std::error::Error>> {
-    let file = TempFile::new("corrompu");
+    let file = TempFile::new("corrupt");
     fs::create_dir_all(file.0.parent().ok_or("parent")?)?;
-    fs::write(&file.0, "{ pas du json")?;
-    let erreur = texte(&ConfigAction::List { json: false }, &file.0, &[]).err();
-    assert!(erreur.is_some_and(|e| e.contains("unreadable configuration file")));
+    fs::write(&file.0, "{ not json")?;
+    let error = run_action(&ConfigAction::List { json: false }, &file.0, &[]).err();
+    assert!(error.is_some_and(|e| e.contains("unreadable configuration file")));
     assert!(
-        texte(
+        run_action(
             &ConfigAction::Set {
                 key: "lang".into(),
                 value: Some("fr".into())
@@ -203,14 +207,14 @@ fn corrupt_file_reported_and_not_overwritten() -> Result<(), Box<dyn std::error:
         )
         .is_err()
     );
-    assert_eq!(fs::read_to_string(&file.0)?, "{ pas du json");
+    assert_eq!(fs::read_to_string(&file.0)?, "{ not json");
     Ok(())
 }
 
 #[test]
 fn list_json_versioned() -> Result<(), Box<dyn std::error::Error>> {
     let file = TempFile::new("json");
-    let out = texte(&ConfigAction::List { json: true }, &file.0, &[])?;
+    let out = run_action(&ConfigAction::List { json: true }, &file.0, &[])?;
     let value: serde_json::Value = serde_json::from_str(&out)?;
     assert_eq!(value["schema_version"], 1);
     assert_eq!(value["settings"].as_array().map(Vec::len), Some(KEYS.len()));

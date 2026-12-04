@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn diagnose_writes_a_json_report_to_stdout() -> Result<(), serde_json::Error> {
-    let (code, out, _) = lancer(&["diagnose"], sample());
+    let (code, out, _) = run_cli(&["diagnose"], sample());
     assert_eq!(code, 0);
     let json: Value = serde_json::from_str(&out)?;
     assert_eq!(json["schema_version"], 1);
@@ -34,7 +34,7 @@ fn diagnose_reports_an_enumeration_failure_with_code_zero() -> Result<(), serde_
 
 #[test]
 fn debug_filter_explains_an_offered_disk() {
-    let (code, out, err) = lancer(&["debug", "filter", "usb-cle"], sample());
+    let (code, out, err) = run_cli(&["debug", "filter", "usb-key"], sample());
     assert_eq!((code, err.as_str()), (0, ""));
     assert!(out.contains("[VERDICT  ] bus"), "{out}");
     assert!(!out.contains('§'), "{out}");
@@ -44,12 +44,12 @@ fn debug_filter_explains_an_offered_disk() {
 
 #[test]
 fn debug_filter_explains_a_refusal_rule_by_rule() -> Result<(), serde_json::Error> {
-    let (code, out, _) = lancer(&["debug", "filter", "nvme-systeme"], sample());
+    let (code, out, _) = run_cli(&["debug", "filter", "nvme-system"], sample());
     assert_eq!(code, 0);
     assert!(out.contains("[APPLIED  ] system_volume"), "{out}");
     assert!(out.contains("Verdict: forbidden"), "{out}");
 
-    let (_, json, _) = lancer(&["debug", "filter", "nvme-systeme", "--json"], sample());
+    let (_, json, _) = run_cli(&["debug", "filter", "nvme-system", "--json"], sample());
     let value: Value = serde_json::from_str(&json)?;
     assert_eq!(value["schema_version"], 2);
     assert_eq!(value["verdict"]["verdict"], "excluded");
@@ -70,13 +70,13 @@ fn debug_filter_explains_a_refusal_rule_by_rule() -> Result<(), serde_json::Erro
 
 #[test]
 fn debug_filter_follows_settings_and_refuses_an_unknown() {
-    let (_, out, _) = lancer(
-        &["debug", "filter", "sata-libre", "--show-internal"],
+    let (_, out, _) = run_cli(
+        &["debug", "filter", "sata-free", "--show-internal"],
         sample(),
     );
     assert!(out.contains("internal disks offered"), "{out}");
     assert!(out.contains("stronger confirmation"), "{out}");
-    let (code, out, err) = lancer(&["debug", "filter", "absent"], sample());
+    let (code, out, err) = run_cli(&["debug", "filter", "absent"], sample());
     assert_eq!(code, EXIT_RUNTIME_ERROR);
     assert!(out.is_empty() && err.contains("disk not found"), "{err}");
 }

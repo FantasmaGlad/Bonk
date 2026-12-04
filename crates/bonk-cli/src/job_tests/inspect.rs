@@ -22,7 +22,7 @@ fn bonk_info_of_a_windows_iso_with_solid_install_esd_reports_the_refusal_without
         ("efi/boot/bootx64.efi", &loader, loader.len() as u64),
         ("sources/install.esd", &wim, 5 << 30),
     ]);
-    let source = TempSource::from_bytes("windows-esd-solide", &iso);
+    let source = TempSource::from_bytes("windows-esd-solid", &iso);
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&["info", &source.arg()]);
     assert_eq!((code, err.as_str()), (0, ""), "{out}");
@@ -40,5 +40,5 @@ fn bonk_info_of_a_windows_iso_with_solid_install_esd_reports_the_refusal_without
         err.contains("[E3002]") && err.contains("under 4 GiB"),
         "{err}"
     );
-    assert!(scenario.log().is_empty(), "aucun disque touché");
+    assert!(scenario.log().is_empty(), "no disk touched");
 }

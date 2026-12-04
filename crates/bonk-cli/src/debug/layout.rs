@@ -32,8 +32,7 @@ pub(super) fn disk_named(
     wanted: &str,
     enumerate: impl FnOnce() -> Result<Vec<bonk_hal::Disk>, bonk_hal::EnumerateError>,
 ) -> Result<Option<PathBuf>, (Code, String)> {
-    let disks =
-        enumerate().map_err(|erreur| (Code::of_enumeration(&erreur), erreur.to_string()))?;
+    let disks = enumerate().map_err(|error| (Code::of_enumeration(&error), error.to_string()))?;
     Ok(disks
         .into_iter()
         // On Windows a disk named by its path does not exist as a file.
@@ -59,10 +58,10 @@ fn open_device(target: &Path) -> Result<Box<dyn BlockDevice>, (Code, String)> {
                 Elevation::Auto,
                 &bonk_hal::interrupt::requested,
             )
-            .map_err(|erreur| {
+            .map_err(|error| {
                 (
                     Code::RawDiskUnavailable,
-                    format!("{}: {erreur}", path.display()),
+                    format!("{}: {error}", path.display()),
                 )
             });
     }
@@ -74,10 +73,10 @@ fn open_device(target: &Path) -> Result<Box<dyn BlockDevice>, (Code, String)> {
     }
     FileDevice::open(target, Access::ReadOnly, DEFAULT_BLOCK_SIZE)
         .map(|device| Box::new(device) as Box<dyn BlockDevice>)
-        .map_err(|erreur| {
+        .map_err(|error| {
             (
                 Code::SourceUnreadable,
-                format!("{}: {erreur}", target.display()),
+                format!("{}: {error}", target.display()),
             )
         })
 }
@@ -100,10 +99,10 @@ pub(crate) fn layout(args: &LayoutArgs, out: &mut dyn Write) -> io::Result<Outco
     };
     let layout = match inspect(&*device) {
         Ok(layout) => layout,
-        Err(erreur) => {
+        Err(error) => {
             return Ok(Outcome::Failed(
                 Code::SourceUnreadable,
-                format!("could not read: {erreur}"),
+                format!("could not read: {error}"),
             ));
         }
     };

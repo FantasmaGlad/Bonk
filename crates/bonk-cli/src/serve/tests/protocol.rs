@@ -2,12 +2,12 @@ use super::*;
 
 #[test]
 fn every_method_has_a_unique_name() {
-    let noms: std::collections::BTreeSet<_> = Method::ALL.iter().map(|m| m.name()).collect();
-    assert_eq!(noms.len(), Method::ALL.len());
+    let names: std::collections::BTreeSet<_> = Method::ALL.iter().map(|m| m.name()).collect();
+    assert_eq!(names.len(), Method::ALL.len());
     for m in Method::ALL {
         assert_eq!(Method::from_name(m.name()), Some(m));
     }
-    assert_eq!(Method::from_name("inexistante"), None);
+    assert_eq!(Method::from_name("nonexistent"), None);
 }
 
 #[test]
@@ -41,7 +41,7 @@ fn id_is_returned_as_is_whatever_its_type() {
 #[test]
 fn protocol_errors_with_their_code() {
     let out = quick_session(&[
-        "ceci n'est pas du json",
+        "this is not json",
         r#"{"id":1,"method":"unknown"}"#,
         r#"{"id":2,"method":"disk.list","params":{"nimporte":true}}"#,
         r#"{"id":3,"method":"disk.info","params":{}}"#,
