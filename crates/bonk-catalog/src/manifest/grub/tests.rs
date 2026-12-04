@@ -34,7 +34,7 @@ fn grub(efi: &[(&str, &[u8])]) -> Grub {
     }
 }
 
-fn lecture(file: GrubFile<'_>, _: &Asset) -> Result<Vec<u8>, String> {
+fn read_asset(file: GrubFile<'_>, _: &Asset) -> Result<Vec<u8>, String> {
     Ok(match file {
         GrubFile::Efi(_) => X86.to_vec(),
         GrubFile::BiosBoot => BOOT.to_vec(),
@@ -44,8 +44,8 @@ fn lecture(file: GrubFile<'_>, _: &Asset) -> Result<Vec<u8>, String> {
 
 #[test]
 fn one_assembly_gives_the_files_and_their_record() -> Result<(), String> {
-    let entry = grub(&[("x86_64", X86), ("riscv32", b"inconnu")]);
-    let (boot, info) = entry.vault_boot(entry.bios.as_ref(), &default_families(), &lecture)?;
+    let entry = grub(&[("x86_64", X86), ("riscv32", b"unknown")]);
+    let (boot, info) = entry.vault_boot(entry.bios.as_ref(), &default_families(), &read_asset)?;
     assert!(
         boot.files
             .iter()
@@ -67,7 +67,7 @@ fn one_assembly_gives_the_files_and_their_record() -> Result<(), String> {
 #[test]
 fn without_a_bios_pick_the_vault_boots_uefi_only() -> Result<(), String> {
     let entry = grub(&[("x86_64", X86)]);
-    let (boot, info) = entry.vault_boot(None, &default_families(), &lecture)?;
+    let (boot, info) = entry.vault_boot(None, &default_families(), &read_asset)?;
     assert!(boot.bios.is_none());
     assert_eq!(info.bios, BTreeMap::new());
     Ok(())
@@ -75,15 +75,15 @@ fn without_a_bios_pick_the_vault_boots_uefi_only() -> Result<(), String> {
 
 #[test]
 fn no_writable_image_and_refused_read_are_errors() {
-    let inconnu = grub(&[("riscv32", b"inconnu")]);
-    let erreur = inconnu
-        .vault_boot(None, &default_families(), &lecture)
+    let unknown = grub(&[("riscv32", b"unknown")]);
+    let error = unknown
+        .vault_boot(None, &default_families(), &read_asset)
         .err();
-    assert!(erreur.is_some_and(|e| e.contains("no GRUB image")));
+    assert!(error.is_some_and(|e| e.contains("no GRUB image")));
     let entry = grub(&[("x86_64", X86)]);
-    let refus = |_: GrubFile<'_>, _: &Asset| Err("empreinte fausse".to_owned());
-    let erreur = entry
-        .vault_boot(entry.bios.as_ref(), &default_families(), &refus)
+    let refused = |_: GrubFile<'_>, _: &Asset| Err("wrong hash".to_owned());
+    let error = entry
+        .vault_boot(entry.bios.as_ref(), &default_families(), &refused)
         .err();
-    assert_eq!(erreur.as_deref(), Some("empreinte fausse"));
+    assert_eq!(error.as_deref(), Some("wrong hash"));
 }

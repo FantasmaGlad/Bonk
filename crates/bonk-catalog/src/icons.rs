@@ -105,7 +105,7 @@ mod tests {
         serde_json::from_value(serde_json::json!({
             "id": "debian", "name": "Debian", "icon": "icons/debian.png", "icon_sha256": icon_sha256,
         }))
-        .unwrap_or_else(|error| panic!("famille d'essai : {error}"))
+        .unwrap_or_else(|error| panic!("test family: {error}"))
     }
 
     fn folder() -> PathBuf {
@@ -120,7 +120,7 @@ mod tests {
         use std::sync::atomic::AtomicUsize;
         use std::time::{Duration, Instant};
 
-        let dir = folder().with_extension("parallele");
+        let dir = folder().with_extension("parallel");
         let logo = |n: u8| vec![n; 4];
         let mut families: Vec<Family> = (0..8)
             .map(|n| Family {
@@ -145,7 +145,7 @@ mod tests {
                 .trim_start_matches("https://c/icons/")
                 .trim_end_matches(".png")
                 .parse()
-                .map_err(|_| format!("adresse inattendue : {address}"))?;
+                .map_err(|_| format!("unexpected address: {address}"))?;
             Ok(logo(n))
         };
         let found = paths("https://c/", &dir, &families, 4, &fetch);
@@ -162,15 +162,15 @@ mod tests {
         let dir = folder();
         let logo = b"png";
         let signed = family(hex(digest(&SHA256, logo).as_ref()));
-        assert!(store(&dir, &signed, b"autre").is_err());
+        assert!(store(&dir, &signed, b"other").is_err());
         assert_eq!(cached(&dir, &signed), None);
         let path = store(&dir, &signed, logo)?;
         assert_eq!(cached(&dir, &signed), Some(path.clone()));
-        fs::write(&path, b"remplace").map_err(|e| e.to_string())?;
+        fs::write(&path, b"replaced").map_err(|e| e.to_string())?;
         assert_eq!(
             cached(&dir, &signed),
             None,
-            "un logo modifié n'est plus servi"
+            "a modified logo is no longer served"
         );
         let _ = fs::remove_dir_all(&dir);
         Ok(())

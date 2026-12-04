@@ -21,7 +21,7 @@ pub enum Reply {
     Status(u16),
     Gzip,
     Raw(Vec<u8>),
-    /// `/image.iso` sends to `/miroir.iso`, as a mirror redirector does at each request.
+    /// `/image.iso` sends to `/mirror.iso`, as a mirror redirector does at each request.
     Redirect,
 }
 
@@ -114,7 +114,7 @@ fn answer(mut stream: TcpStream, request: &str, body: &[u8], reply: Reply) {
         Reply::Redirect if request.starts_with("get /image.iso ") => {
             let _ = write!(
                 stream,
-                "HTTP/1.1 302 F\r\nlocation: /miroir.iso\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+                "HTTP/1.1 302 F\r\nlocation: /mirror.iso\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
             );
             return;
         }
@@ -169,7 +169,7 @@ impl Temp {
     pub fn new(tag: &str) -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "bonk-telechargement-{}-{tag}-{}",
+            "bonk-download-{}-{tag}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::SeqCst)
         ));

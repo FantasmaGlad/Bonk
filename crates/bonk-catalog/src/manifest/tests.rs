@@ -19,16 +19,18 @@ fn pair(seed: u8) -> Result<(Ed25519KeyPair, [u8; 32]), Box<dyn std::error::Erro
 fn manifest(sequence: u64, expires: u64, images: &str) -> Vec<u8> {
     format!(
         r#"{{"schema_version":2,"sequence":{sequence},"expires_unix":{expires},"families":[{}],"images":[{images}]}}"#,
-        familles()
+        families()
     )
     .into_bytes()
 }
 
-fn familles() -> String {
-    let empreinte = "b".repeat(64);
+fn families() -> String {
+    let sha = "b".repeat(64);
     ["debian", "windows"]
         .map(|id| {
-            format!(r#"{{"id":"{id}","name":"{id}","icon":"icons/{id}.svg","icon_sha256":"{empreinte}"}}"#)
+            format!(
+                r#"{{"id":"{id}","name":"{id}","icon":"icons/{id}.svg","icon_sha256":"{sha}"}}"#
+            )
         })
         .join(",")
 }
@@ -57,31 +59,31 @@ fn id_outside_the_link_rule_is_refused() -> Result<(), serde_json::Error> {
 
 #[test]
 fn catalog_file_name_names_the_download_and_stays_one_segment() -> Result<(), serde_json::Error> {
-    let partage = debian().replace(
+    let shared = debian().replace(
         r#""url":"https://cdimage.debian.org/x.iso""#,
         r#""url":"https://share.example/files/686/download","file_name":"GLF-OS-STABLE.iso""#,
     );
-    let image: Image = serde_json::from_str(&partage)?;
+    let image: Image = serde_json::from_str(&shared)?;
     assert_eq!(check_image(&image), Ok(()));
     assert_eq!(image.download_name(), Some("GLF-OS-STABLE.iso"));
-    assert!(!image.hybrid && !image.vault, "absents : faux");
-    let hybride: Image =
+    assert!(!image.hybrid && !image.vault, "absent: false");
+    let hybrid: Image =
         serde_json::from_str(&debian().replace(r#""usb_boot""#, r#""x""#).replace(
             r#""arch":"x86_64""#,
             r#""arch":"x86_64","usb_boot":false,"hybrid":true"#,
         ))?;
-    assert!(hybride.hybrid && !hybride.usb_boot);
-    let sans_nom: Image = serde_json::from_str(&debian())?;
+    assert!(hybrid.hybrid && !hybrid.usb_boot);
+    let unnamed: Image = serde_json::from_str(&debian())?;
     assert_eq!(
-        (sans_nom.file_name.as_deref(), sans_nom.download_name()),
+        (unnamed.file_name.as_deref(), unnamed.download_name()),
         (None, Some("x.iso"))
     );
-    for nom in ["../x.iso", "a/b.iso", "%2e.iso", ""] {
-        let image: Image = serde_json::from_str(&partage.replace("GLF-OS-STABLE.iso", nom))?;
+    for name in ["../x.iso", "a/b.iso", "%2e.iso", ""] {
+        let image: Image = serde_json::from_str(&shared.replace("GLF-OS-STABLE.iso", name))?;
         assert_eq!(
             check_image(&image),
             Err("file name must be one plain path segment"),
-            "{nom}"
+            "{name}"
         );
     }
     Ok(())
@@ -95,18 +97,21 @@ fn third_party_build_names_the_original_publisher_in_short_text() -> Result<(), 
             "b".repeat(64)
         )
     };
-    let tierce: Family = serde_json::from_str(&base(r#","not_affiliated_with":"Microsoft""#))?;
-    assert_eq!(tierce.not_affiliated_with.as_deref(), Some("Microsoft"));
-    assert_eq!(check_family(&tierce), Ok(()));
-    let officielle: Family = serde_json::from_str(&base(""))?;
-    assert_eq!(officielle.not_affiliated_with, None);
-    for refus in ["", "a\nb", &"x".repeat(65)] {
+    let third_party: Family = serde_json::from_str(&base(r#","not_affiliated_with":"Microsoft""#))?;
+    assert_eq!(
+        third_party.not_affiliated_with.as_deref(),
+        Some("Microsoft")
+    );
+    assert_eq!(check_family(&third_party), Ok(()));
+    let official: Family = serde_json::from_str(&base(""))?;
+    assert_eq!(official.not_affiliated_with, None);
+    for refused in ["", "a\nb", &"x".repeat(65)] {
         let family: Family =
-            serde_json::from_str(&base(&format!(r#","not_affiliated_with":{refus:?}"#)))?;
+            serde_json::from_str(&base(&format!(r#","not_affiliated_with":{refused:?}"#)))?;
         assert_eq!(
             check_family(&family),
             Err("not_affiliated_with must be a short name"),
-            "{refus:?}"
+            "{refused:?}"
         );
     }
     Ok(())
@@ -157,13 +162,13 @@ fn signed_manifest_reads_with_both_image_forms() -> Result<(), Box<dyn std::erro
 #[test]
 fn forged_signature_changed_byte_or_other_key_are_refused() -> Result<(), Box<dyn std::error::Error>>
 {
-    let ((key, public), (autre, secours)) = (pair(1)?, pair(2)?);
+    let ((key, public), (other, fallback)) = (pair(1)?, pair(2)?);
     let bytes = manifest(1, NOW + 1, &debian());
     assert_eq!(
-        check(&bytes, &autre, &[public], 0),
+        check(&bytes, &other, &[public], 0),
         Err(CatalogError::BadSignature)
     );
-    assert!(check(&bytes, &autre, &[public, secours], 0).is_ok());
+    assert!(check(&bytes, &other, &[public, fallback], 0).is_ok());
 
     let signature = key.sign(&bytes);
     let mut change = bytes.clone();
@@ -197,38 +202,38 @@ fn expired_old_or_future_format_are_refused_even_signed() -> Result<(), Box<dyn 
             seen: 5
         })
     ));
-    let futur = br#"{"schema_version":3,"autre_chose":true}"#;
+    let future = br#"{"schema_version":3,"something_else":true}"#;
     assert_eq!(
-        check(futur, &key, &[public], 0),
+        check(future, &key, &[public], 0),
         Err(CatalogError::UnsupportedVersion(3))
     );
     assert!(matches!(
-        check(b"pas du json", &key, &[public], 0),
+        check(b"not json", &key, &[public], 0),
         Err(CatalogError::Unreadable(_))
     ));
     Ok(())
 }
 
-struct Dossier(PathBuf);
+struct TempDir(PathBuf);
 
-impl Dossier {
-    fn new(nom: &str) -> Self {
-        Self(std::env::temp_dir().join(format!("bonk-catalog-{nom}-{}", std::process::id())))
+impl TempDir {
+    fn new(name: &str) -> Self {
+        Self(std::env::temp_dir().join(format!("bonk-catalog-{name}-{}", std::process::id())))
     }
 }
 
-impl Drop for Dossier {
+impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
 }
 
-fn serveur(manifeste: Vec<u8>, signature: Vec<u8>) -> impl Fn(&str) -> Result<Vec<u8>, String> {
+fn server(manifest_bytes: Vec<u8>, signature: Vec<u8>) -> impl Fn(&str) -> Result<Vec<u8>, String> {
     move |url: &str| {
         Ok(if url.ends_with(".sig") {
             signature.clone()
         } else {
-            manifeste.clone()
+            manifest_bytes.clone()
         })
     }
 }
@@ -237,37 +242,37 @@ fn serveur(manifeste: Vec<u8>, signature: Vec<u8>) -> impl Fn(&str) -> Result<Ve
 fn copy_serves_when_the_network_fails_never_when_the_file_is_refused()
 -> Result<(), Box<dyn std::error::Error>> {
     let (key, public) = pair(1)?;
-    let dossier = Dossier::new("copie");
+    let dir = TempDir::new("copy");
     let bytes = manifest(5, NOW + 1, &debian());
     let signature = key.sign(&bytes).as_ref().to_vec();
-    let bon = serveur(bytes.clone(), signature.clone());
-    let hors_ligne = |_: &str| Err("coupure".to_owned());
-    let lire = |now, fetch: &dyn Fn(&str) -> Result<Vec<u8>, String>| {
-        load("https://c/", &dossier.0, now, &[public], fetch)
+    let good = server(bytes.clone(), signature.clone());
+    let offline = |_: &str| Err("cut".to_owned());
+    let read = |now, fetch: &dyn Fn(&str) -> Result<Vec<u8>, String>| {
+        load("https://c/", &dir.0, now, &[public], fetch)
     };
 
     assert!(matches!(
-        lire(NOW, &hors_ligne),
+        read(NOW, &offline),
         Err(CatalogError::Unavailable(_))
     ));
-    assert!(!lire(NOW, &bon)?.saved_copy);
-    assert!(lire(NOW, &hors_ligne)?.saved_copy);
+    assert!(!read(NOW, &good)?.saved_copy);
+    assert!(read(NOW, &offline)?.saved_copy);
 
     let mut f = bytes.clone();
     f[20] ^= 1;
-    let falsifie = serveur(f, signature.clone());
-    assert_eq!(lire(NOW, &falsifie), Err(CatalogError::BadSignature));
+    let forged = server(f, signature.clone());
+    assert_eq!(read(NOW, &forged), Err(CatalogError::BadSignature));
 
-    let ancien = manifest(4, NOW + 1, &debian());
-    let s3 = key.sign(&ancien).as_ref().to_vec();
-    let retour = serveur(ancien, s3);
+    let older = manifest(4, NOW + 1, &debian());
+    let s3 = key.sign(&older).as_ref().to_vec();
+    let rolled_back = server(older, s3);
     assert!(matches!(
-        lire(NOW, &retour),
+        read(NOW, &rolled_back),
         Err(CatalogError::Rollback { .. })
     ));
 
     assert!(matches!(
-        lire(NOW + 1, &hors_ligne),
+        read(NOW + 1, &offline),
         Err(CatalogError::Expired { .. })
     ));
     Ok(())
@@ -275,9 +280,9 @@ fn copy_serves_when_the_network_fails_never_when_the_file_is_refused()
 
 #[test]
 fn forged_logo_is_dropped() -> Result<(), Box<dyn std::error::Error>> {
-    let dossier = Dossier::new("logo");
-    let contenu = b"<svg/>".to_vec();
-    let empreinte = hex(digest(&SHA256, &contenu).as_ref());
+    let dir = TempDir::new("logo");
+    let content = b"<svg/>".to_vec();
+    let sha = hex(digest(&SHA256, &content).as_ref());
     let family = |sha: String| Family {
         id: "ubuntu".to_owned(),
         name: "Ubuntu".to_owned(),
@@ -292,36 +297,26 @@ fn forged_logo_is_dropped() -> Result<(), Box<dyn std::error::Error>> {
         ram_source: None,
         not_affiliated_with: None,
     };
-    let fetch = move |_: &str| Ok(contenu.clone());
+    let fetch = move |_: &str| Ok(content.clone());
     assert_eq!(
-        icon_path("https://c/", &dossier.0, &family("0".repeat(64)), &fetch),
+        icon_path("https://c/", &dir.0, &family("0".repeat(64)), &fetch),
         None
     );
-    let chemin = icon_path("https://c/", &dossier.0, &family(empreinte.clone()), &fetch);
-    assert!(chemin.is_some_and(|p| p.is_file()));
-    let hors_ligne = |_: &str| Err("coupure".to_owned());
-    let chemin = icon_path(
-        "https://c/",
-        &dossier.0,
-        &family(empreinte.clone()),
-        &hors_ligne,
-    );
-    std::fs::write(chemin.ok_or("en cache")?, b"<svg>autre</svg>")?;
+    let path = icon_path("https://c/", &dir.0, &family(sha.clone()), &fetch);
+    assert!(path.is_some_and(|p| p.is_file()));
+    let offline = |_: &str| Err("cut".to_owned());
+    let path = icon_path("https://c/", &dir.0, &family(sha.clone()), &offline);
+    std::fs::write(path.ok_or("cached")?, b"<svg>other</svg>")?;
     assert_eq!(
-        icon_path(
-            "https://c/",
-            &dossier.0,
-            &family(empreinte.clone()),
-            &hors_ligne
-        ),
+        icon_path("https://c/", &dir.0, &family(sha.clone()), &offline),
         None
     );
-    let reprise = icon_path("https://c/", &dossier.0, &family(empreinte), &fetch);
-    assert_eq!(std::fs::read(reprise.ok_or("retéléchargé")?)?, b"<svg/>");
+    let refetched = icon_path("https://c/", &dir.0, &family(sha), &fetch);
+    assert_eq!(std::fs::read(refetched.ok_or("fetched again")?)?, b"<svg/>");
     Ok(())
 }
 
-fn avec_grub(grub: &str) -> Vec<u8> {
+fn with_grub(grub: &str) -> Vec<u8> {
     let mut bytes = manifest(1, NOW + 1, &debian());
     bytes.truncate(bytes.len() - 1);
     bytes.extend(format!(r#","grub":{grub}}}"#).into_bytes());
@@ -345,25 +340,25 @@ fn grub_entry_reads_and_stays_in_the_catalog_folder() -> Result<(), Box<dyn std:
     let catalog = check(&manifest(1, NOW + 1, &debian()), &key, &[public], 0)?;
     assert_eq!(catalog.grub, None);
     let catalog = check(
-        &avec_grub(&grub("grub/2.14/BOOTX64.EFI")),
+        &with_grub(&grub("grub/2.14/BOOTX64.EFI")),
         &key,
         &[public],
         0,
     )?;
-    let entry = catalog.grub.ok_or("pas d'entrée grub")?;
+    let entry = catalog.grub.ok_or("no grub entry")?;
     assert_eq!(entry.efi["x86_64"].path, "grub/2.14/BOOTX64.EFI");
     assert_eq!(
         entry.bios.map(|bios| bios.core.path).as_deref(),
         Some("grub/2.14/bios/core.img")
     );
-    for chemin in [
+    for path in [
         "../BOOTX64.EFI",
         "/BOOTX64.EFI",
-        "https://autre/BOOTX64.EFI",
+        "https://other/BOOTX64.EFI",
     ] {
-        for entree in [grub(chemin), grub_with("grub/2.14/BOOTX64.EFI", chemin)] {
+        for entry_json in [grub(path), grub_with("grub/2.14/BOOTX64.EFI", path)] {
             assert!(matches!(
-                check(&avec_grub(&entree), &key, &[public], 0),
+                check(&with_grub(&entry_json), &key, &[public], 0),
                 Err(CatalogError::InvalidGrub(_))
             ));
         }
@@ -373,29 +368,29 @@ fn grub_entry_reads_and_stays_in_the_catalog_folder() -> Result<(), Box<dyn std:
 
 #[test]
 fn published_file_is_checked_then_cached() -> Result<(), String> {
-    let dossier = Dossier::new("asset");
-    let contenu = b"MZ grub".to_vec();
+    let dir = TempDir::new("asset");
+    let content = b"MZ grub".to_vec();
     let asset = Asset {
         path: "grub/2.14/BOOTX64.EFI".to_owned(),
-        sha256: hex(digest(&SHA256, &contenu).as_ref()),
+        sha256: hex(digest(&SHA256, &content).as_ref()),
         size_bytes: 7,
     };
-    let faux = |_: &str, _: u64| Ok(b"autre".to_vec());
-    assert!(asset_path("https://c/", &dossier.0, "grub", &asset, &faux).is_err());
-    let servi = |url: &str, limite: u64| {
+    let wrong = |_: &str, _: u64| Ok(b"other".to_vec());
+    assert!(asset_path("https://c/", &dir.0, "grub", &asset, &wrong).is_err());
+    let served = |url: &str, limit: u64| {
         assert_eq!(url, "https://c/grub/2.14/BOOTX64.EFI");
-        assert_eq!(limite, 7);
-        Ok(contenu.clone())
+        assert_eq!(limit, 7);
+        Ok(content.clone())
     };
-    let chemin = asset_path("https://c/", &dossier.0, "grub", &asset, &servi)?;
-    assert_eq!(fs::read(&chemin).map_err(|e| e.to_string())?, contenu);
-    let hors_ligne = |_: &str, _: u64| Err("coupure".to_owned());
+    let path = asset_path("https://c/", &dir.0, "grub", &asset, &served)?;
+    assert_eq!(fs::read(&path).map_err(|e| e.to_string())?, content);
+    let offline = |_: &str, _: u64| Err("cut".to_owned());
     assert_eq!(
-        asset_path("https://c/", &dossier.0, "grub", &asset, &hors_ligne)?,
-        chemin
+        asset_path("https://c/", &dir.0, "grub", &asset, &offline)?,
+        path
     );
-    fs::write(&chemin, b"abime").map_err(|e| e.to_string())?;
-    assert!(asset_path("https://c/", &dossier.0, "grub", &asset, &hors_ligne).is_err());
+    fs::write(&path, b"damaged").map_err(|e| e.to_string())?;
+    assert!(asset_path("https://c/", &dir.0, "grub", &asset, &offline).is_err());
     Ok(())
 }
 
@@ -414,11 +409,11 @@ fn embedded_keys_are_distinct_and_refuse_a_test_signature() -> Result<(), Box<dy
 #[test]
 fn several_versions_of_a_system_and_lifecycle() -> Result<(), Box<dyn std::error::Error>> {
     let (key, public) = pair(1)?;
-    let ancienne = debian()
+    let older = debian()
         .replace("debian-13-netinst", "debian-12-netinst")
         .replace("13.6", "12.11")
         .replace(r#""channel":"stable""#, r#""channel":"end_of_life""#);
-    let images = format!("{},{ancienne}", debian());
+    let images = format!("{},{older}", debian());
     let catalog = check(&manifest(1, NOW + 1, &images), &key, &[public], 0)?;
     assert_eq!(catalog.images[1].channel, Channel::EndOfLife);
     assert_eq!(catalog.images[1].family, catalog.images[0].family);
@@ -466,17 +461,17 @@ fn logo_stays_inside_the_catalog_folder() {
 #[test]
 fn invalid_image_refuses_the_whole_manifest() -> Result<(), Box<dyn std::error::Error>> {
     let (key, public) = pair(1)?;
-    let cas = [
+    let cases = [
         debian().replace("https://cdimage", "http://cdimage"),
         debian().replace(&"a".repeat(64), "abc"),
         debian().replace("debian-13", "Debian 13"),
         debian().replace("https://www.debian.org/", "http://www.debian.org/"),
         windows().replace("https://www.microsoft.com/software", "ftp://x/software"),
         format!("{},{}", debian(), debian()),
-        debian().replace(r#""family":"debian""#, r#""family":"absente""#),
-        debian().replace("2026-01-10", "10 janvier"),
+        debian().replace(r#""family":"debian""#, r#""family":"missing""#),
+        debian().replace("2026-01-10", "January 10"),
     ];
-    for images in cas {
+    for images in cases {
         assert!(
             matches!(
                 check(&manifest(1, NOW + 1, &images), &key, &[public], 0),
@@ -501,14 +496,14 @@ fn boot_proof_reads_and_an_unknown_form_is_ignored() -> Result<(), Box<dyn std::
         r#"{"firmware":["bios","uefi","aarch64"],"proved":{"date":"2026-11-23","bench":"https://github.com/o/r/actions/runs/1"},"secure_boot":"unsigned","route":"raw"}"#,
     );
     let catalog = parse(&manifest(1, NOW + 1, &proved))?;
-    let boot = catalog.images[0].boot.as_ref().ok_or("preuve")?;
+    let boot = catalog.images[0].boot.as_ref().ok_or("proof")?;
     assert_eq!(boot.firmware, ["bios", "uefi", "aarch64"]);
     assert_eq!(
         boot.proved.as_ref().map(|p| p.date.as_str()),
         Some("2026-11-23")
     );
     assert_eq!(boot.secure_boot, Some(serde_json::json!("unsigned")));
-    for unknown in [r#"{"proved":"hier"}"#, r#"{"firmware":"uefi"}"#, "42"] {
+    for unknown in [r#"{"proved":"yesterday"}"#, r#"{"firmware":"uefi"}"#, "42"] {
         let catalog = parse(&manifest(1, NOW + 1, &with_boot(unknown)))?;
         assert_eq!(catalog.images.len(), 1, "{unknown}");
         assert_eq!(catalog.images[0].boot, None, "{unknown}");
@@ -523,30 +518,30 @@ fn boot_proof_reads_and_an_unknown_form_is_ignored() -> Result<(), Box<dyn std::
 #[test]
 fn saved_copy_reads_offline_and_stays_verified() -> Result<(), Box<dyn std::error::Error>> {
     let (key, public) = pair(1)?;
-    let dossier = Dossier::new("enregistree");
+    let dir = TempDir::new("saved");
     assert!(matches!(
-        saved(&dossier.0, NOW, &[public]),
+        saved(&dir.0, NOW, &[public]),
         Err(CatalogError::Unavailable(_))
     ));
     let bytes = manifest(5, NOW + 1, &debian());
     let signature = key.sign(&bytes).as_ref().to_vec();
-    let lu = load(
+    let loaded = load(
         "https://c/",
-        &dossier.0,
+        &dir.0,
         NOW,
         &[public],
-        &serveur(bytes.clone(), signature),
+        &server(bytes.clone(), signature),
     )?;
-    assert_eq!(saved(&dossier.0, NOW, &[public])?, lu.catalog);
+    assert_eq!(saved(&dir.0, NOW, &[public])?, loaded.catalog);
     assert!(matches!(
-        saved(&dossier.0, NOW + 1, &[public]),
+        saved(&dir.0, NOW + 1, &[public]),
         Err(CatalogError::Expired { .. })
     ));
     let mut f = bytes;
     f[20] ^= 1;
-    std::fs::write(dossier.0.join(MANIFEST), f)?;
+    std::fs::write(dir.0.join(MANIFEST), f)?;
     assert_eq!(
-        saved(&dossier.0, NOW, &[public]),
+        saved(&dir.0, NOW, &[public]),
         Err(CatalogError::BadSignature)
     );
     Ok(())
