@@ -7,9 +7,9 @@ pub fn detach_if_alone() -> bool {
     #[cfg(windows)]
     {
         use windows_sys::Win32::System::Console::{FreeConsole, GetConsoleProcessList};
-        let mut occupants = [0u32; 2];
+        let mut processes = [0u32; 2];
         // SAFETY: buffer and length come from the same array; neither call takes anything else.
-        unsafe { GetConsoleProcessList(occupants.as_mut_ptr(), 2) == 1 && FreeConsole() != 0 }
+        unsafe { GetConsoleProcessList(processes.as_mut_ptr(), 2) == 1 && FreeConsole() != 0 }
     }
     #[cfg(not(windows))]
     {

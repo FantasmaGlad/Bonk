@@ -368,11 +368,11 @@ mod tests {
 
     #[test]
     fn without_a_found_system_the_enumeration_fails() {
-        let sans: Vec<RawMedia> = mac()
+        let without_media: Vec<RawMedia> = mac()
             .into_iter()
             .filter(|m| m.device != "disk3s1")
             .collect();
-        assert!(normalize(&sans).is_err());
+        assert!(normalize(&without_media).is_err());
         let mut elsewhere = mac();
         elsewhere[4].mount = Some("/Volumes/x".to_owned());
         assert!(normalize(&elsewhere).is_err());
@@ -427,11 +427,11 @@ mod tests {
             locations_from_ioreg(&located),
             [("disk2".to_owned(), "17825792".to_owned())]
         );
-        let interne = r#"+-o NVMe  <class IOBlockStorageDevice>
+        let internal = r#"+-o NVMe  <class IOBlockStorageDevice>
     "Device Characteristics" = {"Product Name"="X","Serial Number"="S0"}
     "BSD Name" = "disk0""#;
         assert_eq!(
-            serials_from_ioreg(interne),
+            serials_from_ioreg(internal),
             [("disk0".to_owned(), "S0".to_owned())]
         );
 

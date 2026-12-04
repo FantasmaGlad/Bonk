@@ -482,10 +482,10 @@ mod tests {
         usb.removable_flag = false;
         assert!(evaluate(&usb, FilterOptions::default()).is_writable());
 
-        let mut interne = disk(Bus::Sata, vec![]);
-        interne.removable_flag = true;
+        let mut internal = disk(Bus::Sata, vec![]);
+        internal.removable_flag = true;
         assert_eq!(
-            evaluate(&interne, FilterOptions::default()),
+            evaluate(&internal, FilterOptions::default()),
             Eligibility::Hidden {
                 reason: HiddenReason::InternalBus
             }
