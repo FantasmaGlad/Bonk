@@ -1,12 +1,16 @@
 use std::fmt;
 
-use super::ProxyError;
+use super::{ProxyError, percent};
+use crate::Secret;
+
+// RFC 1929 carries the user and the password in one length byte each.
+const MAX_LEN: usize = 255;
 
 /// Kept percent-encoded, as written in the address.
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct Credentials {
     user: String,
-    password: Option<String>,
+    password: Option<Secret>,
 }
 
 impl Credentials {
@@ -15,23 +19,42 @@ impl Credentials {
             Some((user, password)) => (user, Some(password)),
             None => (userinfo, None),
         };
-        if user.is_empty()
-            || !is_userinfo(user, false)
-            || !password.is_none_or(|p| is_userinfo(p, true))
-        {
-            return Err(ProxyError::Credentials);
-        }
-        Ok(Self {
-            user: user.to_owned(),
-            password: password.map(str::to_owned),
-        })
+        Self::new(user.to_owned(), password.map(Secret::from))
     }
 
-    pub(super) fn secret(&self) -> String {
-        match &self.password {
-            Some(password) => format!("{}:{password}", self.user),
-            None => self.user.clone(),
+    /// As typed by a person: encoded here, so any character but a control one is accepted.
+    pub(super) fn from_plain(user: &str, password: &Secret) -> Result<Self, ProxyError> {
+        let has_control = |text: &str| text.chars().any(char::is_control);
+        if has_control(user) || has_control(password.expose()) {
+            return Err(ProxyError::Credentials);
         }
+        let password = (!password.is_empty()).then(|| percent::encode(password.expose()));
+        Self::new(percent::encode(user).expose().to_owned(), password)
+    }
+
+    fn new(user: String, password: Option<Secret>) -> Result<Self, ProxyError> {
+        let valid = is_part(&user, false)
+            && password
+                .as_ref()
+                .is_none_or(|password| is_part(password.expose(), true));
+        if !valid {
+            return Err(ProxyError::Credentials);
+        }
+        Ok(Self { user, password })
+    }
+
+    pub(super) fn secret(&self) -> Secret {
+        let Some(password) = &self.password else {
+            return Secret::from(self.user.as_str());
+        };
+        let mut secret = Secret::new(String::with_capacity(
+            self.user.len() + 1 + password.expose().len(),
+        ));
+        let text = secret.edit();
+        text.push_str(&self.user);
+        text.push(':');
+        text.push_str(password.expose());
+        secret
     }
 
     pub(super) fn shown(&self) -> String {
@@ -46,6 +69,10 @@ impl fmt::Debug for Credentials {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.shown())
     }
+}
+
+fn is_part(part: &str, colon: bool) -> bool {
+    !part.is_empty() && is_userinfo(part, colon) && percent::decoded_len(part) <= MAX_LEN
 }
 
 /// RFC 3986 userinfo: unreserved, sub-delims and well-formed percent escapes; `:` only in the password.

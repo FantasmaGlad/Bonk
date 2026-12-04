@@ -3,6 +3,7 @@ use std::fmt;
 /// No message repeats the address: it may hold a password.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProxyError {
+    TooLong,
     NoScheme,
     UnknownScheme,
     ResolvesLocally,
@@ -12,12 +13,14 @@ pub enum ProxyError {
     Host,
     Port,
     Credentials,
+    TwoLogins,
     Refused,
 }
 
 impl fmt::Display for ProxyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            Self::TooLong => "proxy address longer than 2048 bytes",
             Self::NoScheme => "proxy address without a scheme: write socks5h://host:port or http://host:port",
             Self::UnknownScheme => "unknown proxy scheme: use socks5h:// or http://",
             Self::ResolvesLocally => {
@@ -31,8 +34,9 @@ impl fmt::Display for ProxyError {
             Self::Host => "proxy host missing or malformed",
             Self::Port => "proxy port missing or not between 1 and 65535",
             Self::Credentials => {
-                "proxy user or password malformed: write user:password@, special characters percent-encoded"
+                "proxy user or password malformed, empty or longer than 255 bytes: write user:password@, special characters percent-encoded"
             }
+            Self::TwoLogins => "proxy user given both in the address and in the user field",
             Self::Refused => "proxy address refused by the HTTP client",
         })
     }

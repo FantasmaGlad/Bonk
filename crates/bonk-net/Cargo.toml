@@ -14,3 +14,4 @@ workspace = true
 [dependencies]
 ureq.workspace = true
 rustls.workspace = true
+zeroize.workspace = true
