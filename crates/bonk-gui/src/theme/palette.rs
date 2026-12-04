@@ -148,7 +148,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn la_premiere_famille_choisie_reste_pour_toute_l_execution() {
+    fn first_chosen_family_stays_for_the_whole_run() {
         let chosen = Chosen::new();
         chosen.choose(true);
         chosen.choose(false);
@@ -156,7 +156,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn sans_choix_la_fenetre_est_claire_et_le_reste() {
+    fn without_a_choice_the_window_is_light_and_stays_so() {
         let chosen = Chosen::new();
         assert_eq!(*chosen.family(), Family::read(false));
         chosen.choose(true);
@@ -164,7 +164,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn chaque_famille_porte_sa_variante_incognito() {
+    fn each_family_carries_its_incognito_variant() {
         let dark = Family::read(true);
         assert_eq!(*dark.colors(false), read("dark"));
         assert_eq!(*dark.colors(true), read("incognito_dark"));
@@ -190,7 +190,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn chaque_palette_tient_les_contrastes() {
+    fn each_palette_meets_the_contrasts() {
         for theme in ["light", "dark", "incognito_light", "incognito_dark"] {
             let c = read(theme);
             for (front, back) in [
@@ -220,7 +220,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn couleur_hexadecimale() {
+    fn hex_color() {
         assert_eq!(
             parse_hex("#FAF7F2"),
             Some(Color::from_rgb8(0xFA, 0xF7, 0xF2))

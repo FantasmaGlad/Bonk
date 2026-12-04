@@ -242,7 +242,7 @@ mod tests {
     }
 
     #[test]
-    fn changer_de_langue_enregistre_puis_relance() {
+    fn changing_language_saves_then_restarts() {
         let mut model = model();
         let _ = model.update(Message::Settings(SettingsMessage::Open));
         assert_eq!(model.screen, Screen::Settings);
@@ -262,7 +262,7 @@ mod tests {
     }
 
     #[test]
-    fn aucune_relance_pendant_une_ecriture() {
+    fn no_restart_during_a_write() {
         let mut model = model();
         model.write = WriteState::Running {
             disk_id: "usb-a".to_owned(),
@@ -282,7 +282,7 @@ mod tests {
     }
 
     #[test]
-    fn le_systeme_n_est_interroge_que_pour_le_theme_du_systeme() {
+    fn system_is_asked_only_for_the_system_theme() {
         let never = || -> Option<bool> { unreachable!("system asked for a fixed theme") };
         assert!(!ThemeChoice::Light.is_dark(never));
         assert!(ThemeChoice::Dark.is_dark(never));
@@ -291,12 +291,12 @@ mod tests {
     }
 
     #[test]
-    fn sans_reponse_du_systeme_le_theme_est_clair() {
+    fn without_a_system_answer_the_theme_is_light() {
         assert!(!ThemeChoice::System.is_dark(|| None));
     }
 
     #[test]
-    fn le_mode_hors_ligne_coupe_le_catalogue_et_refuse_les_adresses_web() {
+    fn offline_mode_cuts_the_catalog_and_refuses_web_urls() {
         let draft = || WriteState::Draft {
             disk_id: "usb-a".to_owned(),
             image: String::new(),
@@ -335,7 +335,7 @@ mod tests {
     }
 
     #[test]
-    fn hors_ligne_des_le_demarrage() {
+    fn offline_from_startup() {
         let options = ViewOptions {
             offline: true,
             ..ViewOptions::default()
@@ -354,7 +354,7 @@ mod tests {
     }
 
     #[test]
-    fn valeurs_de_configuration() {
+    fn configuration_values() {
         for choice in ThemeChoice::ALL {
             assert_eq!(
                 ThemeChoice::from_config(Some(choice.config_value())),

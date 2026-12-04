@@ -21,7 +21,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn francais_reconnu_et_anglais_par_defaut() {
+    fn french_recognized_and_english_by_default() {
         for name in ["fr", "fr-FR", "fr_CA.UTF-8", "FR"] {
             assert_eq!(from_locale(Some(name)), Lang::Fr, "{name}");
         }

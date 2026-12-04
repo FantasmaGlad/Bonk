@@ -245,7 +245,7 @@ mod tests {
     }
 
     #[test]
-    fn creation_donne_une_image_a_zero() -> Result<(), BlockError> {
+    fn create_gives_a_zeroed_image() -> Result<(), BlockError> {
         let img = TempImage::new("creation");
         let dev = FileDevice::create(&img.0, 16 * 512, 512)?;
         assert_eq!(dev.size(), 16 * 512);
@@ -258,7 +258,7 @@ mod tests {
     }
 
     #[test]
-    fn ecriture_persistee_apres_reouverture() -> Result<(), BlockError> {
+    fn write_persists_after_reopening() -> Result<(), BlockError> {
         let img = TempImage::new("persistance");
         let data = pattern(3 * 512, 5);
         {
@@ -274,7 +274,7 @@ mod tests {
     }
 
     #[test]
-    fn lecture_seule_refuse_l_ecriture() -> Result<(), BlockError> {
+    fn read_only_refuses_writes() -> Result<(), BlockError> {
         let img = TempImage::new("lecture-seule");
         FileDevice::create(&img.0, 4 * 512, 512)?;
         let mut dev = FileDevice::open(&img.0, Access::ReadOnly, 512)?;
@@ -286,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn lecture_ecriture_apres_reouverture() -> Result<(), BlockError> {
+    fn read_write_after_reopening() -> Result<(), BlockError> {
         let img = TempImage::new("lecture-ecriture");
         FileDevice::create(&img.0, 4 * 512, 512)?;
         let mut dev = FileDevice::open(&img.0, Access::ReadWrite, 512)?;
@@ -298,7 +298,7 @@ mod tests {
     }
 
     #[test]
-    fn creation_refuse_d_ecraser_un_fichier() -> Result<(), BlockError> {
+    fn create_refuses_to_overwrite_a_file() -> Result<(), BlockError> {
         let img = TempImage::new("existant");
         fs::write(&img.0, b"important")?;
         match FileDevice::create(&img.0, 4 * 512, 512) {
@@ -310,7 +310,7 @@ mod tests {
     }
 
     #[test]
-    fn ouverture_refuse_un_repertoire() {
+    fn open_refuses_a_directory() {
         match FileDevice::open(&std::env::temp_dir(), Access::ReadOnly, 512) {
             Err(BlockError::Io(err)) => assert_eq!(err.kind(), io::ErrorKind::InvalidInput),
             autre => panic!("attendu InvalidInput, obtenu {autre:?}"),
@@ -319,7 +319,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn ouverture_refuse_un_fichier_special() {
+    fn open_refuses_a_special_file() {
         match FileDevice::open(Path::new("/dev/null"), Access::ReadWrite, 512) {
             Err(BlockError::Io(err)) => assert_eq!(err.kind(), io::ErrorKind::InvalidInput),
             autre => panic!("attendu InvalidInput, obtenu {autre:?}"),
@@ -327,7 +327,7 @@ mod tests {
     }
 
     #[test]
-    fn ouverture_refuse_une_taille_non_multiple_du_bloc() -> Result<(), BlockError> {
+    fn open_refuses_a_size_not_multiple_of_the_block() -> Result<(), BlockError> {
         let img = TempImage::new("taille-impaire");
         fs::write(&img.0, vec![0; 1000])?;
         assert!(matches!(
@@ -338,7 +338,7 @@ mod tests {
     }
 
     #[test]
-    fn contrat_d_alignement_et_de_bornes() -> Result<(), BlockError> {
+    fn alignment_and_bounds_contract() -> Result<(), BlockError> {
         let img = TempImage::new("contrat");
         let mut dev = FileDevice::create(&img.0, 4 * 512, 512)?;
         let mut buf = vec![0; 512];

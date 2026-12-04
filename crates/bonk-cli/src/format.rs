@@ -190,7 +190,7 @@ fn with_tor(mut capabilities: Vec<Capability>) -> Vec<Capability> {
         missing: None,
         detail: Some("no Tor listening on 127.0.0.1:9050 or :9150".to_owned()),
     });
-    if let Some(address) = bonk_catalog::tor::detect()
+    if let Some(address) = bonk_net::tor::detect()
         && let Some(tor) = capabilities.last_mut()
     {
         tor.available = true;

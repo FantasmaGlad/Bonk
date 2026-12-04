@@ -241,7 +241,7 @@ mod tests {
     }
 
     #[test]
-    fn demontage_dans_l_ordre_et_arret_au_premier_echec() {
+    fn unmount_in_order_and_stop_at_the_first_failure() {
         use std::cell::RefCell;
         let called = RefCell::new(Vec::new());
         let ok = |mount: &str| {
@@ -266,7 +266,7 @@ mod tests {
     }
 
     #[test]
-    fn sans_elevation_le_repli_par_le_service_n_a_pas_lieu() {
+    fn without_elevation_the_service_fallback_does_not_happen() {
         let disk = Disk {
             id: "usb-a".to_owned(),
             path: "/dev/bonk-inexistant".to_owned(),
@@ -325,7 +325,7 @@ mod tests {
     }
 
     #[test]
-    fn l_echec_du_service_garde_sa_cause() {
+    fn service_failure_keeps_its_cause() {
         let system = System {
             umount: &|_| output(32, "umount: /run/media/u/CLE: must be superuser\n"),
             mounts_table: &|| Ok("/dev/sdz1 /run/media/u/CLE vfat rw 0 0\n".to_owned()),
@@ -343,7 +343,7 @@ mod tests {
     }
 
     #[test]
-    fn une_table_illisible_ne_vaut_pas_demontage() {
+    fn unreadable_table_does_not_count_as_unmount() {
         use std::cell::Cell;
         let asked = Cell::new(false);
         let system = System {
@@ -359,7 +359,7 @@ mod tests {
     }
 
     #[test]
-    fn un_outil_de_demontage_introuvable_est_une_erreur_claire() {
+    fn missing_unmount_tool_is_a_clear_error() {
         let missing = |_: &str| Err(io::Error::new(io::ErrorKind::NotFound, "umount not found"));
         let error = unmount_with(&["/a".to_owned()], &missing).err();
         assert!(matches!(error, Some(OpenTargetError::Unmount(ref m)) if m.contains("not found")));

@@ -149,7 +149,7 @@ mod tests {
     }
 
     #[test]
-    fn sans_tor_le_bouton_n_active_rien_et_mene_au_projet() {
+    fn without_tor_the_button_enables_nothing_and_leads_to_the_project() {
         let mut model = Model::default();
         let _ = model.update(Message::ToggleTor(true));
         assert!(!model.incognito());
@@ -160,7 +160,7 @@ mod tests {
     }
 
     #[test]
-    fn tor_detecte_s_active_au_clic_seulement() {
+    fn detected_tor_turns_on_only_on_click() {
         let mut model = with_tor();
         assert!(!model.incognito());
         let _ = model.update(Message::ToggleTor(true));
@@ -170,7 +170,7 @@ mod tests {
     }
 
     #[test]
-    fn tor_est_cherche_au_depart_et_a_chaque_actualisation_tant_qu_il_manque() {
+    fn tor_is_looked_for_at_start_and_each_refresh_while_missing() {
         let (mut model, effects) =
             Model::new(crate::command::ViewOptions::default(), bonk_hal::Lang::En);
         assert!(effects.contains(&Effect::DetectTor));
@@ -184,7 +184,7 @@ mod tests {
     }
 
     #[test]
-    fn tor_disparu_coupe_l_incognito() {
+    fn tor_gone_cuts_incognito() {
         let mut model = with_tor();
         let _ = model.update(Message::ToggleTor(true));
         let _ = model.update(Message::TorDetected(None));
@@ -192,7 +192,7 @@ mod tests {
     }
 
     #[test]
-    fn le_mode_hors_ligne_coupe_l_incognito_et_le_refuse() {
+    fn offline_mode_cuts_incognito_and_refuses_it() {
         let mut model = with_tor();
         let _ = model.update(Message::ToggleTor(true));
         let _ = model.update(Message::Settings(
@@ -214,7 +214,7 @@ mod tests {
     }
 
     #[test]
-    fn en_incognito_chaque_lecture_passe_par_tor() {
+    fn in_incognito_every_read_goes_through_tor() {
         let mut model = with_tor();
         let _ = model.update(Message::ToggleTor(true));
         assert_eq!(model.proxy(), Some(LOCAL_TOR));
@@ -233,7 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn basculer_l_incognito_relit_le_catalogue_par_la_nouvelle_route() {
+    fn toggling_incognito_reads_the_catalog_through_the_new_route() {
         let mut model = with_tor();
         assert!(model.update(Message::ToggleTor(true)).is_empty());
         catalog_read(&mut model, false);
@@ -252,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    fn la_copie_enregistree_dit_pourquoi_elle_est_affichee() {
+    fn saved_copy_says_why_it_is_shown() {
         let mut model = with_tor();
         model.lang = bonk_hal::Lang::En;
         catalog_read(&mut model, false);
@@ -284,7 +284,7 @@ mod tests {
     }
 
     #[test]
-    fn au_demarrage_rien_ne_part_avant_tor() {
+    fn at_startup_nothing_leaves_before_tor() {
         let mut model = started_incognito();
         let _ = model.update(Message::TorDetected(None));
         assert!(model.tor_awaited() && model.network_closed());
@@ -308,7 +308,7 @@ mod tests {
     }
 
     #[test]
-    fn l_attente_de_tor_se_coupe_au_bouton() {
+    fn tor_wait_stops_at_the_button() {
         let mut model = started_incognito();
         let _ = model.request_image("debian-13-netinst-x86_64".to_owned());
         assert_eq!(
@@ -319,7 +319,7 @@ mod tests {
     }
 
     #[test]
-    fn le_reglage_se_garde_pour_les_demarrages_suivants() {
+    fn setting_is_kept_for_later_starts() {
         let mut model = with_tor();
         assert_eq!(
             model.update(Message::Settings(
@@ -335,7 +335,7 @@ mod tests {
     }
 
     #[test]
-    fn demarrer_en_incognito_exige_un_tor_qui_repond() {
+    fn starting_incognito_requires_a_responding_tor() {
         let set = |model: &mut Model, on| {
             model.update(Message::Settings(
                 crate::settings::SettingsMessage::IncognitoAtStart(on),

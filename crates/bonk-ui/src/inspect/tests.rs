@@ -32,7 +32,7 @@ fn report(refusal: Option<&str>) -> serde_json::Value {
 }
 
 #[test]
-fn une_image_locale_est_inspectee_une_fois_puis_dit_secure_boot() {
+fn local_image_is_inspected_once_then_gives_secure_boot() {
     let mut model = drafting(LOCAL, false, Lang::En);
     assert_eq!(
         model.update(Message::Clock),
@@ -46,7 +46,7 @@ fn une_image_locale_est_inspectee_une_fois_puis_dit_secure_boot() {
 }
 
 #[test]
-fn une_adresse_ou_un_champ_vide_n_est_pas_inspecte() {
+fn url_or_empty_field_is_not_inspected() {
     for image in ["https://example.org/debian.iso", "  "] {
         let mut model = drafting(image, false, Lang::Fr);
         assert_eq!(model.update(Message::Clock), [], "{image}");
@@ -54,7 +54,7 @@ fn une_adresse_ou_un_champ_vide_n_est_pas_inspecte() {
 }
 
 #[test]
-fn un_refus_se_dit_avant_l_ecriture_sauf_en_mode_brut() {
+fn refusal_is_reported_before_the_write_except_in_raw_mode() {
     let refusal = "ISO without disk boot: it would not boot from a USB drive";
     for (raw, expected) in [
         (false, format!("Bonk refuse cette image : {refusal}")),
@@ -72,7 +72,7 @@ fn un_refus_se_dit_avant_l_ecriture_sauf_en_mode_brut() {
 }
 
 #[test]
-fn la_reponse_d_une_autre_image_ou_un_echec_ne_dit_rien() {
+fn answer_for_another_image_or_a_failure_says_nothing() {
     let mut model = drafting(LOCAL, false, Lang::En);
     let _ = model.update(Message::Clock);
     let _ = model.update(Message::Inspected(
@@ -95,7 +95,7 @@ fn la_reponse_d_une_autre_image_ou_un_echec_ne_dit_rien() {
 }
 
 #[test]
-fn une_image_du_catalogue_dit_sa_preuve_et_secure_boot_sans_telechargement() {
+fn catalog_image_gives_its_proof_and_secure_boot_without_download() {
     use bonk_catalog::manifest::{Boot, Proved};
 
     use crate::catalog::{CatalogState, Choice, ChoiceSource, System};

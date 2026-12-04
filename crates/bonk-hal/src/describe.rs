@@ -163,7 +163,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tailles_lisibles() {
+    fn readable_sizes() {
         assert_eq!(format_size(0, Lang::En), "0 B");
         assert_eq!(format_size(999, Lang::Fr), "999 o");
         assert_eq!(format_size(999_999, Lang::En), "999.9 KB");
@@ -178,7 +178,7 @@ mod tests {
     }
 
     #[test]
-    fn etat_d_un_disque_interdit_liste_tous_les_motifs() {
+    fn forbidden_disk_state_lists_every_reason() {
         let verdict = Eligibility::Excluded {
             reasons: vec![
                 Exclusion::SystemVolume {

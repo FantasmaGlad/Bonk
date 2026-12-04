@@ -18,25 +18,25 @@ jobs:
       attestations: write
       artifact-metadata: write
     steps:
-      - name: Récupérer le code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Installer la chaîne Rust du dépôt
+      - name: Install the repository's Rust toolchain
         run: rustup toolchain install
-      - name: Installer cargo-cyclonedx
+      - name: Install cargo-cyclonedx
         run: cargo install --locked --version 0.5.9 cargo-cyclonedx
-      - name: Générer le SBOM
+      - name: Generate the SBOM
         run: |
           cargo cyclonedx --format json --spec-version 1.5 --override-filename bonk.cdx
           mkdir sbom
           cp crates/bonk/bonk.cdx.json sbom/bonk.cdx.json
-      - name: Attestation de provenance
+      - name: Provenance attestation
         if: github.event_name != 'pull_request' && !github.event.repository.private
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: sbom/bonk.cdx.json
-      - name: Conserver le SBOM
+      - name: Keep the SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom

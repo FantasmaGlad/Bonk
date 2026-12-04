@@ -239,7 +239,7 @@ mod tests {
     }
 
     #[test]
-    fn un_libelle_de_filtre_revient_a_son_identifiant() {
+    fn filter_label_maps_back_to_its_id() {
         let model = with_debian();
         let picked = json!({"type": "catalog_filter", "kind": "desktop", "value": "KDE Plasma"});
         assert!(matches!(
@@ -254,7 +254,7 @@ mod tests {
     }
 
     #[test]
-    fn l_onglet_n_apparait_qu_en_ligne_et_sur_son_ecran() {
+    fn tab_shows_only_online_and_on_its_screen() {
         let mut model = with_debian();
         assert_eq!(state(&model), Value::Null);
         assert_eq!(button(&model), json!("Catalogue"));

@@ -65,7 +65,7 @@ pub(super) fn app_avec_menu() -> App {
 }
 
 #[test]
-fn le_menu_s_ouvre_nomme_les_versions_et_un_choix_regle_tout() {
+fn menu_opens_names_the_versions_and_one_choice_sets_everything() {
     let mut app = app_avec_menu();
     assert!(contient(&app, "Choisir un système..."));
     assert!(!contient(&app, "Ubuntu 26.04.1 desktop LTS"));
@@ -104,7 +104,7 @@ fn le_menu_s_ouvre_nomme_les_versions_et_un_choix_regle_tout() {
 }
 
 #[test]
-fn hors_ligne_le_catalogue_disparait_et_une_adresse_web_est_refusee() {
+fn offline_the_catalog_disappears_and_a_web_url_is_refused() {
     let mut app = app_avec_menu();
     let _ = app.update(Message::Settings(
         bonk_ui::settings::SettingsMessage::Offline(true),
@@ -123,7 +123,7 @@ fn hors_ligne_le_catalogue_disparait_et_une_adresse_web_est_refusee() {
 }
 
 #[test]
-fn le_menu_filtre_par_usage_et_par_base() {
+fn menu_filters_by_use_and_by_base() {
     let mut app = app_avec_menu();
     let _ = app.update(Message::ToggleMenu);
     let _ = app.update(Message::MenuBase(Some("debian".to_owned())));
@@ -139,7 +139,7 @@ fn le_menu_filtre_par_usage_et_par_base() {
 }
 
 #[test]
-fn au_clavier_les_fleches_parcourent_le_menu_et_entree_choisit() {
+fn arrow_keys_walk_the_menu_and_enter_picks() {
     let mut app = app_avec_menu();
     app.focus = Some(Focus::Menu);
     let _ = app.update(Message::Nav(Nav::Activate));
@@ -160,7 +160,7 @@ fn au_clavier_les_fleches_parcourent_le_menu_et_entree_choisit() {
 }
 
 #[test]
-fn catalogue_indisponible_la_voie_manuelle_se_montre() {
+fn catalog_unavailable_the_manual_path_shows() {
     let mut app = app_avec_panneau();
     assert!(!contient(&app, "Choisir l'image..."));
     let _ = app.update(Message::CatalogLoaded(Err("expired".to_owned())));
@@ -170,7 +170,7 @@ fn catalogue_indisponible_la_voie_manuelle_se_montre() {
 }
 
 #[test]
-fn les_options_se_replient_et_quittent_l_ordre_du_clavier() {
+fn options_fold_and_leave_the_keyboard_order() {
     let mut app = app_avec_menu();
     assert!(!app.focus_order().contains(&Focus::Hash));
     let _ = app.update(Message::ToggleAdvanced);
@@ -180,7 +180,7 @@ fn les_options_se_replient_et_quittent_l_ordre_du_clavier() {
 }
 
 #[test]
-fn un_seul_disque_propose_se_selectionne_une_fois() {
+fn single_offered_disk_is_selected_once() {
     let mut app = App {
         model: Model {
             auto_select: true,
@@ -208,7 +208,7 @@ fn un_seul_disque_propose_se_selectionne_une_fois() {
 }
 
 #[test]
-fn tor_propose_seulement_s_il_est_la_jamais_coche_seul() {
+fn tor_offered_only_when_present_never_checked_alone() {
     let mut app = app_avec_panneau();
     let _ = app.update(Message::ToggleTor(true));
     assert!(!app.use_tor, "sans Tor détecté, la case reste vide");
@@ -221,7 +221,7 @@ fn tor_propose_seulement_s_il_est_la_jamais_coche_seul() {
 }
 
 #[test]
-fn la_langue_se_choisit_dans_les_parametres_et_relance() {
+fn language_is_chosen_in_settings_and_restarts() {
     use bonk_ui::settings::{LangChoice, SettingsMessage};
     let mut app = app_avec_panneau();
     assert!(app.status_line(1).contains("disque(s)"));

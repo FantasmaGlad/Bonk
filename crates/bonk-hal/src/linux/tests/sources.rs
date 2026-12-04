@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn base_udev_absente_fait_echouer() -> Result<(), Box<dyn Error>> {
+fn missing_udev_database_fails() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     fs::remove_dir_all(fake.base.join("run/udev/data"))?;
@@ -13,7 +13,7 @@ fn base_udev_absente_fait_echouer() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn montages_illisibles_font_echouer() -> Result<(), Box<dyn Error>> {
+fn unreadable_mounts_fail() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     fs::remove_file(fake.base.join("proc/self/mountinfo"))?;
@@ -30,7 +30,7 @@ fn montages_illisibles_font_echouer() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn taille_illisible_fait_echouer() -> Result<(), Box<dyn Error>> {
+fn unreadable_size_fails() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     fake.put(&format!("sys/{NVME_PATH}/size"), "beaucoup\n")?;
@@ -42,7 +42,7 @@ fn taille_illisible_fait_echouer() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn les_lectures_de_sources_sont_enregistrees_avec_leur_contenu() -> Result<(), Box<dyn Error>> {
+fn source_reads_are_recorded_with_their_content() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     let (disks, reads) = enumerate_recorded(&fake.roots());
@@ -81,7 +81,7 @@ fn les_lectures_de_sources_sont_enregistrees_avec_leur_contenu() -> Result<(), B
 }
 
 #[test]
-fn une_capture_rejouee_redonne_les_memes_disques() -> Result<(), Box<dyn Error>> {
+fn replayed_capture_gives_back_the_same_disks() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     usb_stick(&fake)?;
@@ -124,7 +124,7 @@ fn une_capture_rejouee_redonne_les_memes_disques() -> Result<(), Box<dyn Error>>
 }
 
 #[test]
-fn echappements_octaux() {
+fn octal_escapes() {
     assert_eq!(unescape_octal("/a\\040b"), "/a b");
     assert_eq!(unescape_octal("/a\\134b"), "/a\\b");
     assert_eq!(unescape_octal("/a\\04"), "/a\\04");
@@ -134,7 +134,7 @@ fn echappements_octaux() {
 }
 
 #[test]
-fn ordre_naturel() {
+fn natural_order_of_names() {
     let mut names = vec!["loop10", "loop2", "sda", "nvme0n1", "loop1", "sdb", "sdaa"];
     names.sort_by(|a, b| natural_cmp(a, b));
     assert_eq!(
@@ -144,7 +144,7 @@ fn ordre_naturel() {
 }
 
 #[test]
-fn une_capture_ne_peut_pas_ecrire_hors_de_son_arbre() -> Result<(), Box<dyn Error>> {
+fn capture_cannot_write_outside_its_tree() -> Result<(), Box<dyn Error>> {
     let read = |path: &str, kind: &str, content: &str| crate::enumerate::SourceRead {
         path: path.to_owned(),
         kind: kind.to_owned(),

@@ -29,7 +29,7 @@ fn bonk(args: &[&str]) -> std::process::Output {
         .unwrap_or_else(|e| panic!("bonk : {e}"))
 }
 
-/// These tools are only installed on Linux runners (`.github/paquets-linux.txt`): what they prove does not
+/// These tools are only installed on Linux runners (`.github/linux-packages.txt`): what they prove does not
 /// depend on the host, the same code writing FAT32 and the tables everywhere.
 #[cfg(target_os = "linux")]
 mod relecture {
@@ -80,7 +80,7 @@ mod relecture {
     }
 
     #[test]
-    fn gpt_et_fat32_acceptes_par_sgdisk_et_fsck_vfat() {
+    fn gpt_and_fat32_pass_sgdisk_and_fsck_vfat() {
         if !outil_disponible("sgdisk") || !outil_disponible("fsck.vfat") {
             return;
         }
@@ -96,7 +96,7 @@ mod relecture {
     }
 
     #[test]
-    fn exfat_ecrit_par_bonk_accepte_par_fsck_exfat() {
+    fn exfat_written_by_bonk_passes_fsck_exfat() {
         if !outil_disponible("fsck.exfat") {
             return;
         }
@@ -123,7 +123,7 @@ mod relecture {
     }
 
     #[test]
-    fn mbr_et_fat32_acceptes_par_fsck_vfat() {
+    fn mbr_and_fat32_pass_fsck_vfat() {
         if !outil_disponible("fsck.vfat") {
             return;
         }
@@ -135,7 +135,7 @@ mod relecture {
 }
 
 #[test]
-fn trop_petit_pour_fat32_ne_cree_pas_de_fichier_ecrit() {
+fn too_small_for_fat32_creates_no_written_file() {
     let image = Image::new("petit");
     let sortie = bonk(&[
         "format",
@@ -155,7 +155,7 @@ fn trop_petit_pour_fat32_ne_cree_pas_de_fichier_ecrit() {
 }
 
 #[test]
-fn les_systemes_de_l_hote_ne_s_ecrivent_pas_sur_un_fichier_image() {
+fn host_systems_are_not_written_to_an_image_file() {
     let image = Image::new("ntfs");
     let sortie = bonk(&[
         "format",
@@ -176,7 +176,7 @@ fn les_systemes_de_l_hote_ne_s_ecrivent_pas_sur_un_fichier_image() {
 }
 
 #[test]
-fn capabilities_en_json_est_valide_sur_tout_systeme() {
+fn capabilities_json_is_valid_on_every_system() {
     let sortie = bonk(&["capabilities", "--json"]);
     assert_code(&sortie, 0);
     let value: serde_json::Value =

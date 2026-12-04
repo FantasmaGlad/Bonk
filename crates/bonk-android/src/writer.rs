@@ -185,7 +185,7 @@ mod tests {
     }
 
     #[test]
-    fn la_cle_ouverte_doit_etre_celle_choisie() {
+    fn opened_key_must_be_the_chosen_one() {
         let disks = [disk("/dev/bus/usb/001/002", Some("S1"))];
         assert!(same_drive(&disks, "usb-S1", "/dev/bus/usb/001/002", "S1").is_ok());
         assert!(same_drive(&disks, "usb-S1", "/dev/bus/usb/001/002", "S2").is_err());

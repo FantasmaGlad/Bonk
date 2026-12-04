@@ -130,7 +130,7 @@ mod tests {
     }
 
     #[test]
-    fn la_recherche_trouve_aussi_une_variante_sous_son_systeme() {
+    fn search_also_finds_a_variant_under_its_system() {
         let systems = shelf();
         let filter = BrowseFilter {
             search: " kubu ".to_owned(),
@@ -140,7 +140,7 @@ mod tests {
     }
 
     #[test]
-    fn bureau_et_support_doivent_aller_ensemble_sur_une_variante() {
+    fn desktop_and_media_must_match_on_a_variant() {
         let systems = shelf();
         let kde_sd = BrowseFilter {
             desktop: Some("kde".to_owned()),
@@ -156,7 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn les_options_suivent_l_ordre_connu_puis_l_inconnu() {
+    fn options_follow_the_known_order_then_the_unknown() {
         let mut systems = shelf();
         systems[0].choices.push(choice("Ubuntu", "neuf", "usb"));
         let offered = options(&systems, &Terms::default());

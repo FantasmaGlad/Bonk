@@ -16,6 +16,7 @@ sys-locale = "0.3"
 bonk-core = { path = "crates/bonk-core" }
 bonk-hal = { path = "crates/bonk-hal" }
 bonk-catalog = { path = "crates/bonk-catalog" }
+bonk-net = { path = "crates/bonk-net" }
 bonk-ops = { path = "crates/bonk-ops" }
 bonk-cli = { path = "crates/bonk-cli" }
 bonk-gui = { path = "crates/bonk-gui" }

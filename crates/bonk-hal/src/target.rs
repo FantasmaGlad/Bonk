@@ -156,7 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn sans_serie_l_emplacement_departage_deux_cles_identiques() {
+    fn without_serial_the_location_tells_two_identical_keys_apart() {
         let mut first = usb();
         first.serial = None;
         first.location = Some("pci-0000:05:00.3-usb-0:1:1.0".to_owned());
@@ -176,7 +176,7 @@ mod tests {
     }
 
     #[test]
-    fn une_cible_proposee_et_inchangee_passe() -> Result<(), OpenTargetError> {
+    fn offered_and_unchanged_target_passes() -> Result<(), OpenTargetError> {
         let disks = vec![usb()];
         let found = reverify(
             &TargetIdentity::from(&disks[0]),
@@ -188,14 +188,14 @@ mod tests {
     }
 
     #[test]
-    fn un_disque_debranche_est_introuvable() {
+    fn unplugged_disk_is_not_found() {
         let expected = TargetIdentity::from(&usb());
         let error = reverify(&expected, &[], FilterOptions::default()).err();
         assert!(matches!(error, Some(OpenTargetError::NotFound(id)) if id == "usb-a"));
     }
 
     #[test]
-    fn un_disque_remplace_par_un_autre_au_meme_identifiant_est_refuse() {
+    fn disk_replaced_by_another_with_the_same_id_is_refused() {
         let expected = TargetIdentity::from(&usb());
         for replaced in [
             disk("usb-a", "S2", 1 << 33, Bus::Usb, vec![]),
@@ -211,7 +211,7 @@ mod tests {
     }
 
     #[test]
-    fn un_disque_devenu_interdit_est_refuse_meme_si_l_identite_est_la_meme() {
+    fn disk_that_became_forbidden_is_refused_even_with_the_same_identity() {
         let expected = TargetIdentity::from(&usb());
         let mut now = usb();
         now.partitions = vec![part("/dev/sdb1", &["/mnt/cle"], false)];
@@ -235,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn un_point_de_montage_repete_n_est_demonte_qu_une_fois() {
+    fn repeated_mount_point_is_unmounted_once() {
         let mut d = usb();
         d.partitions = vec![
             part("/dev/sdb1", &["/media/a"], false),
@@ -246,7 +246,7 @@ mod tests {
     }
 
     #[test]
-    fn points_de_montage_du_plus_profond_au_moins_profond() {
+    fn mount_points_from_deepest_to_shallowest() {
         let mut d = usb();
         d.partitions = vec![
             part("/dev/sdb1", &["/run/media/u/A"], false),

@@ -110,7 +110,7 @@ mod tests {
     }
 
     #[test]
-    fn la_carte_est_lisible_et_les_details_gardent_le_technique() {
+    fn card_is_readable_and_details_keep_the_technical_part() {
         let disk = key();
         let facts = facts(Lang::En, &disk);
         assert!(

@@ -218,7 +218,7 @@ mod tests {
     }
 
     #[test]
-    fn la_liste_se_lit_la_plus_recente_en_tete() {
+    fn list_reads_newest_first() {
         let kept = parse(LISTE.as_bytes()).expect("liste comprise");
         let names: Vec<_> = kept.iter().map(|k| k.name.as_str()).collect();
         assert_eq!(names, ["recente.iso", "ancienne.iso", "coupee.iso.part"]);
@@ -228,7 +228,7 @@ mod tests {
     }
 
     #[test]
-    fn ouvrir_lit_le_cache_et_le_catalogue() {
+    fn open_reads_the_cache_and_the_catalog() {
         let mut model = Model::default();
         let effects = model.apply(Message::Library(LibraryMessage::Open));
         assert_eq!(model.screen, Screen::Library);
@@ -242,7 +242,7 @@ mod tests {
     }
 
     #[test]
-    fn un_telechargement_coupe_ne_s_ecrit_pas() {
+    fn cut_download_is_not_written() {
         let mut model = ouverte();
         assert!(
             !model
@@ -255,7 +255,7 @@ mod tests {
     }
 
     #[test]
-    fn ecrire_sans_cle_remplit_le_prochain_panneau() {
+    fn writing_without_a_key_fills_the_next_panel() {
         let mut model = ouverte();
         model.apply(Message::Library(LibraryMessage::Write("bb".into())));
         assert_eq!(model.screen, Screen::Main);
@@ -269,7 +269,7 @@ mod tests {
     }
 
     #[test]
-    fn une_suppression_a_la_fois_puis_relecture() {
+    fn one_removal_at_a_time_then_reread() {
         let mut model = ouverte();
         let effects = model.apply(Message::Library(LibraryMessage::Remove("aa".into())));
         assert_eq!(effects, [Effect::RemoveKept("aa".into())]);

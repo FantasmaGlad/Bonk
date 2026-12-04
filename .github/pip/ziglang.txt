@@ -1,4 +1,4 @@
-# Hashes from PyPI: one per Linux platform; the binaires workflow runners use two.
+# Hashes from PyPI: one per Linux platform; the binaries workflow runners use two.
 ziglang==0.17.1 \
     --hash=sha256:09953b6af7f64168b915180a42774f520f92d86ef6331b28e33915c7e1f0bb23 \
     --hash=sha256:27a8da5f8eaa0e76ebbc7c2594130ed4646c1101ada2ce0aa86fe580c74154b9 \

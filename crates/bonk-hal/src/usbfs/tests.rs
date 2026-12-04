@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn serie_lue_dans_un_descripteur_de_chaine() {
+fn serial_read_from_a_string_descriptor() {
     let mut descriptor = vec![0, 3];
     for unit in "AA01 ".encode_utf16() {
         descriptor.extend(unit.to_le_bytes());
@@ -38,7 +38,7 @@ fn stockage() -> Vec<u8> {
 }
 
 #[test]
-fn trouve_l_interface_et_ses_deux_points_de_terminaison() {
+fn finds_the_interface_and_its_two_endpoints() {
     assert_eq!(
         find_storage_interface(&stockage()),
         Some(StorageInterface {
@@ -50,7 +50,7 @@ fn trouve_l_interface_et_ses_deux_points_de_terminaison() {
 }
 
 #[test]
-fn ignore_une_autre_classe_et_prend_le_stockage_qui_suit() {
+fn skips_another_class_and_takes_the_next_storage() {
     let mut bytes = vec![9, 4, 0, 0, 1, 3, 1, 1, 0];
     bytes.extend([7, 5, 0x83, 3, 8, 0, 10]);
     bytes.extend(stockage());
@@ -58,7 +58,7 @@ fn ignore_une_autre_classe_et_prend_le_stockage_qui_suit() {
 }
 
 #[test]
-fn refuse_uas_un_point_manquant_et_des_descripteurs_tronques() {
+fn refuses_uas_a_missing_endpoint_and_truncated_descriptors() {
     let uas = [9, 4, 0, 0, 2, CLASS_STORAGE, SUBCLASS_SCSI, 0x62, 0];
     assert_eq!(find_storage_interface(&uas), None);
     let complet = stockage();
@@ -70,7 +70,7 @@ fn refuse_uas_un_point_manquant_et_des_descripteurs_tronques() {
 
 #[cfg(target_pointer_width = "64")]
 #[test]
-fn numeros_d_appel_du_noyau() {
+fn kernel_call_numbers() {
     assert_eq!(USBDEVFS_CONTROL, 0xC018_5500);
     assert_eq!(USBDEVFS_BULK, 0xC018_5502);
     assert_eq!(USBDEVFS_CLAIMINTERFACE, 0x8004_550F);
@@ -82,7 +82,7 @@ fn numeros_d_appel_du_noyau() {
 }
 
 #[test]
-fn sans_memoire_le_transfert_recommence_plus_petit_et_le_reste() -> io::Result<()> {
+fn out_of_memory_the_transfer_restarts_smaller_and_so_does_the_rest() -> io::Result<()> {
     let mut limit = TRANSFER_START;
     let mut sizes = Vec::new();
     let done = with_shrinking_limit(&mut limit, 1 << 20, |size| {
@@ -99,7 +99,7 @@ fn sans_memoire_le_transfert_recommence_plus_petit_et_le_reste() -> io::Result<(
 }
 
 #[test]
-fn une_reception_sans_memoire_se_poursuit_plus_petite() -> io::Result<()> {
+fn receive_out_of_memory_continues_smaller() -> io::Result<()> {
     let mut limit = TRANSFER_START;
     let mut asked = Vec::new();
     let done = receive_chained(1 << 20, &mut limit, |_, size| {
@@ -117,7 +117,7 @@ fn une_reception_sans_memoire_se_poursuit_plus_petite() -> io::Result<()> {
 }
 
 #[test]
-fn un_paquet_court_termine_la_reception() -> io::Result<()> {
+fn short_packet_ends_the_receive() -> io::Result<()> {
     let mut limit = TRANSFER_START;
     let mut transfers = 0;
     let done = receive_chained(1 << 20, &mut limit, |done, size| {
@@ -129,7 +129,7 @@ fn un_paquet_court_termine_la_reception() -> io::Result<()> {
 }
 
 #[test]
-fn au_plus_petit_le_manque_de_memoire_remonte() {
+fn at_the_smallest_size_out_of_memory_is_reported() {
     let mut limit = TRANSFER_MIN;
     let result = with_shrinking_limit(&mut limit, 1 << 20, |_| {
         Err(io::Error::from_raw_os_error(libc::ENOMEM))
@@ -138,7 +138,7 @@ fn au_plus_petit_le_manque_de_memoire_remonte() {
 }
 
 #[test]
-fn une_autre_erreur_ne_reduit_rien() {
+fn another_error_reduces_nothing() {
     let mut limit = TRANSFER_START;
     let result = with_shrinking_limit(&mut limit, 1 << 20, |_| {
         Err(io::Error::from_raw_os_error(libc::EPIPE))
@@ -148,7 +148,7 @@ fn une_autre_erreur_ne_reduit_rien() {
 }
 
 #[test]
-fn les_erreurs_du_systeme_gardent_leur_sens() {
+fn system_errors_keep_their_meaning() {
     let erreur = |code| bulk_error(io::Error::from_raw_os_error(code));
     assert!(matches!(erreur(libc::EPIPE), BulkError::Stall));
     assert!(matches!(erreur(libc::ENODEV), BulkError::Disconnected));

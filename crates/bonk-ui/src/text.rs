@@ -292,7 +292,7 @@ mod tests {
     }
 
     #[test]
-    fn la_phrase_secure_boot_suit_la_langue() {
+    fn secure_boot_sentence_follows_the_language() {
         let fr = outcome(Lang::Fr, &windows(Signer::WindowsProductionPca2011));
         assert!(
             fr.contains("Secure Boot : chargeur signé par Microsoft Windows Production PCA 2011"),
@@ -309,7 +309,7 @@ mod tests {
     }
 
     #[test]
-    fn une_cle_qui_demarre_aussi_en_bios_le_dit() {
+    fn key_that_also_boots_in_bios_says_so() {
         let line = serde_json::json!({
             "event": "result",
             "write": {"bytes": 1},
@@ -333,7 +333,7 @@ mod tests {
     }
 
     #[test]
-    fn le_renvoi_a_bonk_explain_est_reserve_au_bureau() {
+    fn bonk_explain_pointer_is_for_desktop_only() {
         let failure = crate::event::parse_failure("", "signal 9");
         for lang in [Lang::En, Lang::Fr] {
             let phone = outcome(lang, &failure);
@@ -346,7 +346,7 @@ mod tests {
     }
 
     #[test]
-    fn un_arret_sans_message_suit_la_langue() {
+    fn stop_without_a_message_follows_the_language() {
         let failure = crate::event::parse_failure("", "signal 9");
         let en = outcome(Lang::En, &failure);
         assert!(!en.contains("processus"), "{en}");
@@ -356,7 +356,7 @@ mod tests {
     }
 
     #[test]
-    fn le_signataire_se_lit_dans_le_resultat_de_bonk_write() {
+    fn signer_reads_from_the_bonk_write_result() {
         for signer in [
             Signer::WindowsUefiCa2023,
             Signer::Other("Debian".to_owned()),
@@ -379,7 +379,7 @@ mod tests {
     }
 
     #[test]
-    fn le_signataire_d_une_image_ecrite_telle_quelle_suit_la_langue() {
+    fn signer_of_an_image_written_as_is_follows_the_language() {
         let shim = Signer::MicrosoftUefiCa(vec!["CA 2011".to_owned(), "CA 2023".to_owned()]);
         let line = serde_json::json!({
             "event": "result",

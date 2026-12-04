@@ -7,7 +7,7 @@ use ureq::{Agent, ResponseExt};
 
 use super::partial::parse_content_range;
 use super::stream::{header_text, range_validator};
-use super::{DownloadError, agent, https_required};
+use super::{DownloadError, https_required};
 
 const BLOCK: u64 = 256 * 1024;
 /// Bounds memory: the directories and boot images of an ISO fit well within it.
@@ -62,7 +62,7 @@ impl RemoteFile {
     /// # Errors
     /// Refused address or status, network, or a server that does not answer range requests.
     pub fn open(url: &str) -> Result<Self, DownloadError> {
-        let agent = agent(https_required(url)?)?;
+        let agent = bonk_net::agent(https_required(url)?)?;
         let first = fetch_part(&agent, url, 0, BLOCK, None)?;
         let mut blocks = Blocks::default();
         blocks.keep(0, first.bytes);

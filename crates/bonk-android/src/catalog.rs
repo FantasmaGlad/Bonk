@@ -135,7 +135,7 @@ mod tests {
     const LOGO_SHA256: &str = "8f8cbb7dcf46e0bc7d53265749a6c17d116093a6ba95e442764060c76fd4a86c";
 
     #[test]
-    fn un_fichier_non_recu_garde_sa_cause() {
+    fn file_not_received_keeps_its_cause() {
         let cas = [
             (b"x".to_vec(), "", Ok(b"x".to_vec())),
             (
@@ -151,7 +151,7 @@ mod tests {
     }
 
     #[test]
-    fn sans_copie_verifiee_l_erreur_donne_la_cause_et_non_le_reseau() {
+    fn without_a_verified_copy_the_error_gives_the_cause_not_the_network() {
         let dir = std::env::temp_dir().join(format!("bonk-android-cause-{}", std::process::id()));
         let erreur = load(
             &dir.to_string_lossy(),
@@ -166,7 +166,7 @@ mod tests {
 
     /// The only test that touches the shared model and family list.
     #[test]
-    fn un_logo_manquant_est_demande_puis_garde_s_il_est_signe() -> Result<(), String> {
+    fn missing_logo_is_requested_then_kept_if_signed() -> Result<(), String> {
         let dir = std::env::temp_dir().join(format!("bonk-android-icons-{}", std::process::id()));
         let logo = b"png";
         let family: Family = serde_json::from_value(json!({

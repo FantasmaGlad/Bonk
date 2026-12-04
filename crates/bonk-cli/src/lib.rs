@@ -23,6 +23,7 @@ mod list;
 mod logging;
 #[cfg(test)]
 mod man_tests;
+mod network;
 mod schema;
 mod serve;
 mod slot;
@@ -89,6 +90,7 @@ struct Env {
     privileged: bool,
     /// Built without the window: with no command, the help is the expected answer.
     windowless: bool,
+    installs_route: bool,
 }
 
 impl Env {
@@ -104,17 +106,20 @@ impl Env {
             catalog: catalog::Access::default(),
             privileged: bonk_hal::platform::current().is_privileged(),
             windowless: false,
+            installs_route: true,
         }
     }
 }
 
 /// An unreadable file does not stop a read command (defaults, warning in the log); `bonk config` reports it
 /// itself.
-fn stored_settings(env: &Env) -> (ViewDefaults, LogFormat, Option<String>) {
-    let (stored, config_error) = match env.config_path.as_deref().map(config::load) {
-        Some(Ok(stored)) => (stored, None),
-        Some(Err(erreur)) => (config::Stored::default(), Some(erreur)),
-        None => (config::Stored::default(), None),
+fn stored_settings(
+    stored: Result<Option<config::Stored>, String>,
+    env: &Env,
+) -> (ViewDefaults, LogFormat, Option<String>) {
+    let (stored, config_error) = match stored {
+        Ok(stored) => (stored.unwrap_or_default(), None),
+        Err(erreur) => (config::Stored::default(), Some(erreur)),
     };
     let effective = config::effective(&stored, &env.vars);
     let default_format = match config::value_of(&effective, "log.format") {
@@ -169,12 +174,10 @@ where
             return Err(u8::try_from(erreur.exit_code()).unwrap_or(EXIT_USAGE));
         }
     };
-    if let Some(proxy) = cli.global.proxy(&env.vars)
-        && let Err(erreur) = bonk_catalog::set_proxy(&proxy)
-    {
-        return Err(report(err, Code::InvalidArgument, erreur));
-    }
-    let (view, default_format, config_error) = stored_settings(env);
+    let stored = env.config_path.as_deref().map(config::load).transpose();
+    network::open_route(cli.global.proxy(), &stored, &env.vars, env.installs_route)
+        .map_err(|(code, erreur)| report(err, code, erreur))?;
+    let (view, default_format, config_error) = stored_settings(stored, env);
     let settings = Settings::from_args(&cli.log, env.bonk_log.as_deref(), default_format)
         .map_err(|erreur| report(err, Code::LogSettingInvalid, erreur))?;
     install_log(settings).map_err(|erreur| report(err, Code::LogUnusable, erreur))?;

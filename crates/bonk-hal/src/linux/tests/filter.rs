@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn disque_systeme_nvme_est_exclu() -> Result<(), Box<dyn Error>> {
+fn nvme_system_disk_is_excluded() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     let disks = enumerate(&fake.roots())?;
@@ -32,7 +32,7 @@ fn disque_systeme_nvme_est_exclu() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn cle_usb_montee_par_l_utilisateur_est_proposee() -> Result<(), Box<dyn Error>> {
+fn usb_key_mounted_by_the_user_is_offered() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     usb_stick(&fake)?;
@@ -57,7 +57,7 @@ fn cle_usb_montee_par_l_utilisateur_est_proposee() -> Result<(), Box<dyn Error>>
 }
 
 #[test]
-fn un_peripherique_de_zero_octet_est_cache() -> Result<(), Box<dyn Error>> {
+fn zero_byte_device_is_hidden() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     fake.disk("loop25", "devices/virtual/block/loop25", "7:25", 0, &[])?;
@@ -77,7 +77,7 @@ fn un_peripherique_de_zero_octet_est_cache() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn cle_usb_non_montee_est_proposee() -> Result<(), Box<dyn Error>> {
+fn unmounted_usb_key_is_offered() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     usb_stick(&fake)?;
@@ -87,7 +87,7 @@ fn cle_usb_non_montee_est_proposee() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn systeme_de_fichiers_sur_le_disque_entier_reste_visible() -> Result<(), Box<dyn Error>> {
+fn file_system_on_the_whole_disk_stays_visible() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     fake.disk(
@@ -110,7 +110,7 @@ fn systeme_de_fichiers_sur_le_disque_entier_reste_visible() -> Result<(), Box<dy
 }
 
 #[test]
-fn montage_btrfs_retrouve_par_la_source() -> Result<(), Box<dyn Error>> {
+fn btrfs_mount_found_by_its_source() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     usb_stick(&fake)?;
@@ -128,7 +128,7 @@ fn montage_btrfs_retrouve_par_la_source() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn point_de_montage_avec_espace() -> Result<(), Box<dyn Error>> {
+fn mount_point_with_a_space() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     usb_stick(&fake)?;
@@ -144,7 +144,7 @@ fn point_de_montage_avec_espace() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn volume_chiffre_ouvert_est_empile() -> Result<(), Box<dyn Error>> {
+fn open_encrypted_volume_is_stacked() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     usb_stick(&fake)?;
@@ -164,7 +164,7 @@ fn volume_chiffre_ouvert_est_empile() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn swap_actif_detecte_meme_sans_signature_udev() -> Result<(), Box<dyn Error>> {
+fn active_swap_detected_even_without_udev_signature() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     usb_stick(&fake)?;
@@ -182,7 +182,7 @@ fn swap_actif_detecte_meme_sans_signature_udev() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn disque_sata_et_carte_sd() -> Result<(), Box<dyn Error>> {
+fn sata_disk_and_sd_card() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     fake.disk("sda", SATA_PATH, "8:0", 1_953_525_168, &[])?;
@@ -212,7 +212,7 @@ fn disque_sata_et_carte_sd() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn disques_virtuels_et_empiles() -> Result<(), Box<dyn Error>> {
+fn virtual_and_stacked_disks() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     for (name, devnum) in [("loop0", "7:0"), ("zram0", "251:0"), ("nbd0", "43:0")] {
@@ -253,7 +253,7 @@ fn disques_virtuels_et_empiles() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn nvme_cache_est_ignore() -> Result<(), Box<dyn Error>> {
+fn hidden_nvme_is_ignored() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     fake.disk(
@@ -268,7 +268,7 @@ fn nvme_cache_est_ignore() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn tri_naturel_des_disques() -> Result<(), Box<dyn Error>> {
+fn natural_sort_of_disks() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     desktop(&fake)?;
     for (i, name) in ["loop10", "loop2", "loop1"].iter().enumerate() {

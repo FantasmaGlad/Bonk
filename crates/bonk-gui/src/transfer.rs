@@ -94,7 +94,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn arguments_de_la_commande() {
+    fn command_arguments() {
         assert_eq!(
             write_args(
                 "usb-a",
@@ -141,7 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn lignes_de_progression_et_de_resultat() {
+    fn progress_and_result_lines() {
         let progress = r#"{"event":"progress","schema_version":1,"phase":"write","bytes_done":1048576,"bytes_total":4194304,"bytes_per_second":1e7,"elapsed_ms":100}"#;
         assert_eq!(
             parse_line(progress),
@@ -174,7 +174,7 @@ mod tests {
     }
 
     #[test]
-    fn echec_d_apres_la_sortie_d_erreur() {
+    fn failure_from_the_error_output() {
         let stderr = "2026-10-29T10:00:00.000Z WARN cli quelque chose\nbonk: error: disque introuvable : « x » [E1003]\n";
         assert_eq!(
             parse_failure(stderr, "exit status: 1"),
@@ -197,7 +197,7 @@ mod tests {
     }
 
     #[test]
-    fn un_evenement_d_erreur_donne_son_code_et_une_phase_inconnue_est_ignoree() {
+    fn error_event_gives_its_code_and_an_unknown_phase_is_ignored() {
         let line = r#"{"event":"error","code":"E3005","message":"empreinte fausse"}"#;
         assert_eq!(
             parse_line(line),
@@ -227,7 +227,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn un_processus_qui_reussit() {
+    fn process_succeeding() {
         let script = r#"echo '{"event":"progress","phase":"write","bytes_done":10,"bytes_total":20,"bytes_per_second":1.0}'; echo '{"event":"result","write":{"bytes":20},"verify":{"bytes":20},"gpt_repair":{"actions":[]}}'"#;
         let events = iced::futures::executor::block_on(collect(script));
         assert!(matches!(events[0], Event::Started(_)));
@@ -253,7 +253,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn un_processus_qui_echoue_avec_son_code() {
+    fn process_failing_with_its_code() {
         let events = iced::futures::executor::block_on(collect(
             "echo 'bonk: error: cible refusée [E2001]' >&2; exit 3",
         ));
@@ -275,7 +275,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn programme_introuvable_et_annulation() {
+    fn program_not_found_and_cancel() {
         let events = iced::futures::executor::block_on(async {
             spawn(Path::new("/n/existe/pas"), &[])
                 .collect::<Vec<_>>()

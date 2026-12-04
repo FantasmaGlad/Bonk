@@ -1,0 +1,45 @@
+name: boot-loader
+
+on:
+  pull_request:
+    paths:
+      - "boot/**"
+      - "crates/bonk-core/src/boot/**"
+      - "crates/bonk-core/src/format/**"
+      - "crates/bonk-ops/src/job/extract/**"
+      - "rust-toolchain.toml"
+      - ".github/scripts/boot-loader-qemu.py"
+      - ".github/workflows/boot-loader.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  boot-loader:
+    name: assemble and boot under BIOS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the repository's Rust toolchain
+        run: rustup toolchain install
+      - name: Reassemble and compare with the committed binaries
+        run: |
+          boot/assemble.sh
+          git diff --exit-code crates/bonk-core/src/boot/ boot/
+      - name: QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 genisoimage
+      - name: Build bonk without the window
+        run: cargo build -p bonk --no-default-features --locked
+      - name: Boot the loader under SeaBIOS
+        run: python3 .github/scripts/boot-loader-qemu.py target/debug/bonk

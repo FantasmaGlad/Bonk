@@ -153,7 +153,7 @@ mod tests {
     use bonk_ui::command::ViewOptions;
 
     #[test]
-    fn la_page_des_parametres_dit_ce_qui_est_choisi() {
+    fn settings_page_says_what_is_chosen() {
         let mut model = Model::new(ViewOptions::default(), Lang::Fr).0;
         assert_eq!(state(&model), Value::Null);
         model.screen = Screen::Settings;
@@ -171,7 +171,7 @@ mod tests {
     }
 
     #[test]
-    fn le_reglage_des_notifications_passe_par_le_modele() {
+    fn notification_setting_goes_through_the_model() {
         let input = json!({"type": "settings", "action": "notifications", "value": "false"});
         assert!(matches!(
             message_of(&input),
@@ -184,7 +184,7 @@ mod tests {
     }
 
     #[test]
-    fn un_choix_inconnu_est_refuse() {
+    fn unknown_choice_is_refused() {
         let input = json!({"type": "settings", "action": "theme", "value": "bleu"});
         assert!(message_of(&input).is_none());
         let input = json!({"type": "settings", "action": "language", "value": "fr"});

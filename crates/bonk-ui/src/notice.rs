@@ -85,7 +85,7 @@ mod tests {
     }
 
     #[test]
-    fn chaque_etape_de_l_ecriture_donne_sa_notification() {
+    fn each_write_step_gives_its_notification() {
         let mut model = model(true);
         assert_eq!(model.notice(), None, "rien ne tourne");
         for (phase, title) in [
@@ -104,7 +104,7 @@ mod tests {
     }
 
     #[test]
-    fn fin_echec_et_annulation() {
+    fn end_failure_and_cancel() {
         let mut model = model(true);
         let finished = |outcome| WriteState::Finished {
             disk_id: "usb-a".to_owned(),
@@ -137,7 +137,7 @@ mod tests {
     }
 
     #[test]
-    fn reglage_coupe_rien_n_est_notifie() {
+    fn setting_off_nothing_is_notified() {
         let mut model = model(false);
         model.write = running(Phase::Write, 10);
         assert_eq!(model.notice(), None);

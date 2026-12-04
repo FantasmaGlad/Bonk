@@ -1,0 +1,341 @@
+use super::*;
+
+pub(super) fn vieillir_le_panneau(app: &mut App) {
+    if let WriteState::Draft { opened, .. } = &mut app.write {
+        *opened = Instant::now() - Duration::from_secs(5);
+    }
+}
+
+pub(super) fn figer_le_decompte(app: &mut App) {
+    if let WriteState::Draft { opened, .. } = &mut app.write {
+        *opened = Instant::now() + Duration::from_secs(60);
+    }
+}
+
+pub(super) fn app_avec_panneau() -> App {
+    let mut app = loaded(sample());
+    // Never the real binary: the launch fails at once, writing nothing.
+    app.program = Some(PathBuf::from("/n/existe/pas"));
+    let _ = app.update(Message::Select("usb-cle".to_owned()));
+    app
+}
+
+#[test]
+fn write_panel_opens_only_on_an_offered_disk() {
+    let mut app = loaded(sample());
+    let _ = app.update(Message::ToggleAll(true));
+    let _ = app.update(Message::Select("nvme-systeme".to_owned()));
+    assert!(
+        matches!(app.write, WriteState::Idle),
+        "un disque interdit n'a pas de panneau"
+    );
+    let _ = app.update(Message::Select("usb-cle".to_owned()));
+    assert!(matches!(&app.write, WriteState::Draft { disk_id, .. } if disk_id == "usb-cle"));
+    let _ = app.update(Message::Select("usb-cle".to_owned()));
+    assert!(
+        matches!(app.write, WriteState::Idle),
+        "désélectionner referme le panneau"
+    );
+    let _ = app.update(Message::Select("sata-libre".to_owned()));
+    assert!(matches!(app.write, WriteState::Idle));
+    let _ = app.update(Message::ToggleInternal(true));
+    assert!(matches!(&app.write, WriteState::Draft { disk_id, .. } if disk_id == "sata-libre"));
+    let _ = app.update(Message::ToggleInternal(false));
+    assert!(matches!(app.write, WriteState::Idle));
+}
+
+#[test]
+fn write_requires_an_image_and_three_seconds() {
+    let mut app = app_avec_panneau();
+    figer_le_decompte(&mut app);
+    let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
+    let _ = app.update(Message::StartWrite);
+    assert!(
+        matches!(app.write, WriteState::Draft { .. }),
+        "le délai de réflexion n'est pas écoulé"
+    );
+    vieillir_le_panneau(&mut app);
+    let _ = app.update(Message::ImageInput("   ".to_owned()));
+    let _ = app.update(Message::StartWrite);
+    assert!(matches!(app.write, WriteState::Draft { .. }));
+    let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
+    let _ = app.update(Message::StartWrite);
+    assert!(matches!(&app.write, WriteState::Running { disk_id, .. } if disk_id == "usb-cle"));
+}
+
+#[test]
+fn disk_that_became_forbidden_is_not_written() {
+    let mut app = app_avec_panneau();
+    let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
+    vieillir_le_panneau(&mut app);
+    let _ = app.update(Message::Loaded(Ok(vec![])));
+    let _ = app.update(Message::StartWrite);
+    assert!(matches!(app.write, WriteState::Idle));
+}
+
+pub(super) fn app_sur_disque_interne() -> App {
+    let mut app = App {
+        model: Model {
+            show_internal: true,
+            ..Model::default()
+        },
+        program: Some(PathBuf::from("/bonk-programme-inexistant")),
+        notifications: None,
+    };
+    let _ = app.update(Message::Loaded(Ok(vec![disk(
+        "sata-x",
+        "/dev/sda",
+        "Interne",
+        Bus::Sata,
+        vec![],
+    )])));
+    let _ = app.update(Message::Select("sata-x".to_owned()));
+    let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
+    vieillir_le_panneau(&mut app);
+    app
+}
+
+#[test]
+fn internal_disk_asks_for_confirmation_before_starting() {
+    let mut app = app_sur_disque_interne();
+    let _ = app.update(Message::StartWrite);
+    assert!(app.confirming_internal);
+    assert!(matches!(app.write, WriteState::Draft { .. }));
+    let _ = app.update(Message::Nav(Nav::Activate));
+    assert!(matches!(app.write, WriteState::Draft { .. }));
+    let _ = app.update(Message::Nav(Nav::Escape));
+    assert!(!app.confirming_internal);
+    assert!(matches!(app.write, WriteState::Draft { .. }));
+    let _ = app.update(Message::StartWrite);
+    let _ = app.update(Message::ConfirmInternal);
+    assert!(!app.confirming_internal);
+    assert!(matches!(app.write, WriteState::Running { .. }));
+}
+
+#[test]
+fn confirmation_request_warns_and_offers_both_choices() {
+    let mut app = app_sur_disque_interne();
+    assert!(
+        Simulator::new(app.view())
+            .find("ATTENTION : DISQUE INTERNE")
+            .is_err()
+    );
+    let _ = app.update(Message::StartWrite);
+    let mut simulateur = Simulator::new(app.view());
+    assert!(simulateur.find("ATTENTION : DISQUE INTERNE").is_ok());
+    assert!(simulateur.find("Renoncer").is_ok());
+    assert!(simulateur.find("Effacer ce disque interne").is_ok());
+}
+
+#[test]
+fn removable_disk_asks_for_no_extra_confirmation() {
+    let mut app = app_avec_panneau();
+    let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
+    vieillir_le_panneau(&mut app);
+    let _ = app.update(Message::StartWrite);
+    assert!(!app.confirming_internal);
+    assert!(matches!(app.write, WriteState::Running { .. }));
+}
+
+#[test]
+fn progress_then_result() {
+    let mut app = app_avec_panneau();
+    let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
+    vieillir_le_panneau(&mut app);
+    let _ = app.update(Message::StartWrite);
+    let _ = app.update(Message::Write(transfer::Event::Started(4242)));
+    let _ = app.update(Message::Write(transfer::Event::Progress {
+        phase: Phase::Write,
+        done: 1_000_000,
+        total: Some(4_000_000),
+        rate: 2e6,
+    }));
+    assert!(matches!(
+        &app.write,
+        WriteState::Running {
+            pid: Some(4242),
+            done: 1_000_000,
+            ..
+        }
+    ));
+    assert!(contient(&app, "Écriture : 1,0 Mo sur 4,0 Mo  (2,0 Mo/s)"));
+    assert!(contient(&app, "Annuler"));
+    let _ = app.update(Message::Select("usb-cle".to_owned()));
+    assert!(app.selected.is_none());
+    assert!(matches!(app.write, WriteState::Running { .. }));
+    assert!(contient(&app, "Annuler"));
+    let _ = app.update(Message::Write(transfer::Event::Finished(Outcome::Done {
+        bytes: 4_000_000,
+        verified: true,
+        gpt_repaired: true,
+        secure_boot: None,
+        bios_boot: false,
+    })));
+    assert!(matches!(&app.write, WriteState::Finished { .. }));
+    assert!(contient(
+        &app,
+        "ÉCRITURE TERMINÉE : 4,0 Mo écrits, relus et vérifiés, GPT de secours réparé."
+    ));
+    let _ = app.update(Message::DismissWrite);
+    assert!(matches!(app.write, WriteState::Idle));
+    let _ = app.update(Message::Select("usb-cle".to_owned()));
+    assert!(matches!(app.write, WriteState::Draft { .. }));
+}
+
+#[test]
+fn failure_shows_with_its_code_and_its_help_command() {
+    let mut app = app_avec_panneau();
+    app.write = WriteState::Running {
+        disk_id: "usb-cle".into(),
+        pid: None,
+        phase: Phase::Write,
+        done: 0,
+        total: None,
+        rate: 0.0,
+    };
+    let _ = app.update(Message::Write(transfer::Event::Finished(Outcome::Failed {
+        code: Some("E4004".into()),
+        message: "ouverture du disque refusée".into(),
+    })));
+    assert!(contient(
+        &app,
+        "ÉCHEC : Ouverture du disque refusée [E4004]. Ouverture du disque refusée. Voir « bonk explain E4004 »."
+    ));
+}
+
+#[test]
+fn panel_shows_the_summary_and_the_countdown() {
+    let app = app_avec_panneau();
+    assert!(contient(&app, "ÉCRIRE UNE IMAGE SUR CE DISQUE"));
+    assert!(contient(
+        &app,
+        "Toutes les données de ce disque seront effacées. Cette action est irréversible."
+    ));
+    assert!(contient(&app, "Disque effacé : Cle de test, 16,0 Go"));
+    assert!(contient(&app, "Image : aucune choisie pour l'instant"));
+    assert!(!contient(&app, "1 partition(s)"));
+    // Frozen clock: an opening time in the future gives zero elapsed time, however slow the rendering (a slow
+    // runner already passed 3 s before the first check).
+    let mut figee = app_avec_panneau();
+    figer_le_decompte(&mut figee);
+    assert!(contient(&figee, "Écrire et effacer ce disque (dans 3 s)"));
+    let mut vieux = app_avec_panneau();
+    vieillir_le_panneau(&mut vieux);
+    assert!(contient(
+        &vieux,
+        "Écrire et effacer ce disque (choisir une image)"
+    ));
+    let _ = vieux.update(Message::ImageInput("/tmp/x.img".to_owned()));
+    assert!(contient(&vieux, "Écrire et effacer ce disque"));
+}
+
+#[test]
+fn countdown_decreases_with_elapsed_time() {
+    assert_eq!(secondes_restantes(Duration::ZERO), 3);
+    assert_eq!(secondes_restantes(Duration::from_millis(1)), 3);
+    assert_eq!(secondes_restantes(Duration::from_secs(1)), 2);
+    assert_eq!(secondes_restantes(Duration::from_millis(1500)), 2);
+    assert_eq!(secondes_restantes(Duration::from_millis(2999)), 1);
+    assert_eq!(secondes_restantes(Duration::from_secs(10)), 0);
+}
+
+#[test]
+fn equivalent_command_includes_the_typed_write() {
+    let mut app = app_avec_panneau();
+    assert_eq!(app.equivalents().len(), 2);
+    let _ = app.update(Message::ImageInput("/home/u/Mes images/a.iso".to_owned()));
+    assert_eq!(
+        app.equivalents().last().map(String::as_str),
+        Some("bonk write usb-cle '/home/u/Mes images/a.iso' --yes")
+    );
+}
+
+#[test]
+fn typed_path_is_never_logged() {
+    let event = ui_event(&Message::ImageInput("/home/alice/secret.img".to_owned()));
+    assert_eq!(event, Some(("type_image_path", "22 caractères".to_owned())));
+}
+
+#[test]
+fn chosen_image_fills_the_field() {
+    let mut app = app_avec_panneau();
+    let _ = app.update(Message::BrowseImage);
+    assert_eq!(app.focus, Some(Focus::Browse));
+    let _ = app.update(Message::ImagePicked(Some(PathBuf::from("/tmp/debian.iso"))));
+    assert!(matches!(&app.write, WriteState::Draft { image, .. } if image == "/tmp/debian.iso"));
+    assert!(
+        app.equivalents()
+            .iter()
+            .any(|c| c.contains("/tmp/debian.iso"))
+    );
+    let _ = app.update(Message::ImagePicked(None));
+    assert!(matches!(&app.write, WriteState::Draft { image, .. } if image == "/tmp/debian.iso"));
+}
+
+#[test]
+fn chosen_path_is_never_logged() {
+    let choisi = Message::ImagePicked(Some(PathBuf::from("/home/alice/secret.iso")));
+    assert_eq!(
+        ui_event(&choisi),
+        Some(("image_picked", "choisie".to_owned()))
+    );
+    let aucune = Message::ImagePicked(None);
+    assert_eq!(
+        ui_event(&aucune),
+        Some(("image_picked", "aucune".to_owned()))
+    );
+    assert_eq!(
+        ui_event(&Message::BrowseImage),
+        Some(("click_browse", String::new()))
+    );
+}
+
+#[test]
+fn keyboard_walks_the_panel_and_the_action_honors_the_delay() {
+    let mut app = app_avec_panneau();
+    app.focus = Some(Focus::Disk("usb-cle".to_owned()));
+    let _ = app.update(Message::ToggleAdvanced);
+    app.focus = Some(Focus::Disk("usb-cle".to_owned()));
+    nav(&mut app, Nav::Next);
+    assert_eq!(app.focus, Some(Focus::Details));
+    nav(&mut app, Nav::Next);
+    assert_eq!(app.focus, Some(Focus::Menu));
+    nav(&mut app, Nav::Next);
+    assert_eq!(app.focus, Some(Focus::Advanced));
+    nav(&mut app, Nav::Next);
+    assert_eq!(app.focus, Some(Focus::Image));
+    nav(&mut app, Nav::Next);
+    assert_eq!(app.focus, Some(Focus::Browse));
+    nav(&mut app, Nav::Next);
+    assert_eq!(app.focus, Some(Focus::Hash));
+    nav(&mut app, Nav::Next);
+    assert_eq!(app.focus, Some(Focus::Raw));
+    nav(&mut app, Nav::Next);
+    assert_eq!(app.focus, Some(Focus::Mbr));
+    nav(&mut app, Nav::Next);
+    assert_eq!(app.focus, Some(Focus::Action));
+    let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
+    app.focus = Some(Focus::Action);
+    nav(&mut app, Nav::Activate);
+    assert!(matches!(app.write, WriteState::Draft { .. }));
+    vieillir_le_panneau(&mut app);
+    nav(&mut app, Nav::Activate);
+    assert!(matches!(app.write, WriteState::Running { .. }));
+    let mut autre = app_avec_panneau();
+    let _ = autre.update(Message::ToggleAll(true));
+    autre.focus = Some(Focus::Disk("usb-cle".to_owned()));
+    nav(&mut autre, Nav::Down);
+    assert_eq!(autre.focus, Some(Focus::Disk("sata-libre".to_owned())));
+}
+
+#[test]
+fn keys_taken_by_the_field_are_not_commands() {
+    assert!(matches!(
+        map_key(
+            &Key::Named(Named::Space),
+            keyboard::Modifiers::empty(),
+            false
+        ),
+        Some(Message::Nav(Nav::Activate))
+    ));
+}

@@ -109,7 +109,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chaque_operation_echoue_sans_rien_pretendre() {
+    fn each_operation_fails_without_pretending() {
         let platform = Unsupported;
         assert!(matches!(
             platform.enumerate(),
