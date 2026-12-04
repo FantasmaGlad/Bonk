@@ -149,7 +149,7 @@ mod tests {
         let terms = Terms::default();
         assert_eq!(terms.uses().label("security", Lang::Fr), "Cybersécurité");
         assert_eq!(terms.bases().label("bsd", Lang::En), "BSD and Unix");
-        assert_eq!(terms.uses().label("futur", Lang::Fr), "futur");
+        assert_eq!(terms.uses().label("future", Lang::Fr), "future");
         assert_eq!(
             terms.bases().id_of("Indépendant", Lang::Fr).as_deref(),
             Some("independent")

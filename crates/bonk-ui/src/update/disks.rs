@@ -42,13 +42,13 @@ impl Model {
         self.load_menu()
     }
 
-    pub(super) fn on_detection_failed(&mut self, erreur: String) -> Effects {
-        log::warn!(target: "bonk::gui", reason = erreur.as_str(); "enumeration failed");
+    pub(super) fn on_detection_failed(&mut self, error: String) -> Effects {
+        log::warn!(target: "bonk::gui", reason = error.as_str(); "enumeration failed");
         self.loading = false;
         // Never a stale list shown as valid after a failure.
         self.disks.clear();
         self.selected = None;
-        self.error = Some(erreur);
+        self.error = Some(error);
         self.sync_write();
         self.fix_focus();
         Vec::new()

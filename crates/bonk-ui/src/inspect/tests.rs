@@ -66,7 +66,7 @@ fn refusal_is_reported_before_the_write_except_in_raw_mode() {
             LOCAL.to_owned(),
             Some(report(Some(refusal))),
         ));
-        let line = model.boot_line().expect("ligne");
+        let line = model.boot_line().expect("line");
         assert!(line.starts_with(&expected), "{line}");
     }
 }
@@ -76,20 +76,20 @@ fn answer_for_another_image_or_a_failure_says_nothing() {
     let mut model = drafting(LOCAL, false, Lang::En);
     let _ = model.update(Message::Clock);
     let _ = model.update(Message::Inspected(
-        "/autre.iso".to_owned(),
+        "/other.iso".to_owned(),
         Some(report(None)),
     ));
     assert_eq!(model.boot_line(), None);
     let _ = model.update(Message::Inspected(LOCAL.to_owned(), None));
     assert_eq!(model.boot_line(), None);
     if let WriteState::Draft { image, .. } = &mut model.write {
-        "/home/alice/images/autre.iso".clone_into(image);
+        "/home/alice/images/other.iso".clone_into(image);
     }
     assert_eq!(model.boot_line(), None);
     assert_eq!(
         model.update(Message::Clock),
         [Effect::InspectImage(
-            "/home/alice/images/autre.iso".to_owned()
+            "/home/alice/images/other.iso".to_owned()
         )]
     );
 }

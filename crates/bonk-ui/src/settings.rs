@@ -315,23 +315,23 @@ mod tests {
                 value: "true"
             }]
         );
-        assert!(model.advanced, "l'image locale reste le seul chemin");
+        assert!(model.advanced, "the local image stays the only way");
         assert!(model.request_image("debian-13".to_owned()).is_empty());
         assert!(model.requested.is_none());
-        assert!(model.refuses_address(" HTTPS://exemple.org/a.iso"));
+        assert!(model.refuses_address(" HTTPS://example.org/a.iso"));
         assert!(!model.refuses_address("/home/u/a.iso"));
         let _ = model.update(Message::CatalogLoaded(Ok(crate::catalog::Shelf::default())));
         assert!(
             matches!(model.catalog, crate::catalog::CatalogState::NotLoaded),
-            "une lecture lancée avant la bascule n'est pas reprise"
+            "a read started before the switch is not taken up"
         );
 
         let effects = model.update(Message::Settings(SettingsMessage::Offline(false)));
         assert!(
             effects.contains(&Effect::LoadCatalog { proxy: None }),
-            "revenu en ligne, le menu se relit"
+            "back online, the menu reads again"
         );
-        assert!(!model.refuses_address("https://exemple.org/a.iso"));
+        assert!(!model.refuses_address("https://example.org/a.iso"));
     }
 
     #[test]
@@ -361,7 +361,7 @@ mod tests {
                 choice
             );
         }
-        assert_eq!(ThemeChoice::from_config(Some("bleu")), ThemeChoice::System);
+        assert_eq!(ThemeChoice::from_config(Some("blue")), ThemeChoice::System);
         assert_eq!(LangChoice::from_lang(Some(Lang::Fr)).config_value(), "fr");
         assert_eq!(LangChoice::from_lang(None), LangChoice::System);
     }

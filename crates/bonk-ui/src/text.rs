@@ -8,15 +8,15 @@ use crate::event::Outcome;
 use crate::model::{Requested, WRITE_DELAY};
 
 #[must_use]
-pub fn secondes_restantes(elapsed: Duration) -> u64 {
-    let reste = WRITE_DELAY.saturating_sub(elapsed);
-    reste.as_secs() + u64::from(reste.subsec_nanos() > 0)
+pub fn seconds_left(elapsed: Duration) -> u64 {
+    let left = WRITE_DELAY.saturating_sub(elapsed);
+    left.as_secs() + u64::from(left.subsec_nanos() > 0)
 }
 
 #[must_use]
 pub fn write_button(lang: Lang, elapsed: Duration, image_empty: bool) -> String {
     if elapsed < WRITE_DELAY {
-        let remaining = secondes_restantes(elapsed);
+        let remaining = seconds_left(elapsed);
         match lang {
             Lang::En => format!("Write and erase this disk (in {remaining} s)"),
             Lang::Fr => format!("Écrire et effacer ce disque (dans {remaining} s)"),
@@ -319,7 +319,7 @@ mod tests {
         })
         .to_string();
         let Some(crate::event::Event::Finished(done)) = crate::event::parse_line(&line) else {
-            panic!("résultat non lu");
+            panic!("result not read");
         };
         assert!(matches!(
             done,
@@ -367,7 +367,7 @@ mod tests {
                 "write": {"bytes": 1},
                 "verify": {"bytes": 1},
                 "gpt_repair": null,
-                "extraction": {"signer": signer, "secure_boot": "anglais"},
+                "extraction": {"signer": signer, "secure_boot": "english"},
             })
             .to_string();
             let parsed = crate::event::parse_line(&line);

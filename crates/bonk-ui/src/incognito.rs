@@ -294,7 +294,7 @@ mod tests {
                 .is_empty()
         );
         assert!(matches!(model.catalog, CatalogState::Failed(_)));
-        assert!(model.refuses_address("https://exemple.org/a.iso"));
+        assert!(model.refuses_address("https://example.org/a.iso"));
         let vault = model.run_vault("usb-a".to_owned(), crate::vault::VaultAction::Prepare, None);
         assert!(vault.is_empty());
         assert_eq!(model.incognito_label(), "Incognito: waiting for Tor");
@@ -348,7 +348,7 @@ mod tests {
         let mut model = with_tor();
         assert!(!set(&mut model, true).is_empty());
         let _ = model.update(Message::TorDetected(None));
-        assert!(model.can_start_incognito(), "le couper reste possible");
+        assert!(model.can_start_incognito(), "turning it off stays possible");
         assert!(!set(&mut model, false).is_empty());
         assert!(!model.incognito_at_start);
     }

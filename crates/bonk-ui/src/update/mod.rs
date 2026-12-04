@@ -13,7 +13,7 @@ impl Model {
                 self.reload()
             }
             Message::Loaded(Ok(disks)) => self.on_disks_loaded(disks),
-            Message::Loaded(Err(erreur)) => self.on_detection_failed(erreur),
+            Message::Loaded(Err(error)) => self.on_detection_failed(error),
             Message::Nav(nav) => self.navigate(nav),
             Message::Copy => {
                 self.focus = Some(Focus::Copy);

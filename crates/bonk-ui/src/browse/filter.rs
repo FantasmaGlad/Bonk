@@ -158,9 +158,9 @@ mod tests {
     #[test]
     fn options_follow_the_known_order_then_the_unknown() {
         let mut systems = shelf();
-        systems[0].choices.push(choice("Ubuntu", "neuf", "usb"));
+        systems[0].choices.push(choice("Ubuntu", "novel", "usb"));
         let offered = options(&systems, &Terms::default());
-        assert_eq!(offered.desktops, ["gnome", "kde", "pixel", "neuf"]);
+        assert_eq!(offered.desktops, ["gnome", "kde", "pixel", "novel"]);
         assert_eq!(offered.media, ["usb", "sd"]);
     }
 }

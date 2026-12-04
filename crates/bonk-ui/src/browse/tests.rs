@@ -80,7 +80,7 @@ fn writing_a_variant_returns_to_disks_with_the_requested_image() {
     assert_eq!(
         model.screen,
         Screen::Catalog,
-        "une page officielle ne s'écrit pas"
+        "an official page is not written"
     );
     let _ = browse(BrowseMessage::Write("debian-live".to_owned()), &mut model);
     assert_eq!(model.screen, Screen::Main);
@@ -148,7 +148,7 @@ fn downloading_a_variant_stays_on_its_page_one_at_a_time() {
             .download
             .as_ref()
             .is_some_and(DownloadState::running),
-        "un téléchargement en cours ne se ferme pas"
+        "a running download does not close"
     );
 }
 

@@ -231,12 +231,12 @@ fn panel_shows_the_summary_and_the_countdown() {
 
 #[test]
 fn countdown_decreases_with_elapsed_time() {
-    assert_eq!(secondes_restantes(Duration::ZERO), 3);
-    assert_eq!(secondes_restantes(Duration::from_millis(1)), 3);
-    assert_eq!(secondes_restantes(Duration::from_secs(1)), 2);
-    assert_eq!(secondes_restantes(Duration::from_millis(1500)), 2);
-    assert_eq!(secondes_restantes(Duration::from_millis(2999)), 1);
-    assert_eq!(secondes_restantes(Duration::from_secs(10)), 0);
+    assert_eq!(seconds_left(Duration::ZERO), 3);
+    assert_eq!(seconds_left(Duration::from_millis(1)), 3);
+    assert_eq!(seconds_left(Duration::from_secs(1)), 2);
+    assert_eq!(seconds_left(Duration::from_millis(1500)), 2);
+    assert_eq!(seconds_left(Duration::from_millis(2999)), 1);
+    assert_eq!(seconds_left(Duration::from_secs(10)), 0);
 }
 
 #[test]
