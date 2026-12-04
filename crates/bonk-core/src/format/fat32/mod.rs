@@ -308,7 +308,7 @@ mod tests {
         Volume {
             first_lba: 2048,
             sectors,
-            label: Some("CLE"),
+            label: Some("KEY"),
             volume_id: 0x1234_5678,
             bios_boot: false,
         }
@@ -316,22 +316,22 @@ mod tests {
 
     #[test]
     fn bios_code_refuses_a_start_past_32_bits() -> Result<(), FormatError> {
-        let loin = Volume {
+        let far = Volume {
             first_lba: 1 << 32,
             bios_boot: true,
             ..volume(GIB / 512)
         };
         assert!(matches!(
-            check_bios_boot(512, &loin),
+            check_bios_boot(512, &far),
             Err(FormatError::Unsupported(_))
         ));
-        let sans_code = Volume {
+        let without_code = Volume {
             bios_boot: false,
-            ..loin
+            ..far
         };
-        assert!(check_bios_boot(512, &sans_code).is_ok());
-        let geo = geometry(sans_code.sectors, 512)?;
-        let boot = boot_sector(512, &geo, &sans_code)?;
+        assert!(check_bios_boot(512, &without_code).is_ok());
+        let geo = geometry(without_code.sectors, 512)?;
+        let boot = boot_sector(512, &geo, &without_code)?;
         assert_eq!(u32_at(&boot, 28), 0);
         Ok(())
     }
@@ -397,7 +397,7 @@ mod tests {
         let bytes = dev.as_bytes();
         let boot = &bytes[base..base + 512];
         assert_eq!(&boot[82..90], b"FAT32   ");
-        assert_eq!(&boot[71..82], b"CLE        ");
+        assert_eq!(&boot[71..82], b"KEY        ");
         assert_eq!((boot[510], boot[511]), (0x55, 0xAA));
         assert_eq!(u32_at(boot, 28), 2048);
         assert_eq!(&bytes[base + 6 * 512..base + 7 * 512], boot);
@@ -407,7 +407,7 @@ mod tests {
         let fat = base + usize::try_from(geo.reserved_sectors * 512)?;
         assert_eq!(u32_at(bytes, fat + 8), 0x0FFF_FFFF);
         let root = fat + usize::try_from(2 * geo.fat_sectors * 512)?;
-        assert_eq!(&bytes[root..root + 11], b"CLE        ");
+        assert_eq!(&bytes[root..root + 11], b"KEY        ");
         assert_eq!(bytes[root + 11], 0x08);
         Ok(())
     }

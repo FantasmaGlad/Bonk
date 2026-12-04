@@ -177,11 +177,11 @@ mod tests {
             Some(Signer::WindowsProductionPca2011)
         );
         assert_eq!(
-            signer(&pe(MACHINE_X86_64, &name("Autre"))),
-            Some(Signer::Other("Autre".to_owned()))
+            signer(&pe(MACHINE_X86_64, &name("Other"))),
+            Some(Signer::Other("Other".to_owned()))
         );
         assert_eq!(signer(&pe(MACHINE_X86_64, &[])), Some(Signer::Unsigned));
-        assert_eq!(signer(b"pas un exe"), None);
+        assert_eq!(signer(b"not an exe"), None);
         assert!(signer(&pe(MACHINE_X86_64, &[])).is_some_and(|s| s.meaning().contains("unsigned")));
     }
 

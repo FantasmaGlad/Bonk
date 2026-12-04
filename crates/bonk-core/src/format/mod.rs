@@ -182,29 +182,29 @@ mod tests {
     #[test]
     fn labels_per_file_system() {
         assert_eq!(
-            normalize_label(Filesystem::Fat32, "Ma Cle").as_deref(),
-            Ok("MA CLE")
+            normalize_label(Filesystem::Fat32, "My Key").as_deref(),
+            Ok("MY KEY")
         );
-        for refusee in ["", "DOUZE_LETTRES", "A/B", "CLÉ", "a\tb"] {
+        for refused in ["", "TWELVE_CHARS", "A/B", "CAFÉ", "a\tb"] {
             assert!(
-                normalize_label(Filesystem::Fat32, refusee).is_err(),
-                "{refusee}"
+                normalize_label(Filesystem::Fat32, refused).is_err(),
+                "{refused}"
             );
         }
         assert_eq!(
-            normalize_label(Filesystem::Exfat, "Clé").as_deref(),
-            Ok("Clé")
+            normalize_label(Filesystem::Exfat, "Café").as_deref(),
+            Ok("Café")
         );
-        assert!(normalize_label(Filesystem::Ext4, "dix-sept-octets!!").is_err());
+        assert!(normalize_label(Filesystem::Ext4, "seventeen-bytes!!").is_err());
         assert!(normalize_label(Filesystem::Ntfs, &"x".repeat(32)).is_ok());
         assert!(normalize_label(Filesystem::Ntfs, &"x".repeat(33)).is_err());
     }
 
     #[test]
     fn stable_ids_for_a_seed_and_version_4_guid() {
-        let ids = Ids::from_seed(b"graine");
-        assert_eq!(ids, Ids::from_seed(b"graine"));
-        assert_ne!(ids, Ids::from_seed(b"autre"));
+        let ids = Ids::from_seed(b"seed");
+        assert_eq!(ids, Ids::from_seed(b"seed"));
+        assert_ne!(ids, Ids::from_seed(b"other"));
         assert_ne!(ids.disk_guid, ids.partition_guid);
         for g in [ids.disk_guid, ids.partition_guid] {
             assert_eq!(g[7] >> 4, 4);

@@ -68,12 +68,12 @@ fn added_file_reads_back_contiguous_and_the_volume_stays_clean() -> Result<(), F
         })
         .is_err()
     );
-    add(&mut dev, "vide.txt", &[])?;
+    add(&mut dev, "empty.txt", &[])?;
     assert_eq!(
         listed(&dev)?,
         [
             ("debian-live.iso".to_owned(), data.len() as u64),
-            ("vide.txt".to_owned(), 0)
+            ("empty.txt".to_owned(), 0)
         ]
     );
     assert_eq!(content(&dev, "debian-live.iso")?, data);
@@ -112,7 +112,7 @@ fn without_contiguous_room_nothing_is_written() -> Result<(), FormatError> {
     let refused = add_file(
         &mut dev,
         SPAN,
-        "trop.iso",
+        "too_big.iso",
         100 * MIB,
         false,
         &mut reader,

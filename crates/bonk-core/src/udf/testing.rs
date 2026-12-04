@@ -176,8 +176,8 @@ pub fn image() -> Vec<u8> {
         fid(FID_PARENT | FID_DIRECTORY, "", 1),
         fid(FID_DIRECTORY, "SOURCES", 3),
         fid(0, "readme.txt", 5),
-        fid(FID_DIRECTORY, "vide", 6),
-        fid(FID_DELETED, "efface.txt", 5),
+        fid(FID_DIRECTORY, "empty", 6),
+        fid(FID_DELETED, "erased.txt", 5),
     ];
     extent_entry(&mut img, 1, 2, &root.concat(), true);
     let sources = [
@@ -189,7 +189,7 @@ pub fn image() -> Vec<u8> {
     img[s + 34] = 3;
     img[s + 56..s + 64].copy_from_slice(&5u64.to_le_bytes());
     img[s + 172..s + 176].copy_from_slice(&5u32.to_le_bytes());
-    img[s + 176..s + 181].copy_from_slice(b"salut");
+    img[s + 176..s + 181].copy_from_slice(b"hello");
     tag(&mut img[s..s + BLOCK], TAG_FILE_ENTRY);
     extent_entry(
         &mut img,

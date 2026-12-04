@@ -36,7 +36,7 @@ fn pattern_finds_the_files_of_its_folder() -> io::Result<()> {
         ],
     );
     let mut iso = Iso::open(Cursor::new(image))?;
-    let cas = [
+    let cases = [
         ("live/vmlinuz-*", vec!["live/vmlinuz-6.12.118+deb13-amd64"]),
         (
             "LIVE/INITRD.IMG-*",
@@ -47,8 +47,8 @@ fn pattern_finds_the_files_of_its_folder() -> io::Result<()> {
         ("absent/vmlinuz-*", vec![]),
         ("live/vmlinuz-6.12.118+deb13-amd64/*", vec![]),
     ];
-    for (motif, attendu) in cas {
-        assert_eq!(iso.matching(motif)?, attendu, "{motif}");
+    for (pattern, expected) in cases {
+        assert_eq!(iso.matching(pattern)?, expected, "{pattern}");
     }
     Ok(())
 }

@@ -218,7 +218,10 @@ fn source_read_error() -> Result<(), Box<dyn std::error::Error>> {
     struct Broken;
     impl Read for Broken {
         fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
-            Err(io::Error::new(io::ErrorKind::InvalidData, "flux corrompu"))
+            Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "corrupted stream",
+            ))
         }
     }
     let mut dev = MemoryDevice::new(4 * 512, 512)?;
@@ -247,7 +250,7 @@ fn read_back_says_whether_the_cache_was_flushed() -> Result<(), Box<dyn std::err
             Ok(())
         }
         fn drop_cache(&mut self) -> Result<(), BlockError> {
-            Err(BlockError::Io(io::Error::other("refusé")))
+            Err(BlockError::Io(io::Error::other("refused")))
         }
     }
     let image = data(2048);
@@ -347,19 +350,19 @@ fn ignored_ranges_are_excluded_on_both_sides_and_the_rest_compared()
 fn first_wrong_byte_is_found_outside_ignored_ranges() -> Result<(), Box<dyn std::error::Error>> {
     let image = data(4096);
     let ignore = [10..20u64, 4090..4096];
-    let cas: [(&[usize], Option<u64>); 4] = [
+    let cases: [(&[usize], Option<u64>); 4] = [
         (&[], None),
         (&[12], None),
         (&[12, 3000, 3500], Some(3000)),
         (&[1023, 1024], Some(1023)),
     ];
-    for (fautes, attendu) in cas {
-        let mut lu = image.clone();
-        for &i in fautes {
-            lu[i] ^= 0xFF;
+    for (faults, expected) in cases {
+        let mut corrupted = image.clone();
+        for &i in faults {
+            corrupted[i] ^= 0xFF;
         }
-        let mut dev = MemoryDevice::from_bytes(lu, 512)?;
-        let trouve = first_difference(
+        let mut dev = MemoryDevice::from_bytes(corrupted, 512)?;
+        let found = first_difference(
             &mut Cursor::new(image.clone()),
             &mut dev,
             4096,
@@ -367,7 +370,7 @@ fn first_wrong_byte_is_found_outside_ignored_ranges() -> Result<(), Box<dyn std:
             &ignore,
             &mut silent(),
         )?;
-        assert_eq!(trouve, attendu, "{fautes:?}");
+        assert_eq!(found, expected, "{faults:?}");
     }
     Ok(())
 }
@@ -375,7 +378,7 @@ fn first_wrong_byte_is_found_outside_ignored_ranges() -> Result<(), Box<dyn std:
 #[test]
 fn image_shorter_than_the_compared_length_is_an_error() -> Result<(), Box<dyn std::error::Error>> {
     let mut dev = MemoryDevice::from_bytes(data(4096), 512)?;
-    let erreur = first_difference(
+    let error = first_difference(
         &mut Cursor::new(data(1000)),
         &mut dev,
         4096,
@@ -383,7 +386,7 @@ fn image_shorter_than_the_compared_length_is_an_error() -> Result<(), Box<dyn st
         &[],
         &mut silent(),
     );
-    assert!(matches!(erreur, Err(VerifyError::Source(_))));
+    assert!(matches!(error, Err(VerifyError::Source(_))));
     Ok(())
 }
 

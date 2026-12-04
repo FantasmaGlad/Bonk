@@ -391,12 +391,12 @@ mod tests {
 
     fn no_error(dev: &MemoryDevice) -> crate::partition::Layout {
         let layout = inspect(dev).unwrap_or_else(|e| panic!("{e}"));
-        let graves: Vec<_> = layout
+        let severe: Vec<_> = layout
             .findings
             .iter()
             .filter(|f| f.severity != Severity::Info)
             .collect();
-        assert!(graves.is_empty(), "{graves:?}");
+        assert!(severe.is_empty(), "{severe:?}");
         layout
     }
 
@@ -409,16 +409,16 @@ mod tests {
                 &mut dev,
                 TableKind::Gpt,
                 Filesystem::Fat32,
-                Some("CLE"),
+                Some("KEY"),
                 &ids(),
                 false,
             )?;
             let layout = no_error(&dev);
-            let gpt = layout.gpt.as_ref().ok_or("pas de GPT")?;
+            let gpt = layout.gpt.as_ref().ok_or("no GPT")?;
             assert_eq!(gpt.entries.len(), 1);
             assert_eq!(gpt.entries[0].first_lba, part.first_lba);
             assert_eq!(gpt.entries[0].last_lba, part.last_lba);
-            assert_eq!(gpt.entries[0].name, "CLE");
+            assert_eq!(gpt.entries[0].name, "KEY");
             assert_eq!(part.first_lba * u64::from(block), MIB);
             assert!(gpt.backup.is_some());
         }
@@ -438,7 +438,7 @@ mod tests {
         )?;
         let layout = no_error(&dev);
         assert!(layout.gpt.is_none());
-        let mbr = layout.mbr.as_ref().ok_or("pas de MBR")?;
+        let mbr = layout.mbr.as_ref().ok_or("no MBR")?;
         assert_eq!(mbr.entries.len(), 1);
         assert_eq!(mbr.entries[0].kind, 0x07);
         assert_eq!(u64::from(mbr.entries[0].start_lba), part.first_lba);
@@ -492,7 +492,7 @@ mod tests {
             false,
         )?;
         let layout = no_error(&dev);
-        let gpt = layout.gpt.as_ref().ok_or("pas de GPT")?;
+        let gpt = layout.gpt.as_ref().ok_or("no GPT")?;
         assert_eq!(gpt.entries[0].name, "A".repeat(35));
         Ok(())
     }

@@ -295,7 +295,7 @@ mod tests {
     fn image() -> Vec<u8> {
         gpt_image(
             4096,
-            &[(2048, 2559, ESP, "EFI"), (2560, 4000, LINUX, "racine")],
+            &[(2048, 2559, ESP, "EFI"), (2560, 4000, LINUX, "root")],
         )
     }
 
@@ -361,8 +361,8 @@ mod tests {
         assert!(!needs_repair(&after), "{:?}", codes(&after));
         let gpt = after.gpt.as_ref().ok_or("GPT")?;
         let (p, b) = (
-            gpt.primary.as_ref().ok_or("principal")?,
-            gpt.backup.as_ref().ok_or("secours")?,
+            gpt.primary.as_ref().ok_or("primary")?,
+            gpt.backup.as_ref().ok_or("backup")?,
         );
         assert!(p.header_crc_ok && p.entries_crc_ok && b.header_crc_ok && b.entries_crc_ok);
         assert_eq!(
@@ -375,7 +375,7 @@ mod tests {
             (gpt.entries[1].first_lba, gpt.entries[1].last_lba),
             (2560, 4000)
         );
-        assert_eq!(gpt.entries[1].name, "racine");
+        assert_eq!(gpt.entries[1].name, "root");
         let mbr = after.mbr.as_ref().ok_or("MBR")?;
         assert_eq!(mbr.entries[0].sectors, 8191);
         Ok(())
@@ -471,11 +471,14 @@ mod tests {
             .filter(|&i| after[i] != image[i])
             .map(|i| i as u64)
             .collect();
-        assert!(!changed.is_empty(), "la réparation devait modifier l'image");
+        assert!(
+            !changed.is_empty(),
+            "the repair should have changed the image"
+        );
         for offset in changed {
             assert!(
                 ranges.iter().any(|r| r.contains(&offset)),
-                "octet {offset} modifié mais non annoncé ({ranges:?})"
+                "byte {offset} changed but not reported ({ranges:?})"
             );
         }
         Ok(())
@@ -490,8 +493,8 @@ mod tests {
         assert!(report.actions.contains(&"primary_header_updated"));
         let layout = inspect(&dev)?;
         let gpt = layout.gpt.as_ref().ok_or("gpt")?;
-        let primary = gpt.primary.as_ref().ok_or("en-tête principal")?;
-        assert_eq!(primary.entries_lba, 40, "la table n'a pas bougé");
+        let primary = gpt.primary.as_ref().ok_or("primary header")?;
+        assert_eq!(primary.entries_lba, 40, "the table did not move");
         assert!(
             primary.header_crc_ok && primary.entries_crc_ok,
             "{primary:?}"
