@@ -15,6 +15,7 @@ fn window(request: bonk_cli::WindowRequest) -> Result<(), String> {
         view.lang,
         bonk_gui::ThemeChoice::from_config(Some(view.theme)),
         request.image,
+        request.proxy,
     )
 }
 

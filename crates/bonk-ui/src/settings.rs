@@ -225,8 +225,13 @@ impl Model {
             Focus::All,
             Focus::Offline,
             Focus::IncognitoAtStart,
-            Focus::Notify,
+            Focus::ProxyTest,
+            Focus::ProxySave,
         ]);
+        if self.proxy_removable() {
+            order.push(Focus::ProxyRemove);
+        }
+        order.push(Focus::Notify);
         order
     }
 }

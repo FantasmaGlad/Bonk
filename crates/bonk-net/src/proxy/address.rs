@@ -58,6 +58,22 @@ impl ProxyAddress {
         Ok(parsed)
     }
 
+    /// The three fields a person edits: the address without its login, the user and the password,
+    /// decoded. `None` when the login is not UTF-8 once decoded.
+    #[must_use]
+    pub fn login_fields(&self) -> Option<(String, String, Secret)> {
+        let bare = Self {
+            credentials: None,
+            ..self.clone()
+        }
+        .to_string();
+        let (user, password) = match &self.credentials {
+            Some(credentials) => credentials.plain()?,
+            None => (String::new(), Secret::default()),
+        };
+        Some((bare, user, password))
+    }
+
     #[must_use]
     pub fn scheme(&self) -> Scheme {
         self.scheme

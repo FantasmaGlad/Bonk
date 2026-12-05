@@ -16,6 +16,30 @@ pub(super) fn encode(text: &str) -> Secret {
     encoded
 }
 
+/// `text` holds only well-formed escapes; `None` when the bytes are not UTF-8.
+pub(super) fn decode(text: &str) -> Option<Secret> {
+    let bytes = text.as_bytes();
+    let mut decoded = zeroize::Zeroizing::new(Vec::with_capacity(bytes.len()));
+    let mut index = 0;
+    while let Some(&byte) = bytes.get(index) {
+        let escaped = (byte == b'%')
+            .then(|| bytes.get(index + 1..index + 3))
+            .flatten()
+            .and_then(|hex| u8::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok());
+        match escaped {
+            Some(value) => {
+                decoded.push(value);
+                index += 3;
+            }
+            None => {
+                decoded.push(byte);
+                index += 1;
+            }
+        }
+    }
+    std::str::from_utf8(&decoded).ok().map(Secret::from)
+}
+
 /// Length once decoded; `text` holds only well-formed escapes.
 pub(super) fn decoded_len(text: &str) -> usize {
     text.len() - 2 * text.bytes().filter(|&b| b == b'%').count()
@@ -24,6 +48,11 @@ pub(super) fn decoded_len(text: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bytes_that_are_not_utf8_are_not_decoded() {
+        assert!(decode("%FF%FE").is_none());
+    }
 
     #[test]
     fn encodes_all_but_unreserved_bytes() {
@@ -35,6 +64,7 @@ mod tests {
         ] {
             assert_eq!(encode(plain).expose(), encoded, "{plain}");
             assert_eq!(decoded_len(encoded), plain.len(), "{plain}");
+            assert_eq!(decode(encoded).as_ref().map(Secret::expose), Some(plain));
         }
     }
 }

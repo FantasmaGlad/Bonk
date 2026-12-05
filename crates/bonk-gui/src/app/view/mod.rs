@@ -18,6 +18,7 @@ mod library;
 mod list;
 pub(super) mod menu;
 mod panel;
+mod proxy;
 mod settings;
 mod vault;
 

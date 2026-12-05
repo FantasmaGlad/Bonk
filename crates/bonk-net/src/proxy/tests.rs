@@ -129,3 +129,47 @@ fn typed_login_refusals() {
         assert_eq!(result, Err(fault), "{address} {user:?}");
     }
 }
+
+#[test]
+fn login_fields_give_back_what_a_person_typed() {
+    for (text, bare, user, password) in [
+        ("http://h:1", "http://h:1", "", ""),
+        ("socks5h://u@h:1", "socks5h://h:1", "u", ""),
+        (
+            "https://jean%20d:p%40ss%3A@[::1]:443",
+            "https://[::1]:443",
+            "jean d",
+            "p@ss:",
+        ),
+    ] {
+        let address = ProxyAddress::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"));
+        let (shown, typed_user, typed_password) =
+            address.login_fields().unwrap_or_else(|| panic!("{text}"));
+        assert_eq!(
+            (shown.as_str(), typed_user.as_str()),
+            (bare, user),
+            "{text}"
+        );
+        assert_eq!(typed_password.expose(), password, "{text}");
+        let again = ProxyAddress::with_login(&shown, &typed_user, &typed_password);
+        assert_eq!(
+            again.map(|a| a.secret_url()),
+            Ok(address.secret_url()),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn only_socks5_and_socks_are_corrected() {
+    for (text, corrected) in [
+        ("socks5://u:p@h:1", Some("socks5h://u:p@h:1")),
+        (" SOCKS://h:1 ", Some("socks5h://h:1")),
+        ("socks5h://h:1", None),
+        ("socks4://h:1", None),
+        ("http://h:1", None),
+        ("h:1", None),
+    ] {
+        assert_eq!(socks5h_instead(text).as_deref(), corrected, "{text}");
+    }
+}

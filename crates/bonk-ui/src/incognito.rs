@@ -49,7 +49,7 @@ impl Model {
         vec![self.load_catalog()]
     }
 
-    fn reload_catalog(&mut self) -> Effects {
+    pub(crate) fn reload_catalog(&mut self) -> Effects {
         match self.catalog {
             _ if self.offline => Vec::new(),
             CatalogState::NotLoaded => Vec::new(),

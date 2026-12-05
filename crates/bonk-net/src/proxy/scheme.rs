@@ -24,6 +24,16 @@ impl Scheme {
     }
 }
 
+/// The same address with `socks5h://`, when it was written `socks5://` or `socks://`: the one change that
+/// keeps names away from this machine's resolver.
+#[must_use]
+pub fn socks5h_instead(text: &str) -> Option<String> {
+    let text = text.trim();
+    let (scheme, rest) = text.split_once("://")?;
+    matches!(Scheme::parse(scheme), Err(ProxyError::ResolvesLocally))
+        .then(|| format!("socks5h://{rest}"))
+}
+
 impl fmt::Display for Scheme {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {

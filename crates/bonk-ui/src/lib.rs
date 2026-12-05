@@ -11,6 +11,7 @@ pub mod model;
 mod navigation;
 mod notice;
 pub mod outcome;
+pub mod proxy;
 pub mod recap;
 pub mod settings;
 pub mod source;

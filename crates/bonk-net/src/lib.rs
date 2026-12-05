@@ -5,6 +5,6 @@ mod secret;
 pub mod tor;
 
 pub use client::agent;
-pub use proxy::{ProxyAddress, ProxyError, Scheme};
+pub use proxy::{ProxyAddress, ProxyError, ProxySetting, Scheme, socks5h_instead};
 pub use route::{Blocked, block, route_through, shown as route_shown};
 pub use secret::Secret;

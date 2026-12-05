@@ -45,6 +45,10 @@ pub enum Effect {
     InspectImage(String),
     /// Opened in the user's browser; only fixed addresses of Bonk itself.
     OpenLink(&'static str),
+    /// `bonk network check` through this proxy, or through the route in use when `None`.
+    TestProxy(Option<bonk_net::Secret>),
+    /// Written by `bonk config set proxy` from standard input; `None` removes the setting.
+    SaveProxy(Option<bonk_net::Secret>),
 }
 
 pub type Effects = Vec<Effect>;
@@ -92,6 +96,7 @@ pub enum Message {
     Vault(crate::vault::VaultMessage),
     Settings(crate::settings::SettingsMessage),
     Library(crate::library::LibraryMessage),
+    Proxy(crate::proxy::ProxyMessage),
     /// A `bonk://install/` link opened while the window runs (macOS sends it to the running process).
     RequestImage(String),
 }
@@ -129,6 +134,9 @@ pub enum Focus {
     All,
     Offline,
     IncognitoAtStart,
+    ProxyTest,
+    ProxySave,
+    ProxyRemove,
     Notify,
     Disk(String),
     Details,
@@ -196,6 +204,7 @@ pub struct Model {
     /// A local Tor, offered by the incognito button; never used without it.
     pub tor: Option<String>,
     pub incognito_at_start: bool,
+    pub proxy: crate::proxy::ProxyForm,
     pub notify: bool,
     pub lang: Lang,
     pub use_tor: bool,

@@ -16,6 +16,7 @@ impl App {
         let title = column![
             text("BONK").size(28),
             text(self.status_line(shown)).size(13).color(theme::muted()),
+            text(self.route_line()).size(13).color(theme::muted()),
         ]
         .spacing(2)
         .width(Fill);

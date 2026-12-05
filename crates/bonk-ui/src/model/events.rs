@@ -44,6 +44,7 @@ pub fn ui_event(message: &Message) -> Option<(&'static str, String)> {
         Message::Vault(message) => return vault_event(message),
         Message::Settings(message) => return settings_event(*message),
         Message::Library(message) => return library_event(message),
+        Message::Proxy(message) => return proxy_event(message),
         Message::Browse(message) => ("catalog_tab", format!("{message:?}")),
         Message::Tick
         | Message::Clock
@@ -82,6 +83,23 @@ pub(super) fn settings_event(
         SettingsMessage::Offline(on) => ("toggle_offline", on.to_string()),
         SettingsMessage::IncognitoAtStart(on) => ("toggle_incognito_at_start", on.to_string()),
         SettingsMessage::Notify(on) => ("toggle_notifications", on.to_string()),
+    })
+}
+
+/// Neither the address nor the login is logged: only what was done.
+pub(super) fn proxy_event(message: &crate::proxy::ProxyMessage) -> Option<(&'static str, String)> {
+    use crate::proxy::ProxyMessage;
+    Some(match message {
+        ProxyMessage::Address(_) => ("type_proxy_address", String::new()),
+        ProxyMessage::User(_) => ("type_proxy_user", String::new()),
+        ProxyMessage::Password(_) => ("type_proxy_password", String::new()),
+        ProxyMessage::Test => ("click_test_proxy", String::new()),
+        ProxyMessage::Tested(result) => ("proxy_tested", result.is_ok().to_string()),
+        ProxyMessage::Save => ("click_save_proxy", String::new()),
+        ProxyMessage::Saved(result) => ("proxy_saved", result.is_ok().to_string()),
+        ProxyMessage::Remove => ("click_remove_proxy", String::new()),
+        ProxyMessage::ConfirmRemove => ("click_confirm_remove_proxy", String::new()),
+        ProxyMessage::CancelRemove => ("click_cancel_remove_proxy", String::new()),
     })
 }
 
