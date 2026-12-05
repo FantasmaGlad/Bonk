@@ -49,7 +49,7 @@ pub struct WriteJob {
 /// `InvalidArgument` unless 64 hexadecimal characters.
 pub fn normalize_sha256(text: &str) -> Result<String, JobError> {
     let hex = text.trim().to_ascii_lowercase();
-    if hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if bonk_core::write::is_sha256(&hex) {
         Ok(hex)
     } else {
         Err(fail(

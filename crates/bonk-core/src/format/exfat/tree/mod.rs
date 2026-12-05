@@ -10,7 +10,7 @@ use crate::format::tree::{
     write_contiguous,
 };
 use crate::format::{FormatError, zero_range};
-use crate::partition::read_range;
+use crate::read_at::read_range;
 
 use crate::format::exfat::END_OF_CHAIN;
 

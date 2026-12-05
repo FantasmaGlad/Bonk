@@ -2,8 +2,9 @@ use crate::block::{BlockDevice, BlockError};
 
 use super::{
     ALIGNMENT_BYTES, GPT_ENTRIES_LIMIT, GPT_HEADER_MIN, GPT_SIGNATURE, Gpt, GptEntry, GptHeader,
-    Severity, crc32, guid, read_range, u32_le, u64_le,
+    Severity, crc32, guid, u32_le, u64_le,
 };
+use crate::read_at::read_range;
 
 pub(super) type HeaderAndEntries = (GptHeader, Vec<GptEntry>);
 

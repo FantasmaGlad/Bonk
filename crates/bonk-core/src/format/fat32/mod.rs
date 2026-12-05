@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use crate::block::BlockDevice;
 use crate::format::{ALIGNMENT, FormatError, zero_range};
-use crate::partition::read_range;
+use crate::read_at::read_range;
 
 /// Minimum reserved sectors (specification).
 const RESERVED: u64 = 32;
@@ -184,8 +184,8 @@ fn first_fat_sector(block: u32) -> Vec<u8> {
     s
 }
 
-/// Writes the empty volume; a refused shape writes nothing. The boot sector goes last, so an interrupted
-/// write never looks like a valid filesystem. Flushing is the caller's job.
+/// Writes the empty volume; a refused shape writes nothing, the boot sector goes last so an interrupted write
+/// never looks like a valid filesystem, and flushing is the caller's job.
 pub fn write(dev: &mut dyn BlockDevice, volume: &Volume<'_>) -> Result<Geometry, FormatError> {
     let block = dev.block_size();
     let block64 = u64::from(block);

@@ -5,7 +5,7 @@ use crate::block::BlockDevice;
 use crate::bytes::{u32_le, u64_le};
 use crate::format::FormatError;
 use crate::format::exfat::checksum16;
-use crate::partition::read_range;
+use crate::read_at::read_range;
 
 use crate::format::exfat::{
     ATTR_DIRECTORY, END_OF_CHAIN, ENTRY, ENTRY_FILE, ENTRY_LABEL, ENTRY_NAME, ENTRY_STREAM,

@@ -4,7 +4,8 @@ use serde::Serialize;
 
 use super::{ALIGNMENT, Filesystem, FormatError, Ids, zero_range};
 use crate::block::BlockDevice;
-use crate::partition::{CHS_PAST_LIMIT, MBR_PROTECTIVE, chs, crc32, read_range};
+use crate::partition::{CHS_PAST_LIMIT, MBR_PROTECTIVE, chs, crc32};
+use crate::read_at::read_range;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -246,9 +247,9 @@ fn write_gpt(dev: &mut dyn BlockDevice, slots: &[Slot<'_>], ids: &Ids) -> Result
 
 const ACTIVE: u8 = 0x80;
 
-/// Wipes old tables and the start of the new partition, then writes the table; a refused geometry writes
-/// nothing. Flushing is the caller's job. `bios_boot` writes [`crate::boot::MBR`] and marks the partition
-/// active: MBR only, BIOS does not boot GPT.
+/// Wipes old tables and partition starts, then writes the table; a refused geometry writes nothing, flushing
+/// is the caller's job, and `bios_boot` writes [`crate::boot::MBR`] and marks the partition active on MBR
+/// only, as BIOS does not boot GPT.
 pub fn write_table(
     dev: &mut dyn BlockDevice,
     kind: TableKind,

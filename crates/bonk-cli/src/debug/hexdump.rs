@@ -1,6 +1,6 @@
 use std::io::{self, Write};
 
-use bonk_core::partition::read_range;
+use bonk_core::read_at::read_range;
 
 use crate::errors::Code;
 

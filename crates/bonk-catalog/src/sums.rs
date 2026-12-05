@@ -1,3 +1,5 @@
+pub use bonk_core::write::is_sha256;
+
 /// `sha256sum` and BSD (`SHA256 (name) = hex`) formats; other lines are skipped.
 #[must_use]
 pub fn find_sha256(text: &str, name: &str) -> Option<String> {
@@ -16,11 +18,6 @@ fn parse_line(line: &str) -> Option<(&str, &str)> {
     let (hex, entry) = line.split_once(char::is_whitespace)?;
     let entry = entry.trim_start();
     Some((hex, entry.strip_prefix('*').unwrap_or(entry)))
-}
-
-#[must_use]
-pub fn is_sha256(text: &str) -> bool {
-    text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 #[cfg(test)]

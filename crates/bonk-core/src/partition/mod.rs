@@ -10,6 +10,7 @@ use serde::Serialize;
 
 use crate::block::{BlockDevice, BlockError};
 use crate::bytes::{u16_le, u32_le, u64_le};
+use crate::read_at::read_range;
 
 use gpt::{check_gpt, read_header};
 pub(crate) use mbr::{CHS_PAST_LIMIT, chs};
@@ -235,27 +236,6 @@ pub fn inspect(dev: &dyn BlockDevice) -> Result<Layout, BlockError> {
         gpt,
         findings,
     })
-}
-
-/// Rounds the read to the device block and returns exactly what was asked: the trait only accepts aligned
-/// access.
-pub fn read_range(dev: &dyn BlockDevice, offset: u64, len: u64) -> Result<Vec<u8>, BlockError> {
-    let block = u64::from(dev.block_size());
-    let size = dev.size();
-    let out_of_range = || BlockError::OutOfRange { offset, len, size };
-    // Offsets come from on-disk metadata: refuse before allocating, not after.
-    let end = offset
-        .checked_add(len)
-        .filter(|&end| end <= size)
-        .ok_or_else(out_of_range)?;
-    let start = offset - offset % block;
-    let aligned_end = end.div_ceil(block).saturating_mul(block).min(size);
-    let mut buf = vec![0u8; usize::try_from(aligned_end - start).map_err(|_| out_of_range())?];
-    dev.read_at(start, &mut buf)?;
-    let skip = usize::try_from(offset - start).map_err(|_| out_of_range())?;
-    buf.drain(..skip);
-    buf.truncate(usize::try_from(len).map_err(|_| out_of_range())?);
-    Ok(buf)
 }
 
 /// Usual text form; the first three fields are little-endian.

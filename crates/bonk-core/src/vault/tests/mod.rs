@@ -8,7 +8,7 @@ use crate::partition::{ESP_GUID_TEXT, Severity, inspect};
 use super::*;
 use crate::block::MemoryDevice;
 use crate::format::exfat::tree;
-use crate::partition::read_range;
+use crate::read_at::read_range;
 
 mod families;
 

@@ -52,9 +52,8 @@ impl<'a> WriteView<'a> {
         let mut flags = Vec::new();
         let hash = self.hash.trim();
         if !hash.is_empty() {
-            let is_sha256 = hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit());
             flags.push(
-                if is_sha256 {
+                if bonk_catalog::is_sha256(hash) {
                     "--sha256"
                 } else {
                     "--sha256-file"

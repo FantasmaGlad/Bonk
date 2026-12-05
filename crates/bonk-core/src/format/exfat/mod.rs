@@ -214,8 +214,8 @@ pub(super) fn boot_region(
     region
 }
 
-/// Writes the empty volume; a refused shape writes nothing. Boot regions go last, so an interrupted write
-/// never looks like a valid volume. Flushing is the caller's job.
+/// Writes the empty volume; a refused shape writes nothing, boot regions go last so an interrupted write
+/// never looks valid, and flushing is the caller's job.
 pub fn write(dev: &mut dyn BlockDevice, volume: &Volume<'_>) -> Result<Geometry, FormatError> {
     let layout = tree::layout(volume, dev.block_size(), &[], &[])?;
     layout.write_structures(dev)?;

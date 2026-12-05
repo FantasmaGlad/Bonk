@@ -108,6 +108,12 @@ pub fn hex(digest: &[u8]) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Either case: sums files and users write both.
+#[must_use]
+pub fn is_sha256(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 fn rate(bytes: u64, started: Instant) -> f64 {
     let secs = started.elapsed().as_secs_f64();
     if secs > 0.0 { bytes as f64 / secs } else { 0.0 }

@@ -13,9 +13,9 @@ pub enum IsoArch {
     Aarch64,
 }
 
-/// Tested in the menu's order: a Kiwi kernel folder names its processor; Debian and Ubuntu share one layout
-/// across processors, so their own UEFI loader tells. GRUB compares Rock Ridge names with their case, Bonk
-/// without: these are spelled as the images spell them.
+/// Tested in the menu's order: Kiwi kernel folders name their processor, Debian and Ubuntu share a layout
+/// across processors so their UEFI loader tells, and these are spelled as the images spell them since GRUB
+/// compares Rock Ridge names with case and Bonk without.
 pub(super) const ARCH_RULES: [(&str, IsoArch); 4] = [
     ("boot/aarch64/loader/linux", IsoArch::Aarch64),
     ("boot/x86_64/loader/linux", IsoArch::X86_64),
