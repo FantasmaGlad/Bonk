@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::disk::{Bus, Disk, DiskKind, Partition};
 use crate::enumerate::{EnumerateError, SourceRead};
+use crate::redact;
 use crate::safety::Exclusion;
 
 pub const SOURCE: &str = "windows:facts";
@@ -323,11 +324,11 @@ pub fn sanitize(content: &str) -> String {
         return String::new();
     };
     for disk in &mut facts.disks {
-        disk.serial = disk.serial.as_ref().map(|_| "<masked>".to_owned());
-        disk.instance = disk.instance.as_ref().map(|_| "<masked>".to_owned());
+        disk.serial = disk.serial.as_ref().map(|_| redact::SERIAL.to_owned());
+        disk.instance = disk.instance.as_ref().map(|_| redact::HIDDEN.to_owned());
     }
     for volume in &mut facts.volumes {
-        volume.label = volume.label.as_ref().map(|_| "<masked>".to_owned());
+        volume.label = volume.label.as_ref().map(|_| redact::HIDDEN.to_owned());
     }
     serde_json::to_string(&facts).unwrap_or_default()
 }
@@ -566,6 +567,7 @@ mod tests {
             !sanitized.contains("S0") && !sanitized.contains("PERSONAL"),
             "{sanitized}"
         );
+        assert!(sanitized.contains(redact::SERIAL), "{sanitized}");
         assert_eq!(sanitize("unreadable"), "");
         let read = SourceRead {
             path: SOURCE.to_owned(),

@@ -1,8 +1,6 @@
+use bonk_hal::redact::{HIDDEN, SERIAL, USER};
 use bonk_hal::{Disk, SourceRead};
 use serde_json::Value;
-
-const SERIAL_MASK: &str = "<serial>";
-const USER_MASK: &str = "<user>";
 
 /// The reads count too: a failed enumeration returns no disk, but its reads keep the serials in
 /// their `by-id` links.
@@ -40,7 +38,12 @@ fn sanitize_udev(text: &str) -> String {
                 && let Some((key, _)) = entry.split_once('=')
                 && UDEV_SENSITIVE_KEYS.contains(&key)
             {
-                return format!("E:{key}=<masked>");
+                let token = if key.starts_with("ID_SERIAL") {
+                    SERIAL
+                } else {
+                    HIDDEN
+                };
+                return format!("E:{key}={token}");
             }
             if let Some(link) = line.strip_prefix("S:")
                 && [
@@ -54,7 +57,7 @@ fn sanitize_udev(text: &str) -> String {
                 .any(|marker| link.contains(marker))
             {
                 let (dir, _) = link.rsplit_once('/').unwrap_or(("", link));
-                return format!("S:{dir}/<masked>");
+                return format!("S:{dir}/{HIDDEN}");
             }
             line.to_owned()
         })
@@ -95,7 +98,7 @@ pub(super) fn sanitize_reads(reads: &[SourceRead]) -> Vec<SourceRead> {
             }
             // Without an enumerated disk `redact` knows no serial: this one is masked from its source.
             if read.kind == "file" && read.path.ends_with("/serial") && read.content.is_some() {
-                read.content = Some(SERIAL_MASK.to_owned());
+                read.content = Some(SERIAL.to_owned());
             }
             read
         })
@@ -109,7 +112,7 @@ pub(super) fn redact(value: &mut Value, serials: &[&str], user: Option<&str>) {
         Value::String(text) => {
             for serial in serials {
                 if text.contains(serial) {
-                    *text = text.replace(serial, SERIAL_MASK);
+                    *text = text.replace(serial, SERIAL);
                 }
             }
             if let Some(user) = user.filter(|u| u.chars().count() >= 3)
@@ -118,7 +121,7 @@ pub(super) fn redact(value: &mut Value, serials: &[&str], user: Option<&str>) {
             {
                 *text = text
                     .split('/')
-                    .map(|part| if part == user { USER_MASK } else { part })
+                    .map(|part| if part == user { USER } else { part })
                     .collect::<Vec<_>>()
                     .join("/");
             }
