@@ -13,6 +13,6 @@ gpg --fingerprint security@bonk-os.app
 
 `A782 AC57 321A 862C 2ED8  F0FB 34F1 5332 E2A0 7A30`
 
-The goals are an acknowledgment within 7 days, a first assessment within 30 days and disclosure with the fix within 90 days. They are goals, not promises: the project has a single maintainer.
+The goals are an acknowledgment within 7 days, a first assessment within 30 days and disclosure with the fix within 90 days. They are goals, not commitments.
 
 The policy covers the latest release, the websites and the package repositories. Good-faith research is welcome.

@@ -13,6 +13,6 @@ gpg --fingerprint security@bonk-os.app
 
 `A782 AC57 321A 862C 2ED8  F0FB 34F1 5332 E2A0 7A30`
 
-Les objectifs sont un accusé de réception sous 7 jours, une première évaluation sous 30 jours et une divulgation avec le correctif sous 90 jours. Ce sont des objectifs, pas des promesses : le projet n'a qu'un mainteneur.
+Les objectifs sont un accusé de réception sous 7 jours, une première évaluation sous 30 jours et une divulgation avec le correctif sous 90 jours. Ce sont des objectifs, pas des engagements.
 
 La politique couvre la dernière version, les sites et les dépôts de paquets. La recherche de bonne foi est bienvenue.
