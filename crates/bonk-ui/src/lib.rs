@@ -18,5 +18,3 @@ pub mod terms;
 pub mod text;
 mod update;
 pub mod vault;
-
-pub use errors::french_title;
