@@ -104,7 +104,7 @@ fn hash_reads_from_a_local_or_remote_sums_file() {
     let (distant, _) = serve_file(line.into_bytes());
     let empty = TempSource::from_bytes("empty-sums", b"# nothing\n");
     let scenario = Scenario::new();
-    // (checksum file, expected exit code); an empty file names the image it misses.
+    // An empty checksum file names the image it misses.
     for (sums, expected) in [(local.arg(), 0), (distant, 0), (empty.arg(), EXIT_USAGE)] {
         let cache = TempSource::dir("cache-sums");
         let (code, out, err) = scenario.run(&[
@@ -187,7 +187,6 @@ fn share_url_is_kept_under_the_given_name() {
     let (url, hits) = serve_file(body.clone());
     let sha = sha256_of(&body);
     let scenario = Scenario::new();
-    // (given name, exit code, file kept in the cache)
     for (name, expected, kept) in [
         ("GLF-OS-STABLE.iso", 0, Some("GLF-OS-STABLE.iso")),
         ("../evade.iso", EXIT_USAGE, None),

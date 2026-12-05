@@ -1,16 +1,17 @@
 mod jobs;
+mod method;
 mod methods;
 mod params;
 mod protocol;
 #[cfg(test)]
 mod tests;
+mod transport;
 
-use std::io::{self, BufRead, Read, Write};
+use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use bonk_hal::{Disk, EnumerateError, enumerate_disks};
 use serde_json::{Value, json};
@@ -24,8 +25,10 @@ use bonk_ops::job::{self, Io};
 use jobs::{
     DiskKind, JobHandle, Kind, VaultKind, WatchHandle, start_or_fail, start_watch, stop_watch,
 };
+use method::Method;
 use methods::quick;
 use protocol::{Out, Request, failure};
+use transport::{INTERRUPT_POLL, Incoming, REQUEST_LIMIT, read_lines};
 
 pub(crate) use protocol::{schema_request, schema_response};
 
@@ -44,38 +47,6 @@ pub(crate) struct Config {
     pub(crate) view: ViewDefaults,
     pub(crate) interrupted: Arc<dyn Fn() -> bool + Send + Sync>,
     pub(crate) catalog: crate::catalog::Access,
-}
-
-/// Name and description live here, and `handle` must handle every variant.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Method {
-    Ping,
-    Version,
-    Methods,
-    DiskList,
-    DiskInfo,
-    Diagnose,
-    Explain,
-    Schema,
-    ConfigList,
-    ConfigGet,
-    ConfigSet,
-    ConfigReset,
-    DebugFilter,
-    WatchStart,
-    WatchStop,
-    Cancel,
-    DiskWrite,
-    DiskVerify,
-    DiskRepairGpt,
-    DiskFormat,
-    Capabilities,
-    CatalogList,
-    VaultList,
-    VaultInit,
-    VaultAdd,
-    VaultRemove,
-    VaultUpdate,
 }
 
 #[derive(Default)]
@@ -202,160 +173,6 @@ fn shut_down(state: &mut State, interrupted: bool) -> u8 {
         EXIT_CANCELLED
     } else {
         0
-    }
-}
-
-const INTERRUPT_POLL: Duration = Duration::from_millis(100);
-
-/// Longest request line: the largest real request is a few hundred bytes.
-const REQUEST_LIMIT: u64 = 1 << 20;
-
-enum Incoming {
-    Line(String),
-    /// Skipped up to its end of line, never held in memory.
-    TooLong,
-}
-
-/// Next line of at most `limit` bytes; `None` at end of input or on a read error.
-fn next_line(input: &mut impl BufRead, limit: u64) -> Option<Incoming> {
-    let mut bytes = Vec::new();
-    let read = input
-        .by_ref()
-        .take(limit + 1)
-        .read_until(b'\n', &mut bytes)
-        .ok()?;
-    if read == 0 {
-        return None;
-    }
-    if bytes.last() != Some(&b'\n') && read as u64 > limit {
-        loop {
-            bytes.clear();
-            let read = input
-                .by_ref()
-                .take(limit)
-                .read_until(b'\n', &mut bytes)
-                .ok()?;
-            if read == 0 || bytes.last() == Some(&b'\n') {
-                return Some(Incoming::TooLong);
-            }
-        }
-    }
-    String::from_utf8(bytes).ok().map(Incoming::Line)
-}
-
-/// On a separate thread: the service loop never blocks on a read and sees a stop even when the client is
-/// silent.
-fn read_lines(mut input: impl BufRead + Send + 'static) -> Receiver<Incoming> {
-    let (sender, receiver) = mpsc::channel();
-    std::thread::spawn(move || {
-        while let Some(incoming) = next_line(&mut input, REQUEST_LIMIT) {
-            if sender.send(incoming).is_err() {
-                break;
-            }
-        }
-    });
-    receiver
-}
-
-impl Method {
-    const ALL: [Self; 27] = [
-        Self::Ping,
-        Self::Version,
-        Self::Methods,
-        Self::DiskList,
-        Self::DiskInfo,
-        Self::Diagnose,
-        Self::Explain,
-        Self::Schema,
-        Self::ConfigList,
-        Self::ConfigGet,
-        Self::ConfigSet,
-        Self::ConfigReset,
-        Self::DebugFilter,
-        Self::WatchStart,
-        Self::WatchStop,
-        Self::Cancel,
-        Self::DiskWrite,
-        Self::DiskVerify,
-        Self::DiskRepairGpt,
-        Self::DiskFormat,
-        Self::Capabilities,
-        Self::CatalogList,
-        Self::VaultList,
-        Self::VaultInit,
-        Self::VaultAdd,
-        Self::VaultRemove,
-        Self::VaultUpdate,
-    ];
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::Ping => "ping",
-            Self::Version => "version",
-            Self::Methods => "methods",
-            Self::DiskList => "disk.list",
-            Self::DiskInfo => "disk.info",
-            Self::Diagnose => "diagnose",
-            Self::Explain => "explain",
-            Self::Schema => "schema",
-            Self::ConfigList => "config.list",
-            Self::ConfigGet => "config.get",
-            Self::ConfigSet => "config.set",
-            Self::ConfigReset => "config.reset",
-            Self::DebugFilter => "debug.filter",
-            Self::WatchStart => "watch.start",
-            Self::WatchStop => "watch.stop",
-            Self::Cancel => "cancel",
-            Self::DiskWrite => "disk.write",
-            Self::DiskVerify => "disk.verify",
-            Self::DiskRepairGpt => "disk.repair_gpt",
-            Self::DiskFormat => "disk.format",
-            Self::Capabilities => "capabilities",
-            Self::CatalogList => "catalog.list",
-            Self::VaultList => "vault.list",
-            Self::VaultInit => "vault.init",
-            Self::VaultAdd => "vault.add",
-            Self::VaultRemove => "vault.remove",
-            Self::VaultUpdate => "vault.update",
-        }
-    }
-
-    fn about(self) -> &'static str {
-        match self {
-            Self::Ping => "answers pong",
-            Self::Version => "Bonk version, system, protocol",
-            Self::Methods => "list of methods",
-            Self::DiskList => "bonk disk list: disks and verdicts",
-            Self::DiskInfo => "bonk disk info: detail of a disk",
-            Self::Diagnose => "bonk diagnose: support report",
-            Self::Explain => "bonk explain: meaning of an error code",
-            Self::Schema => "bonk schema: JSON Schema of an output",
-            Self::ConfigList => "bonk config list",
-            Self::ConfigGet => "bonk config get",
-            Self::ConfigSet => "bonk config set",
-            Self::ConfigReset => "bonk config reset",
-            Self::DebugFilter => "bonk debug filter: filter rules",
-            Self::WatchStart => "disks_changed events on each list change",
-            Self::WatchStop => "stops watching",
-            Self::Cancel => "cancels the running write operation",
-            Self::DiskWrite => "bonk disk write: writes an image (long operation)",
-            Self::DiskVerify => "bonk disk verify: compares without writing (long operation)",
-            Self::DiskRepairGpt => "bonk disk repair-gpt (long operation)",
-            Self::DiskFormat => "bonk format: table and filesystem (long operation)",
-            Self::Capabilities => "bonk capabilities: what this host allows",
-            Self::CatalogList => "bonk catalog list: images of the signed catalog",
-            Self::VaultList => "bonk vault list: ISO images on a vault",
-            Self::VaultInit => {
-                "bonk vault init: prepares a vault, erases the disk (long operation)"
-            }
-            Self::VaultAdd => "bonk vault add: copies an ISO to a vault (long operation)",
-            Self::VaultRemove => "bonk vault remove: removes an ISO from a vault",
-            Self::VaultUpdate => "bonk vault update: GRUB and menu of the catalog (long operation)",
-        }
-    }
-
-    fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|m| m.name() == name)
     }
 }
 

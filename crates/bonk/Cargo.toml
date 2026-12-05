@@ -33,8 +33,7 @@ serde_json.workspace = true
 [lints]
 workspace = true
 
-# Linux packages (`paquets` workflow): the binary is self-contained, graphics libraries are loaded at run
-# time when present.
+# Linux packages: the binary is self-contained, graphics libraries are loaded at run time when present.
 [package.metadata.deb]
 maintainer = "FantasmaGlad <193235053+FantasmaGlad@users.noreply.github.com>"
 section = "utils"

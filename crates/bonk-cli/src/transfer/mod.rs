@@ -1,5 +1,6 @@
 mod args;
 mod inspect;
+mod lines;
 mod meter;
 mod notify;
 mod output;
