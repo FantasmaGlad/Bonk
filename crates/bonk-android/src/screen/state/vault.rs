@@ -3,6 +3,7 @@ use bonk_hal::{Lang, format_size};
 use bonk_ui::model::Model;
 use bonk_ui::text;
 use bonk_ui::vault::{VaultAction, VaultState, VaultWords};
+use bonk_ui::{disk, outcome};
 use serde_json::{Value, json};
 
 fn vault_button(label: &str, action: &str, primary: bool) -> Value {
@@ -54,7 +55,7 @@ pub(in crate::screen) fn vault_state(model: &Model) -> Value {
             vault_ready(&words, found.is_empty(), model.network_closed(), close)
         }
         VaultState::Finished { outcome, .. } => (
-            vec![text::outcome(lang, outcome)],
+            vec![outcome::message(lang, outcome)],
             None,
             vec![vault_button("OK", "open", true)],
         ),
@@ -110,7 +111,7 @@ fn vault_confirming(model: &Model, words: &VaultWords, disk_id: &str) -> VaultBo
         .disks
         .iter()
         .find(|disk| disk.id == disk_id)
-        .map(|disk| text::disk_summary(lang, disk))
+        .map(|disk| disk::summary(lang, disk))
         .into_iter()
         .chain([lang
             .pick(

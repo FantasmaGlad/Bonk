@@ -93,6 +93,17 @@ impl Eligibility {
     pub fn is_writable(&self) -> bool {
         matches!(self, Self::Offered { .. })
     }
+
+    /// Writable only once the user confirms erasing a disk inside the machine.
+    #[must_use]
+    pub fn is_internal(&self) -> bool {
+        matches!(
+            self,
+            Self::Offered {
+                warning: Warning::InternalDisk
+            }
+        )
+    }
 }
 
 #[must_use]
@@ -403,6 +414,19 @@ mod tests {
             Eligibility::Excluded { reasons } => reasons,
             other => panic!("expected Excluded, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn only_an_offered_internal_disk_is_internal() {
+        let offered = |warning| Eligibility::Offered { warning };
+        assert!(offered(Warning::InternalDisk).is_internal());
+        assert!(!offered(Warning::None).is_internal());
+        assert!(!offered(Warning::VirtualDisk).is_internal());
+        let hidden = Eligibility::Hidden {
+            reason: HiddenReason::InternalBus,
+        };
+        assert!(!hidden.is_internal());
+        assert!(!Eligibility::Excluded { reasons: vec![] }.is_internal());
     }
 
     #[test]

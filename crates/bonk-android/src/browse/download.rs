@@ -3,6 +3,7 @@ use bonk_ui::browse::{BrowseMessage, DownloadState};
 use bonk_ui::catalog::{ChoiceSource, System};
 use bonk_ui::event::{Event, Outcome};
 use bonk_ui::model::{Message, Model, WriteState};
+use bonk_ui::outcome;
 use bonk_ui::text;
 use serde_json::{Value, json};
 
@@ -56,7 +57,7 @@ fn outcome_line(lang: Lang, outcome: &Outcome) -> String {
             ),
             format_size(*bytes, lang)
         ),
-        other => text::outcome(lang, other),
+        other => outcome::message(lang, other),
     }
 }
 

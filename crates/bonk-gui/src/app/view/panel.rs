@@ -9,6 +9,7 @@ use bonk_core::write::Phase;
 use crate::theme;
 use crate::transfer::Outcome;
 use bonk_ui::errors::technical;
+use bonk_ui::outcome;
 use bonk_ui::recap;
 use bonk_ui::text as phrases;
 
@@ -317,7 +318,7 @@ impl App {
 
     fn finished_panel<'a>(&'a self, outcome: &Outcome) -> Element<'a, Message> {
         let lang = self.lang;
-        let message = phrases::outcome_with_explain(lang, outcome);
+        let message = outcome::message_with_explain(lang, outcome);
         column![
             text(message).size(14),
             ring(

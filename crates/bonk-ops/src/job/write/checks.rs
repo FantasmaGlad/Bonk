@@ -3,7 +3,7 @@ use std::path::Path;
 use bonk_core::analysis::{self, ImageReport};
 use bonk_core::route::Refusal;
 use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Progress, VerifyError};
-use bonk_hal::{Eligibility, FilterOptions, Warning, evaluate};
+use bonk_hal::{FilterOptions, evaluate};
 
 use crate::errors::Code;
 use crate::job::source::ImageFile;
@@ -165,11 +165,7 @@ pub(in crate::job) fn confirm_internal(
     let Some(disk) = &chosen.disk else {
         return Ok(());
     };
-    let internal = evaluate(disk, options)
-        == (Eligibility::Offered {
-            warning: Warning::InternalDisk,
-        });
-    if !internal {
+    if !evaluate(disk, options).is_internal() {
         return Ok(());
     }
     if force {

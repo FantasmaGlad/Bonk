@@ -76,6 +76,34 @@ pub fn details_button(lang: Lang, open: bool) -> &'static str {
     }
 }
 
+#[must_use]
+pub fn summary(lang: Lang, disk: &Disk) -> String {
+    let labels: Vec<&str> = disk
+        .partitions
+        .iter()
+        .filter_map(|p| p.label.as_deref())
+        .collect();
+    format!(
+        "{}  {} {}  {}  {} partition(s){}",
+        disk.model,
+        lang.pick("serial", "série"),
+        disk.serial
+            .as_deref()
+            .unwrap_or(lang.pick("unknown", "inconnue")),
+        format_size(disk.size_bytes, lang),
+        disk.partitions.len(),
+        if labels.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "  {} {}",
+                lang.pick("labels:", "étiquettes :"),
+                labels.join(", ")
+            )
+        },
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use bonk_hal::{Bus, DiskKind, Partition};
