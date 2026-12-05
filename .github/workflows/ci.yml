@@ -84,7 +84,7 @@ jobs:
             echo "the windowless build pulls a graphics library"
             exit 1
           fi
-      # Weekly only: slower, and the PR already proved the rest.
+      # Not on pull requests: slower, and the PR already proved the rest.
       - name: Build release
         if: github.event_name != 'pull_request'
         run: cargo build --workspace --release --locked
