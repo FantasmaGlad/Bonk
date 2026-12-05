@@ -10,7 +10,7 @@ fn another_thread_can_log_while_the_window_is_open() {
     }
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let code = run(
+        let code = run_in(
             ["bonk", "-v", "gui"],
             Some(|_| {
                 std::thread::spawn(|| {
@@ -19,6 +19,7 @@ fn another_thread_can_log_while_the_window_is_open() {
                 .join()
                 .map_err(|_| "the thread panicked".to_owned())
             }),
+            Env::default(),
         );
         let _ = tx.send(code == ExitCode::SUCCESS);
     });

@@ -53,6 +53,15 @@ where
     T: Into<OsString> + Clone,
     G: FnOnce(WindowRequest) -> Result<(), String>,
 {
+    run_in(args, gui, Env::from_process())
+}
+
+fn run_in<I, T, G>(args: I, gui: Option<G>, env: Env) -> ExitCode
+where
+    I: IntoIterator<Item = T>,
+    T: Into<OsString> + Clone,
+    G: FnOnce(WindowRequest) -> Result<(), String>,
+{
     let windowless = gui.is_none();
     let gui = move |request| match gui {
         Some(open) => open(request),
@@ -62,10 +71,7 @@ where
     // whole run would block them forever, the window's disk enumeration included.
     ExitCode::from(execute(
         args,
-        &Env {
-            windowless,
-            ..Env::from_process()
-        },
+        &Env { windowless, ..env },
         &mut io::stdout(),
         &mut io::stderr(),
         logging::install,
