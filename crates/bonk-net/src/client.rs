@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ureq::Agent;
-use ureq::tls::{RootCerts, TlsConfig};
+use ureq::tls::TlsConfig;
 
 use crate::Blocked;
 
@@ -10,7 +10,7 @@ use crate::Blocked;
 /// The route of the process is blocked.
 pub fn agent(https_only: bool) -> Result<Agent, Blocked> {
     let tls = TlsConfig::builder()
-        .root_certs(RootCerts::PlatformVerifier)
+        .root_certs(crate::roots::system())
         .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
         .build();
     Ok(Agent::config_builder()

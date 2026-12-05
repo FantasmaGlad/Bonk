@@ -1,5 +1,6 @@
 mod client;
 mod proxy;
+mod roots;
 mod route;
 mod secret;
 pub mod tor;
