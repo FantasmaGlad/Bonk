@@ -7,7 +7,7 @@ use bonk_ui::event::write_args;
 pub(crate) use bonk_ui::event::{Event, Outcome, parse_failure, parse_line};
 use iced::futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 
-/// Returns the stream of its events. Reads happen on threads: the window never blocks.
+/// Reads happen on threads: the window never blocks.
 pub(crate) fn spawn(program: &Path, args: &[String]) -> UnboundedReceiver<Event> {
     let (sender, receiver) = unbounded();
     let (program, args) = (program.to_path_buf(), args.to_vec());
