@@ -56,7 +56,3 @@ data class DownloadPanel(
 /** `id` only for an image Bonk can write; otherwise `note` says why not. */
 @Serializable
 data class VariantView(val title: String, val facts: String, val id: String? = null, val note: String? = null)
-
-/** A logo to download; Rust keeps it only if its bytes match `sha256`. */
-@Serializable
-data class IconDownload(val url: String, val sha256: String)

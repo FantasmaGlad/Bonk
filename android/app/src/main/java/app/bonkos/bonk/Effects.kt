@@ -9,9 +9,8 @@ sealed interface Effect
 @Serializable @SerialName("enumerate")
 data object Enumerate : Effect
 
-/** `proxy`: Tor while incognito; the catalog, its signature and the logos then all go through it. */
 @Serializable @SerialName("catalog")
-data class LoadCatalog(val proxy: String? = null) : Effect
+data object LoadCatalog : Effect
 
 @Serializable @SerialName("pick")
 data object PickImage : Effect

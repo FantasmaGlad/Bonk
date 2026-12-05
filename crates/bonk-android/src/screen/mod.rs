@@ -63,5 +63,6 @@ pub fn dispatch(input: &str) -> String {
     }
     effects.extend(open_link(&mut model, &input));
     let effects = effects_out(&mut model, effects, draft);
+    crate::incognito::install_route(&model);
     json!({"state": state(&model), "effects": effects}).to_string()
 }
