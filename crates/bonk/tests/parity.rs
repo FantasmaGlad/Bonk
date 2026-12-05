@@ -118,7 +118,7 @@ fn window_write_options_are_accepted_by_the_cli() -> Result<(), String> {
         for expected in expected_args {
             assert!(
                 words.iter().any(|m| m == expected),
-                "{expected} absent de {:?}",
+                "{expected} missing from {:?}",
                 commands[2]
             );
         }
