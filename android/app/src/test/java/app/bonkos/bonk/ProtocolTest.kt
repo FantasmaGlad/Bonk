@@ -17,7 +17,7 @@ class ProtocolTest {
         ).jsonObject
 
     @Test
-    fun chaqueEffetDeRustSeLitEnType() {
+    fun everyRustEffectParsesIntoAType() {
         val effects = samples.getValue("effects")
         val answer = Protocol.answer(JsonObject(mapOf("effects" to effects)).toString())
         assertEquals(
@@ -39,7 +39,7 @@ class ProtocolTest {
     }
 
     @Test
-    fun chaqueMessageSEcritCommeRustLAttend() {
+    fun everyMessageIsWrittenAsRustExpects() {
         val sent =
             listOf(
                 Disks(
@@ -115,7 +115,7 @@ class ProtocolTest {
     }
 
     @Test
-    fun chaqueFormeDeLEtatDEcranSeLitEnType() {
+    fun everyScreenStateShapeParsesIntoAType() {
         val states =
             samples.getValue("states").jsonArray.map {
                 Protocol.answer(JsonObject(mapOf("state" to it)).toString()).state
@@ -162,7 +162,7 @@ class ProtocolTest {
     }
 
     @Test
-    fun uneTachePasseAuServiceSansPerte() {
+    fun aTaskReachesTheServiceWithoutLoss() {
         val write = Write("usb-S1-001-002", "/dev/bus/usb/001/002", "https://x/y.iso", "ab", raw = true, mbr = false)
         assertEquals(write, Protocol.decodeTask(Protocol.encodeTask(write)))
         val vault = VaultRun("init", "usb-S1-001-002", "/dev/bus/usb/001/002", grub = listOf(GrubDownload("x86_64", "https://x/BOOTX64.EFI", 5), GrubDownload("bios-core", "https://x/bios/core.img", 6)))
@@ -170,7 +170,7 @@ class ProtocolTest {
     }
 
     @Test
-    fun uneReponseDeSondeEnErreurSeLit() {
+    fun aFailedProbeResponseParses() {
         assertEquals("claimInterface refused", Protocol.probe("""{"error":"claimInterface refused"}""").error)
         assertEquals(emptyList(), Protocol.probe("{}").partitions)
     }

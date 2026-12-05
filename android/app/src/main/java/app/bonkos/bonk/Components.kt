@@ -73,7 +73,6 @@ internal fun Body(text: String) {
     Text(text, fontSize = Tokens.TEXT_BODY.sp)
 }
 
-/** One line; a long path or name loses its middle, never its start or its end. */
 @Composable
 internal fun OneLine(text: String, color: Long = LocalPalette.current.ink, size: Int = Tokens.TEXT_BODY) {
     Text(

@@ -39,7 +39,7 @@ object Native {
     /** Kept only if `bytes` match the signed hash. */
     external fun storeIcon(directory: String, sha256: String, bytes: ByteArray): String
 
-    /** Blocks. Rust refuses if `device` and `serial` are not the chosen disk's. */
+    /** Blocks: Rust refuses if `device` and `serial` are not the chosen disk's. */
     external fun write(
         fd: Int,
         descriptors: ByteArray,
@@ -53,7 +53,7 @@ object Native {
         hybrid: Boolean,
     )
 
-    /** Blocks. `iso` and `name` for `add`, `grub` (the folder of the downloaded images) for `init` and `update`. */
+    /** Blocks: `iso` and `name` for `add`, `grub` (the folder of the downloaded images) for `init` and `update`. */
     external fun vault(
         fd: Int,
         descriptors: ByteArray,

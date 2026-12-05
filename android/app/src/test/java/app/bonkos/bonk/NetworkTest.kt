@@ -33,12 +33,12 @@ class NetworkTest {
     }
 
     @Test
-    fun seulsLAppEtSaVersionSontAnnonces() {
+    fun onlyTheAppAndItsVersionAreAnnounced() {
         assertEquals("bonk/${BuildConfig.VERSION_NAME}", headersOf { open(it) }["user-agent"])
     }
 
     @Test
-    fun uneImageSeDemandeSansCompression() {
+    fun anImageIsRequestedWithoutCompression() {
         assertEquals("identity", headersOf { open(it, compressed = false) }["accept-encoding"])
         assertNull(headersOf { open(it) }["accept-encoding"]?.takeIf { it == "identity" })
     }

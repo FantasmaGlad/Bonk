@@ -3,8 +3,8 @@ use bonk_hal::{Bus, Disk, DiskKind, Partition, state_label, verdict_badge};
 use bonk_ui::model::Model;
 use serde_json::{Value, json};
 
-/// As the safety filter judges it. Android only shows USB: neither the phone's internal storage nor its
-/// partitions, which the system keeps.
+/// A physical USB disk, as the safety filter judges: Android exposes neither the phone's internal storage nor
+/// its partitions.
 pub(super) fn disk_of(value: &Value) -> Option<Disk> {
     let serial = value["serial"].as_str().filter(|s| !s.is_empty());
     let name = value["device"].as_str()?;

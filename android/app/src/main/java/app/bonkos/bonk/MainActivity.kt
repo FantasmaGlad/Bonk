@@ -95,7 +95,6 @@ class MainActivity : ComponentActivity() {
     private fun show(raw: String) {
         if (raw == lastAnswer && raw.contains(NO_EFFECT)) return
         lastAnswer = raw
-        // An unreadable answer is logged; the screen keeps the previous state.
         val answer =
             runCatching { Protocol.answer(raw) }
                 .onFailure { Log.e(TAG, "unreadable answer from the native library", it) }
