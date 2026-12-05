@@ -9,10 +9,11 @@ use bonk_core::{BlockDevice, BlockError, MemoryDevice};
 use bonk_hal::platform::{Capability, Missing};
 use bonk_hal::{Bus, Disk, DiskKind, Elevation, OpenTargetError, Partition};
 
+use crate::dispatch::execute;
 use crate::errors::{
     EXIT_CANCELLED, EXIT_SOURCE, EXIT_TARGET_REFUSED, EXIT_USAGE, EXIT_VERIFY_FAILED,
 };
-use crate::{Env, execute};
+use crate::startup::Env;
 use bonk_ops::job::Io;
 
 mod cache;

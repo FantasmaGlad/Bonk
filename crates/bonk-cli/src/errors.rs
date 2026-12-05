@@ -114,6 +114,18 @@ pub(crate) fn unknown_code_message(text: &str) -> String {
     format!("unknown code: '{text}' (codes: {})", ids.join(", "))
 }
 
+pub(crate) fn run_explain<O: Write, E: Write>(args: &ExplainArgs, out: &mut O, err: &mut E) -> u8 {
+    match explain(args, out) {
+        Ok(true) => 0,
+        Ok(false) => report(
+            err,
+            Code::InvalidArgument,
+            unknown_code_message(args.code().unwrap_or_default()),
+        ),
+        Err(error) => report(err, Code::OutputFailed, error),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use bonk_hal::EnumerateError;

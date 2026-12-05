@@ -1,11 +1,12 @@
 use std::cell::RefCell;
 
-use bonk_hal::{Bus, DiskKind, Partition};
+use bonk_hal::{Bus, Disk, DiskKind, EnumerateError, Partition};
+use bonk_ops::job;
 use serde_json::Value;
 
 use super::*;
 use crate::command_line::split_words;
-use crate::errors::EXIT_RUNTIME_ERROR;
+use crate::errors::{EXIT_RUNTIME_ERROR, EXIT_USAGE};
 
 mod config;
 mod contract;

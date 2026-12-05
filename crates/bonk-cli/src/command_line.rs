@@ -1,6 +1,6 @@
 use clap::Parser;
 
-use crate::*;
+use crate::grammar::Cli;
 
 pub fn check_command_line(command: &str) -> Result<Vec<String>, String> {
     let words = split_words(command)?;

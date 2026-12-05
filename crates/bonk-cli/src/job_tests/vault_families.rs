@@ -199,7 +199,7 @@ fn refused_or_unreadable_families_file_writes_nothing() {
 #[test]
 fn vault_help_and_errors_fix_no_family() {
     use clap::CommandFactory;
-    let mut cli = crate::Cli::command();
+    let mut cli = crate::grammar::Cli::command();
     let help = cli
         .find_subcommand_mut("vault")
         .and_then(|vault| vault.find_subcommand_mut("add"))

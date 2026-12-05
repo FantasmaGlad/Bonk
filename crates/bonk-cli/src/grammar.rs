@@ -3,9 +3,14 @@ use crate::errors::ExplainArgs;
 use crate::logging::LogArgs;
 use crate::schema::SchemaArgs;
 use crate::transfer::{RepairArgs, VerifyArgs, WriteArgs};
-use clap::{Parser, Subcommand};
+use std::io::Write;
 
-use crate::*;
+use clap::{CommandFactory, Parser, Subcommand};
+
+use crate::errors::{Code, report};
+use crate::{
+    cache, capabilities, catalog, debug, diagnose, fixture, format, info, list, network, vault,
+};
 
 /// Without a command, the window opens.
 #[derive(Debug, Parser)]
@@ -98,7 +103,7 @@ pub(crate) enum Command {
         action: vault::VaultAction,
     },
     /// What this host allows, and why not the rest
-    Capabilities(format::CapabilitiesArgs),
+    Capabilities(capabilities::CapabilitiesArgs),
     /// Support report as JSON: system, rendering, disks and verdicts, secrets masked
     Diagnose(diagnose::DiagnoseArgs),
     /// Low-level disk view, read-only: system sources, step-by-step filter, partition tables
@@ -151,4 +156,17 @@ pub(crate) enum DiskAction {
     Verify(VerifyArgs),
     /// Repair the GPT of a disk or an image
     RepairGpt(RepairArgs),
+}
+
+pub(crate) fn run_completions<O: Write, E: Write>(
+    shell: clap_complete::Shell,
+    out: &mut O,
+    err: &mut E,
+) -> u8 {
+    let mut buffer = Vec::new();
+    clap_complete::generate(shell, &mut Cli::command(), "bonk", &mut buffer);
+    match out.write_all(&buffer) {
+        Ok(()) => 0,
+        Err(error) => report(err, Code::OutputFailed, error),
+    }
 }

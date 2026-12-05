@@ -1,14 +1,17 @@
 use std::io::{self, Write};
 
 use bonk_hal::{
-    Disk, Eligibility, FilterOptions, bus_label, evaluate, format_size, kind_label, state_label,
+    Disk, Eligibility, EnumerateError, FilterOptions, bus_label, evaluate, format_size, kind_label,
+    state_label,
 };
 use clap::Args;
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::config::ViewDefaults;
-use crate::list::Entry;
+use crate::errors::{Code, report};
+use crate::list::{Entry, disks_or_exit};
+use crate::transfer;
 
 /// Bumped at each incompatible change.
 const JSON_SCHEMA_VERSION: u32 = 1;
@@ -172,4 +175,38 @@ fn print_partitions(disk: &Disk, out: &mut dyn Write) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+pub(crate) fn run_info<O: Write, E: Write, F>(
+    args: &InfoArgs,
+    view: &ViewDefaults,
+    access: &crate::catalog::Access,
+    out: &mut O,
+    err: &mut E,
+    enumerate: F,
+) -> u8
+where
+    F: Fn() -> Result<Vec<Disk>, EnumerateError>,
+{
+    log::debug!(target: "bonk::cli", target_disk = args.target(); "command info");
+    if std::path::Path::new(args.target()).is_file() || bonk_catalog::is_url(args.target()) {
+        let families = crate::catalog::saved_families(access, None);
+        return transfer::run_image_info(args.target(), args.json(), &families, out, err);
+    }
+    let disks = match disks_or_exit(err, enumerate) {
+        Ok(disks) => disks,
+        Err(code) => return code,
+    };
+    match run(args, view, &disks, out) {
+        Ok(true) => 0,
+        Ok(false) => report(
+            err,
+            Code::DiskNotFound,
+            format!(
+                "disk not found: '{}' (identifiers: bonk list --all)",
+                args.target()
+            ),
+        ),
+        Err(error) => report(err, Code::OutputFailed, error),
+    }
 }

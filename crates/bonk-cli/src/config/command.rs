@@ -8,6 +8,8 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::*;
+use crate::errors::{Code, report};
+use crate::startup::Env;
 
 #[derive(Subcommand)]
 pub(crate) enum ConfigAction {
@@ -186,5 +188,19 @@ pub(crate) enum ConfigError {
 impl From<io::Error> for ConfigError {
     fn from(error: io::Error) -> Self {
         Self::Output(error)
+    }
+}
+
+pub(crate) fn run_config<O: Write, E: Write>(
+    action: &ConfigAction,
+    env: &Env,
+    out: &mut O,
+    err: &mut E,
+) -> u8 {
+    log::debug!(target: "bonk::cli", action = action.name(); "command config");
+    match run(action, env.config_path.as_deref(), &env.vars, out) {
+        Ok(()) => 0,
+        Err(ConfigError::Invalid(message)) => report(err, Code::ConfigInvalid, message),
+        Err(ConfigError::Output(error)) => report(err, Code::OutputFailed, error),
     }
 }

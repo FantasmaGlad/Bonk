@@ -1,11 +1,14 @@
 use std::io::{self, Write};
 
-use bonk_hal::{Disk, Eligibility, FilterOptions, bus_label, evaluate, format_size, state_label};
+use bonk_hal::{
+    Disk, Eligibility, EnumerateError, FilterOptions, bus_label, evaluate, format_size, state_label,
+};
 use clap::Args;
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::config::ViewDefaults;
+use crate::errors::{Code, report};
 
 /// Bumped at each incompatible change.
 const JSON_SCHEMA_VERSION: u32 = 1;
@@ -156,4 +159,36 @@ fn write_row(out: &mut dyn Write, cells: &[String; 6], widths: &[usize; 6]) -> i
         }
     }
     writeln!(out, "{line}")
+}
+
+pub(crate) fn disks_or_exit<E, F>(err: &mut E, enumerate: F) -> Result<Vec<Disk>, u8>
+where
+    E: Write,
+    F: Fn() -> Result<Vec<Disk>, EnumerateError>,
+{
+    enumerate().map_err(|error| {
+        log::debug!(target: "bonk::cli", reason = error.to_string().as_str(); "enumeration failed");
+        report(err, Code::of_enumeration(&error), error)
+    })
+}
+
+pub(crate) fn run_list<O: Write, E: Write, F>(
+    args: &ListArgs,
+    view: &ViewDefaults,
+    out: &mut O,
+    err: &mut E,
+    enumerate: F,
+) -> u8
+where
+    F: Fn() -> Result<Vec<Disk>, EnumerateError>,
+{
+    log::debug!(target: "bonk::cli", all = args.all(), json = args.json(); "command list");
+    let disks = match disks_or_exit(err, enumerate) {
+        Ok(disks) => disks,
+        Err(code) => return code,
+    };
+    match run(args, view, &disks, out) {
+        Ok(()) => 0,
+        Err(error) => report(err, Code::OutputFailed, error),
+    }
 }

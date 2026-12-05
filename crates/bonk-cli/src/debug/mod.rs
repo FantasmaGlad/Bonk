@@ -5,11 +5,14 @@ mod sources;
 #[cfg(test)]
 mod tests;
 
+use std::io::Write;
 use std::path::PathBuf;
 
+use bonk_hal::{Disk, EnumerateError};
 use clap::{Args, Subcommand};
 
-use crate::errors::Code;
+use crate::errors::{Code, report};
+use crate::list::disks_or_exit;
 
 pub(crate) use filter::{filter, filter_value, schema_filter};
 pub(crate) use hexdump::hexdump;
@@ -114,5 +117,34 @@ impl LayoutArgs {
 impl HexdumpArgs {
     pub(crate) fn reads_image_file(&self) -> bool {
         self.image.is_file()
+    }
+}
+
+pub(crate) fn run_debug<O: Write, E: Write, F>(
+    action: DebugAction,
+    out: &mut O,
+    err: &mut E,
+    enumerate: F,
+) -> u8
+where
+    F: Fn() -> Result<Vec<Disk>, EnumerateError>,
+{
+    log::debug!(target: "bonk::cli", action = format!("{action:?}").as_str(); "command debug");
+    let outcome = match action {
+        DebugAction::Sources(args) => {
+            let (result, reads) = bonk_hal::enumerate_disks_recorded();
+            sources(&args, &result, &reads, out)
+        }
+        DebugAction::Filter(args) => match disks_or_exit(err, enumerate) {
+            Ok(disks) => filter(&args, &disks, out),
+            Err(code) => return code,
+        },
+        DebugAction::Layout(args) => layout(&args, out),
+        DebugAction::Hexdump(args) => hexdump(&args, out),
+    };
+    match outcome {
+        Ok(Outcome::Done) => 0,
+        Ok(Outcome::Failed(code, message)) => report(err, code, message),
+        Err(error) => report(err, Code::OutputFailed, error),
     }
 }

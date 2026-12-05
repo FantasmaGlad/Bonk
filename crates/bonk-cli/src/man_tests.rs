@@ -2,7 +2,7 @@
 
 use clap::CommandFactory;
 
-use crate::Cli;
+use crate::grammar::Cli;
 
 /// The packages take them from the folder named by `BONK_MAN_DIR`.
 #[test]
