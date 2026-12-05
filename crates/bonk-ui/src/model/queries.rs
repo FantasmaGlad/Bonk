@@ -1,4 +1,4 @@
-use bonk_hal::{Disk, Eligibility, FilterOptions, Lang, Warning, evaluate};
+use bonk_hal::{Disk, Eligibility, FilterOptions, Lang, evaluate};
 
 use crate::command::{ViewOptions, WriteView, equivalent_commands};
 
@@ -83,13 +83,9 @@ impl Model {
     }
 
     pub fn is_internal(&self, id: &str) -> bool {
-        self.entries().iter().any(|(disk, verdict)| {
-            disk.id == id
-                && *verdict
-                    == (Eligibility::Offered {
-                        warning: Warning::InternalDisk,
-                    })
-        })
+        self.entries()
+            .iter()
+            .any(|(disk, verdict)| disk.id == id && verdict.is_internal())
     }
 
     /// The panel may have changed since the prompt opened.
