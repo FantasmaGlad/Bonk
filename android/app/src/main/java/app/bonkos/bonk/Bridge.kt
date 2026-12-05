@@ -14,7 +14,7 @@ object Bridge {
 
     @Volatile var language = "en"
 
-    /** Read by the download, which Rust does not see; Rust stops the write on its side. */
+    /** Read by the GRUB and address downloads, which Rust does not see; Rust stops the write on its side. */
     @Volatile var cancelled = false
 
     /** Keys touched by a write: their cached probe describes a table that no longer exists. */
@@ -25,7 +25,7 @@ object Bridge {
     private var pickedName: String? = null
 
     fun send(message: ToRust) {
-        if (message == Cancel || message == CatalogDownload("cancel")) cancelled = true
+        if (message == Cancel) cancelled = true
         val text = Protocol.encode(message)
         worker.execute {
             // A Rust panic comes back as an exception: caught, only this message is lost.

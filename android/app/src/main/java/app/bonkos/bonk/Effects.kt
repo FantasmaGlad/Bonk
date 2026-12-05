@@ -38,7 +38,7 @@ data class Write(
 ) : Effect
 
 @Serializable @SerialName("download_image")
-data class DownloadImage(val url: String, val sha256: String, val name: String, val proxy: String? = null) : Effect
+data class DownloadImage(val url: String, val sha256: String, val name: String) : Effect
 
 @Serializable @SerialName("open_link")
 data class OpenLink(val url: String) : Effect

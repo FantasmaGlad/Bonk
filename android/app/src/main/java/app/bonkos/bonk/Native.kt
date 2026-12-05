@@ -30,6 +30,9 @@ object Native {
     /** Blocks: kept only if the bytes match the signed hash. */
     external fun fetchIcon(directory: String, sha256: String): String
 
+    /** Blocks: downloads into `fd`, detached and owned by Rust from then on, and checks the signed hash. */
+    external fun downloadImage(fd: Int, url: String, sha256: String, free: Long): String
+
     /** Blocks: Rust refuses if `device` and `serial` are not the chosen disk's. */
     external fun write(
         fd: Int,

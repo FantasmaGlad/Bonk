@@ -1,5 +1,5 @@
 use std::fmt;
-use std::fs;
+use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
@@ -112,15 +112,36 @@ pub fn download(url: &str, dest: &Path, hooks: &mut Hooks<'_>) -> Result<u64, Do
     }
     let part = with_suffix(dest, ".part");
     let mut partial = Partial::open(&part)?;
+    fill(&agent, url, &mut partial, hooks)?;
+    let done = partial.done;
+    partial.finish(&part, dest)?;
+    Ok(done)
+}
+
+/// [`download`] into a file the caller opened for reading and writing, such as one a phone's shared storage
+/// hands over: resumed from its length, never renamed.
+///
+/// # Errors
+/// As [`download`].
+pub fn download_into(url: &str, file: File, hooks: &mut Hooks<'_>) -> Result<u64, DownloadError> {
+    let agent = bonk_net::agent(https_required(url)?)?;
+    let mut partial = Partial::adopt(file)?;
+    fill(&agent, url, &mut partial, hooks)?;
+    partial.file.sync_all()?;
+    Ok(partial.done)
+}
+
+fn fill(
+    agent: &Agent,
+    url: &str,
+    partial: &mut Partial,
+    hooks: &mut Hooks<'_>,
+) -> Result<(), DownloadError> {
     let mut failures = 0;
     loop {
         let before = partial.done;
-        match attempt(&agent, url, &mut partial, hooks)? {
-            Attempt::Complete => {
-                let done = partial.done;
-                partial.finish(&part, dest)?;
-                return Ok(done);
-            }
+        match attempt(agent, url, partial, hooks)? {
+            Attempt::Complete => return Ok(()),
             Attempt::Retry(message) => {
                 failures = if partial.done > before {
                     1

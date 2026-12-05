@@ -23,7 +23,8 @@ pub(super) fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
 pub(super) struct Partial {
     pub(super) file: File,
     pub(super) done: u64,
-    pub(super) validator_path: PathBuf,
+    /// Where the validator survives a restart; a file handed over open keeps it in memory only.
+    pub(super) validator_path: Option<PathBuf>,
     pub(super) validator: Option<String>,
 }
 
@@ -42,8 +43,18 @@ impl Partial {
         Ok(Self {
             file,
             done,
-            validator_path,
+            validator_path: Some(validator_path),
             validator,
+        })
+    }
+
+    pub(super) fn adopt(mut file: File) -> io::Result<Self> {
+        let done = file.seek(SeekFrom::End(0))?;
+        Ok(Self {
+            file,
+            done,
+            validator_path: None,
+            validator: None,
         })
     }
 
@@ -52,15 +63,12 @@ impl Partial {
         self.file.seek(SeekFrom::Start(0))?;
         self.done = 0;
         self.validator = None;
-        match fs::remove_file(&self.validator_path) {
-            Err(err) if err.kind() != io::ErrorKind::NotFound => Err(err),
-            _ => Ok(()),
-        }
+        forget(self.validator_path.as_deref())
     }
 
     pub(super) fn remember(&mut self, validator: Option<String>) -> io::Result<()> {
-        if let Some(validator) = &validator {
-            fs::write(&self.validator_path, validator)?;
+        if let (Some(validator), Some(path)) = (&validator, &self.validator_path) {
+            fs::write(path, validator)?;
         }
         self.validator = validator;
         Ok(())
@@ -71,9 +79,13 @@ impl Partial {
         // Closed before renaming: Windows refuses to rename an open file.
         drop(self.file);
         fs::rename(part, dest)?;
-        match fs::remove_file(&self.validator_path) {
-            Err(err) if err.kind() != io::ErrorKind::NotFound => Err(err),
-            _ => Ok(()),
-        }
+        forget(self.validator_path.as_deref())
+    }
+}
+
+fn forget(validator: Option<&Path>) -> io::Result<()> {
+    match validator.map(fs::remove_file) {
+        Some(Err(err)) if err.kind() != io::ErrorKind::NotFound => Err(err),
+        _ => Ok(()),
     }
 }

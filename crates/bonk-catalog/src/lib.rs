@@ -7,8 +7,8 @@ pub mod search;
 mod sums;
 
 pub use download::{
-    Advance, DownloadError, Hooks, RemoteFile, SILENCE_LIMIT, download, fetch_bytes, fetch_limited,
-    fetch_text, is_url,
+    Advance, DownloadError, Hooks, RemoteFile, SILENCE_LIMIT, download, download_into, fetch_bytes,
+    fetch_limited, fetch_text, is_url,
 };
 pub use file_name::{download_name, file_name, is_plain_file_name};
 pub use sums::{find_sha256, is_sha256};
