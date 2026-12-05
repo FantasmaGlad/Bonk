@@ -77,47 +77,75 @@ impl App {
 
     fn proxy_buttons(&self) -> Element<'_, Message> {
         let lang = self.lang;
-        let action = |label: &'static str, message: Option<ProxyMessage>, focus: Option<Focus>| {
-            ring(
-                button(text(label).size(14))
-                    .on_press_maybe(message.map(proxy))
-                    .padding([6, 14])
-                    .style(theme::card_button(false)),
-                focus.is_some_and(|focus| self.has_focus(focus)),
-            )
-        };
         let has_draft = !self.proxy.address.trim().is_empty();
-        let mut buttons = Row::new()
-            .push(action(
+        let buttons = Row::new()
+            .push(self.proxy_action(
                 lang.pick("Test", "Tester"),
                 self.proxy_testable().then_some(ProxyMessage::Test),
                 Some(Focus::ProxyTest),
             ))
-            .push(action(
+            .push(self.proxy_action(
                 lang.pick("Save", "Enregistrer"),
                 (self.proxy_editable() && has_draft).then_some(ProxyMessage::Save),
                 Some(Focus::ProxySave),
             ))
             .spacing(8);
+        self.removal_buttons(self.pause_button(buttons)).into()
+    }
+
+    fn proxy_action(
+        &self,
+        label: &'static str,
+        message: Option<ProxyMessage>,
+        focus: Option<Focus>,
+    ) -> Element<'_, Message> {
+        ring(
+            button(text(label).size(14))
+                .on_press_maybe(message.map(proxy))
+                .padding([6, 14])
+                .style(theme::card_button(false)),
+            focus.is_some_and(|focus| self.has_focus(focus)),
+        )
+    }
+
+    fn pause_button<'a>(&'a self, buttons: Row<'a, Message>) -> Row<'a, Message> {
+        let lang = self.lang;
+        match self.proxy_pause_switch() {
+            Some(pause) => buttons.push(self.proxy_action(
+                if pause {
+                    lang.pick("Pause", "Mettre en pause")
+                } else {
+                    lang.pick("Resume", "Reprendre")
+                },
+                Some(ProxyMessage::TogglePause),
+                Some(Focus::ProxyPause),
+            )),
+            None => buttons,
+        }
+    }
+
+    fn removal_buttons<'a>(&'a self, buttons: Row<'a, Message>) -> Row<'a, Message> {
+        let lang = self.lang;
         if self.proxy.confirm_remove {
-            buttons = buttons
-                .push(action(
+            buttons
+                .push(self.proxy_action(
                     lang.pick("Confirm removal", "Confirmer le retrait"),
                     Some(ProxyMessage::ConfirmRemove),
                     Some(Focus::ProxyRemove),
                 ))
-                .push(action(
+                .push(self.proxy_action(
                     lang.pick("Cancel", "Annuler"),
                     Some(ProxyMessage::CancelRemove),
                     None,
-                ));
+                ))
         } else if self.proxy_removable() {
-            buttons = buttons.push(action(
+            buttons.push(self.proxy_action(
                 lang.pick("Remove", "Retirer"),
                 Some(ProxyMessage::Remove),
                 Some(Focus::ProxyRemove),
-            ));
+            ))
+        } else {
+            buttons
         }
-        buttons.into()
     }
 }

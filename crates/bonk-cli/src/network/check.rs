@@ -23,6 +23,10 @@ pub(crate) enum NetworkAction {
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum Shown {
     Direct,
+    /// The saved proxy, kept unused; the password, if any, is masked.
+    Paused {
+        address: String,
+    },
     /// The password, if any, is masked.
     Proxy {
         address: String,
@@ -88,6 +92,9 @@ pub(crate) fn run(
 fn shown(route: &Route) -> Shown {
     match route {
         Route::Direct => Shown::Direct,
+        Route::Paused(address) => Shown::Paused {
+            address: address.to_string(),
+        },
         Route::Through(address, origin) => Shown::Proxy {
             address: address.to_string(),
             origin: match origin {
@@ -105,6 +112,7 @@ fn shown(route: &Route) -> Shown {
 fn write_text(checked: &CheckReport, out: &mut dyn Write) -> io::Result<()> {
     match &checked.route {
         Shown::Direct => writeln!(out, "route: direct")?,
+        Shown::Paused { address } => writeln!(out, "route: direct, proxy {address} paused")?,
         Shown::Proxy { address, origin } => writeln!(out, "route: proxy {address} ({origin})")?,
         Shown::Closed { reason } => writeln!(out, "route: closed, {reason}")?,
     }
@@ -154,6 +162,12 @@ mod tests {
         assert!(
             err.contains("catalog server not reached: connection refused [E3010]"),
             "{err}"
+        );
+        let paused = Route::Paused(ProxyAddress::parse("http://u:secret@10.0.0.1:3128")?);
+        let (_, out, _) = check(&paused, Ok(vec![0; 64]));
+        assert!(
+            out.starts_with("route: direct, proxy http://u:***@10.0.0.1:3128 paused\n"),
+            "{out}"
         );
         let closed = Route::Blocked("configuration unreadable".to_owned());
         let (_, out, _) = check(&closed, Err("network closed".to_owned()));

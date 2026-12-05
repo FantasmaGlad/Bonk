@@ -25,3 +25,7 @@ pub(crate) fn proxy_setting(
         .map(|(text, origin)| ProxyAddress::parse(&text).map(|address| (address, origin)))
         .transpose()
 }
+
+pub(crate) fn proxy_paused(stored: &Stored, vars: &[(String, String)]) -> bool {
+    value_of(&effective(stored, vars), PROXY_PAUSED) == Some("true")
+}

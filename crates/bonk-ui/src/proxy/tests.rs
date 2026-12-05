@@ -194,3 +194,57 @@ fn a_failed_save_keeps_the_previous_setting() {
         ProxyStatus::Refused("configuration locked".to_owned())
     );
 }
+
+#[test]
+fn pause_keeps_the_address_and_resume_routes_through_it_again() {
+    let mut model = model();
+    model.proxy.saved = saved("http://u:pw@195.0.2.1:8080");
+    assert_eq!(model.proxy_pause_switch(), Some(true));
+    assert_eq!(
+        send(&mut model, ProxyMessage::TogglePause),
+        [Effect::PauseProxy(true)]
+    );
+    model.catalog = crate::catalog::CatalogState::Failed("closed".to_owned());
+    let effects = send(&mut model, ProxyMessage::Saved(Ok(())));
+    assert_eq!(effects, [Effect::LoadCatalog { proxy: None }]);
+    assert_eq!(model.proxy.status, ProxyStatus::Paused);
+    assert_eq!(model.route_line(), "Route: direct, proxy paused");
+    assert!(
+        model
+            .proxy_in_use()
+            .starts_with("Paused: http://u:***@195.0.2.1:8080.")
+    );
+    assert!(model.proxy_removable());
+
+    let tested = Some(Secret::from("http://u:pw@195.0.2.1:8080"));
+    assert_eq!(
+        send(&mut model, ProxyMessage::Test),
+        [Effect::TestProxy(tested)],
+        "a paused proxy is tested for itself, never the direct route"
+    );
+    let _ = send(
+        &mut model,
+        ProxyMessage::Tested(Ok(Duration::from_millis(5))),
+    );
+
+    assert_eq!(model.proxy_pause_switch(), Some(false));
+    assert_eq!(
+        send(&mut model, ProxyMessage::TogglePause),
+        [Effect::PauseProxy(false)]
+    );
+    let _ = send(&mut model, ProxyMessage::Saved(Ok(())));
+    assert_eq!(model.proxy.status, ProxyStatus::Resumed);
+    assert_eq!(model.proxy.saved, saved("http://u:pw@195.0.2.1:8080"));
+}
+
+#[test]
+fn only_a_saved_setting_can_pause() {
+    let mut model = model();
+    assert_eq!(model.proxy_pause_switch(), None);
+    assert!(send(&mut model, ProxyMessage::TogglePause).is_empty());
+    model.proxy.saved =
+        ProxyAddress::parse("http://h:1").map_or(ProxySetting::None, ProxySetting::Variable);
+    assert_eq!(model.proxy_pause_switch(), None);
+    model.proxy.saved = ProxySetting::Unusable("unknown proxy scheme".to_owned());
+    assert_eq!(model.proxy_pause_switch(), None);
+}

@@ -49,6 +49,8 @@ pub enum Effect {
     TestProxy(Option<bonk_net::Secret>),
     /// Written by `bonk config set proxy` from standard input; `None` removes the setting.
     SaveProxy(Option<bonk_net::Secret>),
+    /// `true` keeps the saved proxy unused, `false` routes through it again.
+    PauseProxy(bool),
 }
 
 pub type Effects = Vec<Effect>;
@@ -136,6 +138,7 @@ pub enum Focus {
     IncognitoAtStart,
     ProxyTest,
     ProxySave,
+    ProxyPause,
     ProxyRemove,
     Notify,
     Disk(String),

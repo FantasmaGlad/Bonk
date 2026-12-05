@@ -37,6 +37,8 @@ pub enum ProxyStatus {
     Failed(String),
     Saving,
     Saved,
+    Paused,
+    Resumed,
     Removed,
     Refused(String),
 }
@@ -50,6 +52,7 @@ pub enum ProxyMessage {
     Tested(Result<Duration, String>),
     Save,
     Saved(Result<(), String>),
+    TogglePause,
     Remove,
     ConfirmRemove,
     CancelRemove,
@@ -110,6 +113,7 @@ impl Model {
     #[must_use]
     pub fn proxy_testable(&self) -> bool {
         let something = self.proxy.draft().is_some() || self.proxy.saved.address().is_some();
+        let something = something || matches!(self.proxy.saved, ProxySetting::Paused(_));
         !self.offline && !self.use_tor && !self.proxy.busy() && something
     }
 
@@ -118,8 +122,21 @@ impl Model {
         self.proxy_editable()
             && matches!(
                 self.proxy.saved,
-                ProxySetting::Saved(_) | ProxySetting::Unusable(_)
+                ProxySetting::Saved(_) | ProxySetting::Paused(_) | ProxySetting::Unusable(_)
             )
+    }
+
+    /// `Some(true)`: the saved proxy can be paused; `Some(false)`: a paused one can resume.
+    #[must_use]
+    pub fn proxy_pause_switch(&self) -> Option<bool> {
+        if !self.proxy_editable() {
+            return None;
+        }
+        match self.proxy.saved {
+            ProxySetting::Saved(_) => Some(true),
+            ProxySetting::Paused(_) => Some(false),
+            _ => None,
+        }
     }
 
     pub fn apply_proxy(&mut self, message: ProxyMessage) -> Effects {
@@ -143,6 +160,7 @@ impl Model {
             }
             ProxyMessage::Save => self.save_proxy(),
             ProxyMessage::Saved(result) => self.proxy_saved(result),
+            ProxyMessage::TogglePause => self.toggle_pause(),
             ProxyMessage::Remove => {
                 self.focus = Some(Focus::ProxyRemove);
                 self.proxy.confirm_remove = self.proxy_removable();
@@ -184,7 +202,10 @@ impl Model {
                 self.proxy.status = ProxyStatus::Refused(error.to_string());
                 return Vec::new();
             }
-            None => None,
+            None => match &self.proxy.saved {
+                ProxySetting::Paused(address) => Some(address.secret_url()),
+                _ => None,
+            },
         };
         self.proxy.status = ProxyStatus::Testing;
         vec![Effect::TestProxy(route)]
@@ -210,15 +231,41 @@ impl Model {
         }
     }
 
+    fn toggle_pause(&mut self) -> Effects {
+        self.focus = Some(Focus::ProxyPause);
+        let (Some(pause), Some(address)) = (self.proxy_pause_switch(), self.kept_address()) else {
+            return Vec::new();
+        };
+        self.proxy.pending = Some(if pause {
+            ProxySetting::Paused(address)
+        } else {
+            ProxySetting::Saved(address)
+        });
+        self.proxy.status = ProxyStatus::Saving;
+        vec![Effect::PauseProxy(pause)]
+    }
+
+    fn kept_address(&self) -> Option<ProxyAddress> {
+        match &self.proxy.saved {
+            ProxySetting::Saved(address) | ProxySetting::Paused(address) => Some(address.clone()),
+            _ => None,
+        }
+    }
+
     /// The commands the window runs read the new setting at once; the menu is read again through it.
     fn proxy_saved(&mut self, result: Result<(), String>) -> Effects {
         let pending = self.proxy.pending.take();
         match (result, pending) {
             (Ok(()), Some(setting)) => {
-                self.proxy.status = if setting == ProxySetting::None {
-                    ProxyStatus::Removed
-                } else {
-                    ProxyStatus::Saved
+                self.proxy.status = match (&self.proxy.saved, &setting) {
+                    (_, ProxySetting::None) => ProxyStatus::Removed,
+                    (_, ProxySetting::Paused(_)) => ProxyStatus::Paused,
+                    (ProxySetting::Paused(before), ProxySetting::Saved(after))
+                        if before == after =>
+                    {
+                        ProxyStatus::Resumed
+                    }
+                    _ => ProxyStatus::Saved,
                 };
                 self.proxy.saved = setting;
                 self.proxy.clear();

@@ -175,7 +175,9 @@ impl App {
             }),
             Effect::ListKept | Effect::RemoveKept(_) => self.library_task(effect),
             Effect::InspectImage(image) => self.inspect_task(image),
-            Effect::TestProxy(_) | Effect::SaveProxy(_) => self.proxy_task(effect),
+            Effect::TestProxy(_) | Effect::SaveProxy(_) | Effect::PauseProxy(_) => {
+                self.proxy_task(effect)
+            }
         }
     }
 
@@ -188,6 +190,10 @@ impl App {
             ),
             Effect::SaveProxy(route) => Task::perform(
                 off_thread_result(move || proxy::save(&program, route.as_ref())),
+                |saved| Message::Proxy(ProxyMessage::Saved(saved)),
+            ),
+            Effect::PauseProxy(paused) => Task::perform(
+                off_thread_result(move || proxy::pause(&program, paused)),
                 |saved| Message::Proxy(ProxyMessage::Saved(saved)),
             ),
             _ => Task::none(),

@@ -97,6 +97,7 @@ pub(super) fn proxy_event(message: &crate::proxy::ProxyMessage) -> Option<(&'sta
         ProxyMessage::Tested(result) => ("proxy_tested", result.is_ok().to_string()),
         ProxyMessage::Save => ("click_save_proxy", String::new()),
         ProxyMessage::Saved(result) => ("proxy_saved", result.is_ok().to_string()),
+        ProxyMessage::TogglePause => ("click_pause_proxy", String::new()),
         ProxyMessage::Remove => ("click_remove_proxy", String::new()),
         ProxyMessage::ConfirmRemove => ("click_confirm_remove_proxy", String::new()),
         ProxyMessage::CancelRemove => ("click_cancel_remove_proxy", String::new()),

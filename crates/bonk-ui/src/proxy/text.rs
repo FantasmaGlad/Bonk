@@ -25,6 +25,12 @@ impl Model {
         }
         match &self.proxy.saved {
             ProxySetting::None => lang.pick("Route: direct", "Route : directe").to_owned(),
+            ProxySetting::Paused(_) => lang
+                .pick(
+                    "Route: direct, proxy paused",
+                    "Route : directe, proxy en pause",
+                )
+                .to_owned(),
             ProxySetting::Saved(address) | ProxySetting::Variable(address) => format!(
                 "{} {}://{}:{}",
                 lang.pick("Route: proxy", "Route : proxy"),
@@ -49,6 +55,14 @@ impl Model {
                 .pick("No proxy: connections are direct.", "Aucun proxy : connexions directes.")
                 .to_owned(),
             ProxySetting::Saved(address) => format!("{} {address}", lang.pick("In use:", "En service :")),
+            ProxySetting::Paused(address) => format!(
+                "{} {address}. {}",
+                lang.pick("Paused:", "En pause :"),
+                lang.pick(
+                    "Connections are direct until it resumes.",
+                    "Connexions directes jusqu'à la reprise.",
+                )
+            ),
             ProxySetting::Variable(address) => format!(
                 "{} {address}. {}",
                 lang.pick("In use, from BONK_PROXY:", "En service, depuis BONK_PROXY :"),
@@ -123,6 +137,18 @@ fn status_text(status: &ProxyStatus, lang: Lang) -> Option<String> {
             .pick(
                 "Saved: every connection goes through this proxy, at each start too.",
                 "Enregistré : chaque connexion passe par ce proxy, à chaque démarrage aussi.",
+            )
+            .to_owned(),
+        ProxyStatus::Paused => lang
+            .pick(
+                "Paused: connections are direct, the address is kept.",
+                "En pause : connexions directes, adresse gardée.",
+            )
+            .to_owned(),
+        ProxyStatus::Resumed => lang
+            .pick(
+                "Resumed: every connection goes through this proxy again.",
+                "Repris : chaque connexion passe de nouveau par ce proxy.",
             )
             .to_owned(),
         ProxyStatus::Removed => lang
