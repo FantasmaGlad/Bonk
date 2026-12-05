@@ -35,27 +35,27 @@
 
 Bonk avec sa fenêtre et la commande `bonk` ; sur Android, l'application. Sous macOS, le `.dmg` contient l'application avec sa fenêtre, la ligne de commande vient de Homebrew ou du script ; autoriser Bonk à accéder aux volumes amovibles quand le système le demande.
 
-| Plateforme | Téléchargement | État |
+| Plateforme | Téléchargement | Prérequis |
 | :--- | :--- | :--- |
-| <img src="docs/icons/debian.svg" width="20" height="20" valign="middle" alt="debian">&nbsp;**Debian,&nbsp;Ubuntu** | [x86_64&nbsp;.deb](https://packages.bonk-os.app/download/bonk_amd64.deb),&nbsp;[ARM64&nbsp;.deb](https://packages.bonk-os.app/download/bonk_arm64.deb) | Écrit les clés USB |
-| <img src="docs/icons/fedora.svg" width="20" height="20" valign="middle" alt="fedora">&nbsp;**Fedora,&nbsp;RHEL** | [x86_64&nbsp;.rpm](https://packages.bonk-os.app/download/bonk.x86_64.rpm),&nbsp;[ARM64&nbsp;.rpm](https://packages.bonk-os.app/download/bonk.aarch64.rpm) | Écrit les clés USB |
-| <img src="docs/icons/opensuse.svg" width="20" height="20" valign="middle" alt="opensuse">&nbsp;**openSUSE,&nbsp;SLES** | [x86_64&nbsp;.rpm](https://packages.bonk-os.app/download/bonk.x86_64.rpm),&nbsp;[ARM64&nbsp;.rpm](https://packages.bonk-os.app/download/bonk.aarch64.rpm) | Écrit les clés USB |
-| <img src="docs/icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**Arch&nbsp;Linux** | [x86_64&nbsp;.pkg.tar.zst](https://packages.bonk-os.app/download/bonk-x86_64.pkg.tar.zst) | Écrit les clés USB |
-| <img src="docs/icons/linux.svg" width="20" height="20" valign="middle" alt="linux">&nbsp;**Tout&nbsp;Linux** | [x86_64](https://packages.bonk-os.app/download/bonk-linux-x86_64.tar.gz),&nbsp;[ARM64](https://packages.bonk-os.app/download/bonk-linux-aarch64.tar.gz),&nbsp;[x86](https://packages.bonk-os.app/download/bonk-linux-i686.tar.gz) | Écrit les clés USB |
-| <img src="docs/icons/windows.svg" width="20" height="20" valign="middle" alt="windows">&nbsp;**Windows&nbsp;10+** | [x86_64](https://packages.bonk-os.app/download/bonk-windows-x86_64-setup.exe),&nbsp;[ARM64](https://packages.bonk-os.app/download/bonk-windows-aarch64-setup.exe),&nbsp;[x86](https://packages.bonk-os.app/download/bonk-windows-i686-setup.exe) | Écrit les clés USB |
-| <img src="docs/icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**macOS&nbsp;12+** | [Universal&nbsp;.dmg](https://packages.bonk-os.app/download/bonk-macos-universal.dmg) | Écrit les clés USB |
-| <img src="docs/icons/android.svg" width="20" height="20" valign="middle" alt="android">&nbsp;**Android&nbsp;8+** | [ARM64&nbsp;.apk](https://packages.bonk-os.app/download/bonk-android-arm64.apk),&nbsp;[x86_64&nbsp;.apk](https://packages.bonk-os.app/download/bonk-android-x86_64.apk) | Écrit les clés USB |
+| <img src="docs/icons/debian.svg" width="20" height="20" valign="middle" alt="debian">&nbsp;**Debian,&nbsp;Ubuntu** | [x86_64](https://packages.bonk-os.app/download/bonk_amd64.deb) · [ARM64](https://packages.bonk-os.app/download/bonk_arm64.deb) | `.deb`, glibc 2.17+ |
+| <img src="docs/icons/fedora.svg" width="20" height="20" valign="middle" alt="fedora">&nbsp;**Fedora,&nbsp;RHEL** | [x86_64](https://packages.bonk-os.app/download/bonk.x86_64.rpm) · [ARM64](https://packages.bonk-os.app/download/bonk.aarch64.rpm) | `.rpm`, glibc 2.17+ |
+| <img src="docs/icons/opensuse.svg" width="20" height="20" valign="middle" alt="opensuse">&nbsp;**openSUSE,&nbsp;SLES** | [x86_64](https://packages.bonk-os.app/download/bonk.x86_64.rpm) · [ARM64](https://packages.bonk-os.app/download/bonk.aarch64.rpm) | `.rpm`, glibc 2.17+ |
+| <img src="docs/icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**Arch&nbsp;Linux** | [x86_64](https://packages.bonk-os.app/download/bonk-x86_64.pkg.tar.zst) | `.pkg.tar.zst` |
+| <img src="docs/icons/linux.svg" width="20" height="20" valign="middle" alt="linux">&nbsp;**Tout&nbsp;Linux** | [x86_64](https://packages.bonk-os.app/download/bonk-linux-x86_64.tar.gz) · [ARM64](https://packages.bonk-os.app/download/bonk-linux-aarch64.tar.gz) · [x86](https://packages.bonk-os.app/download/bonk-linux-i686.tar.gz) | `.tar.gz`, glibc 2.17+ |
+| <img src="docs/icons/windows.svg" width="20" height="20" valign="middle" alt="windows">&nbsp;**Windows** | [x86_64](https://packages.bonk-os.app/download/bonk-windows-x86_64-setup.exe) · [ARM64](https://packages.bonk-os.app/download/bonk-windows-aarch64-setup.exe) · [x86](https://packages.bonk-os.app/download/bonk-windows-i686-setup.exe) | Windows 10+, installateur `.exe` |
+| <img src="docs/icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**macOS** | [Universal](https://packages.bonk-os.app/download/bonk-macos-universal.dmg) | macOS 12+, `.dmg` |
+| <img src="docs/icons/android.svg" width="20" height="20" valign="middle" alt="android">&nbsp;**Android** | [ARM64](https://packages.bonk-os.app/download/bonk-android-arm64.apk) · [x86_64](https://packages.bonk-os.app/download/bonk-android-x86_64.apk) | Android 8+, `.apk` |
 
 ## Ligne de commande seule
 
 Sans fenêtre ni bibliothèque graphique, pour les serveurs et les scripts. S'installe sans droits d'administrateur ; écrire sur une clé demande l'autorisation du système.
 
-| Plateforme | Téléchargement | État |
+| Plateforme | Téléchargement | Prérequis |
 | :--- | :--- | :--- |
-| <img src="docs/icons/linux.svg" width="20" height="20" valign="middle" alt="linux">&nbsp;**Tout&nbsp;Linux** | [x86_64](https://packages.bonk-os.app/download/bonk-cli-linux-x86_64.tar.gz),&nbsp;[ARM64](https://packages.bonk-os.app/download/bonk-cli-linux-aarch64.tar.gz),&nbsp;[x86](https://packages.bonk-os.app/download/bonk-cli-linux-i686.tar.gz) | Écrit les clés USB |
-| <img src="docs/icons/windows.svg" width="20" height="20" valign="middle" alt="windows">&nbsp;**Windows&nbsp;10+** | [x86_64](https://packages.bonk-os.app/download/bonk-cli-windows-x86_64.zip),&nbsp;[ARM64](https://packages.bonk-os.app/download/bonk-cli-windows-aarch64.zip),&nbsp;[x86](https://packages.bonk-os.app/download/bonk-cli-windows-i686.zip) | Écrit les clés USB |
-| <img src="docs/icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**macOS&nbsp;12+** | [x86_64](https://packages.bonk-os.app/download/bonk-cli-macos-x86_64.tar.gz),&nbsp;[ARM64](https://packages.bonk-os.app/download/bonk-cli-macos-aarch64.tar.gz),&nbsp;[Universal](https://packages.bonk-os.app/download/bonk-cli-macos-universal.tar.gz) | Écrit les clés USB |
-| <img src="docs/icons/android.svg" width="20" height="20" valign="middle" alt="android">&nbsp;**Termux** | [ARM64](https://packages.bonk-os.app/download/bonk-cli-android-aarch64.tar.gz),&nbsp;[x86_64](https://packages.bonk-os.app/download/bonk-cli-android-x86_64.tar.gz) | Écrit les clés USB |
+| <img src="docs/icons/linux.svg" width="20" height="20" valign="middle" alt="linux">&nbsp;**Tout&nbsp;Linux** | [x86_64](https://packages.bonk-os.app/download/bonk-cli-linux-x86_64.tar.gz) · [ARM64](https://packages.bonk-os.app/download/bonk-cli-linux-aarch64.tar.gz) · [x86](https://packages.bonk-os.app/download/bonk-cli-linux-i686.tar.gz) | `.tar.gz`, glibc 2.17+ |
+| <img src="docs/icons/windows.svg" width="20" height="20" valign="middle" alt="windows">&nbsp;**Windows** | [x86_64](https://packages.bonk-os.app/download/bonk-cli-windows-x86_64.zip) · [ARM64](https://packages.bonk-os.app/download/bonk-cli-windows-aarch64.zip) · [x86](https://packages.bonk-os.app/download/bonk-cli-windows-i686.zip) | Windows 10+, `.zip` |
+| <img src="docs/icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**macOS** | [x86_64](https://packages.bonk-os.app/download/bonk-cli-macos-x86_64.tar.gz) · [ARM64](https://packages.bonk-os.app/download/bonk-cli-macos-aarch64.tar.gz) · [Universal](https://packages.bonk-os.app/download/bonk-cli-macos-universal.tar.gz) | macOS 12+, `.tar.gz` |
+| <img src="docs/icons/android.svg" width="20" height="20" valign="middle" alt="android">&nbsp;**Termux** | [ARM64](https://packages.bonk-os.app/download/bonk-cli-android-aarch64.tar.gz) · [x86_64](https://packages.bonk-os.app/download/bonk-cli-android-x86_64.tar.gz) | Termux, `.tar.gz` |
 
 ## Gestionnaires de paquets
 
