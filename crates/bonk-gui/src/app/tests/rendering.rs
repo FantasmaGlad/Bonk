@@ -61,9 +61,8 @@ fn settings_show_the_proxy_relay_without_any_password() {
     ] {
         assert!(shows(&app, present), "{present}");
     }
-    for secret in ["hunter2", "s3cret"] {
-        assert!(!shows(&app, secret), "{secret}");
-    }
+    assert!(!shows(&app, "hunter2"), "saved password on screen");
+    assert!(!shows(&app, "s3cret"), "typed password on screen");
     let mut app = app;
     let _ = app.update(Message::Settings(bonk_ui::settings::SettingsMessage::Close));
     assert!(shows(&app, "Route : proxy http://195.0.2.1:8080"));
