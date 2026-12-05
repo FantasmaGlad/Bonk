@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use crate::catalog::{CatalogState, find_url};
 use crate::model::{Effect, Effects, Model, WriteState};
-use crate::text::secure_boot_sentence;
+use crate::outcome::secure_boot_sentence;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inspection {

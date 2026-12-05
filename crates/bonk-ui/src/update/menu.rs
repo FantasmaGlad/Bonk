@@ -105,8 +105,7 @@ impl Model {
         Vec::new()
     }
 
-    /// The write panel just opened: the menu must be ready. The catalog is only read here, and reread after a
-    /// failure at the next selection.
+    /// Reads the catalog when the write panel opens, and retries after a failed read.
     pub(crate) fn load_menu(&mut self) -> Effects {
         let needed = matches!(
             self.catalog,

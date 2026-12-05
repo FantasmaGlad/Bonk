@@ -3,6 +3,7 @@ use iced::widget::{button, column, progress_bar, text};
 
 use bonk_ui::browse::{BrowseMessage, DownloadState, Step};
 use bonk_ui::catalog::System;
+use bonk_ui::outcome;
 use bonk_ui::text as phrases;
 
 use crate::theme;
@@ -23,7 +24,7 @@ impl App {
                 BrowseMessage::CancelDownload,
             ),
             DownloadState::Finished { outcome, .. } => (
-                text(phrases::outcome_with_explain(lang, outcome))
+                text(outcome::message_with_explain(lang, outcome))
                     .size(13)
                     .into(),
                 lang.pick("Close", "Fermer"),

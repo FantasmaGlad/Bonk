@@ -1,4 +1,5 @@
 use bonk_ui::model::{Model, WRITE_DELAY, WriteState};
+use bonk_ui::outcome;
 use bonk_ui::text;
 use bonk_ui::vault::VaultWords;
 use serde_json::{Value, json};
@@ -27,7 +28,7 @@ pub(in crate::screen) fn panel_state(model: &Model) -> Value {
         }
         WriteState::Finished { outcome, .. } => json!({
             "kind": "finished",
-            "message": text::outcome(lang, outcome),
+            "message": outcome::message(lang, outcome),
             "close": lang.pick("Close", "Fermer"),
         }),
     }
