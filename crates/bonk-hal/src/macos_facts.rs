@@ -109,7 +109,7 @@ fn is_system_mount(mount: &str) -> bool {
 
 fn stable_id(whole: &RawMedia, bus: Bus) -> String {
     let name = whole.name.as_deref().unwrap_or("disk");
-    let bus = crate::describe::bus_label(bus, crate::describe::Lang::En);
+    let bus = crate::describe::bus_label(bus, crate::lang::Lang::En);
     let id = match &whole.serial {
         Some(serial) => format!("{bus}-{serial}"),
         None => format!("{bus}-{name}-{}", whole.size_bytes),

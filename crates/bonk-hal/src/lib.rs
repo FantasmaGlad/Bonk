@@ -6,6 +6,7 @@ pub mod disk;
 pub mod enumerate;
 pub mod image;
 pub mod interrupt;
+pub mod lang;
 #[cfg(target_os = "linux")]
 pub mod linux;
 pub mod macos_facts;
@@ -21,13 +22,14 @@ pub mod target;
 pub mod usbfs;
 pub mod windows_facts;
 
-pub use describe::{Lang, bus_label, format_size, kind_label, state_label, verdict_badge};
+pub use describe::{bus_label, kind_label, state_label, verdict_badge};
 pub use disk::{Bus, Disk, DiskKind, Partition};
 pub use enumerate::{
     EnumerateError, SourceRead, UDEV_DATA, enumerate_disks, enumerate_disks_from_capture,
     enumerate_disks_recorded,
 };
 pub use image::{Access, FileDevice, same_file};
+pub use lang::{Lang, format_size};
 #[cfg(target_os = "linux")]
 pub use node::BlockNode;
 pub use platform::{Elevation, Platform};

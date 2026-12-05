@@ -134,7 +134,7 @@ fn stable_id(disk: &RawDisk, bus: Bus) -> String {
     let base = match (&disk.serial, &disk.instance) {
         (Some(serial), _) => format!(
             "{}-{serial}",
-            crate::describe::bus_label(bus, crate::describe::Lang::En)
+            crate::describe::bus_label(bus, crate::lang::Lang::En)
         ),
         (None, Some(instance)) => format!("disk-{}", instance_id(instance)),
         (None, None) => format!("physicaldrive{}", disk.number),

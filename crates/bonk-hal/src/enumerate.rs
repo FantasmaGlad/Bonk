@@ -88,8 +88,8 @@ pub fn enumerate_disks_recorded() -> (Result<Vec<Disk>, EnumerateError>, Vec<Sou
     crate::platform::current().enumerate_recorded()
 }
 
-/// From a capture (`bonk diagnose --capture`), without touching the system: replays a support case elsewhere
-/// (`--fixture`). Windows and macOS captures replay anywhere; Linux ones on Linux.
+/// Replays a capture without touching the system; Windows and macOS captures replay anywhere, Linux ones only
+/// on Linux.
 pub fn enumerate_disks_from_capture(reads: &[SourceRead]) -> Result<Vec<Disk>, EnumerateError> {
     if let Some(result) = crate::windows_facts::from_capture(reads) {
         return result;

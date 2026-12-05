@@ -1,7 +1,6 @@
 use std::process::Command;
 
-/// Leaves the console when this process is its only occupant: nobody reads it. In a terminal the shell also
-/// occupies it, and it stays.
+/// In a terminal the shell also occupies the console, so the process keeps it.
 #[must_use]
 pub fn detach_if_alone() -> bool {
     #[cfg(windows)]
