@@ -18,7 +18,6 @@ pub(crate) fn addresses() -> Value {
     })
 }
 
-/// A file Kotlin downloaded, or why it could not: an empty `failure` with an empty body is still a failure.
 pub(crate) fn received(bytes: Vec<u8>, failure: String) -> Result<Vec<u8>, String> {
     match (failure.is_empty(), bytes.is_empty()) {
         (false, _) => Err(failure),

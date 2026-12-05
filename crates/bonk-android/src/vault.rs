@@ -137,7 +137,7 @@ pub(crate) struct Request<'a> {
     pub(crate) grub: &'a str,
 }
 
-/// Runs a vault action end to end. Blocks: the app calls it off the UI thread and reads progress elsewhere.
+/// Runs a vault action end to end, blocking: the app calls it off the UI thread and reads progress elsewhere.
 pub(crate) fn run(
     request: &Request<'_>,
     open: impl Fn() -> Result<Box<dyn BlockDevice>, BlockError> + 'static,

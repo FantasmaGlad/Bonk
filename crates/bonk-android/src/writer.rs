@@ -128,7 +128,7 @@ fn write_job(request: &Request<'_>) -> WriteJob {
     }
 }
 
-/// Writes and verifies end to end. Blocks: the app calls it off the UI thread and reads progress elsewhere.
+/// Writes and verifies end to end, blocking: the app calls it off the UI thread and reads progress elsewhere.
 pub(crate) fn write(
     request: &Request<'_>,
     open: impl Fn() -> Result<Box<dyn BlockDevice>, BlockError> + 'static,
