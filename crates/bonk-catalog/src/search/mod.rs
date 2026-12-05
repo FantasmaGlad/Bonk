@@ -1,4 +1,4 @@
-use crate::manifest::{Family, FamilyEntry, Image};
+use crate::manifest::{Family, Image};
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Query {
@@ -30,16 +30,6 @@ pub struct ImageFacts<'a> {
 impl<'a> FamilyFacts<'a> {
     #[must_use]
     pub fn of(family: &'a Family) -> Self {
-        Self {
-            id: &family.id,
-            name: &family.name,
-            uses: &family.uses,
-            base: family.category.as_deref(),
-        }
-    }
-
-    #[must_use]
-    pub fn of_entry(family: &'a FamilyEntry) -> Self {
         Self {
             id: &family.id,
             name: &family.name,
