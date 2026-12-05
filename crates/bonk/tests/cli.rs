@@ -217,7 +217,7 @@ fn under_a_virtual_display_rendering_falls_back_to_software() -> TestResult {
         output.status,
     );
     assert!(!journal.contains("thread 'main' panicked"), "{journal}");
-    // The fallback only happens if wgpu panics: on the maintainer's machine under Xvfb it does, not on the CI
+    // The fallback only happens if wgpu panics: on a desktop machine under Xvfb it does, not on the CI
     // runner, where a software driver (llvmpipe) lets wgpu succeed. When the window panics the fallback is
     // required; otherwise the test only ensures it opens without a panic.
     if journal.contains("window panicked") {

@@ -93,7 +93,7 @@ jobs:
             | sort | xargs sha256sum -- > SHA256SUMS-distribution
           cat SHA256SUMS-distribution
       # A throwaway keyring: the private key lives only for this step. The published public key is the
-      # versioned one, certified by the maintainer's key; the secret only signs.
+      # versioned one, certified by an offline key; the secret only signs.
       - name: Sign the hashes
         id: sign
         env:
