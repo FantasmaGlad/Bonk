@@ -1,0 +1,234 @@
+use std::time::Duration;
+
+use bonk_net::{ProxyAddress, ProxyError, ProxySetting, Secret};
+
+use crate::model::{Effect, Effects, Focus, Model};
+
+#[cfg(test)]
+mod tests;
+mod text;
+
+/// A new proxy is typed here; the one in use lives in `saved` and is never shown with its password.
+#[derive(Debug, Default)]
+pub struct ProxyForm {
+    pub saved: ProxySetting,
+    pub address: String,
+    pub user: String,
+    pub password: Secret,
+    pub notice: Option<ProxyNotice>,
+    pub status: ProxyStatus,
+    pub confirm_remove: bool,
+    /// Installed once the command line has written it.
+    pending: Option<ProxySetting>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProxyNotice {
+    Socks5h,
+    Split,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum ProxyStatus {
+    #[default]
+    Idle,
+    Testing,
+    Reached(Duration),
+    Failed(String),
+    Saving,
+    Saved,
+    Removed,
+    Refused(String),
+}
+
+#[derive(Debug, Clone)]
+pub enum ProxyMessage {
+    Address(String),
+    User(String),
+    Password(Secret),
+    Test,
+    Tested(Result<Duration, String>),
+    Save,
+    Saved(Result<(), String>),
+    Remove,
+    ConfirmRemove,
+    CancelRemove,
+}
+
+impl ProxyForm {
+    fn busy(&self) -> bool {
+        matches!(self.status, ProxyStatus::Testing | ProxyStatus::Saving)
+    }
+
+    fn draft(&self) -> Option<Result<ProxyAddress, ProxyError>> {
+        (!self.address.trim().is_empty())
+            .then(|| ProxyAddress::with_login(&self.address, &self.user, &self.password))
+    }
+
+    fn clear(&mut self) {
+        self.address.clear();
+        self.user.clear();
+        self.password = Secret::default();
+        self.notice = None;
+        self.confirm_remove = false;
+    }
+
+    /// A pasted address carrying its login fills the three fields; `socks5://` becomes `socks5h://`.
+    fn type_address(&mut self, text: String) {
+        self.notice = None;
+        let text = match bonk_net::socks5h_instead(&text) {
+            Some(fixed) => {
+                self.notice = Some(ProxyNotice::Socks5h);
+                fixed
+            }
+            None => text,
+        };
+        let fields = ProxyAddress::parse(&text)
+            .ok()
+            .and_then(|address| address.login_fields())
+            .filter(|(_, user, _)| !user.is_empty());
+        match fields {
+            Some((bare, user, password)) if self.user.is_empty() && self.password.is_empty() => {
+                self.address = bare;
+                self.user = user;
+                self.password = password;
+                self.notice = self.notice.or(Some(ProxyNotice::Split));
+            }
+            _ => self.address = text,
+        }
+    }
+}
+
+impl Model {
+    /// `BONK_PROXY` outranks the setting: the window shows it and leaves it alone.
+    #[must_use]
+    pub fn proxy_editable(&self) -> bool {
+        !matches!(self.proxy.saved, ProxySetting::Variable(_)) && !self.proxy.busy()
+    }
+
+    /// Tor wins while incognito is on or awaited, and offline nothing is tried.
+    #[must_use]
+    pub fn proxy_testable(&self) -> bool {
+        let something = self.proxy.draft().is_some() || self.proxy.saved.address().is_some();
+        !self.offline && !self.use_tor && !self.proxy.busy() && something
+    }
+
+    #[must_use]
+    pub fn proxy_removable(&self) -> bool {
+        self.proxy_editable()
+            && matches!(
+                self.proxy.saved,
+                ProxySetting::Saved(_) | ProxySetting::Unusable(_)
+            )
+    }
+
+    pub fn apply_proxy(&mut self, message: ProxyMessage) -> Effects {
+        match message {
+            ProxyMessage::Address(text) if self.proxy_editable() => {
+                self.edited(|form| form.type_address(text))
+            }
+            ProxyMessage::User(text) if self.proxy_editable() => {
+                self.edited(|form| form.user = text)
+            }
+            ProxyMessage::Password(secret) if self.proxy_editable() => {
+                self.edited(|form| form.password = secret)
+            }
+            ProxyMessage::Test => self.test_proxy(),
+            ProxyMessage::Tested(result) => {
+                self.proxy.status = match result {
+                    Ok(elapsed) => ProxyStatus::Reached(elapsed),
+                    Err(error) => ProxyStatus::Failed(error),
+                };
+                Vec::new()
+            }
+            ProxyMessage::Save => self.save_proxy(),
+            ProxyMessage::Saved(result) => self.proxy_saved(result),
+            ProxyMessage::Remove => {
+                self.focus = Some(Focus::ProxyRemove);
+                self.proxy.confirm_remove = self.proxy_removable();
+                Vec::new()
+            }
+            ProxyMessage::ConfirmRemove if self.proxy.confirm_remove && self.proxy_removable() => {
+                self.proxy.confirm_remove = false;
+                self.proxy.pending = Some(ProxySetting::None);
+                self.proxy.status = ProxyStatus::Saving;
+                vec![Effect::SaveProxy(None)]
+            }
+            ProxyMessage::CancelRemove => {
+                self.proxy.confirm_remove = false;
+                Vec::new()
+            }
+            ProxyMessage::Address(_)
+            | ProxyMessage::User(_)
+            | ProxyMessage::Password(_)
+            | ProxyMessage::ConfirmRemove => Vec::new(),
+        }
+    }
+
+    fn edited(&mut self, edit: impl FnOnce(&mut ProxyForm)) -> Effects {
+        edit(&mut self.proxy);
+        self.proxy.status = ProxyStatus::Idle;
+        self.proxy.confirm_remove = false;
+        Vec::new()
+    }
+
+    /// The draft when one is typed, otherwise the route in use; never a direct connection.
+    fn test_proxy(&mut self) -> Effects {
+        self.focus = Some(Focus::ProxyTest);
+        if !self.proxy_testable() {
+            return Vec::new();
+        }
+        let route = match self.proxy.draft() {
+            Some(Ok(address)) => Some(address.secret_url()),
+            Some(Err(error)) => {
+                self.proxy.status = ProxyStatus::Refused(error.to_string());
+                return Vec::new();
+            }
+            None => None,
+        };
+        self.proxy.status = ProxyStatus::Testing;
+        vec![Effect::TestProxy(route)]
+    }
+
+    fn save_proxy(&mut self) -> Effects {
+        self.focus = Some(Focus::ProxySave);
+        if !self.proxy_editable() {
+            return Vec::new();
+        }
+        match self.proxy.draft() {
+            None => Vec::new(),
+            Some(Err(error)) => {
+                self.proxy.status = ProxyStatus::Refused(error.to_string());
+                Vec::new()
+            }
+            Some(Ok(address)) => {
+                let url = address.secret_url();
+                self.proxy.pending = Some(ProxySetting::Saved(address));
+                self.proxy.status = ProxyStatus::Saving;
+                vec![Effect::SaveProxy(Some(url))]
+            }
+        }
+    }
+
+    /// The commands the window runs read the new setting at once; the menu is read again through it.
+    fn proxy_saved(&mut self, result: Result<(), String>) -> Effects {
+        let pending = self.proxy.pending.take();
+        match (result, pending) {
+            (Ok(()), Some(setting)) => {
+                self.proxy.status = if setting == ProxySetting::None {
+                    ProxyStatus::Removed
+                } else {
+                    ProxyStatus::Saved
+                };
+                self.proxy.saved = setting;
+                self.proxy.clear();
+                self.reload_catalog()
+            }
+            (Ok(()), None) => Vec::new(),
+            (Err(error), _) => {
+                self.proxy.status = ProxyStatus::Refused(error);
+                Vec::new()
+            }
+        }
+    }
+}

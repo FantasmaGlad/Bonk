@@ -52,6 +52,8 @@ pub(super) fn effects_out(
                 out.extend(crate::browse::download::effect(model, &args));
             }
             Effect::Copy(_) | Effect::ScrollList(_) | Effect::ScrollMenu(_) => {}
+            // Never asked for: the phone has no proxy form, and its route stays Orbot's.
+            Effect::TestProxy(_) | Effect::SaveProxy(_) => {}
         }
     }
     out

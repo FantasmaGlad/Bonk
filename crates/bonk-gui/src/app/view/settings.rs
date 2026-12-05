@@ -23,7 +23,11 @@ fn option<'a>(
     )
 }
 
-fn section<'a>(title: &'a str, note: &'a str, body: Element<'a, Message>) -> Element<'a, Message> {
+pub(super) fn section<'a>(
+    title: &'a str,
+    note: &'a str,
+    body: Element<'a, Message>,
+) -> Element<'a, Message> {
     column![
         text(title).size(18),
         text(note).size(13).color(theme::muted()),
@@ -55,6 +59,7 @@ impl App {
             self.disks_section(),
             self.network_section(),
             self.incognito_section(),
+            self.proxy_section(),
             self.notify_section()
         ]
         .spacing(28);

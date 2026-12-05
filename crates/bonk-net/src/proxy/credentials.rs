@@ -57,6 +57,16 @@ impl Credentials {
         secret
     }
 
+    /// Decoded, as a person typed them; `None` when a part is not UTF-8 once decoded.
+    pub(super) fn plain(&self) -> Option<(String, Secret)> {
+        let user = percent::decode(&self.user)?.expose().to_owned();
+        let password = match &self.password {
+            Some(password) => percent::decode(password.expose())?,
+            None => Secret::default(),
+        };
+        Some((user, password))
+    }
+
     pub(super) fn shown(&self) -> String {
         match self.password {
             Some(_) => format!("{}:***", self.user),

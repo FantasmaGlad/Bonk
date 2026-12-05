@@ -45,6 +45,18 @@ pub(crate) fn open_route(
     Ok(route)
 }
 
+/// The window shows the route its commands take and repairs only its own setting.
+pub(crate) fn window_setting(route: &Route) -> bonk_net::ProxySetting {
+    match route {
+        Route::Direct => bonk_net::ProxySetting::None,
+        Route::Through(address, Origin::Variable) => {
+            bonk_net::ProxySetting::Variable(address.clone())
+        }
+        Route::Through(address, _) => bonk_net::ProxySetting::Saved(address.clone()),
+        Route::Blocked(reason) => bonk_net::ProxySetting::Unusable(reason.clone()),
+    }
+}
+
 /// The window runs further `bonk` commands that never see `--proxy`, and it repairs its own setting: a refused
 /// setting opens it with the network closed instead of failing.
 fn for_window(
@@ -108,6 +120,25 @@ mod tests {
 
     fn through(text: &str, origin: Origin) -> Route {
         ProxyAddress::parse(text).map_or(Route::Direct, |address| Route::Through(address, origin))
+    }
+
+    #[test]
+    fn the_window_learns_where_its_proxy_comes_from() {
+        use bonk_net::ProxySetting;
+        let address = |text: &str| ProxyAddress::parse(text).ok();
+        assert_eq!(window_setting(&Route::Direct), ProxySetting::None);
+        assert_eq!(
+            Some(window_setting(&through(HTTP, Origin::File))),
+            address(HTTP).map(ProxySetting::Saved)
+        );
+        assert_eq!(
+            Some(window_setting(&through(SOCKS, Origin::Variable))),
+            address(SOCKS).map(ProxySetting::Variable)
+        );
+        assert_eq!(
+            window_setting(&Route::Blocked("unreadable".to_owned())),
+            ProxySetting::Unusable("unreadable".to_owned())
+        );
     }
 
     #[test]

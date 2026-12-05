@@ -2,6 +2,7 @@ use crate::browse::BrowseMessage;
 use crate::catalog::CatalogState;
 use crate::library::LibraryMessage;
 use crate::model::{Effect, Effects, Focus, Message, Model, Nav, WriteState};
+use crate::proxy::ProxyMessage;
 use crate::settings::{Screen, SettingsMessage};
 
 pub fn is_disk(order: &[Focus], i: usize) -> bool {
@@ -175,16 +176,6 @@ impl Model {
             Some(Focus::CatalogSearch) => return Vec::new(),
             Some(Focus::KeptWrite(sha256)) => Message::Library(LibraryMessage::Write(sha256)),
             Some(Focus::KeptRemove(sha256)) => Message::Library(LibraryMessage::Remove(sha256)),
-            Some(Focus::Language(choice)) => Message::Settings(SettingsMessage::Language(choice)),
-            Some(Focus::Theme(choice)) => Message::Settings(SettingsMessage::Theme(choice)),
-            Some(Focus::Internal) => Message::ToggleInternal(!self.show_internal),
-            Some(Focus::Virtual) => Message::ToggleVirtual(!self.allow_virtual),
-            Some(Focus::All) => Message::ToggleAll(!self.show_all),
-            Some(Focus::Offline) => Message::Settings(SettingsMessage::Offline(!self.offline)),
-            Some(Focus::IncognitoAtStart) => {
-                Message::Settings(SettingsMessage::IncognitoAtStart(!self.incognito_at_start))
-            }
-            Some(Focus::Notify) => Message::Settings(SettingsMessage::Notify(!self.notify)),
             Some(Focus::Disk(id)) => Message::Select(id),
             Some(Focus::Details) => Message::ToggleDetails,
             Some(Focus::Copy) => Message::Copy,
@@ -218,8 +209,34 @@ impl Model {
                 WriteState::Finished { .. } => Message::DismissWrite,
                 WriteState::Idle => return Vec::new(),
             },
+            Some(focus) => match self.settings_activation(focus) {
+                Some(message) => message,
+                None => return Vec::new(),
+            },
         };
         self.apply(message)
+    }
+
+    fn settings_activation(&self, focus: Focus) -> Option<Message> {
+        Some(match focus {
+            Focus::Language(choice) => Message::Settings(SettingsMessage::Language(choice)),
+            Focus::Theme(choice) => Message::Settings(SettingsMessage::Theme(choice)),
+            Focus::Internal => Message::ToggleInternal(!self.show_internal),
+            Focus::Virtual => Message::ToggleVirtual(!self.allow_virtual),
+            Focus::All => Message::ToggleAll(!self.show_all),
+            Focus::Offline => Message::Settings(SettingsMessage::Offline(!self.offline)),
+            Focus::IncognitoAtStart => {
+                Message::Settings(SettingsMessage::IncognitoAtStart(!self.incognito_at_start))
+            }
+            Focus::ProxyTest => Message::Proxy(ProxyMessage::Test),
+            Focus::ProxySave => Message::Proxy(ProxyMessage::Save),
+            Focus::ProxyRemove if self.proxy.confirm_remove => {
+                Message::Proxy(ProxyMessage::ConfirmRemove)
+            }
+            Focus::ProxyRemove => Message::Proxy(ProxyMessage::Remove),
+            Focus::Notify => Message::Settings(SettingsMessage::Notify(!self.notify)),
+            _ => return None,
+        })
     }
 }
 

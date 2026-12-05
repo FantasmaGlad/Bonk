@@ -54,6 +54,26 @@ where
     dispatch(prepared, env, &deps, out, err, gui)
 }
 
+fn open_window<E: Write, G>(
+    env: &Env,
+    view: crate::config::ViewDefaults,
+    image: Option<String>,
+    route: &network::Route,
+    err: &mut E,
+    gui: G,
+) -> u8
+where
+    G: FnOnce(WindowRequest) -> Result<(), String>,
+{
+    let proxy = network::window_setting(route);
+    gui::run_gui(
+        env.privileged,
+        WindowRequest { view, image, proxy },
+        err,
+        gui,
+    )
+}
+
 fn dispatch<O, E, G>(
     prepared: Prepared,
     env: &Env,
@@ -85,14 +105,9 @@ where
             let _ = writeln!(out, "{}", Cli::command().render_help());
             0
         }
-        None => gui::run_gui(
-            env.privileged,
-            WindowRequest { view, image: None },
-            err,
-            gui,
-        ),
+        None => open_window(env, view, None, &route, err, gui),
         Some(Command::Gui(args)) => match args.image() {
-            Ok(image) => gui::run_gui(env.privileged, WindowRequest { view, image }, err, gui),
+            Ok(image) => open_window(env, view, image, &route, err, gui),
             Err(error) => report(err, Code::InvalidArgument, error),
         },
         Some(Command::Disk { action }) => match action {

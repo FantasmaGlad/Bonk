@@ -34,6 +34,41 @@ fn settings_leave_the_main_page() {
     assert!(!shows(&app, "Test key"));
 }
 
+fn with_a_proxy() -> App {
+    use bonk_ui::proxy::ProxyMessage;
+    let mut app = loaded(sample());
+    let _ = app.update(Message::Settings(bonk_ui::settings::SettingsMessage::Open));
+    app.proxy.saved = bonk_net::ProxyAddress::parse("http://jean:hunter2@195.0.2.1:8080")
+        .map_or(bonk_net::ProxySetting::None, bonk_net::ProxySetting::Saved);
+    let _ = app.update(Message::Proxy(ProxyMessage::Address(
+        "socks5://marie:s3cret@[2001:db8::1]:1080".to_owned(),
+    )));
+    app
+}
+
+#[test]
+fn settings_show_the_proxy_relay_without_any_password() {
+    let app = with_a_proxy();
+    for present in [
+        "Relais proxy",
+        "En service : http://jean:***@195.0.2.1:8080",
+        "socks5h://[2001:db8::1]:1080",
+        "marie",
+        "Tester",
+        "Enregistrer",
+        "Retirer",
+        "socks5:// devient socks5h:// : les noms sont résolus par le proxy, jamais sur cet ordinateur.",
+    ] {
+        assert!(shows(&app, present), "{present}");
+    }
+    for secret in ["hunter2", "s3cret"] {
+        assert!(!shows(&app, secret), "{secret}");
+    }
+    let mut app = app;
+    let _ = app.update(Message::Settings(bonk_ui::settings::SettingsMessage::Close));
+    assert!(shows(&app, "Route : proxy http://195.0.2.1:8080"));
+}
+
 #[test]
 fn window_explains_why_a_disk_is_left_out() {
     let mut app = loaded(sample());
@@ -203,6 +238,7 @@ fn captures_window(dir: &std::path::Path) -> Capture {
     capture(&app, 640.0, dir, "window-key")?;
     let _ = app.update(Message::Settings(bonk_ui::settings::SettingsMessage::Open));
     capture(&app, 640.0, dir, "window-settings")?;
+    capture(&with_a_proxy(), 1500.0, dir, "window-settings-proxy")?;
     crate::theme::palette_tests::draw_with("dark", || {
         capture(&app, 640.0, dir, "window-settings-dark")
     })?;

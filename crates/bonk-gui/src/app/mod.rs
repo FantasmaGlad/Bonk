@@ -2,6 +2,7 @@ mod blocking;
 mod catalog;
 mod command;
 mod navigation;
+mod proxy;
 mod settings;
 #[cfg(test)]
 mod tests;
@@ -26,6 +27,7 @@ use bonk_ui::library::{self, LibraryMessage};
 pub(crate) use bonk_ui::model::{
     Effect, Focus, Message, Model, Nav, REFRESH_EVERY, WRITE_DELAY, WriteState,
 };
+use bonk_ui::proxy::ProxyMessage;
 pub(crate) use bonk_ui::vault::{VaultMessage, VaultState};
 
 use crate::theme;
@@ -46,6 +48,7 @@ pub(crate) struct Start {
     pub(crate) theme: ThemeChoice,
     pub(crate) dark: bool,
     pub(crate) image: Option<String>,
+    pub(crate) proxy: bonk_net::ProxySetting,
 }
 
 #[derive(Debug)]
@@ -81,6 +84,7 @@ impl App {
         model.lang_choice = LangChoice::from_lang(start.lang);
         model.theme_choice = start.theme;
         model.dark = start.dark;
+        model.proxy.saved = start.proxy;
         if let Some(id) = start.image {
             effects.extend(model.request_image(id));
         }
@@ -171,6 +175,22 @@ impl App {
             }),
             Effect::ListKept | Effect::RemoveKept(_) => self.library_task(effect),
             Effect::InspectImage(image) => self.inspect_task(image),
+            Effect::TestProxy(_) | Effect::SaveProxy(_) => self.proxy_task(effect),
+        }
+    }
+
+    fn proxy_task(&self, effect: Effect) -> Task<Message> {
+        let program = self.program();
+        match effect {
+            Effect::TestProxy(route) => Task::perform(
+                off_thread_result(move || proxy::test(&program, route.as_ref())),
+                |tested| Message::Proxy(ProxyMessage::Tested(tested)),
+            ),
+            Effect::SaveProxy(route) => Task::perform(
+                off_thread_result(move || proxy::save(&program, route.as_ref())),
+                |saved| Message::Proxy(ProxyMessage::Saved(saved)),
+            ),
+            _ => Task::none(),
         }
     }
 

@@ -25,6 +25,7 @@ pub fn run(
     lang: Option<bonk_hal::Lang>,
     theme: ThemeChoice,
     image: Option<String>,
+    proxy: bonk_net::ProxySetting,
 ) -> Result<(), String> {
     // Iced panics without a display instead of returning an error: detect it first so Bonk falls back cleanly
     // to the command line (SSH, server).
@@ -40,6 +41,7 @@ pub fn run(
                 theme,
                 dark,
                 image,
+                proxy,
             })
         },
         fallback_allowed(|name| std::env::var_os(name)),

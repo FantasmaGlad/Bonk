@@ -518,6 +518,7 @@ dependencies = [
  "bonk-catalog",
  "bonk-core",
  "bonk-hal",
+ "bonk-net",
  "bonk-ops",
  "log",
  "serde_json",

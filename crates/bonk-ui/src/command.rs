@@ -106,6 +106,22 @@ pub fn config_set_args(key: &str, value: &str) -> Vec<String> {
     ["config", "set", key, value].map(str::to_owned).into()
 }
 
+/// Without a value: `bonk config set` reads it from standard input, never from the arguments other users see.
+#[must_use]
+pub fn config_set_from_stdin_args(key: &str) -> Vec<String> {
+    ["config", "set", key].map(str::to_owned).into()
+}
+
+#[must_use]
+pub fn config_reset_args(key: &str) -> Vec<String> {
+    ["config", "reset", key].map(str::to_owned).into()
+}
+
+#[must_use]
+pub fn network_check_args() -> Vec<String> {
+    ["network", "check", "--json"].map(str::to_owned).into()
+}
+
 #[must_use]
 pub fn equivalent_commands(
     options: ViewOptions,

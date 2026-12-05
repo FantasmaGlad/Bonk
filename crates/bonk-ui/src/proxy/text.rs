@@ -1,0 +1,136 @@
+use bonk_hal::Lang;
+use bonk_net::ProxySetting;
+
+use super::{ProxyNotice, ProxyStatus};
+use crate::model::Model;
+
+impl Model {
+    /// Where every connection goes now, without the login.
+    #[must_use]
+    pub fn route_line(&self) -> String {
+        let lang = self.lang;
+        if self.offline {
+            return lang.pick("Route: offline", "Route : hors ligne").to_owned();
+        }
+        if self.incognito() {
+            return lang.pick("Route: Tor", "Route : Tor").to_owned();
+        }
+        if self.tor_awaited() {
+            return lang
+                .pick(
+                    "Route: waiting for Tor, nothing leaves",
+                    "Route : en attente de Tor, rien ne part",
+                )
+                .to_owned();
+        }
+        match &self.proxy.saved {
+            ProxySetting::None => lang.pick("Route: direct", "Route : directe").to_owned(),
+            ProxySetting::Saved(address) | ProxySetting::Variable(address) => format!(
+                "{} {}://{}:{}",
+                lang.pick("Route: proxy", "Route : proxy"),
+                address.scheme(),
+                address.host(),
+                address.port()
+            ),
+            ProxySetting::Unusable(_) => lang
+                .pick(
+                    "Route: network closed, proxy setting to repair",
+                    "Route : réseau fermé, réglage du proxy à réparer",
+                )
+                .to_owned(),
+        }
+    }
+
+    #[must_use]
+    pub fn proxy_in_use(&self) -> String {
+        let lang = self.lang;
+        match &self.proxy.saved {
+            ProxySetting::None => lang
+                .pick("No proxy: connections are direct.", "Aucun proxy : connexions directes.")
+                .to_owned(),
+            ProxySetting::Saved(address) => format!("{} {address}", lang.pick("In use:", "En service :")),
+            ProxySetting::Variable(address) => format!(
+                "{} {address}. {}",
+                lang.pick("In use, from BONK_PROXY:", "En service, depuis BONK_PROXY :"),
+                lang.pick(
+                    "The variable outranks the setting, which stays read-only here.",
+                    "La variable passe avant le réglage, en lecture seule ici.",
+                )
+            ),
+            ProxySetting::Unusable(reason) => format!(
+                "{} {reason}",
+                lang.pick(
+                    "Setting refused, the network stays closed until it is replaced or removed:",
+                    "Réglage refusé, le réseau reste fermé tant qu'il n'est pas remplacé ou retiré :",
+                )
+            ),
+        }
+    }
+
+    /// Why the test is off, or the outcome of the last test or save.
+    #[must_use]
+    pub fn proxy_status(&self) -> Option<String> {
+        let lang = self.lang;
+        if self.use_tor && !self.offline {
+            return Some(
+                lang.pick(
+                    "Incognito is on: Tor carries everything, the proxy waits.",
+                    "Incognito actif : Tor transporte tout, le proxy attend.",
+                )
+                .to_owned(),
+            );
+        }
+        status_text(&self.proxy.status, lang)
+    }
+
+    #[must_use]
+    pub fn proxy_notice(&self) -> Option<&'static str> {
+        let lang = self.lang;
+        self.proxy.notice.map(|notice| match notice {
+            ProxyNotice::Socks5h => lang.pick(
+                "socks5:// became socks5h://: names are resolved by the proxy, never on this computer.",
+                "socks5:// devient socks5h:// : les noms sont résolus par le proxy, jamais sur cet ordinateur.",
+            ),
+            ProxyNotice::Split => lang.pick(
+                "User and password moved to their own fields.",
+                "Utilisateur et mot de passe placés dans leurs champs.",
+            ),
+        })
+    }
+}
+
+fn status_text(status: &ProxyStatus, lang: Lang) -> Option<String> {
+    Some(match status {
+        ProxyStatus::Idle => return None,
+        ProxyStatus::Testing => lang.pick("Testing...", "Test en cours...").to_owned(),
+        ProxyStatus::Reached(elapsed) => format!(
+            "{} {} ms.",
+            lang.pick(
+                "The proxy answers: catalog signature received in",
+                "Le proxy répond : signature du catalogue reçue en",
+            ),
+            elapsed.as_millis()
+        ),
+        ProxyStatus::Failed(error) => format!(
+            "{} {error}",
+            lang.pick(
+                "No answer through this proxy:",
+                "Aucune réponse par ce proxy :"
+            )
+        ),
+        ProxyStatus::Saving => lang.pick("Saving...", "Enregistrement...").to_owned(),
+        ProxyStatus::Saved => lang
+            .pick(
+                "Saved: every connection goes through this proxy, at each start too.",
+                "Enregistré : chaque connexion passe par ce proxy, à chaque démarrage aussi.",
+            )
+            .to_owned(),
+        ProxyStatus::Removed => lang
+            .pick(
+                "Removed: connections are direct.",
+                "Retiré : connexions directes.",
+            )
+            .to_owned(),
+        ProxyStatus::Refused(error) => error.clone(),
+    })
+}

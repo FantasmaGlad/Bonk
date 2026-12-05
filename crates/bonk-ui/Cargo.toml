@@ -13,6 +13,7 @@ bonk-core.workspace = true
 bonk-hal.workspace = true
 bonk-ops.workspace = true
 bonk-catalog.workspace = true
+bonk-net.workspace = true
 serde_json.workspace = true
 log.workspace = true
 

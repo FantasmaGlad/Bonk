@@ -118,6 +118,7 @@ impl ViewDefaults {
 pub struct WindowRequest {
     pub view: ViewDefaults,
     pub image: Option<String>,
+    pub proxy: bonk_net::ProxySetting,
 }
 
 pub(crate) fn variable_name(key: &str) -> String {
