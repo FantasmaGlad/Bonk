@@ -52,7 +52,7 @@ impl fmt::Display for OpenTargetError {
             Self::Refused(verdict) => write!(
                 f,
                 "{}",
-                crate::describe::state_label(verdict, crate::describe::Lang::En)
+                crate::describe::state_label(verdict, crate::lang::Lang::En)
             ),
             Self::IdentityChanged { expected, actual } => write!(
                 f,
@@ -71,8 +71,8 @@ impl fmt::Display for OpenTargetError {
 
 impl std::error::Error for OpenTargetError {}
 
-/// Finds the target by stable id in a fresh enumeration, runs the filter and checks its identity, touching
-/// nothing: called at choice time and again right before opening. Only an offered verdict allows the target.
+/// Touches nothing: called at choice time and again right before opening, and only an offered verdict allows
+/// the target.
 pub fn reverify<'a>(
     expected: &TargetIdentity,
     disks: &'a [Disk],

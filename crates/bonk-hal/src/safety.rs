@@ -111,8 +111,8 @@ pub fn evaluate(disk: &Disk, options: FilterOptions) -> Eligibility {
     decide(disk, options, &mut Tracer(None))
 }
 
-/// Also returns the check of each rule, fired or not, with the facts read, as `bonk debug filter` shows. Same
-/// code as [`evaluate`], so the same verdict; a test checks it too.
+/// Also returns each rule's check, fired or not, with the facts read; same code as [`evaluate`], so the same
+/// verdict.
 #[must_use]
 pub fn evaluate_traced(disk: &Disk, options: FilterOptions) -> (Eligibility, Vec<RuleTrace>) {
     let mut trace = Vec::new();
@@ -180,7 +180,7 @@ fn decide(disk: &Disk, options: FilterOptions, tracer: &mut Tracer<'_>) -> Eligi
             if excluded {
                 "not reached (excluded above)"
             } else {
-                crate::describe::verdict_badge(&verdict, crate::describe::Lang::En)
+                crate::describe::verdict_badge(&verdict, crate::lang::Lang::En)
             }
         )
     });
