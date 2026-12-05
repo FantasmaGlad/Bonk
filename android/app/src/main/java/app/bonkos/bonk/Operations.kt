@@ -5,9 +5,37 @@ import android.hardware.usb.UsbManager
 import android.os.storage.StorageManager
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.Proxy
 
 internal const val BUFFER = 1 shl 20
+
+internal fun copyReporting(
+    input: InputStream,
+    output: OutputStream,
+    total: Long,
+    send: (ToRust) -> Unit,
+): Long {
+    val buffer = ByteArray(BUFFER)
+    var done = 0L
+    var reported = 0L
+    val started = System.nanoTime()
+    while (true) {
+        if (Bridge.cancelled) throw BonkFailure("E4003", "cancelled during the download")
+        val count = input.read(buffer)
+        if (count < 0) break
+        output.write(buffer, 0, count)
+        done += count
+        if (done - reported > 16 * BUFFER) {
+            reported = done
+            val seconds = (System.nanoTime() - started) / 1e9
+            // The system gives -1 for an unknown size: Rust then expects no total.
+            send(Download(done, total.takeIf { it >= 0 }, done / seconds))
+        }
+    }
+    return done
+}
 
 internal class Operations(private val context: Context, private val send: (ToRust) -> Unit) {
     private val usb = context.getSystemService(UsbManager::class.java)
@@ -24,7 +52,7 @@ internal class Operations(private val context: Context, private val send: (ToRus
         }
         if (total > 0) storage.allocateBytes(volume, total)
         connection.inputStream.use { input ->
-            target.outputStream().use { output -> copyReporting(input, output, total, null, send) }
+            target.outputStream().use { output -> copyReporting(input, output, total, send) }
         }
         return target
     }

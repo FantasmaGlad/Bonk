@@ -9,6 +9,10 @@ class BonkFailure(val code: String, message: String) : Exception(message)
 @Serializable
 data class Outcome(val error: String? = null)
 
+/** A downloaded image: its size, or why it is not kept, with the code the screen explains. */
+@Serializable
+data class Saved(val bytes: Long = 0, val error: String? = null, val code: String? = null)
+
 @Serializable
 data class Notice(val title: String, val body: String, val percent: Int? = null, val last: Boolean = false)
 
@@ -36,6 +40,8 @@ object Protocol {
     fun probe(text: String): Probe = fromRust.decodeFromString(Probe.serializer(), text)
 
     fun outcome(text: String): Outcome = fromRust.decodeFromString(Outcome.serializer(), text)
+
+    fun saved(text: String): Saved = fromRust.decodeFromString(Saved.serializer(), text)
 
     fun icons(text: String): List<String> = fromRust.decodeFromString(text)
 

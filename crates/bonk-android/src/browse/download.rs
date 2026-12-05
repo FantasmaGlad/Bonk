@@ -61,7 +61,8 @@ fn outcome_line(lang: Lang, outcome: &Outcome) -> String {
     }
 }
 
-/// What Kotlin downloads: the address and hash come from the signed catalog, never from the app.
+/// The image Kotlin makes room for and Rust downloads: the address and hash come from the signed catalog,
+/// never from the app.
 pub(crate) fn effect(model: &Model, args: &[String]) -> Option<Value> {
     let id = args.get(2)?;
     let choice = model
@@ -83,7 +84,6 @@ pub(crate) fn effect(model: &Model, args: &[String]) -> Option<Value> {
         "url": url,
         "sha256": sha256,
         "name": bonk_catalog::download_name(url, file_name.as_deref())?,
-        "proxy": model.proxy(),
     }))
 }
 

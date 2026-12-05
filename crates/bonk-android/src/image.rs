@@ -1,0 +1,197 @@
+use std::cell::Cell;
+use std::fs::File;
+use std::io::{Seek, SeekFrom};
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+
+use bonk_catalog::{Advance, DownloadError, Hooks, SILENCE_LIMIT};
+use bonk_core::write::{Phase, hash_stream};
+use bonk_ops::errors::Code;
+use bonk_ui::event::Event;
+use serde_json::{Value, json};
+
+use crate::screen::CANCEL;
+use crate::writer::{push, report};
+
+const HASH_CHUNK: usize = 4 << 20;
+/// Bytes between two progress events: the screen reads them at its own pace.
+const REPORT_STEP: u64 = 4 << 20;
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Failure {
+    pub(crate) code: Code,
+    pub(crate) message: String,
+}
+
+impl Failure {
+    fn new(code: Code, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
+    }
+
+    pub(crate) fn to_json(&self) -> Value {
+        json!({"error": self.message, "code": self.code.id()})
+    }
+}
+
+/// Into `file`, opened by the app in its storage, through the process route; then checked against the
+/// signed hash. The app removes the file on any failure.
+pub(crate) fn download(file: File, url: &str, sha256: &str, free: u64) -> Result<u64, Failure> {
+    let unreadable =
+        |error: std::io::Error| Failure::new(Code::SourceUnreadable, error.to_string());
+    let mut reader = file.try_clone().map_err(unreadable)?;
+    let needed = Cell::new(None);
+    let bytes = fetch(file, url, free, &needed).map_err(|error| match (error, needed.get()) {
+        (DownloadError::Cancelled, Some(total)) => Failure::new(
+            Code::DownloadFailed,
+            format!("not enough free space on the phone: {total} bytes needed"),
+        ),
+        // The app removes the file: nothing is left to resume, unlike on a computer.
+        (DownloadError::Cancelled, None) => Failure::new(Code::Cancelled, "download cancelled"),
+        (error, _) => Failure::new(Code::DownloadFailed, error.of_catalog_image()),
+    })?;
+    reader.seek(SeekFrom::Start(0)).map_err(unreadable)?;
+    let actual = hash_stream(&mut reader, Some(bytes), HASH_CHUNK, &mut report)
+        .map_err(|error| Failure::new(Code::SourceUnreadable, error.to_string()))?;
+    if !actual.eq_ignore_ascii_case(sha256) {
+        return Err(Failure::new(
+            Code::SourceHashMismatch,
+            format!("SHA-256 {actual}, the catalog gives {sha256}; the file was removed"),
+        ));
+    }
+    Ok(bytes)
+}
+
+/// `needed` gets the announced size when it does not fit in `free`, which stops the download.
+fn fetch(
+    file: File,
+    url: &str,
+    free: u64,
+    needed: &Cell<Option<u64>>,
+) -> Result<u64, DownloadError> {
+    let started = Instant::now();
+    let mut reported = 0;
+    let mut progress = |advance: Advance| {
+        if advance.total.is_some_and(|total| total > free) {
+            needed.set(advance.total);
+        }
+        if advance.done - reported >= REPORT_STEP || Some(advance.done) == advance.total {
+            reported = advance.done;
+            push(Event::Progress {
+                phase: Phase::Download,
+                done: advance.done,
+                total: advance.total,
+                rate: advance.done as f64 / started.elapsed().as_secs_f64().max(0.001),
+            });
+        }
+    };
+    let cancelled = || needed.get().is_some() || CANCEL.load(Ordering::SeqCst);
+    let pause = |attempt: u32| std::thread::sleep(Duration::from_secs(u64::from(attempt)));
+    bonk_catalog::download_into(
+        url,
+        file,
+        &mut Hooks {
+            progress: &mut progress,
+            cancelled: &cancelled,
+            pause: &pause,
+            silence_limit: SILENCE_LIMIT,
+        },
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{self, Read, Write};
+    use std::net::TcpListener;
+    use std::path::PathBuf;
+
+    use super::*;
+
+    const BODY: &[u8] = b"image bytes";
+    const OTHER_SHA256: &str = "7c0f4a8aa8a8e1c4c3d6c95b1b8b7d1d5ad0d6d40fdbe2ea19d2c1d8b4b3a9a1";
+
+    /// One answer per connection, as a publisher's server would give it.
+    fn served(status: &'static str, body: &'static [u8]) -> io::Result<String> {
+        let listener = TcpListener::bind("127.0.0.1:0")?;
+        let address = listener.local_addr()?;
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut request = [0; 2048];
+                let _ = stream.read(&mut request);
+                let head = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(body);
+            }
+        });
+        Ok(format!("http://{address}/image.iso"))
+    }
+
+    fn scratch(tag: &str) -> io::Result<(PathBuf, File)> {
+        let path =
+            std::env::temp_dir().join(format!("bonk-android-image-{tag}-{}", std::process::id()));
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .read(true)
+            .write(true)
+            .open(&path)?;
+        Ok((path, file))
+    }
+
+    fn sha256_of(bytes: &[u8]) -> String {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+
+    #[test]
+    fn signed_bytes_are_kept_and_counted() -> io::Result<()> {
+        let (path, file) = scratch("kept")?;
+        let result = download(file, &served("200 OK", BODY)?, &sha256_of(BODY), u64::MAX);
+        assert_eq!(result, Ok(BODY.len() as u64));
+        assert_eq!(std::fs::read(&path)?, BODY);
+        std::fs::remove_file(path)
+    }
+
+    #[test]
+    fn other_bytes_are_refused_with_the_hash_code() -> io::Result<()> {
+        let (path, file) = scratch("other")?;
+        let failure = download(file, &served("200 OK", BODY)?, OTHER_SHA256, u64::MAX).err();
+        assert_eq!(failure.map(|f| f.code), Some(Code::SourceHashMismatch));
+        std::fs::remove_file(path)
+    }
+
+    #[test]
+    fn an_image_larger_than_the_free_space_stops_at_once() -> io::Result<()> {
+        let (path, file) = scratch("full")?;
+        let failure = download(file, &served("200 OK", BODY)?, &sha256_of(BODY), 4).err();
+        assert!(
+            failure
+                .as_ref()
+                .is_some_and(|f| f.code == Code::DownloadFailed
+                    && f.message.contains("not enough free space")),
+            "{failure:?}"
+        );
+        std::fs::remove_file(path)
+    }
+
+    #[test]
+    fn a_removed_file_says_the_catalog_will_follow() -> io::Result<()> {
+        let (path, file) = scratch("gone")?;
+        let failure = download(file, &served("404 Not Found", b"")?, OTHER_SHA256, u64::MAX).err();
+        assert!(
+            failure.as_ref().is_some_and(
+                |f| f.code == Code::DownloadFailed && f.message.contains("next publication")
+            ),
+            "{failure:?}"
+        );
+        std::fs::remove_file(path)
+    }
+}

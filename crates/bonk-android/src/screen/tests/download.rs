@@ -60,7 +60,6 @@ fn url_and_hash_come_from_the_signed_catalog() {
             "url": "https://d/debian-live.iso",
             "sha256": SHA256,
             "name": "debian-live.iso",
-            "proxy": null,
         })]
     );
     assert!(start(&mut model).is_empty(), "one at a time");
@@ -106,30 +105,6 @@ fn progress_and_failure_go_to_the_running_download() {
             ..
         })
     ));
-}
-
-#[test]
-fn image_withdrawn_by_its_publisher_is_explained_as_on_the_command_line() {
-    let mut model = on_debian_page();
-    let _ = start(&mut model);
-    let cases = [(404, true), (410, true), (503, false)];
-    for (status, replaced) in cases {
-        let failed = json!({
-            "type": "failed", "message": format!("HTTP {status}"), "code": "E3008",
-            "url": "https://d/debian-live.iso", "status": status,
-        });
-        let message = match message_of(&failed, &model) {
-            Some(Message::Browse(BrowseMessage::DownloadEvent(Event::Finished(
-                Outcome::Failed { message, .. },
-            )))) => message,
-            _ => String::new(),
-        };
-        assert!(
-            message.starts_with("https://d/debian-live.iso: the server answers"),
-            "{message}"
-        );
-        assert_eq!(message.contains("next publication"), replaced, "{message}");
-    }
 }
 
 #[test]

@@ -5,91 +5,39 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.ParcelFileDescriptor
 import android.os.StatFs
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
-import java.net.Proxy
-import java.security.MessageDigest
-
-internal fun copyReporting(
-    input: InputStream,
-    output: OutputStream,
-    total: Long,
-    digest: MessageDigest?,
-    send: (ToRust) -> Unit,
-): Long {
-    val buffer = ByteArray(BUFFER)
-    var done = 0L
-    var reported = 0L
-    val started = System.nanoTime()
-    while (true) {
-        if (Bridge.cancelled) throw BonkFailure("E4003", "cancelled during the download")
-        val count = input.read(buffer)
-        if (count < 0) break
-        output.write(buffer, 0, count)
-        digest?.update(buffer, 0, count)
-        done += count
-        if (done - reported > 16 * BUFFER) {
-            reported = done
-            val seconds = (System.nanoTime() - started) / 1e9
-            // The system gives -1 for an unknown size: Rust then expects no total.
-            send(Download(done, total.takeIf { it >= 0 }, done / seconds))
-        }
-    }
-    return done
-}
 
 /**
  * A catalog image saved for the user, never written: in Downloads from Android 10, before that in the app's
- * own download folder, which needs no storage permission. The hash is checked while the bytes arrive.
+ * own download folder, which needs no storage permission.
  */
 class ImageDownload(private val context: Context, private val send: (ToRust) -> Unit) {
-    /** Blocks; the download service runs it. */
+    /** Blocks; the download service runs it. Rust downloads and checks; the app only provides the file. */
     fun run(request: DownloadImage) {
-        Bridge.cancelled = false
-        try {
-            val connection = open(request.url, request.proxy?.let(::socks) ?: Proxy.NO_PROXY, compressed = false)
-            val status = connection.responseCode
-            if (status !in 200..299) {
-                send(Failed("HTTP $status", "E3008", request.url, status))
-                return
-            }
-            val total = connection.contentLengthLong
-            val target = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Shared(request.name) else Private(request.name)
-            if (total > 0 && target.free() <= total) {
-                throw BonkFailure("E3008", "not enough free space on the phone: $total bytes needed")
-            }
-            val digest = MessageDigest.getInstance("SHA-256")
-            val bytes =
-                try {
-                    target.output().use { output -> connection.inputStream.use { copyReporting(it, output, total, digest, send) } }
-                } catch (failure: Exception) {
-                    target.discard()
-                    throw failure
-                }
-            val actual = digest.digest().joinToString("") { "%02x".format(it) }
-            if (!actual.equals(request.sha256, ignoreCase = true)) {
-                target.discard()
-                throw BonkFailure("E3005", "SHA-256 $actual, the catalog gives ${request.sha256}; the file was removed")
-            }
-            send(Downloaded(target.publish(), bytes))
-        } catch (error: BonkFailure) {
-            send(Failed(error.message.orEmpty(), error.code))
-        } catch (error: IOException) {
-            send(Failed(error.message ?: error.toString(), "E3009"))
-        } catch (error: Exception) {
-            send(Failed(error.message ?: error.toString()))
+        val target = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Shared(request.name) else Private(request.name)
+        val answer =
+            runCatching {
+                val free = target.free()
+                Protocol.saved(Native.downloadImage(target.descriptor().detachFd(), request.url, request.sha256, free))
+            }.getOrElse { Saved(error = it.message ?: it.toString(), code = "E3009") }
+        if (answer.error != null) {
+            target.discard()
+            send(Failed(answer.error, answer.code))
+        } else {
+            send(Downloaded(target.publish(), answer.bytes))
         }
     }
 
     private interface Target {
         fun free(): Long
 
-        fun output(): OutputStream
+        /** Opened for reading and writing: Rust resumes from its length and hashes it once complete. */
+        fun descriptor(): ParcelFileDescriptor
 
         fun discard()
 
@@ -104,7 +52,7 @@ class ImageDownload(private val context: Context, private val send: (ToRust) -> 
 
         override fun free(): Long = StatFs((context.getExternalFilesDir(null) ?: context.filesDir).path).availableBytes
 
-        override fun output(): OutputStream {
+        override fun descriptor(): ParcelFileDescriptor {
             val values =
                 ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, name)
@@ -115,7 +63,7 @@ class ImageDownload(private val context: Context, private val send: (ToRust) -> 
                 resolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
                     ?: throw IOException("Downloads refused the file")
             uri = created
-            return resolver.openOutputStream(created) ?: throw IOException("Downloads gave no stream")
+            return resolver.openFileDescriptor(created, "rw") ?: throw IOException("Downloads gave no file")
         }
 
         override fun discard() {
@@ -139,7 +87,11 @@ class ImageDownload(private val context: Context, private val send: (ToRust) -> 
 
         override fun free(): Long = StatFs(file.parentFile?.path ?: context.filesDir.path).availableBytes
 
-        override fun output(): OutputStream = file.outputStream()
+        override fun descriptor(): ParcelFileDescriptor =
+            ParcelFileDescriptor.open(
+                file,
+                ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE,
+            )
 
         override fun discard() {
             file.delete()

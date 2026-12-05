@@ -46,6 +46,7 @@ pub(super) fn effects_out(
             Effect::ListKept | Effect::RemoveKept(_) => {}
             Effect::OpenLink(url) => out.push(json!({"do": "open_link", "url": url})),
             Effect::RunDownload(args) => {
+                CANCEL.store(false, Ordering::SeqCst);
                 let _ = model.update(Message::Browse(BrowseMessage::DownloadEvent(
                     Event::Started(0),
                 )));
