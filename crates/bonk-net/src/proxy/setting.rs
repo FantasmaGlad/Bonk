@@ -8,6 +8,8 @@ pub enum ProxySetting {
     Saved(ProxyAddress),
     /// `BONK_PROXY`, which outranks the saved setting.
     Variable(ProxyAddress),
+    /// Saved but unused: connections go direct until it resumes.
+    Paused(ProxyAddress),
     /// The setting cannot be read or honoured: the network stays closed until it is repaired.
     Unusable(String),
 }
@@ -17,7 +19,7 @@ impl ProxySetting {
     pub fn address(&self) -> Option<&ProxyAddress> {
         match self {
             Self::Saved(address) | Self::Variable(address) => Some(address),
-            Self::None | Self::Unusable(_) => None,
+            Self::None | Self::Paused(_) | Self::Unusable(_) => None,
         }
     }
 }

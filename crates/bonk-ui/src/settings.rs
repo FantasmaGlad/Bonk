@@ -228,6 +228,9 @@ impl Model {
             Focus::ProxyTest,
             Focus::ProxySave,
         ]);
+        if self.proxy_pause_switch().is_some() {
+            order.push(Focus::ProxyPause);
+        }
         if self.proxy_removable() {
             order.push(Focus::ProxyRemove);
         }

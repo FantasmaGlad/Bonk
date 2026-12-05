@@ -56,6 +56,7 @@ fn settings_show_the_proxy_relay_without_any_password() {
         "marie",
         "Tester",
         "Enregistrer",
+        "Mettre en pause",
         "Retirer",
         "socks5:// devient socks5h:// : les noms sont résolus par le proxy, jamais sur cet ordinateur.",
     ] {
@@ -66,6 +67,21 @@ fn settings_show_the_proxy_relay_without_any_password() {
     let mut app = app;
     let _ = app.update(Message::Settings(bonk_ui::settings::SettingsMessage::Close));
     assert!(shows(&app, "Route : proxy http://195.0.2.1:8080"));
+}
+
+#[test]
+fn a_paused_proxy_shows_the_direct_route_and_offers_to_resume() {
+    let mut app = with_a_proxy();
+    app.proxy.saved = bonk_net::ProxyAddress::parse("http://jean:hunter2@195.0.2.1:8080")
+        .map_or(bonk_net::ProxySetting::None, bonk_net::ProxySetting::Paused);
+    assert!(shows(&app, "Reprendre"));
+    assert!(shows(
+        &app,
+        "En pause : http://jean:***@195.0.2.1:8080. Connexions directes jusqu'à la reprise."
+    ));
+    assert!(!shows(&app, "hunter2"));
+    let _ = app.update(Message::Settings(bonk_ui::settings::SettingsMessage::Close));
+    assert!(shows(&app, "Route : directe, proxy en pause"));
 }
 
 #[test]

@@ -4,7 +4,10 @@ use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use bonk_net::Secret;
-use bonk_ui::command::{config_reset_args, config_set_from_stdin_args, network_check_args};
+use bonk_ui::command::{
+    config_reset_args, config_set_from_stdin_args, network_check_args, proxy_pause_args,
+    proxy_unpause_args,
+};
 
 const KEY: &str = "proxy";
 
@@ -34,6 +37,21 @@ pub(super) fn test(program: &Path, route: Option<&Secret>) -> Result<Duration, S
 
 /// Through the command line, the configuration file's only owner; the address goes through standard input.
 pub(super) fn save(program: &Path, route: Option<&Secret>) -> Result<(), String> {
+    write_proxy(program, route)?;
+    finished(program, run(program, proxy_unpause_args()))
+}
+
+pub(super) fn pause(program: &Path, paused: bool) -> Result<(), String> {
+    finished(program, run(program, proxy_pause_args(paused)))
+}
+
+fn run(program: &Path, args: Vec<String>) -> std::io::Result<Output> {
+    let mut command = Command::new(program);
+    bonk_hal::console::hide_child_console(&mut command);
+    command.args(args).stdin(Stdio::null()).output()
+}
+
+fn write_proxy(program: &Path, route: Option<&Secret>) -> Result<(), String> {
     let mut command = Command::new(program);
     bonk_hal::console::hide_child_console(&mut command);
     let Some(route) = route else {

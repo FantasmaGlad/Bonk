@@ -10,6 +10,8 @@ use crate::errors::Code;
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Route {
     Direct,
+    /// The saved proxy, kept unused: connections go direct.
+    Paused(ProxyAddress),
     Through(ProxyAddress, Origin),
     Blocked(String),
 }
@@ -36,7 +38,7 @@ pub(crate) fn open_route(
     };
     if install {
         match &route {
-            Route::Direct => {}
+            Route::Direct | Route::Paused(_) => {}
             Route::Through(address, _) => bonk_net::route_through(address)
                 .map_err(|e| (Code::InvalidArgument, e.to_string()))?,
             Route::Blocked(reason) => bonk_net::block(reason),
@@ -49,6 +51,7 @@ pub(crate) fn open_route(
 pub(crate) fn window_setting(route: &Route) -> bonk_net::ProxySetting {
     match route {
         Route::Direct => bonk_net::ProxySetting::None,
+        Route::Paused(address) => bonk_net::ProxySetting::Paused(address.clone()),
         Route::Through(address, Origin::Variable) => {
             bonk_net::ProxySetting::Variable(address.clone())
         }
@@ -97,6 +100,7 @@ fn choose(
         (Some((address, config::Origin::Environment)), _) => {
             Route::Through(address, Origin::Variable)
         }
+        (Some((address, _)), _) if config::proxy_paused(readable, vars) => Route::Paused(address),
         (Some((address, _)), _) => Route::Through(address, Origin::File),
         (None, Ok(_)) => Route::Direct,
         (None, Err(reason)) => Route::Blocked(format!(
@@ -196,6 +200,52 @@ mod tests {
         );
         let blocked = choose(None, &unreadable, &[]);
         assert!(matches!(blocked, Ok(Route::Blocked(reason)) if reason.contains("bad json")));
+    }
+
+    #[test]
+    fn a_paused_proxy_is_kept_but_only_the_saved_one_waits() {
+        let paused = |proxy: &str| {
+            file(proxy).map(|stored| {
+                stored.map(|mut stored| {
+                    stored
+                        .values
+                        .insert(config::PROXY_PAUSED.to_owned(), "true".to_owned());
+                    stored
+                })
+            })
+        };
+        let address = |text: &str| ProxyAddress::parse(text).map_or(Route::Direct, Route::Paused);
+        let variable = vec![("BONK_PROXY".to_owned(), SOCKS.to_owned())];
+        let variable_pause = vec![("BONK_NETWORK_PROXY_PAUSED".to_owned(), "true".to_owned())];
+        for (option, stored, vars, expected) in [
+            (None, paused(HTTP), vec![], address(HTTP)),
+            (None, file(HTTP), variable_pause, address(HTTP)),
+            (
+                None,
+                paused(HTTP),
+                variable,
+                through(SOCKS, Origin::Variable),
+            ),
+            (
+                Some(SOCKS),
+                paused(HTTP),
+                vec![],
+                through(SOCKS, Origin::Option),
+            ),
+            (None, paused(""), vec![], Route::Direct),
+        ] {
+            assert_eq!(choose(option, &stored, &vars).ok(), Some(expected));
+        }
+        assert_eq!(
+            Some(window_setting(&address(HTTP))),
+            ProxyAddress::parse(HTTP)
+                .ok()
+                .map(bonk_net::ProxySetting::Paused)
+        );
+        assert!(matches!(
+            choose(None, &paused("http://h"), &[]),
+            Err((Code::ConfigInvalid, _))
+        ));
     }
 
     #[test]

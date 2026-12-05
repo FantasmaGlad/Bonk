@@ -230,6 +230,7 @@ impl Model {
             }
             Focus::ProxyTest => Message::Proxy(ProxyMessage::Test),
             Focus::ProxySave => Message::Proxy(ProxyMessage::Save),
+            Focus::ProxyPause => Message::Proxy(ProxyMessage::TogglePause),
             Focus::ProxyRemove if self.proxy.confirm_remove => {
                 Message::Proxy(ProxyMessage::ConfirmRemove)
             }

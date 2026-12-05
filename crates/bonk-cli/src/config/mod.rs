@@ -17,6 +17,7 @@ pub(crate) enum Kind {
 }
 
 pub(crate) const PROXY: &str = "proxy";
+pub(crate) const PROXY_PAUSED: &str = "network.proxy_paused";
 
 pub(crate) struct Key {
     pub(crate) name: &'static str,
@@ -79,6 +80,12 @@ pub(crate) const KEYS: &[Key] = &[
         kind: Kind::Proxy,
         default: "",
         help: "route every connection through this proxy, socks5h://, http:// or https://, user:password@ allowed; empty: direct; in the window, incognito's Tor wins",
+    },
+    Key {
+        name: PROXY_PAUSED,
+        kind: Kind::Bool,
+        default: "false",
+        help: "keep the saved proxy but connect directly; --proxy and BONK_PROXY still apply",
     },
     Key {
         name: "notifications",

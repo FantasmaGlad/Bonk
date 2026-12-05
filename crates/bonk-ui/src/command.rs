@@ -113,6 +113,19 @@ pub fn config_set_from_stdin_args(key: &str) -> Vec<String> {
 }
 
 #[must_use]
+pub fn proxy_pause_args(paused: bool) -> Vec<String> {
+    config_set_args(PROXY_PAUSED, if paused { "true" } else { "false" })
+}
+
+/// Saving or removing the proxy from the window means using it: a pause left over must not hide it.
+#[must_use]
+pub fn proxy_unpause_args() -> Vec<String> {
+    config_reset_args(PROXY_PAUSED)
+}
+
+const PROXY_PAUSED: &str = "network.proxy_paused";
+
+#[must_use]
 pub fn config_reset_args(key: &str) -> Vec<String> {
     ["config", "reset", key].map(str::to_owned).into()
 }
