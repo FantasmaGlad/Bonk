@@ -217,6 +217,8 @@ fn capture_masks_what_identifies_hardware_and_keeps_what_replay_needs()
         "E:ID_BUS=usb",
         "E:ID_PART_ENTRY_TYPE=c12a7328",
         "S:disk/by-id/",
+        "E:ID_SERIAL_SHORT=<serial>",
+        "E:ID_FS_UUID=<masked>",
     ] {
         assert!(udev_out.contains(kept), "{kept} lost: {udev_out}");
     }

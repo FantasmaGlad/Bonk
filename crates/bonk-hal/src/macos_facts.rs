@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use crate::disk::{Bus, Disk, DiskKind, Partition};
 use crate::enumerate::{EnumerateError, SourceRead};
+use crate::redact;
 
 pub const SOURCE: &str = "macos:facts";
 
@@ -289,12 +290,12 @@ pub fn sanitize(content: &str) -> String {
         return String::new();
     };
     for item in &mut media {
-        item.label = item.label.as_ref().map(|_| "<masked>".to_owned());
-        item.serial = item.serial.as_ref().map(|_| "<masked>".to_owned());
+        item.label = item.label.as_ref().map(|_| redact::HIDDEN.to_owned());
+        item.serial = item.serial.as_ref().map(|_| redact::SERIAL.to_owned());
         if let Some(mount) = &item.mount
             && mount.starts_with("/Volumes/")
         {
-            item.mount = Some("/Volumes/<masked>".to_owned());
+            item.mount = Some(format!("/Volumes/{}", redact::HIDDEN));
         }
     }
     serde_json::to_string(&media).unwrap_or_default()
@@ -473,8 +474,12 @@ mod tests {
         assert_eq!(disks[1].id, "usb-Media-1099511627776-disk2");
         assert_eq!(disks[2].id, "usb-Media-1099511627776-disk5");
 
-        let sanitized = sanitize(&serde_json::to_string(&mac())?);
+        let mut serialized = mac();
+        serialized[0].serial = Some("SN0042".to_owned());
+        let sanitized = sanitize(&serde_json::to_string(&serialized)?);
+        assert!(!sanitized.contains("SN0042"), "{sanitized}");
         assert!(!sanitized.contains("/Volumes/KEY"), "{sanitized}");
+        assert!(sanitized.contains(redact::SERIAL), "{sanitized}");
         assert_eq!(sanitize("unreadable"), "");
         let read = SourceRead {
             path: SOURCE.to_owned(),

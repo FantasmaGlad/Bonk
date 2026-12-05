@@ -16,6 +16,7 @@ pub mod notify;
 pub mod paths;
 pub mod platform;
 pub mod private_file;
+pub mod redact;
 pub mod safety;
 pub mod target;
 #[cfg(any(target_os = "linux", target_os = "android"))]
