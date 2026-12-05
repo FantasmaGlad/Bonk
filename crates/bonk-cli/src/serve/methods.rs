@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use crate::config::{self, ConfigAction, ConfigError};
 use crate::errors::{self, Code};
-use crate::{debug, diagnose, format, info, list, schema};
+use crate::{capabilities, debug, diagnose, info, list, schema};
 
 use super::params::{
     CatalogParams, ConfigParams, DiagnoseParams, NameParams, TargetParams, ViewParams,
@@ -23,7 +23,8 @@ pub(super) fn quick(method: Method, params: &Value, cfg: &Config) -> Result<Valu
         Method::Explain => explain(params),
         Method::Schema => schema_of(params),
         Method::Capabilities => {
-            format::report_value(bonk_hal::platform::current().capabilities()).map_err(json_error)
+            capabilities::report_value(bonk_hal::platform::current().capabilities())
+                .map_err(json_error)
         }
         Method::DiskList => disk_list(params, cfg),
         Method::DiskInfo => disk_info(params, cfg),

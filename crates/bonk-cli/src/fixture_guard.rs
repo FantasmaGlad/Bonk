@@ -1,7 +1,8 @@
-use crate::errors::{Code, report};
 use std::io::Write;
 
-use crate::*;
+use crate::errors::{Code, report};
+use crate::grammar::{Cli, Command, DiskAction};
+use crate::{debug, fixture};
 
 /// What a command has that is incompatible with `--fixture`: anything that would read the real system or open
 /// a real disk (low level stays allowed on an image file). No default arm: a new command does not compile

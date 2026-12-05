@@ -274,7 +274,7 @@ fn vault_refuses_fixture_on_a_real_disk() {
     use clap::Parser;
 
     let conflict = |args: &[&str]| {
-        let cli = crate::Cli::try_parse_from(args).expect("valid line");
+        let cli = crate::grammar::Cli::try_parse_from(args).expect("valid line");
         crate::fixture_guard::fixture_conflict(&cli.command)
     };
     assert!(conflict(&["bonk", "vault", "list", "usb-a"]).is_some());
@@ -288,7 +288,7 @@ fn window_refuses_fixture() {
     use clap::Parser;
 
     let conflict = |args: &[&str]| {
-        let cli = crate::Cli::try_parse_from(args).expect("valid line");
+        let cli = crate::grammar::Cli::try_parse_from(args).expect("valid line");
         crate::fixture_guard::fixture_conflict(&cli.command)
     };
     assert!(conflict(&["bonk"]).is_some());

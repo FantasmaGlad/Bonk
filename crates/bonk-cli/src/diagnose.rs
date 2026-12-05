@@ -9,6 +9,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::errors::{Code, report};
 use crate::list::Entry;
 use crate::logging::iso8601;
 
@@ -352,6 +353,32 @@ pub(crate) fn run(
             writeln!(file)?;
             writeln!(out, "Report written to {}", path.display())
         }
+    }
+}
+
+pub(crate) fn run_diagnose<O: Write, E: Write>(
+    args: &DiagnoseArgs,
+    out: &mut O,
+    err: &mut E,
+    enumerate: &dyn Fn() -> Result<Vec<Disk>, EnumerateError>,
+) -> u8 {
+    log::debug!(target: "bonk::cli", include_serials = args.include_serials(); "command diagnose");
+    let (result, reads) = if args.capture() {
+        let (result, reads) = bonk_hal::enumerate_disks_recorded();
+        (result, Some(reads))
+    } else {
+        (enumerate(), None)
+    };
+    if let Err(error) = &result {
+        log::debug!(target: "bonk::cli", reason = error.to_string().as_str(); "enumeration failed (reported in the report)");
+    }
+    match run(args, &Environment::system(), &result, reads.as_deref(), out) {
+        Ok(()) => 0,
+        Err(error) => report(
+            err,
+            Code::OutputFailed,
+            format!("could not write the report: {error}"),
+        ),
     }
 }
 

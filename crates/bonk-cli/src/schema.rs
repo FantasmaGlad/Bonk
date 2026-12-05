@@ -3,9 +3,10 @@ use std::io::{self, Write};
 use clap::Args;
 use serde_json::Value;
 
+use crate::errors::{Code, report};
 use crate::{
-    cache, catalog, config, debug, diagnose, errors, format, info, list, network, serve, transfer,
-    vault,
+    cache, capabilities, catalog, config, debug, diagnose, errors, format, info, list, network,
+    serve, transfer, vault,
 };
 
 /// Command name and generator of its output schema.
@@ -34,7 +35,7 @@ pub(crate) fn registry() -> Vec<Entry> {
         ("progress", transfer::schema_progress),
         ("progress-error", transfer::schema_error),
         ("format", format::schema_format),
-        ("capabilities", format::schema_capabilities),
+        ("capabilities", capabilities::schema_capabilities),
         ("vault-init", vault::schema_init),
         ("vault-list", vault::schema_list),
         ("vault-add", vault::schema_add),
@@ -94,6 +95,18 @@ pub(crate) fn run(args: &SchemaArgs, out: &mut dyn Write) -> io::Result<bool> {
 pub(crate) fn unknown_message(name: &str) -> String {
     let names: Vec<&str> = registry().iter().map(|(n, _)| *n).collect();
     format!("unknown schema: '{name}' (schemas: {})", names.join(", "))
+}
+
+pub(crate) fn run_schema<O: Write, E: Write>(args: &SchemaArgs, out: &mut O, err: &mut E) -> u8 {
+    match run(args, out) {
+        Ok(true) => 0,
+        Ok(false) => report(
+            err,
+            Code::InvalidArgument,
+            unknown_message(args.name().unwrap_or_default()),
+        ),
+        Err(error) => report(err, Code::OutputFailed, error),
+    }
 }
 
 #[cfg(test)]

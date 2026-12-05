@@ -5,20 +5,21 @@ mod protocol;
 #[cfg(test)]
 mod tests;
 
-use std::io::{BufRead, Read, Write};
+use std::io::{self, BufRead, Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use bonk_hal::{Disk, EnumerateError};
+use bonk_hal::{Disk, EnumerateError, enumerate_disks};
 use serde_json::{Value, json};
 
 use crate::config::ViewDefaults;
 use crate::errors::{Code, EXIT_CANCELLED, EXIT_RUNTIME_ERROR};
 use crate::slot::JobSlot;
-use bonk_ops::job::Io;
+use crate::startup::Env;
+use bonk_ops::job::{self, Io};
 
 use jobs::{
     DiskKind, JobHandle, Kind, VaultKind, WatchHandle, start_or_fail, start_watch, stop_watch,
@@ -356,4 +357,22 @@ impl Method {
     fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|m| m.name() == name)
     }
+}
+
+pub(crate) fn run_serve(env: &Env, view: ViewDefaults) -> u8 {
+    let cfg = Config {
+        enumerate: Arc::new(enumerate_disks),
+        make_io: Arc::new(|cancel| job::Io::with_cancel(Some(cancel))),
+        config_path: env.config_path.clone(),
+        vars: env.vars.clone(),
+        view,
+        interrupted: Arc::new(bonk_hal::interrupt::requested),
+        catalog: crate::catalog::Access::default(),
+    };
+    bonk_hal::interrupt::install();
+    serve(
+        io::BufReader::new(io::stdin()),
+        Box::new(io::stdout()),
+        &cfg,
+    )
 }
