@@ -4,12 +4,7 @@
       "do": "enumerate"
     },
     {
-      "do": "catalog",
-      "proxy": null
-    },
-    {
-      "do": "catalog",
-      "proxy": "socks5h://127.0.0.1:9050"
+      "do": "catalog"
     },
     {
       "do": "pick"

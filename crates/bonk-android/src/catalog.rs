@@ -10,45 +10,25 @@ use crate::{screen, vault};
 
 static FAMILIES: Mutex<Vec<Family>> = Mutex::new(Vec::new());
 
-/// The catalog and its signature, for Kotlin, which downloads them through the system's HTTPS.
-pub(crate) fn addresses() -> Value {
-    json!({
-        "catalog": format!("{}{}", manifest::DEFAULT_BASE, manifest::MANIFEST),
-        "signature": format!("{}{}", manifest::DEFAULT_BASE, manifest::SIGNATURE),
-    })
+pub(crate) type Fetch = dyn Fn(&str) -> Result<Vec<u8>, String>;
+
+/// Through the route installed for the whole process.
+pub(crate) fn network(address: &str) -> Result<Vec<u8>, String> {
+    bonk_catalog::fetch_bytes(address).map_err(|error| error.to_string())
 }
 
-pub(crate) fn received(bytes: Vec<u8>, failure: String) -> Result<Vec<u8>, String> {
-    match (failure.is_empty(), bytes.is_empty()) {
-        (false, _) => Err(failure),
-        (true, true) => Err("empty answer".to_owned()),
-        (true, false) => Ok(bytes),
-    }
-}
-
-/// Checks the signature of the catalog Kotlin downloaded (system HTTPS) and hands it to the screen. A file not
-/// received makes `manifest::load` fall back to the last verified copy.
-pub(crate) fn load(
-    dir: &str,
-    json: Result<Vec<u8>, String>,
-    signature: Result<Vec<u8>, String>,
-) -> Result<(), String> {
+/// Fetches and checks the signed catalog, then hands it to the screen; a file not received makes
+/// `manifest::load` fall back to the last verified copy.
+pub(crate) fn load(dir: &str, fetch: &Fetch) -> Result<(), String> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs());
-    let fetch = move |address: &str| -> Result<Vec<u8>, String> {
-        if address.ends_with(".sig") {
-            signature.clone()
-        } else {
-            json.clone()
-        }
-    };
     let loaded = manifest::load(
         manifest::DEFAULT_BASE,
         std::path::Path::new(dir),
         now,
         &TRUSTED_KEYS,
-        &fetch,
+        fetch,
     )
     .map_err(|error| error.to_string())?;
     let mut catalog = loaded.catalog;
@@ -92,26 +72,26 @@ fn report(catalog: manifest::Catalog, saved_copy: bool, dir: &str) -> CatalogRep
     }
 }
 
-/// Logos not yet in the cache, for Kotlin to download: Rust checks each against its signed hash.
+/// The signed hashes of the logos not yet in the cache, for Kotlin to spread over its workers.
 pub(crate) fn missing_icons(dir: &str) -> Value {
     let dir = Path::new(dir);
     let wanted: Vec<Value> = screen::lock(&FAMILIES)
         .iter()
         .filter(|family| icons::cached(dir, family).is_none())
-        .map(
-            |family| json!({"url": format!("{}{}", manifest::DEFAULT_BASE, family.icon), "sha256": family.icon_sha256}),
-        )
+        .map(|family| json!(family.icon_sha256))
         .collect();
     Value::Array(wanted)
 }
 
-pub(crate) fn store_icon(dir: &str, sha256: &str, bytes: &[u8]) -> Result<(), String> {
+/// Kept and shown only if the bytes match the signed hash.
+pub(crate) fn fetch_icon(dir: &str, sha256: &str, fetch: &Fetch) -> Result<(), String> {
     let family = screen::lock(&FAMILIES)
         .iter()
         .find(|family| family.icon_sha256.eq_ignore_ascii_case(sha256))
         .cloned()
         .ok_or("no family has this icon")?;
-    let path = icons::store(Path::new(dir), &family, bytes)?;
+    let path = manifest::icon_path(manifest::DEFAULT_BASE, Path::new(dir), &family, fetch)
+        .ok_or_else(|| format!("{}: logo not kept", family.id))?;
     show(&family.name, &path);
     Ok(())
 }
@@ -134,32 +114,16 @@ mod tests {
     const LOGO_SHA256: &str = "8f8cbb7dcf46e0bc7d53265749a6c17d116093a6ba95e442764060c76fd4a86c";
 
     #[test]
-    fn file_not_received_keeps_its_cause() {
-        let cases = [
-            (b"x".to_vec(), "", Ok(b"x".to_vec())),
-            (
-                Vec::new(),
-                "HTTP 404: catalog.json",
-                Err("HTTP 404: catalog.json".to_owned()),
-            ),
-            (Vec::new(), "", Err("empty answer".to_owned())),
-        ];
-        for (bytes, cause, expected) in cases {
-            assert_eq!(received(bytes, cause.to_owned()), expected, "{cause}");
-        }
-    }
-
-    #[test]
     fn without_a_verified_copy_the_error_gives_the_cause_not_the_network() {
         let dir = std::env::temp_dir().join(format!("bonk-android-cause-{}", std::process::id()));
-        let error = load(
-            &dir.to_string_lossy(),
-            Err("HTTP 404: catalog.json".to_owned()),
-            Err("HTTP 404: catalog.json.sig".to_owned()),
-        )
-        .err()
-        .unwrap_or_default();
-        assert!(error.contains("HTTP 404: catalog.json"), "{error}");
+        let refused = |address: &str| Err(format!("HTTP 404: {address}"));
+        let error = load(&dir.to_string_lossy(), &refused)
+            .err()
+            .unwrap_or_default();
+        assert!(
+            error.contains("HTTP 404: ") && error.ends_with("/catalog.json"),
+            "{error}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -183,13 +147,18 @@ mod tests {
             not_affiliated_with: None,
         }]);
         let dir_text = dir.to_string_lossy().into_owned();
-        let missing = missing_icons(&dir_text);
-        assert_eq!(
-            missing[0]["url"],
-            format!("{}icons/debian.png", manifest::DEFAULT_BASE)
-        );
-        assert!(store_icon(&dir_text, LOGO_SHA256, b"other").is_err());
-        store_icon(&dir_text, LOGO_SHA256, logo)?;
+        assert_eq!(missing_icons(&dir_text), json!([LOGO_SHA256]));
+        let served = |answer: &'static [u8]| {
+            move |address: &str| {
+                assert_eq!(
+                    address,
+                    format!("{}icons/debian.png", manifest::DEFAULT_BASE)
+                );
+                Ok(answer.to_vec())
+            }
+        };
+        assert!(fetch_icon(&dir_text, LOGO_SHA256, &served(b"other")).is_err());
+        fetch_icon(&dir_text, LOGO_SHA256, &served(logo))?;
         assert_eq!(missing_icons(&dir_text), json!([]));
         let shown = match &screen::lock(&screen::MODEL).catalog {
             CatalogState::Ready(systems) => systems[0].icon.clone(),

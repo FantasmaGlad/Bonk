@@ -13,9 +13,6 @@ data class Outcome(val error: String? = null)
 data class Notice(val title: String, val body: String, val percent: Int? = null, val last: Boolean = false)
 
 @Serializable
-data class CatalogAddresses(val catalog: String, val signature: String)
-
-@Serializable
 data class Probe(
     @SerialName("size_bytes") val sizeBytes: Long = 0,
     val partitions: List<PartitionInfo> = emptyList(),
@@ -34,15 +31,13 @@ object Protocol {
 
     fun encode(message: ToRust): String = toRust.encodeToString(ToRust.serializer(), message)
 
-    fun catalogAddresses(json: String): CatalogAddresses = fromRust.decodeFromString(CatalogAddresses.serializer(), json)
-
     fun answer(text: String): Answer = fromRust.decodeFromString(Answer.serializer(), text)
 
     fun probe(text: String): Probe = fromRust.decodeFromString(Probe.serializer(), text)
 
     fun outcome(text: String): Outcome = fromRust.decodeFromString(Outcome.serializer(), text)
 
-    fun icons(text: String): List<IconDownload> = fromRust.decodeFromString(text)
+    fun icons(text: String): List<String> = fromRust.decodeFromString(text)
 
     /** `null` when nothing runs or the setting is off. */
     fun notice(text: String): Notice? = fromRust.decodeFromString(text)

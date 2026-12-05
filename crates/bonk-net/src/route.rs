@@ -37,6 +37,10 @@ pub fn route_through(address: &ProxyAddress) -> Result<(), ProxyError> {
     Ok(())
 }
 
+pub fn route_direct() {
+    set(Route::Direct);
+}
+
 pub fn block(reason: &str) {
     set(Route::Blocked(reason.to_owned()));
 }

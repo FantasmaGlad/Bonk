@@ -21,23 +21,14 @@ object Native {
     /** The running write or download as its notification says it, `{title, body, percent, last}`, or `null`. */
     external fun notice(): String
 
-    /** Where the catalog and its signature are published, as `{"catalog", "signature"}`. */
-    external fun catalogAddresses(): String
+    /** Blocks: fetches and checks the signed catalog, or falls back to the last verified copy. */
+    external fun syncCatalog(directory: String): String
 
-    /** Checks the signature; a non-empty failure falls back to the last verified copy, reported with it. */
-    external fun loadCatalog(
-        directory: String,
-        catalog: ByteArray,
-        catalogFailure: String,
-        signature: ByteArray,
-        signatureFailure: String,
-    ): String
-
-    /** The logos of the loaded catalog still missing from `directory`, as `[{"url", "sha256"}]`. */
+    /** The signed hashes of the logos of the loaded catalog still missing from `directory`. */
     external fun missingIcons(directory: String): String
 
-    /** Kept only if `bytes` match the signed hash. */
-    external fun storeIcon(directory: String, sha256: String, bytes: ByteArray): String
+    /** Blocks: kept only if the bytes match the signed hash. */
+    external fun fetchIcon(directory: String, sha256: String): String
 
     /** Blocks: Rust refuses if `device` and `serial` are not the chosen disk's. */
     external fun write(
