@@ -183,11 +183,18 @@ const SYSTEM_MARKERS: &[&str] = &[
 ];
 
 /// Known exceptions, each with its reason; an exception no longer needed fails the test.
-const SYSTEM_EXCEPTIONS: &[(&str, &[&str], &str)] = &[(
-    "bonk-gui/src/lib.rs",
-    &["target_os", "cfg(all(unix", "cfg(not("],
-    "display variables of a Unix graphical session and the bonk:// link on macOS, read before the window opens",
-)];
+const SYSTEM_EXCEPTIONS: &[(&str, &[&str], &str)] = &[
+    (
+        "bonk-gui/src/lib.rs",
+        &["target_os", "cfg(not("],
+        "the bonk:// link module, built on macOS only",
+    ),
+    (
+        "bonk-gui/src/startup.rs",
+        &["target_os", "cfg(all(unix", "cfg(not("],
+        "display variables of a Unix graphical session and the bonk:// link on macOS, read before the window opens",
+    ),
+];
 
 #[test]
 fn system_specific_code_stays_in_bonk_hal() {
