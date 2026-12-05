@@ -55,6 +55,7 @@ pub struct Entry {
     pub id: &'static str,
     pub exit: u8,
     pub title: &'static str,
+    pub title_fr: &'static str,
     pub causes: &'static [&'static str],
     pub remedy: &'static str,
 }
@@ -65,6 +66,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E0001",
         exit: EXIT_USAGE,
         title: "Invalid argument value",
+        title_fr: "Valeur d'argument invalide",
         causes: &["a number, offset or length outside the accepted limits"],
         remedy: "Read the command help (`bonk <command> --help`) and correct the value.",
     },
@@ -73,6 +75,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E1001",
         exit: EXIT_RUNTIME_ERROR,
         title: "Disk detection failed",
+        title_fr: "Échec de la détection des disques",
         causes: &[
             "a system source is unreadable (mount points, udev database, disk list)",
             "udev database missing (minimal container, system without udev)",
@@ -84,6 +87,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E1002",
         exit: EXIT_RUNTIME_ERROR,
         title: "Disk detection is not available on this system",
+        title_fr: "Détection des disques indisponible sur ce système",
         causes: &["enumeration does not exist on this system in this version"],
         remedy: "Use a Linux, Windows or macOS host, or replay a capture with `--fixture`; on Android, run Bonk \
                  through termux-usb.",
@@ -93,6 +97,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E1003",
         exit: EXIT_RUNTIME_ERROR,
         title: "Disk not found",
+        title_fr: "Disque introuvable",
         causes: &[
             "the identifier or path matches no detected disk",
             "the disk was unplugged, or its identifier changed",
@@ -104,6 +109,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E1004",
         exit: EXIT_RUNTIME_ERROR,
         title: "Raw disk read failed",
+        title_fr: "Échec de la lecture brute du disque",
         causes: &[
             "the path is neither an image nor a disk",
             "permission denied, or a system without raw access",
@@ -115,6 +121,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E2001",
         exit: EXIT_TARGET_REFUSED,
         title: "Target refused by the safety filter",
+        title_fr: "Cible refusée par le filtre de sécurité",
         causes: &[
             "the disk holds the system, the active ESP, a swap space or a mount outside user paths",
             "the disk is a RAID, LVM or ZFS member, or holds a stacked volume",
@@ -127,6 +134,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E2002",
         exit: EXIT_TARGET_REFUSED,
         title: "The disk identity changed before writing",
+        title_fr: "L'identité du disque a changé avant l'écriture",
         causes: &[
             "the disk was unplugged and another plugged in at the same location",
             "the serial number or the size no longer match",
@@ -138,6 +146,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E2003",
         exit: EXIT_RUNTIME_ERROR,
         title: "Could not unmount the target partitions",
+        title_fr: "Impossible de démonter les partitions de la cible",
         causes: &[
             "a program is still using the volume",
             "insufficient rights to unmount",
@@ -149,6 +158,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E2004",
         exit: EXIT_USAGE,
         title: "Confirmation required",
+        title_fr: "Confirmation requise",
         causes: &["a write without `--yes` or `--force`: Bonk never asks a question"],
         remedy: "First describe the operation with `--dry-run`, then run again with `--yes` or `--force`.",
     },
@@ -157,6 +167,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E2005",
         exit: EXIT_USAGE,
         title: "Confirmation required for an internal disk",
+        title_fr: "Confirmation requise pour un disque interne",
         causes: &["a write to an internal disk without `--force`: `--yes` is not enough"],
         remedy: "Check the target with `bonk info <disk>`: all its data will be lost. Run again with `--force` to confirm.",
     },
@@ -165,6 +176,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E3001",
         exit: EXIT_SOURCE,
         title: "Image unreadable",
+        title_fr: "Image illisible",
         causes: &["file missing, insufficient rights, or not a regular file"],
         remedy: "Check the path and the file permissions.",
     },
@@ -173,6 +185,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E3002",
         exit: EXIT_SOURCE,
         title: "Image format not supported",
+        title_fr: "Format d'image non pris en charge",
         causes: &[
             "compressed format recognized but not supported (bzip2, zip...)",
             "Windows install.esd with solid resources over 4 GiB",
@@ -184,6 +197,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E3003",
         exit: EXIT_SOURCE,
         title: "The image is larger than the target",
+        title_fr: "L'image est plus grande que la cible",
         causes: &["the decompressed image exceeds the size of the target disk or image"],
         remedy: "Choose a larger drive. Nothing is written past the end of the drive.",
     },
@@ -192,6 +206,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E3004",
         exit: EXIT_SOURCE,
         title: "Decompression failed",
+        title_fr: "Échec de la décompression",
         causes: &["truncated or corrupt compressed file"],
         remedy: "Download the image again and check its hash before retrying.",
     },
@@ -200,6 +215,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E3005",
         exit: EXIT_SOURCE,
         title: "The image hash does not match",
+        title_fr: "L'empreinte de l'image ne correspond pas",
         causes: &[
             "corrupt or incomplete download",
             "modified image, or a hash from another version",
@@ -211,6 +227,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E3006",
         exit: EXIT_SOURCE,
         title: "The image would not boot if written as is",
+        title_fr: "L'image ne démarrerait pas écrite telle quelle",
         causes: &[
             "ISO without disk boot, like Windows installation ISOs",
             "the file is not a disk image",
@@ -222,6 +239,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E3007",
         exit: EXIT_SOURCE,
         title: "The image is shorter than it declares",
+        title_fr: "L'image est plus courte qu'elle ne le déclare",
         causes: &["interrupted download"],
         remedy: "Download the image again and check its hash (--sha256). To write these bytes anyway: --mode raw. Nothing was written.",
     },
@@ -230,6 +248,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E3008",
         exit: EXIT_SOURCE,
         title: "The image download failed",
+        title_fr: "Échec du téléchargement de l'image",
         causes: &[
             "network down or server unavailable",
             "wrong address, or not https://",
@@ -242,6 +261,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E3009",
         exit: EXIT_SOURCE,
         title: "The image catalog is unavailable or refused",
+        title_fr: "Catalogue d'images indisponible ou refusé",
         causes: &[
             "network down, and no saved copy",
             "signature that does not match: altered file, or wrong address",
@@ -255,6 +275,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E3010",
         exit: EXIT_SOURCE,
         title: "The catalog server was not reached through the chosen route",
+        title_fr: "Serveur du catalogue injoignable par la route choisie",
         causes: &[
             "proxy stopped, unreachable, or refusing its login",
             "network closed: configuration unreadable, so its proxy is unknown",
@@ -267,6 +288,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E4001",
         exit: EXIT_RUNTIME_ERROR,
         title: "Write failed",
+        title_fr: "Échec de l'écriture",
         causes: &["drive I/O error (faulty drive, unplugged during the write)"],
         remedy: "The drive is in an undetermined state: write it again entirely, on another drive if the error returns.",
     },
@@ -275,6 +297,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E4002",
         exit: EXIT_VERIFY_FAILED,
         title: "Verification after writing failed",
+        title_fr: "Échec de la vérification après écriture",
         causes: &[
             "the bytes read back do not match the image: faulty drive or partial write",
             "a card reader, hub or USB link that misplaces or alters data, sometimes only once",
@@ -286,6 +309,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E4003",
         exit: EXIT_CANCELLED,
         title: "Operation cancelled",
+        title_fr: "Opération annulée",
         causes: &["cancellation requested (Ctrl+C or a cancel request)"],
         remedy: "The drive is partially written and not bootable: run the full write again.",
     },
@@ -294,6 +318,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E4004",
         exit: EXIT_RUNTIME_ERROR,
         title: "Opening the disk was refused",
+        title_fr: "Ouverture du disque refusée",
         causes: &[
             "system authorization refused or cancelled",
             "no polkit agent in the session, or UDisks2 service missing",
@@ -305,6 +330,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E4005",
         exit: EXIT_RUNTIME_ERROR,
         title: "GPT repair failed",
+        title_fr: "Échec de la réparation de la GPT",
         causes: &[
             "no valid GPT header can serve as a model",
             "the drive is too small for the table",
@@ -317,6 +343,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E5001",
         exit: EXIT_USAGE,
         title: "Invalid log setting",
+        title_fr: "Réglage de journal invalide",
         causes: &["malformed `BONK_LOG` value (unknown component or level)"],
         remedy: "Use `component=level` with a component among cli, gui, hal, io, write, net, render and a level among off, error, warn, info, debug, trace.",
     },
@@ -325,6 +352,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E5002",
         exit: EXIT_USAGE,
         title: "Invalid configuration",
+        title_fr: "Configuration invalide",
         causes: &["unknown key, refused value, or unreadable configuration file"],
         remedy: "List the keys with `bonk config list`; `bonk config reset` restores the defaults.",
     },
@@ -333,6 +361,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E5003",
         exit: EXIT_RUNTIME_ERROR,
         title: "The window could not be opened",
+        title_fr: "La fenêtre n'a pas pu s'ouvrir",
         causes: &[
             "no graphical display (SSH, server)",
             "no usable renderer, not even software",
@@ -344,6 +373,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E5004",
         exit: EXIT_RUNTIME_ERROR,
         title: "Could not write the output",
+        title_fr: "Impossible d'écrire la sortie",
         causes: &[
             "output closed (broken pipe), disk full, output file already exists",
             "configuration file or its folder not writable",
@@ -355,6 +385,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E5005",
         exit: EXIT_USAGE,
         title: "Invalid enumeration capture",
+        title_fr: "Capture d'énumération invalide",
         causes: &[
             "the file given to `--fixture` is not a capture produced by `diagnose --capture`",
         ],
@@ -365,6 +396,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E5006",
         exit: EXIT_RUNTIME_ERROR,
         title: "Log file unusable",
+        title_fr: "Fichier de journal inutilisable",
         causes: &["`--log-file` names a path that cannot be written"],
         remedy: "Choose a path in a writable directory.",
     },
@@ -373,6 +405,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E6001",
         exit: EXIT_RUNTIME_ERROR,
         title: "Invalid service request",
+        title_fr: "Requête de service invalide",
         causes: &["a line that is not JSON, an unknown method or invalid parameters"],
         remedy: "See `bonk schema serve` for the request and response format.",
     },
@@ -381,6 +414,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E7001",
         exit: EXIT_RUNTIME_ERROR,
         title: "Format failed",
+        title_fr: "Échec du formatage",
         causes: &[
             "drive too small or too large for the requested table or filesystem",
             "write error, or read-back different from what was written",
@@ -393,6 +427,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E7002",
         exit: EXIT_RUNTIME_ERROR,
         title: "Filesystem unavailable on this host",
+        title_fr: "Système de fichiers indisponible sur cet hôte",
         causes: &[
             "NTFS and ext4 go through system tools: the tool or service is missing",
             "`--simulate`: only FAT32 and exFAT can be written to an image file",
@@ -404,6 +439,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E7003",
         exit: EXIT_RUNTIME_ERROR,
         title: "No readable Bonk vault on this disk",
+        title_fr: "Aucun Bonk Vault lisible sur ce disque",
         causes: &[
             "the disk was not prepared by `bonk vault init`",
             "the first partition is not exFAT labelled BonkVault, or the second is not an EFI system partition",
@@ -416,6 +452,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E7004",
         exit: EXIT_USAGE,
         title: "This ISO cannot start from the vault",
+        title_fr: "Cette ISO ne peut pas démarrer depuis le coffre",
         causes: &[
             "not an ISO 9660 image",
             "not a family the vault starts (`bonk info <iso>` names the family of an ISO)",
@@ -428,6 +465,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E7005",
         exit: EXIT_RUNTIME_ERROR,
         title: "Not enough room on the vault",
+        title_fr: "Pas assez de place sur le coffre",
         causes: &[
             "no free contiguous space as large as the ISO: a live system needs it in one piece",
             "the vault's root directory is full",
@@ -439,6 +477,7 @@ pub const CATALOG: &[Entry] = &[
         id: "E7006",
         exit: EXIT_USAGE,
         title: "ISO name already on the vault, or not on it",
+        title_fr: "Nom d'ISO déjà présent sur le coffre, ou absent",
         causes: &[
             "`bonk vault add`: an ISO of the same name, case aside, is already there",
             "`bonk vault remove`: no ISO of that name at the root of the vault",

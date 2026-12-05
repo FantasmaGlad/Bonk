@@ -8,7 +8,6 @@ mod link_macos {
         Vec::new()
     }
 }
-pub use bonk_ui::french_title;
 mod locale;
 mod startup;
 mod theme;

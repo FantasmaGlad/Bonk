@@ -154,7 +154,7 @@ mod tests {
     fn every_code_has_a_complete_entry() {
         for entry in CATALOG {
             assert!(
-                !entry.title.is_empty() && !entry.remedy.is_empty(),
+                !entry.title.is_empty() && !entry.title_fr.is_empty() && !entry.remedy.is_empty(),
                 "{}",
                 entry.id
             );
