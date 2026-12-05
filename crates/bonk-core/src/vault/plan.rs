@@ -20,7 +20,7 @@ pub struct VaultPlan {
     pub efi: PartitionPlan,
 }
 
-/// FAT32 needs 65,525 clusters: 64 MiB with 512-byte sectors, about 257 MiB with 4 KiB ones.
+/// FAT32 needs 65,525 clusters: 64 MiB suffices with 512-byte sectors, about 257 MiB with 4 KiB ones.
 pub(super) fn efi_sectors(block: u32) -> Result<u64, FormatError> {
     let block = u64::from(block);
     let mut bytes = EFI_MIN_BYTES;
@@ -71,8 +71,8 @@ pub(super) fn exfat_volume(plan: &VaultPlan, ids: &Ids) -> exfat::Volume<'static
     }
 }
 
-/// Wipes old tables and partition starts, then writes the table. The plan must come from [`plan`] for this
-/// drive: it is computed again and compared. Flushing is the caller's job.
+/// Recomputes [`plan`] for this drive and compares it, then wipes old tables and partition starts and writes
+/// the table; flushing is the caller's job.
 pub fn write_table(
     dev: &mut dyn BlockDevice,
     plan: &VaultPlan,

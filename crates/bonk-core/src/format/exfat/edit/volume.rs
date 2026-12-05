@@ -5,7 +5,7 @@ use crate::format::exfat::read::Reader;
 use crate::format::exfat::tree::entry_set;
 use crate::format::exfat::{ENTRY, FIRST_CLUSTER, checksum16};
 use crate::format::tree::Placed;
-use crate::partition::read_range;
+use crate::read_at::read_range;
 
 pub(super) struct Volume {
     pub(super) start: u64,

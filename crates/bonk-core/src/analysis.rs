@@ -110,9 +110,8 @@ fn has_partition_table(layout: &Layout) -> bool {
             .is_some_and(|m| m.signature_valid && !m.entries.is_empty())
 }
 
-/// Content end from the tables: the GPT backup header, or the end of the MBR partitions in the sector size
-/// the GPT reveals (512 without GPT). A GPT's protective MBR covers a whole disk, not the image, so it is
-/// ignored.
+/// Content end from the GPT backup header or the MBR partitions in the sector size the GPT reveals (512
+/// without GPT); a protective MBR covers a whole disk, not the image, so it is ignored.
 fn declared_by_tables(layout: &Layout) -> Option<u64> {
     let block = u64::from(layout.logical_block_size);
     let by_gpt = layout

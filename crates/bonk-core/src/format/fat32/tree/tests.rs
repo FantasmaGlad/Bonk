@@ -48,7 +48,6 @@ fn lowercase_short_name_keeps_its_uppercase_name() {
     assert_eq!(&again, b"BOOTMG~1   ");
 }
 
-/// Specification values: short name checksum, entry order and padding.
 #[test]
 fn long_entries_follow_the_format() {
     let short = *b"BOOTMG~1EFI";

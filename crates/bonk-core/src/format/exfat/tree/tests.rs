@@ -29,7 +29,6 @@ fn two_names_equal_in_uppercase_are_refused() {
     assert!(layout(&v, 512, &[file("café.iso", 1), file("cafe.iso", 1)], &[]).is_ok());
 }
 
-/// Checksum and name hash recomputed by hand from the specification.
 #[test]
 fn entry_set_per_the_specification() {
     let upcase = upcase_map();

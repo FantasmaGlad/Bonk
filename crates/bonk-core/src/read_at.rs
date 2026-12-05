@@ -1,7 +1,27 @@
 use std::io;
 
-use crate::block::BlockDevice;
-use crate::partition::read_range;
+use crate::block::{BlockDevice, BlockError};
+
+/// Rounds the read to the device block and returns exactly what was asked: the trait only accepts aligned
+/// access.
+pub fn read_range(dev: &dyn BlockDevice, offset: u64, len: u64) -> Result<Vec<u8>, BlockError> {
+    let block = u64::from(dev.block_size());
+    let size = dev.size();
+    let out_of_range = || BlockError::OutOfRange { offset, len, size };
+    // Offsets come from on-disk metadata: refuse before allocating, not after.
+    let end = offset
+        .checked_add(len)
+        .filter(|&end| end <= size)
+        .ok_or_else(out_of_range)?;
+    let start = offset - offset % block;
+    let aligned_end = end.div_ceil(block).saturating_mul(block).min(size);
+    let mut buf = vec![0u8; usize::try_from(aligned_end - start).map_err(|_| out_of_range())?];
+    dev.read_at(start, &mut buf)?;
+    let skip = usize::try_from(offset - start).map_err(|_| out_of_range())?;
+    buf.drain(..skip);
+    buf.truncate(usize::try_from(len).map_err(|_| out_of_range())?);
+    Ok(buf)
+}
 
 pub trait ReadAt {
     fn read_exact_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()>;
@@ -66,5 +86,33 @@ impl<S: ReadAt + ?Sized> io::Seek for Cursor<'_, S> {
         };
         self.position = target.ok_or(io::ErrorKind::InvalidInput)?;
         Ok(self.position)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::block::MemoryDevice;
+
+    #[test]
+    fn range_outside_the_media_is_refused_without_allocation() -> Result<(), BlockError> {
+        let dev = MemoryDevice::new(4096, 512)?;
+        assert_eq!(read_range(&dev, 100, 200)?.len(), 200);
+        assert_eq!(read_range(&dev, 4000, 96)?.len(), 96);
+        for (offset, len) in [
+            (4000, 97),
+            (0, u64::MAX),
+            (u64::MAX - 1, 2),
+            (1 << 62, 1 << 40),
+        ] {
+            assert!(
+                matches!(
+                    read_range(&dev, offset, len),
+                    Err(BlockError::OutOfRange { .. })
+                ),
+                "{offset} {len}"
+            );
+        }
+        Ok(())
     }
 }

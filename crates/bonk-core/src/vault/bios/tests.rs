@@ -1,7 +1,7 @@
 use super::*;
 use crate::block::MemoryDevice;
 use crate::format::Ids;
-use crate::partition::read_range;
+use crate::read_at::read_range;
 use crate::vault::{VaultBoot, plan, write_table};
 
 fn grub(core_sectors: usize) -> BiosGrub {

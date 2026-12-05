@@ -440,3 +440,13 @@ fn write_flushes_before_the_cache_holds_more_than_the_interval()
     assert_eq!(dev.unflushed, 0);
     Ok(())
 }
+
+#[test]
+fn sha256_text_is_64_hex_digits_in_either_case() {
+    let digest = sha(b"bonk");
+    assert!(is_sha256(&digest));
+    assert!(is_sha256(&digest.to_ascii_uppercase()));
+    assert!(!is_sha256(&digest[1..]));
+    assert!(!is_sha256(&format!("{}g", &digest[1..])));
+    assert!(!is_sha256(""));
+}

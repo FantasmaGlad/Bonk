@@ -37,8 +37,8 @@ pub fn add_image(
     Ok(added)
 }
 
-/// Next to an ISO whose initramfs cannot read exFAT, hidden: where it starts on the data partition. The menu
-/// passes this offset and Bonk's initrd step maps the ISO straight from the partition.
+/// Suffix of the hidden file beside an ISO whose initramfs cannot read exFAT, recording where it starts on
+/// the data partition so the menu and Bonk's initrd step can map it.
 pub const LOCATION_SUFFIX: &str = ".bonk";
 
 pub(super) fn vault_span(plan: &VaultPlan) -> exfat::edit::Span {

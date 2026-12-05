@@ -8,7 +8,7 @@ use crate::format::tree::{
     NewFile, Placed, check_room, collect_children, place_files, verify_contiguous, write_contiguous,
 };
 use crate::format::{FormatError, zero_range};
-use crate::partition::read_range;
+use crate::read_at::read_range;
 
 mod dirent;
 #[cfg(test)]

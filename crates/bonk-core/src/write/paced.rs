@@ -3,7 +3,6 @@ use crate::block::{BlockDevice, BlockError};
 // Bounds what the system cache holds: progress follows what reached the drive, not memory.
 pub const FLUSH_EVERY: u64 = 16 * 1024 * 1024;
 
-/// Flushes the device every [`FLUSH_EVERY`] bytes written.
 pub struct PacedFlush<'a> {
     device: &'a mut dyn BlockDevice,
     unflushed: u64,

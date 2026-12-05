@@ -1,7 +1,7 @@
 use crate::block::MemoryDevice;
 use crate::format::exfat::edit::*;
 use crate::format::exfat::{self, Volume as NewVolume};
-use crate::partition::read_range;
+use crate::read_at::read_range;
 
 const MIB: u64 = 1 << 20;
 const VOLUME: NewVolume<'static> = NewVolume {
