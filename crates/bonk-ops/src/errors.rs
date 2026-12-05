@@ -278,6 +278,7 @@ pub const CATALOG: &[Entry] = &[
         title_fr: "Serveur du catalogue injoignable par la route choisie",
         causes: &[
             "proxy stopped, unreachable, or refusing its login",
+            "https:// proxy that does not answer in TLS, or whose certificate is not trusted: use http:// if it only takes plain CONNECT",
             "network closed: configuration unreadable, so its proxy is unknown",
             "network down or server unavailable",
         ],

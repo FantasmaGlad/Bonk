@@ -78,7 +78,7 @@ pub(crate) const KEYS: &[Key] = &[
         name: PROXY,
         kind: Kind::Proxy,
         default: "",
-        help: "route every connection through this proxy, socks5h:// or http://, user:password@ allowed; empty: direct; in the window, incognito's Tor wins",
+        help: "route every connection through this proxy, socks5h://, http:// or https://, user:password@ allowed; empty: direct; in the window, incognito's Tor wins",
     },
     Key {
         name: "notifications",

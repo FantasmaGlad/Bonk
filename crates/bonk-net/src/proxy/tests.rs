@@ -22,6 +22,11 @@ fn accepted_addresses_are_normalized_and_shown_without_password() {
         ("http://user@h:1", "http://user@h:1", "http://user@h:1"),
         ("http://u:a:b@h:1", "http://u:***@h:1", "http://u:a:b@h:1"),
         (
+            "HTTPS://u:pass@Proxy.Example.net:443",
+            "https://u:***@proxy.example.net:443",
+            "https://u:pass@proxy.example.net:443",
+        ),
+        (
             "http://[::1]:3128",
             "http://[::1]:3128",
             "http://[::1]:3128",
@@ -44,7 +49,6 @@ fn refused_addresses_name_their_fault_and_never_their_password() {
         ("socks://h:1", ProxyError::ResolvesLocally),
         ("socks4://h:1", ProxyError::Socks4),
         ("socks4a://h:1", ProxyError::Socks4),
-        ("https://h:1", ProxyError::TlsToProxy),
         ("http://h:1/x", ProxyError::Path),
         ("http://h:1?x", ProxyError::Path),
         ("http://h:1#x", ProxyError::Path),
