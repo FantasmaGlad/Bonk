@@ -96,7 +96,7 @@ pub(super) struct TransferParams {
     pub(super) sha256_file: Option<String>,
     pub(super) cache_dir: Option<PathBuf>,
     pub(super) file_name: Option<String>,
-    /// `auto` (default), `raw` or `extract`.
+    /// `auto` (default), `raw`, `extract` or `hybrid`.
     pub(super) mode: Option<String>,
     /// `never` (default: nobody at the screen) or `auto`.
     pub(super) elevate: Option<String>,

@@ -1,0 +1,250 @@
+use std::time::Duration;
+
+use bonk_hal::{Bus, DiskKind, Partition};
+
+use super::*;
+
+fn disk() -> Disk {
+    Disk {
+        id: "usb-SanDisk_Cruzer_4C530001-0:0".to_owned(),
+        path: "/dev/sdb".to_owned(),
+        model: "SanDisk Cruzer".to_owned(),
+        serial: Some("4C530001".to_owned()),
+        size_bytes: 16_008_609_792,
+        bus: Bus::Usb,
+        kind: DiskKind::Physical,
+        removable_flag: true,
+        logical_block_size: None,
+        location: None,
+        fs_type: None,
+        holders: vec![],
+        partitions: vec![Partition {
+            path: "/dev/sdb1".to_owned(),
+            label: Some("KEY".to_owned()),
+            fs_type: Some("vfat".to_owned()),
+            size_bytes: 15_000_000_000,
+            mount_points: vec!["/run/media/alice/KEY".to_owned()],
+            holders: vec![],
+            is_system_volume: false,
+            is_active_esp: false,
+        }],
+    }
+}
+
+fn env() -> Environment {
+    Environment {
+        now: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+        kernel: Some("6.8.0-test".to_owned()),
+        user: Some("alice".to_owned()),
+        has: |name| name == "DISPLAY",
+    }
+}
+
+fn args(include_serials: bool) -> DiagnoseArgs {
+    DiagnoseArgs {
+        output: None,
+        include_serials,
+        capture: false,
+    }
+}
+
+#[test]
+fn complete_versioned_report() -> Result<(), serde_json::Error> {
+    let report = build(&args(false), &env(), &Ok(vec![disk()]))?;
+    assert_eq!(report["schema_version"], 1);
+    assert_eq!(report["generated_at"], "2023-11-14T22:13:20.000Z");
+    assert_eq!(report["bonk"]["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(report["system"]["kernel"], "6.8.0-test");
+    assert_eq!(report["graphics"]["x11_display"], true);
+    assert_eq!(report["graphics"]["wayland_display"], false);
+    assert_eq!(report["enumeration"]["ok"], true);
+    assert_eq!(
+        report["enumeration"]["disks"][0]["eligibility"]["verdict"],
+        "offered"
+    );
+    assert_eq!(report["redaction"]["serials_and_user_masked"], true);
+    Ok(())
+}
+
+#[test]
+fn serial_and_user_masked_everywhere_by_default() -> Result<(), serde_json::Error> {
+    let report = build(&args(false), &env(), &Ok(vec![disk()]))?;
+    let text = report.to_string();
+    assert!(!text.contains("4C530001"), "{text}");
+    assert!(!text.contains("alice"), "{text}");
+    assert_eq!(report["enumeration"]["disks"][0]["serial"], "<serial>");
+    assert_eq!(
+        report["enumeration"]["disks"][0]["id"],
+        "usb-SanDisk_Cruzer_<serial>-0:0"
+    );
+    assert_eq!(
+        report["enumeration"]["disks"][0]["partitions"][0]["mount_points"][0],
+        "/run/media/<user>/KEY"
+    );
+    assert_eq!(report["enumeration"]["disks"][0]["model"], "SanDisk Cruzer");
+    assert_eq!(
+        report["enumeration"]["disks"][0]["partitions"][0]["label"],
+        "KEY"
+    );
+    Ok(())
+}
+
+#[test]
+fn include_serials_keeps_everything() -> Result<(), serde_json::Error> {
+    let report = build(&args(true), &env(), &Ok(vec![disk()]))?;
+    let text = report.to_string();
+    assert!(
+        text.contains("4C530001") && text.contains("alice"),
+        "{text}"
+    );
+    assert_eq!(report["redaction"]["serials_and_user_masked"], false);
+    Ok(())
+}
+
+#[test]
+fn user_name_does_not_spoil_other_words() -> Result<(), serde_json::Error> {
+    let mut with_alias = disk();
+    with_alias.model = "alice in wonderland".to_owned();
+    with_alias.partitions[0].mount_points =
+        vec!["/home/alice2/x".to_owned(), "/srv/alice".to_owned()];
+    let report = build(&args(false), &env(), &Ok(vec![with_alias]))?;
+    let partition = &report["enumeration"]["disks"][0]["partitions"][0]["mount_points"];
+    assert_eq!(partition[0], "/home/alice2/x");
+    assert_eq!(partition[1], "/srv/<user>");
+    assert_eq!(
+        report["enumeration"]["disks"][0]["model"],
+        "alice in wonderland"
+    );
+    Ok(())
+}
+
+#[test]
+fn too_short_name_is_not_masked() -> Result<(), serde_json::Error> {
+    let mut short = env();
+    short.user = Some("al".to_owned());
+    let report = build(&args(false), &short, &Ok(vec![disk()]))?;
+    assert!(report.to_string().contains("/run/media/alice/KEY"));
+    Ok(())
+}
+
+#[test]
+fn enumeration_failure_is_reported_without_failing() -> Result<(), serde_json::Error> {
+    let report = build(
+        &args(false),
+        &env(),
+        &Err(EnumerateError::Unsupported { os: "test" }),
+    )?;
+    assert_eq!(report["enumeration"]["ok"], false);
+    assert!(
+        report["enumeration"]["error"]
+            .as_str()
+            .is_some_and(|e| e.contains("test"))
+    );
+    assert_eq!(
+        report["enumeration"]["disks"].as_array().map(Vec::len),
+        Some(0)
+    );
+    Ok(())
+}
+
+#[test]
+fn report_holds_no_environment_variable_value() -> Result<(), serde_json::Error> {
+    let report = build(&args(false), &env(), &Ok(vec![]))?;
+    assert!(
+        report["graphics"]
+            .as_object()
+            .is_some_and(|g| g.values().all(Value::is_boolean))
+    );
+    Ok(())
+}
+
+fn udev_read(path: &str, content: &str) -> SourceRead {
+    SourceRead {
+        path: path.to_owned(),
+        kind: "file".to_owned(),
+        ok: true,
+        bytes: Some(content.len()),
+        error: None,
+        micros: 1,
+        content: Some(content.to_owned()),
+    }
+}
+
+#[test]
+fn failed_enumeration_leaks_no_serial_number() -> Result<(), serde_json::Error> {
+    let reads = vec![
+        udev_read("/sys/block/sda/device/serial", "S4X9NF0M123456\n"),
+        udev_read(
+            "/run/udev/data/b8:0",
+            "S:disk/by-id/usb-SanDisk_Cruzer_4C530001-0:0\nE:ID_SERIAL_SHORT=4C530001\n",
+        ),
+    ];
+    let failed = Err(EnumerateError::Unsupported { os: "test" });
+    let text = build_with_capture(&args(false), &env(), &failed, Some(&reads))?.to_string();
+    for serial in ["S4X9NF0M123456", "4C530001"] {
+        assert!(!text.contains(serial), "serial left in clear");
+    }
+    Ok(())
+}
+
+#[test]
+fn capture_masks_what_identifies_hardware_and_keeps_what_replay_needs()
+-> Result<(), serde_json::Error> {
+    let udev = "S:disk/by-id/usb-SanDisk_Cruzer_4C530001-0:0\nS:disk/by-id/wwn-0x5000cca\nS:disk/by-uuid/1DCD-D51A\nS:disk/by-label/MY_KEY\nE:ID_SERIAL_SHORT=4C530001\nE:ID_WWN=0x5000cca\nE:ID_FS_UUID=1DCD-D51A\nE:ID_FS_LABEL=MA_CLE\nE:ID_FS_TYPE=vfat\nE:ID_BUS=usb\nE:ID_PART_ENTRY_TYPE=c12a7328\n";
+    let reads = vec![
+        udev_read("/run/udev/data/b8:17", udev),
+        udev_read(
+            "/proc/self/mountinfo",
+            "90 44 8:17 / /run/media/alice/KEY rw - vfat /dev/sdb1 rw\n",
+        ),
+    ];
+    let report = build_with_capture(&args(false), &env(), &Ok(vec![disk()]), Some(&reads))?;
+    let text = report.to_string();
+    for (field, value) in [
+        ("serial number", "4C530001"),
+        ("WWN", "0x5000cca"),
+        ("file system UUID", "1DCD-D51A"),
+        ("label", "MY_KEY"),
+        ("user name", "alice"),
+    ] {
+        assert!(!text.contains(value), "{field} present in the capture");
+    }
+    let udev_out = report["capture"]["reads"][0]["content"]
+        .as_str()
+        .ok_or_else(|| serde_json::Error::io(std::io::Error::other("content")))?;
+    for kept in [
+        "E:ID_FS_TYPE=vfat",
+        "E:ID_BUS=usb",
+        "E:ID_PART_ENTRY_TYPE=c12a7328",
+        "S:disk/by-id/",
+    ] {
+        assert!(udev_out.contains(kept), "{kept} lost: {udev_out}");
+    }
+    assert_eq!(report["capture"]["kind"], "bonk-capture");
+    assert_eq!(
+        report["capture"]["reads"][1]["content"],
+        "90 44 8:17 / /run/media/<user>/KEY rw - vfat /dev/sdb1 rw\n"
+    );
+    assert!(build(&args(false), &env(), &Ok(vec![]))?["capture"].is_null());
+    Ok(())
+}
+
+#[test]
+fn write_to_a_file_without_overwriting() -> Result<(), Box<dyn std::error::Error>> {
+    let path = std::env::temp_dir().join(format!("bonk-diag-{}.json", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let with_file = DiagnoseArgs {
+        output: Some(path.clone()),
+        include_serials: false,
+        capture: false,
+    };
+    let mut out = Vec::new();
+    run(&with_file, &env(), &Ok(vec![disk()]), None, &mut out)?;
+    assert!(String::from_utf8(out)?.starts_with("Report written to "));
+    let written: Value = serde_json::from_str(&std::fs::read_to_string(&path)?)?;
+    assert_eq!(written["schema_version"], 1);
+    let second = run(&with_file, &env(), &Ok(vec![]), None, &mut Vec::new());
+    assert!(second.is_err_and(|e| e.kind() == io::ErrorKind::AlreadyExists));
+    std::fs::remove_file(&path)?;
+    Ok(())
+}

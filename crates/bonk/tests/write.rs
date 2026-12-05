@@ -160,7 +160,7 @@ fn compressed_formats_made_by_system_tools() -> TestResult {
     Ok(())
 }
 
-/// A refused write leaves the target untouched: (label, extra arguments, exit code, error code).
+/// A refused write leaves the target untouched.
 const REFUSALS: [(&str, &[&str], i32, &str); 3] = [
     ("without --yes", &["--size", "2097152"], 2, "[E2004]"),
     (

@@ -247,7 +247,6 @@ mod tests {
     #[test]
     fn each_use_accepts_what_boots_it() {
         use Destination::{Cache, Drive, Vault};
-        // (starts from a drive, from a vault, use, refusal naming)
         let cases = [
             (true, false, Drive, None),
             (false, false, Drive, Some("CD only")),

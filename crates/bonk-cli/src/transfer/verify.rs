@@ -3,8 +3,8 @@ use std::io::Write;
 use bonk_hal::format_size;
 
 use super::args::*;
+use super::lines::cache_warning;
 use super::output::*;
-use super::write::cache_warning;
 use crate::config::ViewDefaults;
 use bonk_ops::job::{self, Deps, TraceIo, VerifyJob};
 pub(crate) fn run_verify(

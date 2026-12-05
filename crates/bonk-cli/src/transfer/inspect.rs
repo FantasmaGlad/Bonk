@@ -7,8 +7,8 @@ use bonk_core::read_at::ReadAt;
 use bonk_core::vault::VaultFamily;
 use bonk_ops::job::{self, ImageFile, ImageInspection, JobError};
 
+use super::lines::{extraction_lines, loader_lines, way_line};
 use super::output::{image_line, print_json};
-use super::write::{extraction_lines, loader_lines, way_line};
 use crate::errors::{Code, report};
 
 struct Remote(RemoteFile);

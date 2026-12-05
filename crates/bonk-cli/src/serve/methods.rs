@@ -5,11 +5,12 @@ use crate::config::{self, ConfigAction, ConfigError};
 use crate::errors::{self, Code};
 use crate::{capabilities, debug, diagnose, info, list, schema};
 
+use super::method::Method;
 use super::params::{
     CatalogParams, ConfigParams, DiagnoseParams, NameParams, TargetParams, ViewParams,
 };
 use super::protocol::{Failure, disk_not_found, failure, json_error, parse};
-use super::{Config, Method, PROTOCOL};
+use super::{Config, PROTOCOL};
 
 pub(super) fn enumerate(cfg: &Config) -> Result<Vec<Disk>, Failure> {
     (cfg.enumerate)().map_err(|e| failure(Code::of_enumeration(&e), e))
