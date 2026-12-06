@@ -41,6 +41,21 @@
   "initrd_extra": "newc:scripts/casper-premount/20iso_scan:{bonk}/casper/20iso_scan"
  },
  {
+  "id": "ubuntu_vmlinux",
+  "name": "Ubuntu",
+  "detect": [
+   [
+    "casper/vmlinux",
+    "casper/initrd"
+   ]
+  ],
+  "kernel": "casper/vmlinux",
+  "initrd": "casper/initrd",
+  "options": "bonk.offset={offset} ---",
+  "location": true,
+  "initrd_extra": "newc:scripts/casper-premount/20iso_scan:{bonk}/casper/20iso_scan"
+ },
+ {
   "id": "arch",
   "name": "Arch Linux",
   "detect": [
