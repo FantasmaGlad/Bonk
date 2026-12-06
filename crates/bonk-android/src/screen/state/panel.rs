@@ -1,4 +1,4 @@
-use bonk_ui::model::{Model, WRITE_DELAY, WriteState};
+use bonk_ui::model::{Model, WriteState};
 use bonk_ui::outcome;
 use bonk_ui::text;
 use bonk_ui::vault::VaultWords;
@@ -80,7 +80,7 @@ fn draft_state(model: &Model) -> Value {
             "Clé Windows : table MBR, démarre en BIOS et en UEFI jusqu'à 2 Tio (décochée : GPT, UEFI seul)",
         ),
         "button": text::write_button(lang, elapsed, empty),
-        "enabled": elapsed >= WRITE_DELAY && !empty,
+        "enabled": model.write_ready(image, elapsed),
         "vault_button": VaultWords::new(lang).open,
     })
 }
