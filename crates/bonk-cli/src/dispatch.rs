@@ -11,8 +11,8 @@ use crate::grammar::{Cli, Command, DiskAction};
 use crate::logging::Settings;
 use crate::startup::{Env, Prepared, prepare};
 use crate::{
-    cache, capabilities, catalog, config, debug, diagnose, errors, format, grammar, gui, info,
-    list, network, schema, serve, transfer, vault,
+    cache, capabilities, catalog, config, debug, diagnose, errors, format, grammar, gui, hash,
+    info, list, network, schema, serve, transfer, vault,
 };
 
 pub(crate) fn execute<I, T, O, E, L, F, G>(
@@ -122,6 +122,7 @@ where
         Some(Command::Write(args)) => transfer::run_write(&args, deps, quiet, out, err),
         Some(Command::Verify(args)) => transfer::run_verify(&args, &view, deps, quiet, out, err),
         Some(Command::RepairGpt(args)) => transfer::run_repair(&args, deps, out, err),
+        Some(Command::Hash(args)) => hash::run_hash(&args, out, err),
         Some(Command::Format(args)) => format::run_format(&args, deps, out, err),
         Some(Command::Vault { action }) => {
             vault::run(&action, &view, &env.catalog, deps, quiet, out, err)

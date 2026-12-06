@@ -80,3 +80,32 @@ fn debug_filter_follows_settings_and_refuses_an_unknown() {
     assert_eq!(code, EXIT_RUNTIME_ERROR);
     assert!(out.is_empty() && err.contains("disk not found"), "{err}");
 }
+
+#[test]
+fn hash_gives_the_sums_of_a_file_and_refuses_a_missing_one()
+-> Result<(), Box<dyn std::error::Error>> {
+    let file = std::env::temp_dir().join(format!("bonk-hash-{}.iso", std::process::id()));
+    std::fs::write(&file, b"abc")?;
+    let path = file.display().to_string();
+    let (code, out, err) = run_cli(&["hash", &path], Vec::new());
+    assert_eq!((code, err.as_str()), (0, ""));
+    assert!(
+        out.contains("md5     900150983cd24fb0d6963f7d28e17f72"),
+        "{out}"
+    );
+    assert!(out.contains("can be forged"), "{out}");
+    let (code, out, _) = run_cli(&["hash", "--json", &path], Vec::new());
+    assert_eq!(code, 0);
+    let json: Value = serde_json::from_str(&out)?;
+    assert_eq!(json["size_bytes"], 3);
+    assert_eq!(
+        json["sha256"],
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    assert_eq!(json["sha1"], "a9993e364706816aba3e25717850c26c9cd0d89d");
+    std::fs::remove_file(&file)?;
+    let (code, _, err) = run_cli(&["hash", &path], Vec::new());
+    assert_eq!(code, 6);
+    assert!(err.contains("E3001"), "{err}");
+    Ok(())
+}
