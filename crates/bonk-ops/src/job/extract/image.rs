@@ -110,8 +110,9 @@ pub(in crate::job) fn detect(image: &ImageFile) -> Result<Option<WindowsImage>, 
     };
     let mut architectures = Vec::new();
     let mut signer = None;
-    for (name, expected) in LOADERS {
-        let Some(loader) = tree.find(&["efi", "boot", name]) else {
+    for known in LOADERS {
+        let expected = known.machine;
+        let Some(loader) = tree.find(&["efi", "boot", known.file]) else {
             continue;
         };
         if loader.size > LOADER_LIMIT {

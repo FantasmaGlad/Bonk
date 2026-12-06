@@ -1,6 +1,7 @@
 use sha2::{Digest, Sha256};
 
 use crate::block::BlockDevice;
+use crate::efi::removable_file;
 use crate::format::NewFile;
 use crate::format::{FormatError, Ids, fat32, guid};
 
@@ -29,17 +30,6 @@ impl VaultBoot {
     }
 }
 
-/// Removable-media name of an architecture's EFI image: firmware loads the one of its own processor.
-#[must_use]
-pub fn efi_file_name(arch: &str) -> Option<&'static str> {
-    match arch {
-        "x86_64" => Some("BOOTX64.EFI"),
-        "aarch64" => Some("BOOTAA64.EFI"),
-        "riscv64" => Some("BOOTRISCV64.EFI"),
-        _ => None,
-    }
-}
-
 /// GRUB images by architecture, then the menu and the files it uses.
 ///
 /// # Errors
@@ -51,7 +41,7 @@ pub fn boot_files(
     let mut files = efi
         .iter()
         .map(|(arch, data)| {
-            let name = efi_file_name(arch)
+            let name = removable_file(arch)
                 .ok_or_else(|| FormatError::Unsupported(format!("no EFI boot file for {arch}")))?;
             Ok(BootFile {
                 path: format!("EFI/BOOT/{name}"),

@@ -46,23 +46,29 @@ fn detect(families: &[VaultFamily]) -> String {
         let _ = write!(
             out,
             "  {keyword} [ -f (probe)/{file} ]; then\n    set iso_cpu={}\n",
-            grub_cpu(*arch)
+            arch.grub_cpu()
         );
     }
     out.push_str("  else\n    set iso_cpu=x86_64\n  fi\n}\n");
     out
 }
 
-fn grub_cpu(arch: IsoArch) -> &'static str {
-    match arch {
-        IsoArch::X86_64 => "x86_64",
-        IsoArch::Aarch64 => "arm64",
-    }
-}
-
 fn add_entry(families: &[VaultFamily]) -> String {
     let mut out = String::from(
-        "\n# The entry of an ISO this machine can start, or the reason it cannot.\nfunction add_entry {\n  set kernel_cpu=x86_64\n  if [ \"$iso_cpu\" = arm64 ]; then set kernel_cpu=aarch64; fi\n  # The kernel line is split on spaces: no live system would find this ISO again.\n  if regexp ' ' \"$path\"; then\n    menuentry \"Rename without spaces: $path\" {\n      echo \"Spaces in the ISO path cannot be passed to the system being started.\"\n      sleep 5\n    }\n",
+        "\n# The entry of an ISO this machine can start, or the reason it cannot.\nfunction add_entry {\n  set kernel_cpu=\"$iso_cpu\"\n",
+    );
+    for arch in IsoArch::ALL {
+        if arch.grub_cpu() != arch.kernel_cpu() {
+            let _ = writeln!(
+                out,
+                "  if [ \"$iso_cpu\" = {} ]; then set kernel_cpu={}; fi",
+                arch.grub_cpu(),
+                arch.kernel_cpu()
+            );
+        }
+    }
+    out.push_str(
+        "  # The kernel line is split on spaces: no live system would find this ISO again.\n  if regexp ' ' \"$path\"; then\n    menuentry \"Rename without spaces: $path\" {\n      echo \"Spaces in the ISO path cannot be passed to the system being started.\"\n      sleep 5\n    }\n",
     );
     for family in families {
         let _ = writeln!(out, "  elif [ \"$family\" = {} ]; then", family.id);

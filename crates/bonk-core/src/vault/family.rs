@@ -17,7 +17,7 @@ pub struct VaultFamily {
     /// The volume label must start with it: other images share the same layout.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label_prefix: Option<String>,
-    /// Kernel and initrd in the ISO; `{cpu}` is `x86_64` or `aarch64`.
+    /// Kernel and initrd in the ISO; `{cpu}` is `x86_64`, `aarch64` or `riscv64`.
     pub kernel: String,
     pub initrd: String,
     /// Kernel options: `{path}` of the ISO on the vault, its `{label}`, the `{offset}` `bonk vault add` records,

@@ -52,5 +52,6 @@ pub(crate) fn arch_name(arch: core_vault::IsoArch) -> &'static str {
     match arch {
         core_vault::IsoArch::X86_64 => "for x86_64 PCs",
         core_vault::IsoArch::Aarch64 => "for ARM64 machines",
+        core_vault::IsoArch::Riscv64 => "for RISC-V machines",
     }
 }
