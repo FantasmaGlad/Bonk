@@ -1,3 +1,4 @@
+use bonk_net::{ProxyAddress, ProxySetting};
 use bonk_ui::incognito::TOR_PROJECT;
 use bonk_ui::model::{Message, Model};
 use serde_json::{Value, json};
@@ -16,12 +17,14 @@ pub(crate) fn state(model: &Model) -> Value {
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Route<'a> {
-    Closed(&'static str),
-    Through(&'a str),
+    Closed(&'a str),
+    Tor(&'a str),
+    Proxy(&'a ProxyAddress),
     Direct,
 }
 
-/// Every request of the app goes the way the screen shows: closed offline or while Tor is awaited.
+/// Every request of the app goes the way the screen shows: closed offline or while Tor is awaited, then Tor,
+/// then the saved proxy; a setting that cannot be honoured closes the network.
 pub(crate) fn route(model: &Model) -> Route<'_> {
     if model.offline {
         return Route::Closed("offline");
@@ -29,16 +32,28 @@ pub(crate) fn route(model: &Model) -> Route<'_> {
     if model.tor_awaited() {
         return Route::Closed("waiting for Tor");
     }
-    model.proxy().map_or(Route::Direct, Route::Through)
+    if let Some(tor) = model.proxy() {
+        return Route::Tor(tor);
+    }
+    match &model.proxy.saved {
+        ProxySetting::Saved(address) | ProxySetting::Variable(address) => Route::Proxy(address),
+        ProxySetting::Unusable(reason) => Route::Closed(reason),
+        ProxySetting::None | ProxySetting::Paused(_) => Route::Direct,
+    }
 }
 
 pub(crate) fn install_route(model: &Model) {
     match route(model) {
         Route::Closed(reason) => bonk_net::block(reason),
-        Route::Through(address) => match bonk_net::ProxyAddress::parse(address) {
+        Route::Tor(address) => match ProxyAddress::parse(address) {
             Ok(address) if bonk_net::route_through(&address).is_ok() => {}
             _ => bonk_net::block("Tor address refused"),
         },
+        Route::Proxy(address) => {
+            if bonk_net::route_through(address).is_err() {
+                bonk_net::block("proxy address refused");
+            }
+        }
         Route::Direct => bonk_net::route_direct(),
     }
 }
@@ -58,15 +73,25 @@ mod tests {
     const ORBOT: &str = "socks5h://127.0.0.1:9050";
 
     #[test]
-    fn the_route_follows_offline_incognito_and_tor() {
+    fn the_route_follows_offline_incognito_tor_and_the_saved_proxy()
+    -> Result<(), bonk_net::ProxyError> {
+        let saved = ProxyAddress::parse("http://u:secret@10.0.0.1:3128")?;
         let mut model = Model::default();
         assert_eq!(route(&model), Route::Direct);
+        model.proxy.saved = ProxySetting::Saved(saved.clone());
+        assert_eq!(route(&model), Route::Proxy(&saved));
+        model.proxy.saved = ProxySetting::Paused(saved.clone());
+        assert_eq!(route(&model), Route::Direct);
+        model.proxy.saved = ProxySetting::Unusable("proxy setting: refused".to_owned());
+        assert_eq!(route(&model), Route::Closed("proxy setting: refused"));
+        model.proxy.saved = ProxySetting::Saved(saved);
         model.use_tor = true;
         assert_eq!(route(&model), Route::Closed("waiting for Tor"));
         let _ = model.update(Message::TorDetected(Some(ORBOT.to_owned())));
-        assert_eq!(route(&model), Route::Through(ORBOT));
+        assert_eq!(route(&model), Route::Tor(ORBOT));
         model.offline = true;
         assert_eq!(route(&model), Route::Closed("offline"));
+        Ok(())
     }
 
     #[test]

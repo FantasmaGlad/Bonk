@@ -49,6 +49,7 @@ internal fun SettingsPage(settings: SettingsView, send: (ToRust) -> Unit) {
             }
             Small(settings.incognitoNote)
         }
+        settings.proxy?.let { ProxyRelay(it, send) }
         Column(verticalArrangement = Arrangement.spacedBy(Tokens.SPACE_SMALL.dp)) {
             Body(settings.notificationsTitle)
             Toggle(settings.notify, settings.notifyLabel) { send(SettingsAction("notifications", it.toString())) }

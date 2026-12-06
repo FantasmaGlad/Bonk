@@ -11,7 +11,20 @@ fn state_samples() -> Vec<Value> {
     samples.extend(write_samples(&mut model));
     samples.extend(vault_samples(&mut model));
     samples.extend(catalog_samples(&mut model));
+    samples.push(settings_sample());
     samples
+}
+
+fn settings_sample() -> Value {
+    use bonk_ui::proxy::ProxyMessage;
+    use bonk_ui::settings::SettingsMessage;
+
+    let mut model = Model::default();
+    let _ = model.update(Message::Settings(SettingsMessage::Open));
+    let _ = model.update(Message::Proxy(ProxyMessage::Address(
+        "socks5://user:pass@192.0.2.1:1080".to_owned(),
+    )));
+    state(&model)
 }
 
 fn catalog_samples(model: &mut Model) -> Vec<Value> {
@@ -179,6 +192,7 @@ fn effect_samples(model: &mut Model) -> Vec<Value> {
             },
             Effect::StartWrite(Vec::new()),
             Effect::PickVaultIso,
+            Effect::TestProxy(None),
             Effect::OpenLink(bonk_ui::incognito::TOR_PROJECT),
             Effect::RunVault(bonk_ui::vault::vault_args(
                 VaultAction::Add,
@@ -216,6 +230,17 @@ fn message_samples() -> Vec<Value> {
         json!({"type": "settings", "action": "language", "value": "fr"}),
         json!({"type": "settings", "action": "theme", "value": "dark"}),
         json!({"type": "settings", "action": "offline", "value": "true"}),
+        json!({"type": "proxy", "action": "address", "value": "socks5h://192.0.2.1:1080"}),
+        json!({"type": "proxy", "action": "user", "value": "user"}),
+        json!({"type": "proxy", "action": "password", "value": "pass"}),
+        json!({"type": "proxy", "action": "test"}),
+        json!({"type": "proxy", "action": "save"}),
+        json!({"type": "proxy", "action": "pause"}),
+        json!({"type": "proxy", "action": "remove"}),
+        json!({"type": "proxy", "action": "confirm_remove"}),
+        json!({"type": "proxy", "action": "cancel_remove"}),
+        json!({"type": "proxy_tested", "ms": 120}),
+        json!({"type": "proxy_tested", "error": "network closed: offline"}),
         json!({"type": "menu"}),
         json!({"type": "category", "value": "Servers"}),
         json!({"type": "category"}),

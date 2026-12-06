@@ -15,6 +15,10 @@ data object LoadCatalog : Effect
 @Serializable @SerialName("pick")
 data object PickImage : Effect
 
+/** Rust holds the address to test: it never travels through the app. */
+@Serializable @SerialName("proxy_test")
+data object ProxyTest : Effect
+
 @Serializable @SerialName("save_setting")
 data class SaveSetting(val key: String, val value: String) : Effect
 

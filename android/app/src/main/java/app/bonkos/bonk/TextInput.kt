@@ -1,5 +1,6 @@
 package app.bonkos.bonk
 
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,7 +10,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 
 /**
  * The text typed stays on the screen. Rust answers each key later: taking its echo as the value would put
@@ -22,6 +26,8 @@ internal fun TextInput(
     modifier: Modifier = Modifier,
     label: String? = null,
     placeholder: String? = null,
+    enabled: Boolean = true,
+    keyboard: KeyboardType = KeyboardType.Text,
 ) {
     var shown by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     val sent = remember { mutableSetOf<String>() }
@@ -44,6 +50,10 @@ internal fun TextInput(
         label = label?.let { { Small(it) } },
         placeholder = placeholder?.let { { Small(it) } },
         singleLine = true,
+        enabled = enabled,
+        visualTransformation =
+            if (keyboard == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         modifier = modifier,
     )
 }

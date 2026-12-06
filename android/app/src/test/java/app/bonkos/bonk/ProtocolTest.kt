@@ -29,12 +29,19 @@ class ProtocolTest {
                 Relaunch("theme", "dark"),
                 Write("usb-S1-001-002", "/dev/bus/usb/001/002", "/x.iso", "", raw = false, mbr = true),
                 PickVaultIso,
+                ProxyTest,
                 OpenLink("https://www.torproject.org/"),
                 VaultRun("add", "usb-S1-001-002", "/dev/bus/usb/001/002", "/proc/self/fd/43"),
                 VaultRun("update", "usb-S1-001-002", "/dev/bus/usb/001/002"),
             ),
             answer.effects,
         )
+    }
+
+    @Test
+    fun aProxyTestOutcomeWrittenByRustGoesBackAsAMessage() {
+        assertEquals(ProxyTested(ms = 120), Protocol.message("""{"type":"proxy_tested","ms":120}"""))
+        assertEquals(ProxyTested(error = "closed"), Protocol.message("""{"error":"closed","type":"proxy_tested"}"""))
     }
 
     @Test
@@ -62,6 +69,17 @@ class ProtocolTest {
                 SettingsAction("language", "fr"),
                 SettingsAction("theme", "dark"),
                 SettingsAction("offline", "true"),
+                ProxyAction("address", "socks5h://192.0.2.1:1080"),
+                ProxyAction("user", "user"),
+                ProxyAction("password", "pass"),
+                ProxyAction("test"),
+                ProxyAction("save"),
+                ProxyAction("pause"),
+                ProxyAction("remove"),
+                ProxyAction("confirm_remove"),
+                ProxyAction("cancel_remove"),
+                ProxyTested(ms = 120),
+                ProxyTested(error = "network closed: offline"),
                 ToggleMenu,
                 CategoryFilter("Servers"),
                 CategoryFilter(),
@@ -118,7 +136,7 @@ class ProtocolTest {
             samples.getValue("states").jsonArray.map {
                 Protocol.answer(JsonObject(mapOf("state" to it)).toString()).state
             }
-        assertEquals(8, states.size)
+        assertEquals(9, states.size)
         val (idle, draft, running, finished) = states
         val (vaultReady, vaultBusy, catalogGrid, catalogSystem) = states.drop(4)
         assertEquals(null, idle.browse)
@@ -157,6 +175,12 @@ class ProtocolTest {
         assertTrue(busy.busy && vaultBusy.running)
         assertEquals(0.25f, busy.fraction)
         assertEquals(listOf("cancel"), busy.buttons.map { it.action })
+
+        val proxy = checkNotNull(checkNotNull(states[8].settings).proxy)
+        assertEquals("socks5h://192.0.2.1:1080", proxy.address)
+        assertEquals(listOf("test", "save"), proxy.buttons.map { it.action })
+        assertTrue(proxy.editable && proxy.buttons.all { it.enabled })
+        assertTrue(checkNotNull(proxy.notice).startsWith("socks5://"))
     }
 
     @Test

@@ -90,6 +90,7 @@ pub(crate) fn state(model: &Model) -> Value {
             "From the next start, everything goes through Orbot; until it answers, nothing reaches the network. The round button still turns it off. Available once Orbot runs.",
             "Dès le prochain démarrage, tout passe par Orbot ; tant qu'il ne répond pas, rien ne part sur le réseau. Le bouton rond le coupe toujours. Disponible quand Orbot tourne.",
         ),
+        "proxy": crate::proxy::state(model),
         "notifications_title": lang.pick("Notifications", "Notifications"),
         "notify": model.notify,
         "notify_label": lang.pick("Show the progress in the notification", "Suivre la progression dans la notification"),

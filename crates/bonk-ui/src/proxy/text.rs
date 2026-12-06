@@ -4,7 +4,33 @@ use bonk_net::ProxySetting;
 use super::{ProxyNotice, ProxyStatus};
 use crate::model::Model;
 
+pub struct ProxyLabels {
+    pub title: &'static str,
+    pub description: &'static str,
+    pub address: &'static str,
+    pub user: &'static str,
+    pub password: &'static str,
+}
+
 impl Model {
+    #[must_use]
+    pub fn proxy_labels(&self) -> ProxyLabels {
+        let lang = self.lang;
+        ProxyLabels {
+            title: lang.pick("Proxy relay", "Relais proxy"),
+            description: lang.pick(
+                "Every connection of Bonk goes through this proxy, from each start; if it does not answer, nothing leaves directly. socks5h://, http:// or https://, IPv4, [IPv6] or a name. The proxy resolves the names, so a proxy that only reaches IPv6 still works.",
+                "Chaque connexion de Bonk passe par ce proxy, dès chaque démarrage ; s'il ne répond pas, rien ne part en direct. socks5h://, http:// ou https://, IPv4, [IPv6] ou un nom. Le proxy résout les noms : un proxy qui ne sort qu'en IPv6 fonctionne aussi.",
+            ),
+            address: lang.pick(
+                "socks5h://host:port, http://host:port or https://host:port",
+                "socks5h://hôte:port, http://hôte:port ou https://hôte:port",
+            ),
+            user: lang.pick("User (optional)", "Utilisateur (facultatif)"),
+            password: lang.pick("Password (optional)", "Mot de passe (facultatif)"),
+        }
+    }
+
     /// Where every connection goes now, without the login.
     #[must_use]
     pub fn route_line(&self) -> String {
@@ -102,8 +128,8 @@ impl Model {
         let lang = self.lang;
         self.proxy.notice.map(|notice| match notice {
             ProxyNotice::Socks5h => lang.pick(
-                "socks5:// became socks5h://: names are resolved by the proxy, never on this computer.",
-                "socks5:// devient socks5h:// : les noms sont résolus par le proxy, jamais sur cet ordinateur.",
+                "socks5:// became socks5h://: names are resolved by the proxy, never on this device.",
+                "socks5:// devient socks5h:// : les noms sont résolus par le proxy, jamais sur cet appareil.",
             ),
             ProxyNotice::Split => lang.pick(
                 "User and password moved to their own fields.",

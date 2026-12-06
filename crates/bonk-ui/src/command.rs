@@ -1,4 +1,5 @@
 use bonk_core::format::table::TableKind;
+use bonk_ops::config_file::PROXY_PAUSED;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ViewOptions {
@@ -122,8 +123,6 @@ pub fn proxy_pause_args(paused: bool) -> Vec<String> {
 pub fn proxy_unpause_args() -> Vec<String> {
     config_reset_args(PROXY_PAUSED)
 }
-
-const PROXY_PAUSED: &str = "network.proxy_paused";
 
 #[must_use]
 pub fn config_reset_args(key: &str) -> Vec<String> {

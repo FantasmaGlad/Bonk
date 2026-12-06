@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::fmt;
 use std::sync::{PoisonError, RwLock};
 
@@ -13,6 +14,10 @@ enum Route {
 }
 
 static ROUTE: RwLock<Route> = RwLock::new(Route::Direct);
+
+thread_local! {
+    static TRIED: RefCell<Option<Proxy>> = const { RefCell::new(None) };
+}
 
 /// The network is closed for the process: an unknown route must never fall back to a direct connection.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,6 +40,24 @@ pub fn route_through(address: &ProxyAddress) -> Result<(), ProxyError> {
     let proxy = Proxy::new(address.secret_url().expose()).map_err(|_| ProxyError::Refused)?;
     set(Route::Proxy(proxy, address.to_string()));
     Ok(())
+}
+
+/// `run` reaches the network through `address` on this thread only; the route of the process, and every other
+/// thread, stay as they are.
+///
+/// # Errors
+/// Address refused by the HTTP client.
+pub fn through<T>(address: &ProxyAddress, run: impl FnOnce() -> T) -> Result<T, ProxyError> {
+    struct Restore;
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            TRIED.with_borrow_mut(|tried| *tried = None);
+        }
+    }
+    let proxy = Proxy::new(address.secret_url().expose()).map_err(|_| ProxyError::Refused)?;
+    TRIED.with_borrow_mut(|tried| *tried = Some(proxy));
+    let _restore = Restore;
+    Ok(run())
 }
 
 pub fn route_direct() {
@@ -60,6 +83,9 @@ pub fn shown() -> String {
 }
 
 pub(crate) fn proxy() -> Result<Option<Proxy>, Blocked> {
+    if let Some(proxy) = TRIED.with_borrow(Clone::clone) {
+        return Ok(Some(proxy));
+    }
     match &*ROUTE.read().unwrap_or_else(PoisonError::into_inner) {
         Route::Direct => Ok(None),
         Route::Proxy(proxy, _) => Ok(Some(proxy.clone())),

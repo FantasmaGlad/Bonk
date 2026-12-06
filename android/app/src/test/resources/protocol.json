@@ -33,6 +33,9 @@
       "do": "vault_pick"
     },
     {
+      "do": "proxy_test"
+    },
+    {
       "do": "open_link",
       "url": "https://www.torproject.org/"
     },
@@ -112,6 +115,53 @@
       "action": "offline",
       "type": "settings",
       "value": "true"
+    },
+    {
+      "action": "address",
+      "type": "proxy",
+      "value": "socks5h://192.0.2.1:1080"
+    },
+    {
+      "action": "user",
+      "type": "proxy",
+      "value": "user"
+    },
+    {
+      "action": "password",
+      "type": "proxy",
+      "value": "pass"
+    },
+    {
+      "action": "test",
+      "type": "proxy"
+    },
+    {
+      "action": "save",
+      "type": "proxy"
+    },
+    {
+      "action": "pause",
+      "type": "proxy"
+    },
+    {
+      "action": "remove",
+      "type": "proxy"
+    },
+    {
+      "action": "confirm_remove",
+      "type": "proxy"
+    },
+    {
+      "action": "cancel_remove",
+      "type": "proxy"
+    },
+    {
+      "ms": 120,
+      "type": "proxy_tested"
+    },
+    {
+      "error": "network closed: offline",
+      "type": "proxy_tested"
     },
     {
       "type": "menu"
@@ -988,6 +1038,121 @@
         ],
         "title": "COFFRE : PLUSIEURS IMAGES ISO SUR UNE CLÉ"
       }
+    },
+    {
+      "browse": null,
+      "catalog_button": "Catalogue",
+      "disks": [],
+      "empty": "Aucun disque proposé. Branchez une clé USB ou une carte SD avec un adaptateur.",
+      "incognito": {
+        "available": false,
+        "label": "Incognito : aucun Tor en marche. Ouvrez le navigateur Tor et connectez-le, ou lancez Orbot ou le service tor.",
+        "link": "torproject.org",
+        "on": false
+      },
+      "lang": "fr",
+      "notice": null,
+      "panel": null,
+      "running": false,
+      "settings": {
+        "back": "Retour",
+        "disks_title": "Disques",
+        "enabled": true,
+        "incognito_at_start": false,
+        "incognito_available": false,
+        "incognito_label": "Démarrer en mode incognito",
+        "incognito_note": "Dès le prochain démarrage, tout passe par Orbot ; tant qu'il ne répond pas, rien ne part sur le réseau. Le bouton rond le coupe toujours. Disponible quand Orbot tourne.",
+        "network_title": "Réseau",
+        "notifications_title": "Notifications",
+        "notify": false,
+        "notify_label": "Suivre la progression dans la notification",
+        "notify_note": "Chaque étape d'une écriture ou d'un téléchargement, puis sa fin. Coupé, Android montre toujours que Bonk travaille, sans la progression.",
+        "offline": false,
+        "offline_label": "Mode hors ligne",
+        "offline_note": "Ne jamais se connecter à Internet : le catalogue est masqué, seules les images présentes sur cet appareil s'écrivent.",
+        "proxy": {
+          "address": "socks5h://192.0.2.1:1080",
+          "address_hint": "socks5h://hôte:port, http://hôte:port ou https://hôte:port",
+          "buttons": [
+            {
+              "action": "test",
+              "enabled": true,
+              "label": "Tester"
+            },
+            {
+              "action": "save",
+              "enabled": true,
+              "label": "Enregistrer"
+            }
+          ],
+          "description": "Chaque connexion de Bonk passe par ce proxy, dès chaque démarrage ; s'il ne répond pas, rien ne part en direct. socks5h://, http:// ou https://, IPv4, [IPv6] ou un nom. Le proxy résout les noms : un proxy qui ne sort qu'en IPv6 fonctionne aussi.",
+          "editable": true,
+          "in_use": "Aucun proxy : connexions directes.",
+          "notice": "socks5:// devient socks5h:// : les noms sont résolus par le proxy, jamais sur cet appareil.",
+          "password": "pass",
+          "password_hint": "Mot de passe (facultatif)",
+          "status": null,
+          "title": "Relais proxy",
+          "user": "user",
+          "user_hint": "Utilisateur (facultatif)"
+        },
+        "sections": [
+          {
+            "note": "Bonk redémarre aussitôt pour l'appliquer.",
+            "options": [
+              {
+                "action": "language",
+                "chosen": true,
+                "label": "Langue du système",
+                "value": "auto"
+              },
+              {
+                "action": "language",
+                "chosen": false,
+                "label": "English",
+                "value": "en"
+              },
+              {
+                "action": "language",
+                "chosen": false,
+                "label": "Français",
+                "value": "fr"
+              }
+            ],
+            "title": "Langue"
+          },
+          {
+            "note": "Bonk redémarre aussitôt pour l'appliquer.",
+            "options": [
+              {
+                "action": "theme",
+                "chosen": true,
+                "label": "Thème du système",
+                "value": "auto"
+              },
+              {
+                "action": "theme",
+                "chosen": false,
+                "label": "Clair",
+                "value": "light"
+              },
+              {
+                "action": "theme",
+                "chosen": false,
+                "label": "Sombre",
+                "value": "dark"
+              }
+            ],
+            "title": "Thème"
+          }
+        ],
+        "show_all": false,
+        "show_all_label": "Afficher aussi les disques écartés",
+        "title": "Paramètres"
+      },
+      "settings_button": "Paramètres",
+      "status": "0 disque(s) affiché(s) sur 0 détecté(s). Actualisation automatique toutes les 2 s.",
+      "vault": null
     }
   ]
 }
