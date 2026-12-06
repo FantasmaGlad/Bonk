@@ -67,7 +67,7 @@ impl App {
                 .size(12)
                 .color(theme::muted())
                 .into(),
-            ChoiceSource::Vault { .. } => row![
+            ChoiceSource::Vault => row![
                 text(vault_note(lang)).size(12).color(theme::muted()),
                 self.download_button(&choice.id),
             ]

@@ -94,11 +94,7 @@ pub enum ChoiceSource {
     /// No stable link at the publisher: the address of its page, to open oneself.
     OfficialPage(String),
     NotForUsb,
-    Vault {
-        url: String,
-        sha256: String,
-        file_name: Option<String>,
-    },
+    Vault,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -214,11 +210,7 @@ fn choice(image: &Image) -> Choice {
                 hybrid: image.hybrid,
             }
         }
-        ImageSource::Download { url, sha256, .. } if image.vault => ChoiceSource::Vault {
-            url: url.clone(),
-            sha256: sha256.clone(),
-            file_name: image.file_name.clone(),
-        },
+        ImageSource::Download { .. } if image.vault => ChoiceSource::Vault,
         ImageSource::Download { .. } => ChoiceSource::NotForUsb,
         ImageSource::OfficialPage { .. } if !image.usb_boot => ChoiceSource::NotForUsb,
         ImageSource::OfficialPage { official_page } => {
@@ -257,7 +249,7 @@ pub fn systems(report: &CatalogReport) -> Vec<System> {
             // What Bonk can write comes first, then what starts from a vault: a CD-only file is listed last.
             choices.sort_by_key(|c| match c.source {
                 ChoiceSource::NotForUsb => 2,
-                ChoiceSource::Vault { .. } => 1,
+                ChoiceSource::Vault => 1,
                 _ => 0,
             });
             (!choices.is_empty()).then(|| System {

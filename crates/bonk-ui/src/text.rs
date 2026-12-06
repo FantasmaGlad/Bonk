@@ -31,6 +31,15 @@ pub fn write_button(lang: Lang, elapsed: Duration, image_empty: bool) -> String 
     }
 }
 
+/// The kept file stands for an image, feminine in French.
+#[must_use]
+pub fn kept_line(lang: Lang, file_name: &str) -> String {
+    match lang {
+        Lang::En => format!("{file_name} is chosen: select the disk to write it to."),
+        Lang::Fr => format!("{file_name} est choisie : sélectionnez le disque où l'écrire."),
+    }
+}
+
 #[must_use]
 pub fn requested_line(
     lang: Lang,
