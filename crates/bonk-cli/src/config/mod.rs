@@ -16,8 +16,7 @@ pub(crate) enum Kind {
     Proxy,
 }
 
-pub(crate) const PROXY: &str = "proxy";
-pub(crate) const PROXY_PAUSED: &str = "network.proxy_paused";
+pub(crate) use bonk_ops::config_file::{PROXY, PROXY_PAUSED, Stored, load};
 
 pub(crate) struct Key {
     pub(crate) name: &'static str,
