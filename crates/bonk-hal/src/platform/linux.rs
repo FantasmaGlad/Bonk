@@ -44,7 +44,7 @@ impl Platform for Linux {
             return Ok(());
         }
         if elevation == Elevation::Never {
-            return Err(denied(path));
+            return Err(super::denied_without_elevation(path.display()));
         }
         // Read-only whatever the need: same polkit action, remembered for a few minutes, and closing a write
         // descriptor would make the kernel reread the disk.
@@ -108,14 +108,11 @@ impl Platform for Linux {
     }
 
     fn is_privileged(&self) -> bool {
-        // SAFETY: no argument, cannot fail.
-        unsafe { libc::geteuid() == 0 }
+        super::is_root()
     }
 
     fn kernel_release(&self) -> Option<String> {
-        std::fs::read_to_string("/proc/sys/kernel/osrelease")
-            .ok()
-            .map(|text| text.trim().to_owned())
+        super::proc_kernel_release()
     }
 }
 
@@ -190,16 +187,6 @@ fn still_mounted(partition: &Partition, table: io::Result<String>) -> bool {
             true
         }
     }
-}
-
-fn denied(path: &Path) -> BlockError {
-    BlockError::Io(io::Error::new(
-        io::ErrorKind::PermissionDenied,
-        format!(
-            "{}: insufficient rights, elevation disabled",
-            path.display()
-        ),
-    ))
 }
 
 fn unmount_with(

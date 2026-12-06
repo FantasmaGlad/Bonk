@@ -147,10 +147,7 @@ mod imp {
         }
 
         fn flush(&mut self) -> Result<(), BlockError> {
-            if !self.read_only {
-                self.file.sync_all()?;
-            }
-            Ok(())
+            crate::image::flush_checked(&self.file, self.read_only)
         }
 
         /// `posix_fadvise(DONTNEED)` on the whole device: the kernel drops its clean pages, so the read-back

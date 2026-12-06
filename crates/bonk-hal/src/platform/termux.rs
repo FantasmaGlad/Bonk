@@ -191,9 +191,7 @@ impl Platform for Termux {
     }
 
     fn kernel_release(&self) -> Option<String> {
-        std::fs::read_to_string("/proc/sys/kernel/osrelease")
-            .ok()
-            .map(|text| text.trim().to_owned())
+        super::proc_kernel_release()
     }
 }
 

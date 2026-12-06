@@ -126,10 +126,7 @@ fn right_to_open(
     cancelled: &dyn Fn() -> bool,
 ) -> Result<OwnedFd, BlockError> {
     if elevation == Elevation::Never {
-        return Err(BlockError::Io(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            format!("{raw}: insufficient rights, elevation disabled"),
-        )));
+        return Err(super::denied_without_elevation(raw));
     }
     authorize(raw, access, cancelled)
 }
