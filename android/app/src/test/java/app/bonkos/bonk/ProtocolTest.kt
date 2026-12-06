@@ -124,7 +124,7 @@ class ProtocolTest {
                 CatalogFilter("media"),
             )
         val expected = samples.getValue("messages").jsonArray
-        assertEquals(expected.size, sent.size, "un message de Rust n'a pas de type Kotlin, ou l'inverse")
+        assertEquals(expected.size, sent.size, "a Rust message has no Kotlin type, or the reverse")
         sent.zip(expected).forEach { (message, sample) ->
             assertEquals(sample, Json.parseToJsonElement(Protocol.encode(message)), "$message")
         }

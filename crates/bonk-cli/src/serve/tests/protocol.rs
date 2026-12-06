@@ -44,7 +44,7 @@ fn protocol_errors_with_their_code() {
     let out = quick_session(&[
         "this is not json",
         r#"{"id":1,"method":"unknown"}"#,
-        r#"{"id":2,"method":"disk.list","params":{"nimporte":true}}"#,
+        r#"{"id":2,"method":"disk.list","params":{"unknown":true}}"#,
         r#"{"id":3,"method":"disk.info","params":{}}"#,
         r#"{"id":4,"method":"config.set","params":{"key":"lang"}}"#,
     ]);

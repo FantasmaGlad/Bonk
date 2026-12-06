@@ -125,7 +125,7 @@ fn missing_tool_refuses_ntfs_without_touching_the_disk() {
 fn ntfs_never_formats_the_old_still_visible_partition() {
     let mut scenario = Scenario::new();
     scenario.capabilities = vec![ntfs_capability(true)];
-    // The old table stays visible for a while: same path /dev/sdb1, another size. Seen on the real key.
+    // The old table stays visible for a while: same path /dev/sdb1, another size.
     scenario.enumerations = vec![
         vec![usb("S1")],
         vec![usb("S1")],
