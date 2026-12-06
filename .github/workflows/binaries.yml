@@ -58,6 +58,7 @@ jobs:
       build: ${{ steps.matrices.outputs.build }}
       compatibility: ${{ steps.matrices.outputs.compatibility }}
       packages: ${{ steps.matrices.outputs.packages }}
+      arch: ${{ steps.matrices.outputs.arch }}
     steps:
       - name: Check out the target table
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,6 +74,7 @@ jobs:
             echo "build=$(jq -c '[.[] | del(.compatibility, .packages, .deb, .rpm, .pacman)]' "$table")"
             echo "compatibility=$(jq -c '[.[] as $t | ($t.compatibility // [])[] | {image: ., name: $t.name, os: $t.os}]' "$table")"
             echo "packages=$(jq -c '[.[] | select(.packages) | {name, os, target}]' "$table")"
+            echo "arch=$(jq -c '[.[] | select(.packages and .pacman) | {name, pacman}]' "$table")"
           } >> "$GITHUB_OUTPUT"
 
   build:
@@ -309,6 +311,7 @@ jobs:
   compatibility:
     name: ${{ matrix.image }} (${{ matrix.name }})
     needs: [targets, build]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -331,9 +334,11 @@ jobs:
   packages:
     name: packages
     needs: [targets, build]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     uses: ./.github/workflows/packages.yml
     with:
       linux: ${{ needs.targets.outputs.packages }}
+      arch: ${{ needs.targets.outputs.arch }}
     permissions:
       contents: read
       id-token: write
