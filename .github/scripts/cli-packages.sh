@@ -5,21 +5,23 @@ ARCHIVES=$(realpath "$1")
 OUTPUT=$(realpath "$2")
 VERSION=$3
 PAGES=$(realpath "$4")
+TARGETS="$(dirname "$0")/../targets.json"
 SUMMARY="Bonk without a window: bootable media writer, command line only"
 URL=https://github.com/FantasmaGlad/Bonk
 MAINTAINER="FantasmaGlad <193235053+FantasmaGlad@users.noreply.github.com>"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-for arch in x86_64 aarch64 i686; do
+unpack() {
+  local arch=$1 archive
   archive=$(find "$ARCHIVES" -maxdepth 1 -name "bonk-cli-*-linux-$arch.tar.gz" | head -n 1)
   [ -n "$archive" ] || { echo "windowless archive missing: $arch"; exit 1; }
-  source="$work/$arch"
-  mkdir -p "$source"
-  tar -xzf "$archive" -C "$source" --strip-components=1
+  mkdir -p "$work/$arch"
+  tar -xzf "$archive" -C "$work/$arch" --strip-components=1
+}
 
-  case "$arch" in x86_64) deb=amd64 ;; aarch64) deb=arm64 ;; i686) deb=i386 ;; esac
-  root="$work/deb-$arch"
+build_deb() {
+  local source=$1 deb=$2 root="$work/deb-$2"
   mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/usr/share/doc/bonk-cli"
   install -m 755 "$source/bonk" "$root/usr/bin/bonk"
   install -m 644 "$source/LICENSE" "$root/usr/share/doc/bonk-cli/copyright"
@@ -38,9 +40,10 @@ Replaces: bonk
 Description: $SUMMARY
 CONTROL
   dpkg-deb --root-owner-group --build "$root" "$OUTPUT/bonk-cli_$VERSION-1_$deb.deb" > /dev/null
+}
 
-  # 32-bit x86 only gets the deb.
-  [ "$arch" != i686 ] || continue
+build_rpm() {
+  local source=$1 rpm=$2
   cat > "$work/bonk-cli.spec" <<SPEC
 %global debug_package %{nil}
 %global __os_install_post %{nil}
@@ -67,17 +70,17 @@ install -Dm644 -t %{buildroot}/usr/share/man/man1 $PAGES/*.1.gz
 /usr/share/licenses/bonk-cli/LICENSE
 /usr/share/man/man1/*.1.gz
 SPEC
-  rpmbuild --quiet -bb --target "$arch" --define "_topdir $work/rpm" "$work/bonk-cli.spec"
+  rpmbuild --quiet -bb --target "$rpm" --define "_topdir $work/rpm" "$work/bonk-cli.spec"
   find "$work/rpm/RPMS" -name '*.rpm' -exec mv -t "$OUTPUT" {} +
-done
+}
 
 # pacman expects .PKGINFO first in the archive.
-root="$work/pacman"
-mkdir -p "$root"
-install -Dm755 "$work/x86_64/bonk" "$root/usr/bin/bonk"
-install -Dm644 "$work/x86_64/LICENSE" "$root/usr/share/licenses/bonk-cli/LICENSE"
-install -Dm644 -t "$root/usr/share/man/man1" "$PAGES"/*.1.gz
-cat > "$root/.PKGINFO" <<INFO
+build_pacman() {
+  local source=$1 arch=$2 root="$work/pacman-$2"
+  install -Dm755 "$source/bonk" "$root/usr/bin/bonk"
+  install -Dm644 "$source/LICENSE" "$root/usr/share/licenses/bonk-cli/LICENSE"
+  install -Dm644 -t "$root/usr/share/man/man1" "$PAGES"/*.1.gz
+  cat > "$root/.PKGINFO" <<INFO
 pkgname = bonk-cli
 pkgbase = bonk-cli
 pkgver = $VERSION-1
@@ -86,9 +89,19 @@ url = $URL
 builddate = $(date +%s)
 packager = $MAINTAINER
 size = $(du -sb "$root/usr" | cut -f1)
-arch = x86_64
+arch = $arch
 license = MIT
 conflict = bonk
 provides = bonk=$VERSION
 INFO
-tar --zstd --owner=0 --group=0 --numeric-owner -C "$root" -cf "$OUTPUT/bonk-cli-$VERSION-1-x86_64.pkg.tar.zst" .PKGINFO usr
+  tar --zstd --owner=0 --group=0 --numeric-owner -C "$root" -cf "$OUTPUT/bonk-cli-$VERSION-1-$arch.pkg.tar.zst" .PKGINFO usr
+}
+
+# One line per windowless Linux target of the table; "|" keeps empty fields in place.
+packaged=$(jq -r '.[] | select(.deb) | [(.target | split("-")[0]), .deb, (.rpm // ""), (.pacman // "")] | join("|")' "$TARGETS")
+while IFS='|' read -r arch deb rpm pacman; do
+  unpack "$arch"
+  build_deb "$work/$arch" "$deb"
+  if [ -n "$rpm" ]; then build_rpm "$work/$arch" "$rpm"; fi
+  if [ -n "$pacman" ]; then build_pacman "$work/$arch" "$pacman"; fi
+done <<< "$packaged"

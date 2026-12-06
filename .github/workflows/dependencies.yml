@@ -8,6 +8,7 @@ on:
       - "Cargo.lock"
       - "crates/**/Cargo.toml"
       - ".cargo/deny.toml"
+      - ".github/targets.json"
       - ".github/workflows/dependencies.yml"
   # Monday 06:23 UTC, away from the busy round hours.
   schedule:
@@ -32,5 +33,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check that every published target is in the dependency graph
+        run: |
+          missing=$(jq -r '.[].target' .github/targets.json | while read -r target; do
+            grep -qF "\"$target\"" .cargo/deny.toml || echo "$target"
+          done)
+          if [ -n "$missing" ]; then echo "missing from .cargo/deny.toml targets:" $missing; exit 1; fi
       - name: Check the dependencies
         uses: EmbarkStudios/cargo-deny-action@81891abc19297b21343b15ef67dc61e4aea74fda # v2.1.4
