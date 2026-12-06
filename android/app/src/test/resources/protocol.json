@@ -37,7 +37,7 @@
     },
     {
       "do": "open_link",
-      "url": "https://www.torproject.org/"
+      "url": "https://orbot.app/"
     },
     {
       "action": "add",
@@ -333,8 +333,8 @@
       "empty": "Aucun disque proposé. Branchez une clé USB ou une carte SD avec un adaptateur.",
       "incognito": {
         "available": false,
-        "label": "Incognito : aucun Tor en marche. Ouvrez le navigateur Tor et connectez-le, ou lancez Orbot ou le service tor.",
-        "link": "torproject.org",
+        "label": "Incognito : aucun Tor en marche. Lancez Orbot.",
+        "link": "orbot.app",
         "on": false
       },
       "lang": "fr",
@@ -366,7 +366,7 @@
       "incognito": {
         "available": true,
         "label": "Incognito activé (Tor)",
-        "link": "torproject.org",
+        "link": "orbot.app",
         "on": true
       },
       "lang": "fr",
@@ -459,7 +459,7 @@
       "incognito": {
         "available": true,
         "label": "Incognito activé (Tor)",
-        "link": "torproject.org",
+        "link": "orbot.app",
         "on": true
       },
       "lang": "fr",
@@ -496,7 +496,7 @@
       "incognito": {
         "available": true,
         "label": "Incognito activé (Tor)",
-        "link": "torproject.org",
+        "link": "orbot.app",
         "on": true
       },
       "lang": "fr",
@@ -532,7 +532,7 @@
       "incognito": {
         "available": true,
         "label": "Incognito activé (Tor)",
-        "link": "torproject.org",
+        "link": "orbot.app",
         "on": true
       },
       "lang": "fr",
@@ -653,7 +653,7 @@
       "incognito": {
         "available": true,
         "label": "Incognito activé (Tor)",
-        "link": "torproject.org",
+        "link": "orbot.app",
         "on": true
       },
       "lang": "fr",
@@ -813,7 +813,7 @@
       "incognito": {
         "available": true,
         "label": "Incognito activé (Tor)",
-        "link": "torproject.org",
+        "link": "orbot.app",
         "on": true
       },
       "lang": "fr",
@@ -950,7 +950,7 @@
       "incognito": {
         "available": true,
         "label": "Incognito activé (Tor)",
-        "link": "torproject.org",
+        "link": "orbot.app",
         "on": true
       },
       "lang": "fr",
@@ -1046,8 +1046,8 @@
       "empty": "Aucun disque proposé. Branchez une clé USB ou une carte SD avec un adaptateur.",
       "incognito": {
         "available": false,
-        "label": "Incognito : aucun Tor en marche. Ouvrez le navigateur Tor et connectez-le, ou lancez Orbot ou le service tor.",
-        "link": "torproject.org",
+        "label": "Incognito : aucun Tor en marche. Lancez Orbot.",
+        "link": "orbot.app",
         "on": false
       },
       "lang": "fr",
