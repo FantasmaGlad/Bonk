@@ -12,6 +12,7 @@ mod transfer;
 
 use http::*;
 pub use http::{fetch_bytes, fetch_limited, fetch_text, is_url};
+pub use partial::is_validator_file;
 use partial::*;
 pub use remote::RemoteFile;
 use transfer::fill;

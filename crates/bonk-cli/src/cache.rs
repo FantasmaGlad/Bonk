@@ -109,7 +109,7 @@ fn read_entries(cache: &Path) -> io::Result<Vec<Entry>> {
         for file in fs::read_dir(directory)? {
             let file = file?;
             let name = file.file_name().to_string_lossy().into_owned();
-            if !file.file_type()?.is_file() || name.ends_with(".validateur") {
+            if !file.file_type()?.is_file() || bonk_catalog::is_validator_file(&name) {
                 continue;
             }
             let metadata = file.metadata()?;

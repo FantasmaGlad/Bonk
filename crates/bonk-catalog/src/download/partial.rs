@@ -20,6 +20,15 @@ pub(super) fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
+const VALIDATOR_SUFFIX: &str = ".validator";
+// Written until 0.1.10: taken over at the next download, and still not an image of the cache.
+const FORMER_VALIDATOR_SUFFIX: &str = ".validateur";
+
+#[must_use]
+pub fn is_validator_file(name: &str) -> bool {
+    name.ends_with(VALIDATOR_SUFFIX) || name.ends_with(FORMER_VALIDATOR_SUFFIX)
+}
+
 pub(super) struct Partial {
     pub(super) file: File,
     pub(super) done: u64,
@@ -38,7 +47,12 @@ impl Partial {
             .write(true)
             .open(part)?;
         let done = file.seek(SeekFrom::End(0))?;
-        let validator_path = with_suffix(part, ".validateur");
+        let validator_path = with_suffix(part, VALIDATOR_SUFFIX);
+        let former = with_suffix(part, FORMER_VALIDATOR_SUFFIX);
+        if former.exists() {
+            // A failed rename only loses the validator: the download starts over.
+            let _ = fs::rename(&former, &validator_path);
+        }
         let validator = fs::read_to_string(&validator_path).ok();
         Ok(Self {
             file,
