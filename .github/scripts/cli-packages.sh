@@ -98,7 +98,7 @@ INFO
 }
 
 # One line per windowless Linux target of the table; "|" keeps empty fields in place.
-packaged=$(jq -r '.[] | select(.deb) | [(.target | split("-")[0]), .deb, (.rpm // ""), (.pacman // "")] | join("|")' "$TARGETS")
+packaged=$(jq -r '.[] | select(.deb) | [(.name | ltrimstr("linux-") | rtrimstr("-musl")), .deb, (.rpm // ""), (.pacman // "")] | join("|")' "$TARGETS")
 while IFS='|' read -r arch deb rpm pacman; do
   unpack "$arch"
   build_deb "$work/$arch" "$deb"
