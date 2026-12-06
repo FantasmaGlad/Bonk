@@ -7,7 +7,7 @@ use super::*;
 
 pub(super) const VAULT_DISK: u64 = 256 << 20;
 pub(crate) const BASE: &str = "https://catalogue.test/";
-pub(crate) const GRUB: &[u8] = b"MZ grub de test";
+pub(crate) const GRUB: &[u8] = b"MZ test grub";
 const BIOS_BOOT_PATH: &str = "grub/2.14/bios/boot.img";
 const BIOS_CORE_PATH: &str = "grub/2.14/bios/core.img";
 
@@ -299,7 +299,7 @@ fn window_refuses_fixture() {
 pub(super) fn iso_file(name: &str, files: &[(&str, u32)]) -> std::path::PathBuf {
     let path = std::env::temp_dir().join(format!("bonk-job-{}-{name}", std::process::id()));
     let image = bonk_core::iso9660::testing::image("ARCH_202611", files);
-    std::fs::write(&path, image).expect("ISO de test");
+    std::fs::write(&path, image).expect("test ISO");
     path
 }
 
