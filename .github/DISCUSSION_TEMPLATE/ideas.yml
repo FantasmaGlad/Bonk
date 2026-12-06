@@ -1,0 +1,15 @@
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+    validations:
+      required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: Need
+      description: Who it helps, and in which situation.
+    validations:
+      required: true

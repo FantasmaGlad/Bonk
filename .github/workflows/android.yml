@@ -6,7 +6,7 @@ on:
   pull_request:
     paths:
       - "android/**"
-      - "design/**"
+      - "crates/bonk/assets/design/**"
       - "crates/bonk-android/**"
       - "crates/bonk-core/**"
       - "crates/bonk-hal/**"

@@ -3,7 +3,7 @@ use std::sync::{LazyLock, OnceLock};
 
 use iced::Color;
 
-/// The colours of one theme, read from `design/tokens.json`, the file Android reads too.
+/// The colours of one theme, read from `crates/bonk/assets/design/tokens.json`, the file Android reads too.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Colors {
     pub(crate) paper: Color,
@@ -20,7 +20,7 @@ pub(crate) struct Colors {
     pub(crate) on_accent: Color,
 }
 
-const TOKENS: &str = include_str!("../../../../design/tokens.json");
+const TOKENS: &str = include_str!("../../../bonk/assets/design/tokens.json");
 
 pub(crate) static RADIUS: LazyLock<f32> = LazyLock::new(|| {
     let tokens: serde_json::Value = serde_json::from_str(TOKENS).unwrap_or_default();
