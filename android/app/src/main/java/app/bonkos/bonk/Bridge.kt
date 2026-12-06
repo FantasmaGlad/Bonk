@@ -14,9 +14,6 @@ object Bridge {
 
     @Volatile var language = "en"
 
-    /** Read by the GRUB and address downloads, which Rust does not see; Rust stops the write on its side. */
-    @Volatile var cancelled = false
-
     /** Keys touched by a write: their cached probe describes a table that no longer exists. */
     val written: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
@@ -25,7 +22,6 @@ object Bridge {
     private var pickedName: String? = null
 
     fun send(message: ToRust) {
-        if (message == Cancel) cancelled = true
         val text = Protocol.encode(message)
         worker.execute {
             // A Rust panic comes back as an exception: caught, only this message is lost.

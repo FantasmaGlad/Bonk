@@ -33,6 +33,9 @@ object Native {
     /** Blocks: downloads into `fd`, detached and owned by Rust from then on, and checks the signed hash. */
     external fun downloadImage(fd: Int, url: String, sha256: String, free: Long): String
 
+    /** Blocks: downloads into `fd`, detached and owned by Rust from then on; the write checks the hash. */
+    external fun downloadSource(fd: Int, url: String, free: Long): String
+
     /** Blocks: Rust refuses if `device` and `serial` are not the chosen disk's. */
     external fun write(
         fd: Int,
@@ -47,7 +50,7 @@ object Native {
         hybrid: Boolean,
     )
 
-    /** Blocks: `iso` and `name` for `add`, `grub` (the folder of the downloaded images) for `init` and `update`. */
+    /** Blocks: `iso` and `name` for `add`; Rust fetches GRUB for `init` and `update`. */
     external fun vault(
         fd: Int,
         descriptors: ByteArray,
@@ -57,7 +60,6 @@ object Native {
         serial: String,
         iso: String,
         name: String,
-        grub: String,
     )
 
     external fun probe(fd: Int, descriptors: ByteArray): String

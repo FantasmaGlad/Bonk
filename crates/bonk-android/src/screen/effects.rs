@@ -76,9 +76,8 @@ fn in_rust(model: &mut Model, effect: Effect) {
     let _ = model.update(message);
 }
 
-/// The vault command the model asks for, for Kotlin to run: the phone has no `bonk` command. Kotlin
-/// downloads GRUB for `init` and `update`, one image per processor; Rust checks each against the signed
-/// catalog.
+/// The vault command the model asks for, for Kotlin to run: the phone has no `bonk` command. Rust fetches
+/// GRUB itself for `init` and `update`.
 fn vault_effect(model: &Model, args: &[String]) -> Option<Value> {
     let action = args.get(1)?.as_str();
     let disk_id = args.get(2)?;
@@ -88,22 +87,12 @@ fn vault_effect(model: &Model, args: &[String]) -> Option<Value> {
         .find(|disk| &disk.id == disk_id)
         .map(|disk| disk.path.clone());
     let iso = (action == "add").then(|| args.get(3)).flatten();
-    let grub: Vec<Value> = if matches!(action, "init" | "update") {
-        crate::vault::grub_downloads()
-            .into_iter()
-            .map(|image| json!({"name": image.name, "url": image.url, "size_bytes": image.size_bytes}))
-            .collect()
-    } else {
-        Vec::new()
-    };
     Some(json!({
         "do": "vault",
         "action": action,
         "disk_id": disk_id,
         "device": device,
         "iso": iso,
-        "grub": grub,
-        "proxy": model.proxy(),
     }))
 }
 
@@ -132,6 +121,5 @@ pub(super) fn draft_of(model: &Model) -> Option<Value> {
         "raw": raw,
         "mbr": mbr,
         "hybrid": model.catalog.hybrid_of(image.trim()),
-        "proxy": model.proxy(),
     }))
 }

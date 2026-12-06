@@ -25,7 +25,7 @@ pub(crate) fn load(dir: &str, fetch: &Fetch) -> Result<(), String> {
         .map_or(0, |elapsed| elapsed.as_secs());
     let loaded = manifest::load(
         manifest::DEFAULT_BASE,
-        std::path::Path::new(dir),
+        Path::new(dir),
         now,
         &TRUSTED_KEYS,
         fetch,
@@ -34,6 +34,7 @@ pub(crate) fn load(dir: &str, fetch: &Fetch) -> Result<(), String> {
     let mut catalog = loaded.catalog;
     vault::set_grub(
         manifest::DEFAULT_BASE,
+        Path::new(dir),
         catalog.grub.take(),
         std::mem::take(&mut catalog.vault_families),
     );

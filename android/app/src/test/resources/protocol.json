@@ -27,7 +27,6 @@
       "hybrid": false,
       "image": "/x.iso",
       "mbr": true,
-      "proxy": null,
       "raw": false
     },
     {
@@ -42,18 +41,14 @@
       "device": "/dev/bus/usb/001/002",
       "disk_id": "usb-S1-001-002",
       "do": "vault",
-      "grub": [],
-      "iso": "/proc/self/fd/43",
-      "proxy": null
+      "iso": "/proc/self/fd/43"
     },
     {
       "action": "update",
       "device": "/dev/bus/usb/001/002",
       "disk_id": "usb-S1-001-002",
       "do": "vault",
-      "grub": [],
-      "iso": null,
-      "proxy": null
+      "iso": null
     }
   ],
   "messages": [
@@ -190,12 +185,6 @@
     },
     {
       "type": "dismiss"
-    },
-    {
-      "done": 1024,
-      "rate": 512.0,
-      "total": 4096,
-      "type": "download"
     },
     {
       "code": "E1003",

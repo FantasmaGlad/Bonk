@@ -1,8 +1,8 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Mutex;
 
-use bonk_catalog::manifest::{self, Grub, GrubFile};
+use bonk_catalog::manifest::{self, FetchSized, Grub, GrubFile};
 use bonk_core::format::table::TableKind;
 use bonk_core::vault::{self as core_vault, GrubInfo, VaultBoot};
 use bonk_core::{BlockDevice, BlockError, partition};
@@ -16,66 +16,38 @@ use bonk_ui::event::{Event, Outcome};
 use crate::screen::{self, MODEL, lock};
 use crate::writer::{android_io, finished, push, report, same_drive};
 
-static GRUB: Mutex<Option<(String, Grub)>> = Mutex::new(None);
+/// The catalog's GRUB, with the address it is served from and the folder that keeps its files.
+#[derive(Clone)]
+struct Offered {
+    base: String,
+    dir: PathBuf,
+    grub: Grub,
+}
+
+static GRUB: Mutex<Option<Offered>> = Mutex::new(None);
 static VAULT_FAMILIES: Mutex<Vec<serde_json::Value>> = Mutex::new(Vec::new());
 
-pub(crate) fn set_grub(base: &str, grub: Option<Grub>, vault_families: Vec<serde_json::Value>) {
-    *lock(&GRUB) = grub.map(|grub| (base.to_owned(), grub));
+pub(crate) fn set_grub(
+    base: &str,
+    dir: &Path,
+    grub: Option<Grub>,
+    vault_families: Vec<serde_json::Value>,
+) {
+    *lock(&GRUB) = grub.map(|grub| Offered {
+        base: base.to_owned(),
+        dir: dir.to_owned(),
+        grub,
+    });
     *lock(&VAULT_FAMILIES) = vault_families;
 }
-
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Download {
-    pub(crate) name: String,
-    pub(crate) url: String,
-    pub(crate) size_bytes: u64,
-}
-
-const BIOS_BOOT: &str = "bios-boot";
-const BIOS_CORE: &str = "bios-core";
 
 pub(crate) fn families() -> Vec<core_vault::VaultFamily> {
     core_vault::families_from(&lock(&VAULT_FAMILIES))
 }
 
-pub(crate) fn grub_downloads() -> Vec<Download> {
-    downloads(lock(&GRUB).as_ref())
-}
-
-fn downloads(offered: Option<&(String, Grub)>) -> Vec<Download> {
-    let Some((base, entry)) = offered else {
-        return Vec::new();
-    };
-    files(entry)
-        .into_iter()
-        .map(|(name, asset)| Download {
-            name: name.to_owned(),
-            url: format!("{base}{}", asset.path),
-            size_bytes: asset.size_bytes,
-        })
-        .collect()
-}
-
-fn file_name(file: GrubFile<'_>) -> &str {
-    match file {
-        GrubFile::Efi(arch) => arch,
-        GrubFile::BiosBoot => BIOS_BOOT,
-        GrubFile::BiosCore => BIOS_CORE,
-    }
-}
-
-fn files(entry: &Grub) -> Vec<(&str, &manifest::Asset)> {
-    let bios = entry.bios.iter().flat_map(|bios| {
-        [
-            (file_name(GrubFile::BiosBoot), &bios.boot),
-            (file_name(GrubFile::BiosCore), &bios.core),
-        ]
-    });
-    entry
-        .writable_efi()
-        .map(|(arch, asset)| (file_name(GrubFile::Efi(arch)), asset))
-        .chain(bios)
-        .collect()
+/// Through the route installed for the whole process, bounded by the size the catalog gives.
+fn network(address: &str, size: u64) -> Result<Vec<u8>, String> {
+    bonk_catalog::fetch_limited(address, size).map_err(|error| error.to_string())
 }
 
 fn refused(message: impl std::fmt::Display) -> JobError {
@@ -85,22 +57,19 @@ fn refused(message: impl std::fmt::Display) -> JobError {
     }
 }
 
-/// The files Kotlin downloaded into `folder`, accepted only with the hashes the signed catalog gives.
-fn boot(entry: Option<&Grub>, folder: &Path) -> Result<(VaultBoot, GrubInfo), JobError> {
-    let entry =
-        entry.ok_or_else(|| refused("the catalog does not offer GRUB yet: try again later"))?;
-    let read = |file: GrubFile<'_>, asset: &manifest::Asset| {
-        let name = file_name(file);
-        let data = std::fs::read(folder.join(name))
-            .map_err(|e| format!("GRUB {} {name}: {e}", entry.version))?;
-        if manifest::asset_matches(asset, &data) {
-            Ok(data)
-        } else {
-            Err(format!(
-                "GRUB {} {name} does not match its signed hash",
-                entry.version
-            ))
-        }
+/// Kept from an earlier vault when its hash still matches, fetched otherwise; accepted only with the hash
+/// the signed catalog gives.
+fn boot(
+    offered: Option<&Offered>,
+    fetch: &FetchSized<'_>,
+) -> Result<(VaultBoot, GrubInfo), JobError> {
+    let offered =
+        offered.ok_or_else(|| refused("the catalog does not offer GRUB yet: try again later"))?;
+    let entry = &offered.grub;
+    let read = |_: GrubFile<'_>, asset: &manifest::Asset| {
+        manifest::asset_path(&offered.base, &offered.dir, "grub", asset, fetch)
+            .and_then(|path| std::fs::read(path).map_err(|error| error.to_string()))
+            .map_err(|error| format!("GRUB {}: {error}", entry.version))
     };
     entry
         .vault_boot(entry.bios.as_ref(), &families(), &read)
@@ -133,8 +102,6 @@ pub(crate) struct Request<'a> {
     /// `add`: the ISO and the name it gets on the vault.
     pub(crate) iso: &'a str,
     pub(crate) name: &'a str,
-    /// `init` and `update`: the folder of the GRUB images Kotlin downloaded.
-    pub(crate) grub: &'a str,
 }
 
 /// Runs a vault action end to end, blocking: the app calls it off the UI thread and reads progress elsewhere.
@@ -143,13 +110,14 @@ pub(crate) fn run(
     open: impl Fn() -> Result<Box<dyn BlockDevice>, BlockError> + 'static,
 ) {
     let disks: Vec<Disk> = lock(&MODEL).disks.clone();
-    let grub = lock(&GRUB).clone().map(|(_, grub)| grub);
-    push(outcome(disks, grub.as_ref(), request, open));
+    let offered = lock(&GRUB).clone();
+    push(outcome(disks, offered.as_ref(), &network, request, open));
 }
 
 fn outcome(
     disks: Vec<Disk>,
-    grub: Option<&Grub>,
+    offered: Option<&Offered>,
+    fetch: &FetchSized<'_>,
     request: &Request<'_>,
     open: impl Fn() -> Result<Box<dyn BlockDevice>, BlockError> + 'static,
 ) -> Event {
@@ -170,14 +138,17 @@ fn outcome(
         enumerate: &enumerate,
         io: &io,
     };
-    act(request, grub, &deps)
+    act(request, || boot(offered, fetch), &deps)
 }
 
-fn act(request: &Request<'_>, grub: Option<&Grub>, deps: &Deps<'_>) -> Event {
+fn act(
+    request: &Request<'_>,
+    with_boot: impl Fn() -> Result<(VaultBoot, GrubInfo), JobError>,
+    deps: &Deps<'_>,
+) -> Event {
     let target = Target::Disk(request.disk_id.to_owned());
     let options = FilterOptions::default();
     let elevation = Elevation::Never;
-    let with_boot = || boot(grub, Path::new(request.grub));
     match request.action {
         "list" => finished(job::vault_list(
             &VaultListJob {
@@ -312,7 +283,7 @@ mod tests {
         }
     }
 
-    fn request<'a>(action: &'a str, iso: &'a str, name: &'a str, grub: &'a str) -> Request<'a> {
+    fn request<'a>(action: &'a str, iso: &'a str, name: &'a str) -> Request<'a> {
         Request {
             action,
             disk_id: "usb-S1-001-002",
@@ -320,7 +291,6 @@ mod tests {
             serial: "S1",
             iso,
             name,
-            grub,
         }
     }
 
@@ -331,18 +301,20 @@ mod tests {
         }
     }
 
-    fn grub_dirs(dir: &std::path::Path) -> (String, String) {
-        let write = |name: &str, arm: &[u8]| {
-            let folder = dir.join(name);
-            std::fs::create_dir_all(&folder).expect("folder");
-            std::fs::write(folder.join("x86_64"), GRUB_BYTES).expect("GRUB");
-            std::fs::write(folder.join("aarch64"), arm).expect("GRUB");
-            let (boot, core) = bios_bytes();
-            std::fs::write(folder.join(BIOS_BOOT), boot).expect("GRUB");
-            std::fs::write(folder.join(BIOS_CORE), core).expect("GRUB");
-            folder.display().to_string()
-        };
-        (write("grub", ARM_BYTES), write("forged", b"MZ other GRUB"))
+    type Served = BTreeMap<String, Vec<u8>>;
+
+    /// What the catalog server holds, `arm` standing for the aarch64 GRUB it hands out.
+    fn served(arm: &[u8]) -> Served {
+        let (boot, core) = bios_bytes();
+        [
+            ("BOOTX64.EFI", GRUB_BYTES.to_vec()),
+            ("BOOTAA64.EFI", arm.to_vec()),
+            ("bios/boot.img", boot),
+            ("bios/core.img", core),
+        ]
+        .into_iter()
+        .map(|(name, bytes)| (format!("https://catalog.test/v1/grub/2.14/{name}"), bytes))
+        .collect()
     }
 
     fn arch_iso(dir: &std::path::Path) -> (String, Vec<u8>) {
@@ -366,7 +338,7 @@ mod tests {
         (boot, core)
     }
 
-    fn offered_grub() -> (String, Grub) {
+    fn offered_grub(dir: &std::path::Path) -> Offered {
         let fake = asset("grub/x.tar.xz", b"x");
         let mut efi = BTreeMap::new();
         efi.insert(
@@ -391,37 +363,11 @@ mod tests {
             source: fake.clone(),
             source_signature: fake,
         };
-        ("https://catalog.test/v1/".to_owned(), grub)
-    }
-
-    #[test]
-    fn catalog_grub_downloads_per_known_processor() {
-        assert_eq!(downloads(None), []);
-        assert_eq!(
-            downloads(Some(&offered_grub())),
-            [
-                Download {
-                    name: "aarch64".to_owned(),
-                    url: "https://catalog.test/v1/grub/2.14/BOOTAA64.EFI".to_owned(),
-                    size_bytes: ARM_BYTES.len() as u64,
-                },
-                Download {
-                    name: "x86_64".to_owned(),
-                    url: "https://catalog.test/v1/grub/2.14/BOOTX64.EFI".to_owned(),
-                    size_bytes: GRUB_BYTES.len() as u64,
-                },
-                Download {
-                    name: "bios-boot".to_owned(),
-                    url: "https://catalog.test/v1/grub/2.14/bios/boot.img".to_owned(),
-                    size_bytes: 512,
-                },
-                Download {
-                    name: "bios-core".to_owned(),
-                    url: "https://catalog.test/v1/grub/2.14/bios/core.img".to_owned(),
-                    size_bytes: 1024,
-                },
-            ]
-        );
+        Offered {
+            base: "https://catalog.test/v1/".to_owned(),
+            dir: dir.join("catalog"),
+            grub,
+        }
     }
 
     type Drive = Rc<RefCell<MemoryDevice>>;
@@ -432,11 +378,15 @@ mod tests {
         ))
     }
 
-    fn run(drive: &Drive, offered: &Option<(String, Grub)>, request: &Request<'_>) -> Event {
+    fn run(
+        drive: &Drive,
+        offered: Option<&Offered>,
+        fetch: &FetchSized<'_>,
+        request: &Request<'_>,
+    ) -> Event {
         let drive = Rc::clone(drive);
         let disks = vec![key(256 << 20)];
-        let grub = offered.as_ref().map(|(_, grub)| grub);
-        outcome(disks, grub, request, move || {
+        outcome(disks, offered, fetch, request, move || {
             Ok(Box::new(Shared(Rc::clone(&drive))) as Box<dyn BlockDevice>)
         })
     }
@@ -447,22 +397,55 @@ mod tests {
         dir
     }
 
+    fn fetch_from(files: Served) -> impl Fn(&str, u64) -> Result<Vec<u8>, String> {
+        move |address, _| {
+            files
+                .get(address)
+                .cloned()
+                .ok_or_else(|| format!("{address}: 404"))
+        }
+    }
+
+    fn unreachable(address: &str, _: u64) -> Result<Vec<u8>, String> {
+        Err(format!("{address}: no network"))
+    }
+
     #[test]
     fn vault_is_prepared_only_with_the_catalog_grub() {
         let (key, dir) = (drive(), scratch("refused"));
-        let (grub, forged) = grub_dirs(&dir);
         let refused = |code: Code| Some(code.id());
+        let genuine = fetch_from(served(ARM_BYTES));
         assert_eq!(
-            failed_code(&run(&key, &None, &request("init", "", "", &grub))),
+            failed_code(&run(&key, None, &genuine, &request("init", "", ""))),
             refused(Code::CatalogRefused)
         );
-        let offered = Some(offered_grub());
+        let offered = offered_grub(&dir);
         assert_eq!(
-            failed_code(&run(&key, &offered, &request("list", "", "", ""))),
+            failed_code(&run(
+                &key,
+                Some(&offered),
+                &genuine,
+                &request("list", "", "")
+            )),
             refused(Code::NotAVault)
         );
+        let forged = fetch_from(served(b"MZ other GRUB"));
         assert_eq!(
-            failed_code(&run(&key, &offered, &request("init", "", "", &forged))),
+            failed_code(&run(
+                &key,
+                Some(&offered),
+                &forged,
+                &request("init", "", "")
+            )),
+            refused(Code::CatalogRefused)
+        );
+        assert_eq!(
+            failed_code(&run(
+                &key,
+                Some(&offered),
+                &unreachable,
+                &request("init", "", "")
+            )),
             refused(Code::CatalogRefused)
         );
         assert!(key.borrow().as_bytes().iter().all(|&byte| byte == 0));
@@ -470,13 +453,41 @@ mod tests {
     }
 
     #[test]
+    fn grub_is_asked_per_known_processor_within_its_signed_size() {
+        let (key, dir) = (drive(), scratch("asked"));
+        let files = served(ARM_BYTES);
+        let asked = RefCell::new(Vec::new());
+        let fetch = |address: &str, size: u64| {
+            asked.borrow_mut().push((address.to_owned(), size));
+            files
+                .get(address)
+                .cloned()
+                .ok_or_else(|| format!("{address}: 404"))
+        };
+        let offered = offered_grub(&dir);
+        assert_eq!(
+            run(&key, Some(&offered), &fetch, &request("init", "", "")),
+            Event::Finished(Outcome::Vault(VaultDone::Prepared))
+        );
+        let mut asked = asked.take();
+        asked.sort();
+        let expected: Vec<(String, u64)> = files
+            .iter()
+            .map(|(address, bytes)| (address.clone(), bytes.len() as u64))
+            .collect();
+        assert_eq!(asked, expected, "mips64 is never asked");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn phone_prepares_fills_and_updates_a_vault() {
         let (key, dir) = (drive(), scratch("vault"));
-        let ((grub, _), (iso, image)) = (grub_dirs(&dir), arch_iso(&dir));
-        let offered = Some(offered_grub());
+        let (iso, image) = arch_iso(&dir);
+        let offered = offered_grub(&dir);
+        let genuine = fetch_from(served(ARM_BYTES));
         let started = Instant::now();
         assert_eq!(
-            run(&key, &offered, &request("init", "", "", &grub)),
+            run(&key, Some(&offered), &genuine, &request("init", "", "")),
             Event::Finished(Outcome::Vault(VaultDone::Prepared))
         );
         assert_eq!(key.borrow().as_bytes()[..3], [0xEB; 3], "GRUB for BIOS");
@@ -487,24 +498,35 @@ mod tests {
         );
         let (name, bytes) = ("archlinux-x86_64.iso".to_owned(), image.len() as u64);
         assert_eq!(
-            run(&key, &offered, &request("add", &iso, &name, "")),
+            run(
+                &key,
+                Some(&offered),
+                &unreachable,
+                &request("add", &iso, &name)
+            ),
             Event::Finished(Outcome::Vault(VaultDone::Added {
                 name: name.clone(),
                 bytes
             }))
         );
         assert_eq!(
-            run(&key, &offered, &request("list", "", "", "")),
+            run(&key, Some(&offered), &unreachable, &request("list", "", "")),
             Event::Finished(Outcome::Vault(VaultDone::Listed(vec![(name, bytes)])))
         );
         assert_eq!(
-            run(&key, &offered, &request("update", "", "", &grub)),
-            Event::Finished(Outcome::Vault(VaultDone::Updated { changed: false }))
+            run(
+                &key,
+                Some(&offered),
+                &unreachable,
+                &request("update", "", "")
+            ),
+            Event::Finished(Outcome::Vault(VaultDone::Updated { changed: false })),
+            "GRUB kept from the first download"
         );
-        let mut other = request("list", "", "", "");
+        let mut other = request("list", "", "");
         other.serial = "S2";
         assert_eq!(
-            failed_code(&run(&key, &offered, &other)),
+            failed_code(&run(&key, Some(&offered), &unreachable, &other)),
             Some(Code::IdentityChanged.id())
         );
         let _ = std::fs::remove_dir_all(&dir);

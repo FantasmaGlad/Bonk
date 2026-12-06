@@ -71,11 +71,7 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_downloadImage<'caller>(
         let url = text_of(env, &url)?;
         let sha256 = text_of(env, &sha256)?;
         let free = u64::try_from(free).unwrap_or(0);
-        let answer = match image::download(file, &url, &sha256, free) {
-            Ok(bytes) => serde_json::json!({ "bytes": bytes }),
-            Err(failure) => failure.to_json(),
-        };
-        env.new_string(answer.to_string())
+        env.new_string(image::saved(image::download(file, &url, &sha256, free)).to_string())
     })
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }

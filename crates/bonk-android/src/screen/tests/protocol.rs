@@ -236,7 +236,6 @@ fn message_samples() -> Vec<Value> {
         json!({"type": "start"}),
         json!({"type": "cancel"}),
         json!({"type": "dismiss"}),
-        json!({"type": "download", "done": 1024, "total": 4096, "rate": 512.0}),
         json!({"type": "failed", "message": "the drive is no longer connected", "code": "E1003"}),
         json!({"type": "failed", "message": "unexpected"}),
         json!({"type": "catalog_failed", "message": "404"}),
