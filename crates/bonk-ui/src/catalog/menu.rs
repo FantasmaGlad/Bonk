@@ -111,7 +111,8 @@ fn arch_rank(arch: &str) -> u8 {
     match arch {
         "x86_64" => 0,
         "aarch64" => 1,
-        _ => 2,
+        "riscv64" => 2,
+        _ => 3,
     }
 }
 
@@ -148,4 +149,16 @@ pub fn all_bases(lang: Lang) -> &'static str {
 #[must_use]
 pub fn all_systems(lang: Lang) -> &'static str {
     lang.pick("All systems", "Tous les systèmes")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::arch_rank;
+
+    #[test]
+    fn known_processors_come_first_in_a_fixed_order() {
+        let mut arches = ["s390x", "riscv64", "aarch64", "armv7", "x86_64"];
+        arches.sort_by_key(|arch| (arch_rank(arch), *arch));
+        assert_eq!(arches, ["x86_64", "aarch64", "riscv64", "armv7", "s390x"]);
+    }
 }

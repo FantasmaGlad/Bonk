@@ -74,8 +74,8 @@ jobs:
         run: |
           table=.github/targets.json
           {
-            echo "build=$(jq -c '[.[] | del(.compatibility, .packages, .deb, .rpm, .pacman)]' "$table")"
-            echo "compatibility=$(jq -c '[.[] as $t | ($t.compatibility // [])[] | {image: ., name: $t.name, os: $t.os}]' "$table")"
+            echo "build=$(jq -c '[.[] | del(.compatibility, .emulated, .packages, .deb, .rpm, .pacman)]' "$table")"
+            echo "compatibility=$(jq -c '[.[] as $t | ($t.compatibility // [])[] | {image: ., name: $t.name, os: $t.os, platform: ($t.emulated // "")}]' "$table")"
             echo "packages=$(jq -c '[.[] | select(.packages) | {name, os, target}]' "$table")"
             echo "arch=$(jq -c '[.[] | select(.packages and .pacman) | {name, pacman}]' "$table")"
           } >> "$GITHUB_OUTPUT"
@@ -93,7 +93,7 @@ jobs:
       attestations: write
       artifact-metadata: write
 
-  # centos:7 is the real glibc floor (2.17).
+  # centos:7 is the real glibc floor (2.17) of x86_64; RISC-V starts at glibc 2.27.
   compatibility:
     name: ${{ matrix.image }} (${{ matrix.name }})
     needs: [targets, build]
@@ -110,11 +110,20 @@ jobs:
         with:
           name: binary-${{ matrix.name }}
           path: dist
+      # No runner has this processor: the container runs under QEMU.
+      - name: Register the emulator
+        if: matrix.platform
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-user-static
       - name: Start in the distribution
         env:
           IMAGE: ${{ matrix.image }}
+          PLATFORM: ${{ matrix.platform }}
         run: |
-          docker run --rm --volume "$PWD/dist:/dist:ro" "$IMAGE" sh -c \
+          platform=()
+          if [ -n "$PLATFORM" ]; then platform=(--platform "$PLATFORM"); fi
+          docker run --rm "${platform[@]}" --volume "$PWD/dist:/dist:ro" "$IMAGE" sh -c \
             'mkdir /tmp/bonk && tar -xzf /dist/bonk-*.tar.gz -C /tmp/bonk && /tmp/bonk/bonk-*/bonk --version && /tmp/bonk/bonk-*/bonk explain E2001 > /dev/null'
 
   packages:
