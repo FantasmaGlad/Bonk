@@ -112,7 +112,6 @@ mod tests {
     const BODY: &[u8] = b"image bytes";
     const OTHER_SHA256: &str = "7c0f4a8aa8a8e1c4c3d6c95b1b8b7d1d5ad0d6d40fdbe2ea19d2c1d8b4b3a9a1";
 
-    /// One answer per connection, as a publisher's server would give it.
     fn served(status: &'static str, body: &'static [u8]) -> io::Result<String> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let address = listener.local_addr()?;
