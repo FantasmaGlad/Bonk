@@ -10,13 +10,40 @@ use crate::read_at::ReadAt;
 
 pub const LOADER_LIMIT: u64 = 64 << 20;
 // Removable-media file names, UEFI specification, section 3.5.1.1.
-pub const LOADERS: [(&str, Machine); 3] = [
-    ("BOOTX64.EFI", Machine::X86_64),
-    ("BOOTAA64.EFI", Machine::Arm64),
-    ("BOOTIA32.EFI", Machine::X86),
+pub const LOADERS: [RemovableLoader; 4] = [
+    RemovableLoader::new("x86_64", "BOOTX64.EFI", Machine::X86_64),
+    RemovableLoader::new("aarch64", "BOOTAA64.EFI", Machine::Arm64),
+    RemovableLoader::new("i686", "BOOTIA32.EFI", Machine::X86),
+    RemovableLoader::new("riscv64", "BOOTRISCV64.EFI", Machine::Riscv64),
 ];
 // Firmware looks for the removable-media loader on any FAT partition, not only on type 0xEF.
 const MBR_FAT: [u8; 7] = [0x01, 0x04, 0x06, 0x0B, 0x0C, 0x0E, MBR_ESP];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RemovableLoader {
+    /// Processor as Rust and the catalog name it.
+    pub arch: &'static str,
+    pub file: &'static str,
+    pub machine: Machine,
+}
+
+impl RemovableLoader {
+    const fn new(arch: &'static str, file: &'static str, machine: Machine) -> Self {
+        Self {
+            arch,
+            file,
+            machine,
+        }
+    }
+}
+
+#[must_use]
+pub fn removable_file(arch: &str) -> Option<&'static str> {
+    LOADERS
+        .iter()
+        .find(|loader| loader.arch == arch)
+        .map(|loader| loader.file)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Loader {
@@ -44,10 +71,10 @@ pub fn volume_loaders(source: &(impl ReadAt + ?Sized), start: u64) -> Vec<Loader
     };
     LOADERS
         .into_iter()
-        .filter_map(|(name, machine)| {
-            let bytes = fat.read(&format!("EFI/BOOT/{name}"), LOADER_LIMIT)?;
-            (pe::machine(&bytes) == Some(machine)).then(|| Loader {
-                machine,
+        .filter_map(|known| {
+            let bytes = fat.read(&format!("EFI/BOOT/{}", known.file), LOADER_LIMIT)?;
+            (pe::machine(&bytes) == Some(known.machine)).then(|| Loader {
+                machine: known.machine,
                 signer: pe::signer(&bytes).unwrap_or(Signer::Unsigned),
             })
         })

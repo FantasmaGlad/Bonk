@@ -13,7 +13,7 @@ const BIOS_CORE: &str = "bios/core.img";
 
 fn file_name(file: GrubFile<'_>) -> &'static str {
     match file {
-        GrubFile::Efi(arch) => core_vault::efi_file_name(arch).unwrap_or_default(),
+        GrubFile::Efi(arch) => bonk_core::efi::removable_file(arch).unwrap_or_default(),
         GrubFile::BiosBoot => BIOS_BOOT,
         GrubFile::BiosCore => BIOS_CORE,
     }

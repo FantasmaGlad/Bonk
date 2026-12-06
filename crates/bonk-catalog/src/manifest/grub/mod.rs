@@ -15,7 +15,7 @@ impl Grub {
     pub fn writable_efi(&self) -> impl Iterator<Item = (&String, &Asset)> {
         self.efi
             .iter()
-            .filter(|(arch, _)| core_vault::efi_file_name(arch).is_some())
+            .filter(|(arch, _)| bonk_core::efi::removable_file(arch).is_some())
     }
 
     /// # Errors

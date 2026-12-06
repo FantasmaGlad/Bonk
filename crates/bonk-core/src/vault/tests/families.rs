@@ -80,6 +80,15 @@ fn processor_recognized_as_by_the_menu() -> std::io::Result<()> {
         ("EFI/boot/bootaa64.efi", 1),
     ];
     assert_eq!(arch("Ubuntu", &arm)?, Some(IsoArch::Aarch64));
+    let riscv = [
+        ("casper/vmlinuz", 1),
+        ("casper/initrd", 1),
+        ("EFI/boot/bootriscv64.efi", 1),
+    ];
+    assert_eq!(arch("Ubuntu", &riscv)?, Some(IsoArch::Riscv64));
+    assert!(menu.contains("set iso_cpu=riscv64"));
+    assert!(menu.contains("set kernel_cpu=\"$iso_cpu\""));
+    assert!(menu.contains("if [ \"$iso_cpu\" = arm64 ]; then set kernel_cpu=aarch64; fi"));
     let anaconda = [
         ("images/pxeboot/vmlinuz", 1),
         ("images/pxeboot/initrd.img", 1),

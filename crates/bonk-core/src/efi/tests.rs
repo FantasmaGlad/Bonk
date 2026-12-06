@@ -78,3 +78,23 @@ fn without_a_readable_efi_volume_no_loader() {
         assert_eq!(loaders(image.as_slice(), head(&image)), []);
     }
 }
+
+#[test]
+fn every_processor_has_one_removable_loader() {
+    assert_eq!(removable_file("x86_64"), Some("BOOTX64.EFI"));
+    assert_eq!(removable_file("aarch64"), Some("BOOTAA64.EFI"));
+    assert_eq!(removable_file("i686"), Some("BOOTIA32.EFI"));
+    assert_eq!(removable_file("riscv64"), Some("BOOTRISCV64.EFI"));
+    assert_eq!(removable_file("mips"), None);
+    for (index, loader) in LOADERS.iter().enumerate() {
+        assert!(
+            LOADERS[..index]
+                .iter()
+                .all(|other| other.arch != loader.arch
+                    && other.file != loader.file
+                    && other.machine != loader.machine),
+            "{}",
+            loader.arch
+        );
+    }
+}

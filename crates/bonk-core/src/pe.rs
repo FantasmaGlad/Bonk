@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 const MACHINE_X86_64: u16 = 0x8664;
 const MACHINE_X86: u16 = 0x14C;
 const MACHINE_ARM64: u16 = 0xAA64;
+const MACHINE_RISCV64: u16 = 0x5064;
 const OPTIONAL_PE32: u16 = 0x10B;
 const OPTIONAL_PE32_PLUS: u16 = 0x20B;
 /// `commonName` in DER: OID 2.5.4.3.
@@ -25,6 +26,8 @@ pub enum Machine {
     X86,
     #[serde(rename = "arm64")]
     Arm64,
+    #[serde(rename = "riscv64")]
+    Riscv64,
 }
 
 impl Machine {
@@ -34,6 +37,7 @@ impl Machine {
             Self::X86_64 => "x86_64",
             Self::X86 => "x86",
             Self::Arm64 => "arm64",
+            Self::Riscv64 => "riscv64",
         }
     }
 }
@@ -84,13 +88,14 @@ fn coff_offset(file: &[u8]) -> Option<usize> {
     (file.get(pe..pe.checked_add(4)?)? == b"PE\0\0").then_some(pe + 4)
 }
 
-/// `None`: not a PE, or a machine a PC does not boot.
+/// `None`: not a PE, or a machine no supported firmware boots.
 #[must_use]
 pub fn machine(file: &[u8]) -> Option<Machine> {
     match get_u16(file, coff_offset(file)?)? {
         MACHINE_X86_64 => Some(Machine::X86_64),
         MACHINE_X86 => Some(Machine::X86),
         MACHINE_ARM64 => Some(Machine::Arm64),
+        MACHINE_RISCV64 => Some(Machine::Riscv64),
         _ => None,
     }
 }
@@ -213,6 +218,7 @@ mod tests {
         assert_eq!(machine(&pe(0x8664, &[])), Some(Machine::X86_64));
         assert_eq!(machine(&pe(0x14C, &[])), Some(Machine::X86));
         assert_eq!(machine(&pe(0xAA64, &[])), Some(Machine::Arm64));
+        assert_eq!(machine(&pe(0x5064, &[])), Some(Machine::Riscv64));
         assert_eq!(machine(&pe(0x1C4, &[])), None);
         assert_eq!(machine(&[]), None);
     }
