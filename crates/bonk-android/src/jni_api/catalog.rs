@@ -9,7 +9,6 @@ use jni::sys::{jint, jlong};
 use super::{answer, text_of};
 use crate::{catalog, image};
 
-/// Fetched through the route Rust installed, then checked against the signature.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_app_bonkos_bonk_Native_syncCatalog<'caller>(
     mut env: EnvUnowned<'caller>,
@@ -25,7 +24,6 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_syncCatalog<'caller>(
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-/// The signed hashes of the logos still to download.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_app_bonkos_bonk_Native_missingIcons<'caller>(
     mut env: EnvUnowned<'caller>,
@@ -39,7 +37,6 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_missingIcons<'caller>(
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-/// Fetched through the route Rust installed; kept and shown only if the bytes match the signed hash.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_app_bonkos_bonk_Native_fetchIcon<'caller>(
     mut env: EnvUnowned<'caller>,
