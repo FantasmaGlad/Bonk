@@ -1,0 +1,53 @@
+name: defender scan
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/defender-scan.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: defender (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    steps:
+      - name: Scan the published Windows files
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v0.1.10
+        run: |
+          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --dir files --pattern '*windows*'
+          Get-ChildItem files\*.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath files\unpacked }
+          $defender = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          Get-MpComputerStatus | Select-Object AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AMEngineVersion, AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Format-List
+          & $defender -SignatureUpdate
+          Get-MpComputerStatus | Select-Object AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Format-List
+          $found = 0
+          Get-ChildItem files -Recurse -File | ForEach-Object {
+            & $defender -Scan -ScanType 3 -File $_.FullName -DisableRemediation | Out-String | Write-Output
+            Write-Output "exit $LASTEXITCODE  $($_.FullName)"
+            if ($LASTEXITCODE -ne 0) { $found++ }
+          }
+          Set-MpPreference -DisableRealtimeMonitoring $false -MAPSReporting Advanced -SubmitSamplesConsent SendAllSamples -ErrorAction Continue
+          Start-Sleep -Seconds 20
+          Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled, IsTamperProtected | Format-List
+          $native = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'aarch64' } else { 'x86_64' }
+          Get-ChildItem files\unpacked -Recurse -Filter bonk.exe | Where-Object { $_.FullName -match "$native|i686" } | ForEach-Object {
+            & $_.FullName --version
+            & $_.FullName list
+            Write-Output "ran $($_.FullName): exit $LASTEXITCODE"
+          }
+          Start-Sleep -Seconds 60
+          Get-MpThreatDetection | Format-List
+          Get-MpThreat | Format-List
+          Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 40 -ErrorAction Continue |
+            Where-Object { $_.Id -in 1006, 1007, 1015, 1116, 1117 } | Format-List TimeCreated, Id, Message
+          Write-Output "files with a detection: $found"
