@@ -5,6 +5,7 @@ use crate::read_at::ReadAt;
 
 mod name;
 
+pub(crate) use name::{LONG_NAME_SLOTS, short_checksum};
 use name::{LongName, short_name};
 
 const ENTRY: usize = 32;
@@ -241,7 +242,7 @@ fn find(directory: &[u8], part: &str, kind: Kind) -> Option<Entry> {
             long.push(raw);
             continue;
         }
-        let long_name = long.take(&raw[..11]);
+        let long_name = raw.first_chunk::<11>().and_then(|short| long.take(short));
         let named = short.is_some_and(|short| raw[..11].eq_ignore_ascii_case(&short))
             || long_name.is_some_and(|name| name.eq_ignore_ascii_case(part));
         if attributes & ATTR_VOLUME_ID != 0 || !named {

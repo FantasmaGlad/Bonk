@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::fat::{LONG_NAME_SLOTS, short_checksum};
 use crate::format::FormatError;
 use crate::format::fat32::tree::{
     ATTR_ARCHIVE, ATTR_DIRECTORY, ATTR_LABEL, ATTR_LONG_NAME, ENTRY, FIXED_DATE, LONG_NAME_UNITS,
@@ -67,12 +68,6 @@ pub(super) fn short_name(
     Err(FormatError::Name(format!("{name}: no free short name")))
 }
 
-pub(super) fn short_checksum(short: &[u8; 11]) -> u8 {
-    short
-        .iter()
-        .fold(0u8, |sum, byte| sum.rotate_right(1).wrapping_add(*byte))
-}
-
 /// Last to first, as the format requires.
 pub(super) fn long_entries(name: &str, short: &[u8; 11]) -> Result<Vec<[u8; ENTRY]>, FormatError> {
     let mut units: Vec<u16> = name.encode_utf16().collect();
@@ -96,11 +91,7 @@ pub(super) fn long_entries(name: &str, short: &[u8; 11]) -> Result<Vec<[u8; ENTR
         entry[11] = ATTR_LONG_NAME;
         entry[13] = checksum;
         let piece = &units[index * LONG_NAME_UNITS..units.len().min((index + 1) * LONG_NAME_UNITS)];
-        let slots = (1..11)
-            .step_by(2)
-            .chain((14..26).step_by(2))
-            .chain((28..32).step_by(2));
-        for (position, slot) in slots.enumerate() {
+        for (position, &slot) in LONG_NAME_SLOTS.iter().enumerate() {
             let unit = piece.get(position).copied().unwrap_or(0xFFFF);
             entry[slot..slot + 2].copy_from_slice(&unit.to_le_bytes());
         }
