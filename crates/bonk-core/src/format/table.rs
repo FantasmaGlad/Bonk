@@ -4,7 +4,9 @@ use serde::Serialize;
 
 use super::{ALIGNMENT, Filesystem, FormatError, Ids, zero_range};
 use crate::block::BlockDevice;
-use crate::partition::{CHS_PAST_LIMIT, MBR_PROTECTIVE, chs, crc32};
+use crate::partition::{
+    CHS_PAST_LIMIT, GptHeaderFields, MBR_PROTECTIVE, chs, crc32, gpt_header_bytes,
+};
 use crate::read_at::read_range;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -47,7 +49,6 @@ impl PartitionPlan {
 const GPT_ENTRIES: u32 = 128;
 const GPT_ENTRY_SIZE: u32 = 128;
 const GPT_REVISION: u32 = 0x0001_0000;
-const GPT_HEADER_SIZE: u32 = 92;
 const GPT_ENTRIES_LBA: u64 = 2;
 /// "Basic data" (FAT, exFAT, NTFS): EBD0A0A2-B9E5-4433-87C0-68B6B72699C7.
 const GUID_BASIC_DATA: [u8; 16] = [
@@ -153,35 +154,6 @@ fn protective_mbr(block: usize, last: u64) -> Vec<u8> {
     sector
 }
 
-struct GptHeader {
-    my_lba: u64,
-    alternate_lba: u64,
-    last_usable: u64,
-    entries_lba: u64,
-    first_usable: u64,
-    table_crc: u32,
-    guid: [u8; 16],
-}
-
-fn gpt_header(block: usize, h: &GptHeader) -> Vec<u8> {
-    let mut s = vec![0u8; block];
-    s[..8].copy_from_slice(b"EFI PART");
-    put_u32(&mut s, 8, GPT_REVISION);
-    put_u32(&mut s, 12, GPT_HEADER_SIZE);
-    put_u64(&mut s, 24, h.my_lba);
-    put_u64(&mut s, 32, h.alternate_lba);
-    put_u64(&mut s, 40, h.first_usable);
-    put_u64(&mut s, 48, h.last_usable);
-    s[56..72].copy_from_slice(&h.guid);
-    put_u64(&mut s, 72, h.entries_lba);
-    put_u32(&mut s, 80, GPT_ENTRIES);
-    put_u32(&mut s, 84, GPT_ENTRY_SIZE);
-    put_u32(&mut s, 88, h.table_crc);
-    let crc = crc32(&s[..GPT_HEADER_SIZE as usize]);
-    put_u32(&mut s, 16, crc);
-    s
-}
-
 /// A name keeps the characters that fit in 36 UTF-16 units, never half of a surrogate pair.
 fn gpt_entries(slots: &[Slot<'_>], len: usize) -> Vec<u8> {
     let mut table = vec![0u8; len];
@@ -220,26 +192,29 @@ fn write_gpt(dev: &mut dyn BlockDevice, slots: &[Slot<'_>], ids: &Ids) -> Result
     let table_crc = crc32(&table[..table_len]);
 
     let backup_entries = last - table_sectors;
-    let header = |my_lba, alternate_lba, entries_lba| GptHeader {
+    let header = |my_lba, alternate_lba, entries_lba| GptHeaderFields {
+        revision: GPT_REVISION,
         my_lba,
         alternate_lba,
-        last_usable: backup_entries - 1,
-        entries_lba,
         first_usable: GPT_ENTRIES_LBA + table_sectors,
-        table_crc,
+        last_usable: backup_entries - 1,
         guid: ids.disk_guid,
+        entries_lba,
+        entry_count: GPT_ENTRIES,
+        entry_size: GPT_ENTRY_SIZE,
+        table_crc,
     };
     // Backup first: an interrupted write leaves no valid primary table rather than one pointing to a missing
     // backup.
     dev.write_at(backup_entries * block, &table)?;
     dev.write_at(
         last * block,
-        &gpt_header(block_len, &header(last, 1, backup_entries)),
+        &gpt_header_bytes(block_len, &header(last, 1, backup_entries)),
     )?;
     dev.write_at(GPT_ENTRIES_LBA * block, &table)?;
     dev.write_at(
         block,
-        &gpt_header(block_len, &header(1, last, GPT_ENTRIES_LBA)),
+        &gpt_header_bytes(block_len, &header(1, last, GPT_ENTRIES_LBA)),
     )?;
     dev.write_at(0, &protective_mbr(block_len, last))?;
     Ok(())
