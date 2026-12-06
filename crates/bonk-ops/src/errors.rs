@@ -251,10 +251,11 @@ pub const CATALOG: &[Entry] = &[
         title_fr: "Échec du téléchargement de l'image",
         causes: &[
             "network down or server unavailable",
+            "proxy or Tor not answering, or network closed: nothing goes out around them",
             "wrong address, or not https://",
             "cache directory full or not writable",
         ],
-        remedy: "Run the same command again: the download resumes where it stopped. Nothing was written to the drive.",
+        remedy: "Check the route with `bonk network check`, then run the same command again: the download resumes where it stopped. Nothing was written to the drive.",
     },
     Entry {
         code: Code::CatalogRefused,
@@ -264,11 +265,12 @@ pub const CATALOG: &[Entry] = &[
         title_fr: "Catalogue d'images indisponible ou refusé",
         causes: &[
             "network down, and no saved copy",
+            "proxy or Tor not answering, and no saved copy: the catalog is never fetched around them",
             "signature that does not match: altered file, or wrong address",
             "expired catalog: publishing has stopped",
             "catalog older than the one already seen, or format newer than this version of Bonk",
         ],
-        remedy: "Try again later, or update Bonk. A local file or an address with --sha256 still works without the catalog.",
+        remedy: "Check the route with `bonk network check`, try again later, or update Bonk. A local file or an address with --sha256 still works without the catalog.",
     },
     Entry {
         code: Code::NetworkUnreachable,
