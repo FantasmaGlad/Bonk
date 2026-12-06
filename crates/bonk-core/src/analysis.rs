@@ -2,14 +2,14 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::block::{DEFAULT_BLOCK_SIZE, MemoryDevice};
-use crate::iso9660::{PRIMARY_DESCRIPTOR, is_descriptor};
+use crate::iso9660::{self, PRIMARY_DESCRIPTOR, is_descriptor};
 use crate::partition::{ESP_GUID_TEXT, Layout, MBR_ESP, MBR_PROTECTIVE, inspect};
 
 /// Image head that [`analyze`] needs: some hybrid images put their partition tables far in.
 pub const HEAD_LEN: usize = 1 << 20;
 
-const ISO_SECTOR: usize = 2048;
-const ISO_DESCRIPTORS: usize = 16 * ISO_SECTOR;
+const ISO_SECTOR: usize = iso9660::SECTOR as usize;
+const ISO_DESCRIPTORS: usize = (iso9660::FIRST_DESCRIPTOR * iso9660::SECTOR) as usize;
 /// Enough descriptors to reach the UDF ones, which follow ISO 9660.
 const ISO_DESCRIPTORS_SCANNED: usize = 16;
 

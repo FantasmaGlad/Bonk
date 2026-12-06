@@ -2,8 +2,8 @@ use std::io::{self, Read, Seek, SeekFrom};
 
 use crate::bytes::get_u32;
 
-const SECTOR: u64 = 2048;
-const FIRST_DESCRIPTOR: u64 = 16;
+pub(crate) const SECTOR: u64 = 2048;
+pub(crate) const FIRST_DESCRIPTOR: u64 = 16;
 /// Bounds what a damaged or hostile image makes Bonk read for one directory.
 const MAX_DIRECTORY_BYTES: u32 = 1 << 20;
 pub(crate) const PRIMARY_DESCRIPTOR: u8 = 1;

@@ -1,8 +1,8 @@
-use crate::iso9660::{BOOT_RECORD_DESCRIPTOR, is_descriptor};
+use crate::iso9660::{self, BOOT_RECORD_DESCRIPTOR, is_descriptor};
 use crate::read_at::ReadAt;
 
-const ISO_SECTOR: usize = 2048;
-const BOOT_RECORD: u64 = 17 * ISO_SECTOR as u64;
+const ISO_SECTOR: usize = iso9660::SECTOR as usize;
+const BOOT_RECORD: u64 = (iso9660::FIRST_DESCRIPTOR + 1) * iso9660::SECTOR;
 const ENTRY: usize = 32;
 const BOOTABLE: u8 = 0x88;
 const SECTION_MORE: u8 = 0x90;
