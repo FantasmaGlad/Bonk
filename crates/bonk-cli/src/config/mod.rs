@@ -1,13 +1,11 @@
 mod command;
 mod input;
-mod proxy;
 mod store;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use command::*;
 use input::stdin_value;
-pub(crate) use proxy::*;
 pub(crate) use store::*;
 
 pub(crate) enum Kind {
@@ -16,7 +14,7 @@ pub(crate) enum Kind {
     Proxy,
 }
 
-pub(crate) use bonk_ops::config_file::{PROXY, PROXY_PAUSED, Stored, load};
+pub(crate) use bonk_ops::config_file::{PROXY, PROXY_PAUSED, Stored, load, variable_name};
 
 pub(crate) struct Key {
     pub(crate) name: &'static str,
@@ -127,10 +125,6 @@ pub struct WindowRequest {
     pub proxy: bonk_net::ProxySetting,
 }
 
-pub(crate) fn variable_name(key: &str) -> String {
-    format!("BONK_{}", key.replace('.', "_").to_uppercase())
-}
-
 pub(crate) fn find_key(name: &str) -> Option<&'static Key> {
     KEYS.iter().find(|key| key.name == name)
 }
@@ -138,14 +132,14 @@ pub(crate) fn find_key(name: &str) -> Option<&'static Key> {
 pub(crate) fn normalize(key: &Key, value: &str) -> Result<String, String> {
     let value = value.trim();
     match &key.kind {
-        Kind::Bool => match value.to_lowercase().as_str() {
-            "true" | "1" | "oui" | "yes" | "on" => Ok("true".to_owned()),
-            "false" | "0" | "non" | "no" | "off" => Ok("false".to_owned()),
-            _ => Err(format!(
-                "'{value}' is not a boolean for {} (true or false)",
-                key.name
-            )),
-        },
+        Kind::Bool => bonk_ops::config_file::flag(value)
+            .map(|flag| flag.to_string())
+            .ok_or_else(|| {
+                format!(
+                    "'{value}' is not a boolean for {} (true or false)",
+                    key.name
+                )
+            }),
         Kind::Proxy if value.is_empty() => Ok(String::new()),
         Kind::Proxy => bonk_net::ProxyAddress::parse(value)
             .map(|_| value.to_owned())

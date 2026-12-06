@@ -1,10 +1,11 @@
 mod check;
 
-use bonk_net::ProxyAddress;
+use bonk_net::{ProxyAddress, ProxySetting};
+use bonk_ops::config_file::ProxyValue;
 
 pub(crate) use check::{NetworkAction, run, schema};
 
-use crate::config::{self, Stored};
+use crate::config::Stored;
 use crate::errors::Code;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -48,15 +49,13 @@ pub(crate) fn open_route(
 }
 
 /// The window shows the route its commands take and repairs only its own setting.
-pub(crate) fn window_setting(route: &Route) -> bonk_net::ProxySetting {
+pub(crate) fn window_setting(route: &Route) -> ProxySetting {
     match route {
-        Route::Direct => bonk_net::ProxySetting::None,
-        Route::Paused(address) => bonk_net::ProxySetting::Paused(address.clone()),
-        Route::Through(address, Origin::Variable) => {
-            bonk_net::ProxySetting::Variable(address.clone())
-        }
-        Route::Through(address, _) => bonk_net::ProxySetting::Saved(address.clone()),
-        Route::Blocked(reason) => bonk_net::ProxySetting::Unusable(reason.clone()),
+        Route::Direct => ProxySetting::None,
+        Route::Paused(address) => ProxySetting::Paused(address.clone()),
+        Route::Through(address, Origin::Variable) => ProxySetting::Variable(address.clone()),
+        Route::Through(address, _) => ProxySetting::Saved(address.clone()),
+        Route::Blocked(reason) => ProxySetting::Unusable(reason.clone()),
     }
 }
 
@@ -91,21 +90,23 @@ fn choose(
     }
     let empty = Stored::default();
     let readable = match stored {
-        Ok(found) => found.as_ref().unwrap_or(&empty),
-        Err(_) => &empty,
+        Ok(found) => Ok(found.as_ref().unwrap_or(&empty)),
+        Err(reason) => Err(reason.as_str()),
     };
-    let setting = config::proxy_setting(readable, vars)
-        .map_err(|e| (Code::ConfigInvalid, format!("proxy setting: {e}")))?;
-    Ok(match (setting, stored) {
-        (Some((address, config::Origin::Environment)), _) => {
-            Route::Through(address, Origin::Variable)
+    let parse = |text: &str| {
+        ProxyAddress::parse(text).map_err(|e| (Code::ConfigInvalid, format!("proxy setting: {e}")))
+    };
+    Ok(match bonk_ops::config_file::proxy_value(readable, vars) {
+        ProxyValue::None => Route::Direct,
+        ProxyValue::Variable(text) => Route::Through(parse(&text)?, Origin::Variable),
+        ProxyValue::Saved { text, paused: true } => Route::Paused(parse(&text)?),
+        ProxyValue::Saved {
+            text,
+            paused: false,
+        } => Route::Through(parse(&text)?, Origin::File),
+        ProxyValue::Unreadable(reason) => {
+            Route::Blocked(format!("{reason}; repair it, or give a command --proxy"))
         }
-        (Some((address, _)), _) if config::proxy_paused(readable, vars) => Route::Paused(address),
-        (Some((address, _)), _) => Route::Through(address, Origin::File),
-        (None, Ok(_)) => Route::Direct,
-        (None, Err(reason)) => Route::Blocked(format!(
-            "configuration unreadable, so its proxy is unknown ({reason}); repair it, or give a command --proxy"
-        )),
     })
 }
 
@@ -128,7 +129,6 @@ mod tests {
 
     #[test]
     fn the_window_learns_where_its_proxy_comes_from() {
-        use bonk_net::ProxySetting;
         let address = |text: &str| ProxyAddress::parse(text).ok();
         assert_eq!(window_setting(&Route::Direct), ProxySetting::None);
         assert_eq!(
@@ -209,7 +209,7 @@ mod tests {
                 stored.map(|mut stored| {
                     stored
                         .values
-                        .insert(config::PROXY_PAUSED.to_owned(), "true".to_owned());
+                        .insert(crate::config::PROXY_PAUSED.to_owned(), "true".to_owned());
                     stored
                 })
             })
@@ -238,9 +238,7 @@ mod tests {
         }
         assert_eq!(
             Some(window_setting(&address(HTTP))),
-            ProxyAddress::parse(HTTP)
-                .ok()
-                .map(bonk_net::ProxySetting::Paused)
+            ProxyAddress::parse(HTTP).ok().map(ProxySetting::Paused)
         );
         assert!(matches!(
             choose(None, &paused("http://h"), &[]),
