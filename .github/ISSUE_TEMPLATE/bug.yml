@@ -4,7 +4,7 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Never test on a drive holding data you care about. English or French.
+      value: Never test on a drive holding data you care about. This page is public. Remove passwords, proxy logins and tokens before posting. English or French.
   - type: input
     id: version
     attributes:

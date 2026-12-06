@@ -1,5 +1,8 @@
 labels: [question]
 body:
+  - type: markdown
+    attributes:
+      value: This page is public. Remove passwords, proxy logins and tokens before posting.
   - type: textarea
     id: question
     attributes:
