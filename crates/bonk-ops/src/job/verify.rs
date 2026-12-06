@@ -12,6 +12,7 @@ use super::translate::{guarded, map_verify_error};
 use super::types::{
     Deps, IgnoredRange, IgnoredReason, JobError, SCHEMA_VERSION, Target, TraceIo, VerifyDone, fail,
 };
+use super::write::refuse_if_too_large;
 use crate::errors::Code;
 
 pub struct VerifyJob {
@@ -47,15 +48,7 @@ pub fn verify(
         &mut report_progress,
     )
     .map_err(|e| map_verify_error(e, source_info.format))?;
-    if len > device.size() {
-        return Err(fail(
-            Code::SourceTooLarge,
-            format!(
-                "the image is {len} bytes, the target {} bytes",
-                device.size()
-            ),
-        ));
-    }
+    refuse_if_too_large(Some(len), Some(device.size()))?;
     let verify = engine::verify_ignoring(
         &mut *device,
         len,

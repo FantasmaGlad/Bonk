@@ -9,7 +9,7 @@ use super::target::{Chosen, OpenRequest, choose};
 use super::target::{OpenedForWriting, open_for_writing};
 use super::types::{Deps, FormatDone, JobError, SCHEMA_VERSION, Target, TargetInfo, TraceIo, fail};
 use super::verify::drop_cache_before_verify;
-use super::write::confirm_internal;
+use super::write::{confirm_internal, require_confirmation};
 use crate::errors::Code;
 
 mod host;
@@ -155,12 +155,7 @@ struct Settled {
 }
 
 fn settle(job: &FormatJob, chosen: &Chosen, deps: &Deps<'_>) -> Result<Settled, JobError> {
-    let size = chosen.info.size_bytes.ok_or_else(|| {
-        fail(
-            Code::InvalidArgument,
-            "target image size unknown: give it with --size",
-        )
-    })?;
+    let size = chosen.known_size()?;
     let filesystem = job.filesystem.unwrap_or_else(|| default_filesystem(size));
     let label = job
         .label
@@ -213,12 +208,7 @@ pub fn format(job: &FormatJob, deps: &Deps<'_>) -> Result<FormatDone, JobError> 
     if job.dry_run {
         return Ok(done(job, &settled, chosen.info, chosen.mounts));
     }
-    if !job.yes && !job.force {
-        return Err(fail(
-            Code::ConfirmationRequired,
-            "format without confirmation: add --yes or --force (or describe the operation with --dry-run)",
-        ));
-    }
+    require_confirmation("format", job.yes || job.force)?;
     confirm_internal(&chosen, job.options, job.force)?;
     format_target(job, chosen, settled, deps)
 }
