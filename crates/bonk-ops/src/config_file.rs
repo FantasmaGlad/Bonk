@@ -87,6 +87,70 @@ pub fn update(path: &Path, change: impl FnOnce(&mut Stored)) -> Result<(), Updat
     save(path, &stored).map_err(UpdateError::Io)
 }
 
+#[must_use]
+pub fn variable_name(key: &str) -> String {
+    format!("BONK_{}", key.replace('.', "_").to_uppercase())
+}
+
+#[must_use]
+pub fn flag(text: &str) -> Option<bool> {
+    match text.trim().to_lowercase().as_str() {
+        "true" | "1" | "oui" | "yes" | "on" => Some(true),
+        "false" | "0" | "non" | "no" | "off" => Some(false),
+        _ => None,
+    }
+}
+
+/// Where the proxy comes from, before its address is parsed: each interface refuses a bad one its own way,
+/// never by going direct.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProxyValue {
+    None,
+    /// `BONK_PROXY`, which outranks the file and its pause.
+    Variable(String),
+    Saved {
+        text: String,
+        paused: bool,
+    },
+    /// The file cannot be read, so its proxy is unknown: the network stays closed.
+    Unreadable(String),
+}
+
+/// `BONK_PROXY`, else the saved proxy, which waits while paused; empty means unset.
+#[must_use]
+pub fn proxy_value(stored: Result<&Stored, &str>, vars: &[(String, String)]) -> ProxyValue {
+    let present = |text: &str| {
+        Some(text.trim())
+            .filter(|text| !text.is_empty())
+            .map(str::to_owned)
+    };
+    let variable = |key: &str| {
+        let name = variable_name(key);
+        vars.iter()
+            .find(|(found, _)| *found == name)
+            .map(|(_, value)| value.as_str())
+    };
+    if let Some(text) = variable(PROXY).and_then(present) {
+        return ProxyValue::Variable(text);
+    }
+    let stored = match stored {
+        Ok(stored) => stored,
+        Err(reason) => {
+            return ProxyValue::Unreadable(format!(
+                "configuration unreadable, so its proxy is unknown ({reason})"
+            ));
+        }
+    };
+    let Some(text) = stored.values.get(PROXY).and_then(|text| present(text)) else {
+        return ProxyValue::None;
+    };
+    let paused = variable(PROXY_PAUSED)
+        .and_then(flag)
+        .or_else(|| stored.values.get(PROXY_PAUSED).and_then(|text| flag(text)))
+        .unwrap_or(false);
+    ProxyValue::Saved { text, paused }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -109,5 +173,68 @@ mod tests {
         assert_eq!(stored.values.len(), 2);
         assert_eq!(stored.values[PROXY], "socks5h://127.0.0.1:9050");
         Ok(())
+    }
+
+    #[test]
+    fn variable_then_file_and_a_pause_holds_only_the_saved_proxy() {
+        let pairs = |values: &[(&str, &str)]| -> Vec<(String, String)> {
+            values
+                .iter()
+                .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+                .collect()
+        };
+        let file = |values: &[(&str, &str)]| Stored {
+            version: 1,
+            values: pairs(values).into_iter().collect(),
+        };
+        let saved = |paused| ProxyValue::Saved {
+            text: "http://h:1".to_owned(),
+            paused,
+        };
+        let proxy = (PROXY, "http://h:1");
+        let variable = ("BONK_PROXY", "socks5h://t:9050");
+        for (stored, vars, expected) in [
+            (file(&[]), pairs(&[]), ProxyValue::None),
+            (
+                file(&[(PROXY, " ")]),
+                pairs(&[("BONK_PROXY", " ")]),
+                ProxyValue::None,
+            ),
+            (file(&[proxy]), pairs(&[]), saved(false)),
+            (
+                file(&[proxy, (PROXY_PAUSED, "yes")]),
+                pairs(&[]),
+                saved(true),
+            ),
+            (
+                file(&[proxy, (PROXY_PAUSED, "true")]),
+                pairs(&[("BONK_NETWORK_PROXY_PAUSED", "false")]),
+                saved(false),
+            ),
+            (
+                file(&[proxy]),
+                pairs(&[("BONK_NETWORK_PROXY_PAUSED", "on")]),
+                saved(true),
+            ),
+            (
+                file(&[proxy, (PROXY_PAUSED, "true")]),
+                pairs(&[variable]),
+                ProxyValue::Variable(variable.1.to_owned()),
+            ),
+        ] {
+            assert_eq!(
+                proxy_value(Ok(&stored), &vars),
+                expected,
+                "{stored:?} {vars:?}"
+            );
+        }
+        assert_eq!(
+            proxy_value(Err("bad json"), &pairs(&[variable])),
+            ProxyValue::Variable(variable.1.to_owned())
+        );
+        assert!(matches!(
+            proxy_value(Err("bad json"), &[]),
+            ProxyValue::Unreadable(reason) if reason.contains("bad json")
+        ));
     }
 }

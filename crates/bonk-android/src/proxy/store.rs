@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use bonk_net::{ProxyAddress, ProxySetting, Secret};
-use bonk_ops::config_file::{self, PROXY, PROXY_PAUSED, Stored, UpdateError};
+use bonk_ops::config_file::{self, PROXY, PROXY_PAUSED, ProxyValue, Stored, UpdateError};
 
 use crate::screen::lock;
 
@@ -11,35 +11,36 @@ static FILE: Mutex<Option<PathBuf>> = Mutex::new(None);
 /// In the app's private storage, which its backups leave out: the file may hold a proxy password.
 pub(super) fn open(files: &Path) -> ProxySetting {
     let path = files.join("config.json");
-    let setting = setting_of(config_file::load(&path));
+    let stored = config_file::load(&path);
+    // The app has no environment of its own: the file alone sets its proxy.
+    let setting = setting_of(config_file::proxy_value(
+        stored.as_ref().map_err(String::as_str),
+        &[],
+    ));
     *lock(&FILE) = Some(path);
     setting
 }
 
-/// Unreadable or refused, the setting closes the network rather than letting traffic out directly.
-fn setting_of(stored: Result<Stored, String>) -> ProxySetting {
-    let stored = match stored {
-        Ok(stored) => stored,
-        Err(reason) => {
-            return ProxySetting::Unusable(format!(
-                "configuration unreadable, so its proxy is unknown ({reason})"
-            ));
-        }
+/// A refused address closes the network rather than letting traffic out directly.
+fn setting_of(value: ProxyValue) -> ProxySetting {
+    let parsed = |text: &str, saved: fn(ProxyAddress) -> ProxySetting| {
+        ProxyAddress::parse(text).map_or_else(
+            |error| ProxySetting::Unusable(format!("proxy setting: {error}")),
+            saved,
+        )
     };
-    let Some(text) = stored
-        .values
-        .get(PROXY)
-        .map(|text| text.trim())
-        .filter(|text| !text.is_empty())
-    else {
-        return ProxySetting::None;
-    };
-    match ProxyAddress::parse(text) {
-        Err(error) => ProxySetting::Unusable(format!("proxy setting: {error}")),
-        Ok(address) if stored.values.get(PROXY_PAUSED).is_some_and(|v| v == "true") => {
-            ProxySetting::Paused(address)
-        }
-        Ok(address) => ProxySetting::Saved(address),
+    match value {
+        ProxyValue::None => ProxySetting::None,
+        ProxyValue::Variable(text) => parsed(&text, ProxySetting::Variable),
+        ProxyValue::Saved { text, paused } => parsed(
+            &text,
+            if paused {
+                ProxySetting::Paused
+            } else {
+                ProxySetting::Saved
+            },
+        ),
+        ProxyValue::Unreadable(reason) => ProxySetting::Unusable(reason),
     }
 }
 
@@ -78,43 +79,6 @@ fn write(change: impl FnOnce(&mut Stored)) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    fn stored(values: &[(&str, &str)]) -> Result<Stored, String> {
-        Ok(Stored {
-            version: 1,
-            values: values
-                .iter()
-                .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
-                .collect(),
-        })
-    }
-
-    #[test]
-    fn the_file_gives_the_setting_and_a_bad_one_closes_the_network() {
-        let socks = "socks5h://u:secret@127.0.0.1:9050";
-        let address = ProxyAddress::parse(socks).ok();
-        assert_eq!(setting_of(stored(&[])), ProxySetting::None);
-        assert_eq!(setting_of(stored(&[(PROXY, " ")])), ProxySetting::None);
-        assert_eq!(
-            Some(setting_of(stored(&[(PROXY, socks)]))),
-            address.clone().map(ProxySetting::Saved)
-        );
-        assert_eq!(
-            Some(setting_of(stored(&[
-                (PROXY, socks),
-                (PROXY_PAUSED, "true")
-            ]))),
-            address.map(ProxySetting::Paused)
-        );
-        assert!(matches!(
-            setting_of(stored(&[(PROXY, "socks4://127.0.0.1:9050")])),
-            ProxySetting::Unusable(_)
-        ));
-        assert!(matches!(
-            setting_of(Err("bad json".to_owned())),
-            ProxySetting::Unusable(reason) if reason.contains("bad json")
-        ));
-    }
-
     #[test]
     fn saving_pausing_and_removing_follow_each_other_in_the_file() -> Result<(), String> {
         let dir = std::env::temp_dir().join(format!("bonk-android-proxy-{}", std::process::id()));
@@ -128,6 +92,14 @@ mod tests {
         assert!(matches!(open(&dir), ProxySetting::Saved(_)));
         save(None)?;
         assert_eq!(open(&dir), ProxySetting::None);
+        let by_hand =
+            |text: &str| std::fs::write(dir.join("config.json"), text).map_err(|e| e.to_string());
+        by_hand(r#"{"values":{"proxy":"socks5h://h:9050","network.proxy_paused":"yes"}}"#)?;
+        assert!(matches!(open(&dir), ProxySetting::Paused(_)));
+        by_hand(r#"{"values":{"proxy":"socks4://h:1"}}"#)?;
+        assert!(
+            matches!(open(&dir), ProxySetting::Unusable(reason) if reason.starts_with("proxy setting"))
+        );
         std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())
     }
 }
