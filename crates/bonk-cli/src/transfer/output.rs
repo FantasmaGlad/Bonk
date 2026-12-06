@@ -28,7 +28,7 @@ pub(crate) struct ErrorEvent<'a> {
     message: &'a str,
 }
 
-pub(crate) fn error_event(error: &JobError, out: &mut dyn Write) {
+fn error_event(error: &JobError, out: &mut dyn Write) {
     let event = ErrorEvent {
         schema_version: job::SCHEMA_VERSION,
         event: "error",
@@ -122,7 +122,7 @@ pub(crate) fn end_progress_line(mode: ProgressMode, err: &mut dyn Write) {
     }
 }
 
-pub(crate) fn print_json(
+pub(super) fn print_json(
     out: &mut dyn Write,
     value: &impl Serialize,
     compact: bool,
@@ -177,17 +177,28 @@ pub(crate) fn finish<T: Serialize>(
     text: impl FnOnce(&T, &mut dyn Write) -> io::Result<()>,
 ) -> u8 {
     end_progress_line(args.progress, err);
+    print_outcome(result, args.progress, args.json, out, err, text)
+}
+
+pub(crate) fn print_outcome<T: Serialize>(
+    result: Result<T, JobError>,
+    progress: ProgressMode,
+    json: bool,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+    text: impl FnOnce(&T, &mut dyn Write) -> io::Result<()>,
+) -> u8 {
     match result {
         Err(e) => {
-            if args.progress == ProgressMode::Json {
+            if progress == ProgressMode::Json {
                 error_event(&e, out);
             }
             report(err, e.code, e.message)
         }
         Ok(value) => {
-            let written = if args.progress == ProgressMode::Json {
+            let written = if progress == ProgressMode::Json {
                 print_json(out, &value, true)
-            } else if args.json {
+            } else if json {
                 print_json(out, &value, false)
             } else {
                 text(&value, out)

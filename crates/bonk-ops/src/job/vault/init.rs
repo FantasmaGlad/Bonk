@@ -107,6 +107,12 @@ pub(super) fn init_done(
     }
 }
 
+/// A plan, or a refusal for want of confirmation, writes nothing: neither needs the network nor GRUB.
+#[must_use]
+pub fn vault_init_writes(dry_run: bool, yes: bool, force: bool) -> bool {
+    !dry_run && (yes || force)
+}
+
 pub fn vault_init(job: &VaultInitJob, deps: &Deps<'_>) -> Result<VaultInitDone, JobError> {
     let chosen = choose(&job.target, job.options, deps)?;
     let size = chosen.known_size()?;

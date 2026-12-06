@@ -512,6 +512,15 @@ fn vault_also_boots_bios_when_the_catalog_offers_bios_grub() {
     let mut older = core.clone();
     older[700] ^= 1;
     scenario.catalog = served_catalog_with(&[("x86_64", GRUB)], Some((&boot, &older)), "");
+    let planned = update_json(&scenario, &cache, &[]);
+    assert_eq!(
+        (
+            planned["event"].clone(),
+            planned["dry_run"].clone(),
+            planned["updated"].clone()
+        ),
+        ("plan".into(), true.into(), false.into())
+    );
     let done = update_json(&scenario, &cache, &["--yes"]);
     assert_eq!(
         (done["updated"].clone(), done["bios"].clone()),

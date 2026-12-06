@@ -3,7 +3,7 @@ use std::io::{self, Write};
 use bonk_core::efi::Loader;
 use bonk_core::format::table::TableKind;
 use bonk_core::route::Way;
-use bonk_core::write::{Progress, VerifyReport};
+use bonk_core::write::Progress;
 use bonk_hal::format_size;
 use bonk_ops::job;
 
@@ -54,13 +54,7 @@ pub(super) fn extracted_lines(done: &job::ExtractDone, out: &mut dyn Write) -> i
         "  Verification: passed ({} files read back, {} bytes)",
         done.verify.files, done.verify.bytes
     )?;
-    if !done.verify.cache_dropped {
-        writeln!(
-            out,
-            "  Warning: the system cache could not be dropped, the read-back may have read memory and not the drive"
-        )?;
-    }
-    Ok(())
+    cache_warning(done.verify.cache_dropped, out)
 }
 
 pub(super) fn done_lines(
@@ -120,7 +114,7 @@ fn check_lines(done: &job::WriteDone, no_repair_gpt: bool, out: &mut dyn Write) 
                 "  Verification: passed, read back {}",
                 speed(v.bytes, v.elapsed_ms, v.bytes_per_second)
             )?;
-            cache_warning(v, out)?;
+            cache_warning(v.cache_dropped, out)?;
         }
         None => writeln!(out, "  Verification: not requested")?,
     }
@@ -205,8 +199,8 @@ fn speed(bytes: u64, elapsed_ms: u64, per_second: f64) -> String {
     )
 }
 
-pub(super) fn cache_warning(report: &VerifyReport, out: &mut dyn Write) -> io::Result<()> {
-    if report.cache_dropped {
+pub(super) fn cache_warning(cache_dropped: bool, out: &mut dyn Write) -> io::Result<()> {
+    if cache_dropped {
         return Ok(());
     }
     writeln!(
