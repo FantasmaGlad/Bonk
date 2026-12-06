@@ -1,9 +1,14 @@
+// Microsoft FAT specification, section 6.1: what a short name may hold besides letters and digits.
+const SHORT_PUNCTUATION: &[u8] = b"$%'-_@~`!(){}^#&";
+
 pub(super) fn short_name(part: &str) -> Option<[u8; 11]> {
     let (base, extension) = part.rsplit_once('.').unwrap_or((part, ""));
     let plain = |text: &str, max: usize| {
         !text.is_empty()
             && text.len() <= max
-            && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || SHORT_PUNCTUATION.contains(&b))
     };
     if !plain(base, 8) || !(extension.is_empty() || plain(extension, 3)) {
         return None;
