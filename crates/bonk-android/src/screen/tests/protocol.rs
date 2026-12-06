@@ -1,7 +1,7 @@
 use super::*;
 
 fn state_samples() -> Vec<Value> {
-    let mut idle = Model::default();
+    let mut idle = android();
     let _ = open_link(
         &mut idle,
         &json!({"type": "open", "link": "bonk://install/debian-13-netinst-x86_64"}),
@@ -19,7 +19,7 @@ fn settings_sample() -> Value {
     use bonk_ui::proxy::ProxyMessage;
     use bonk_ui::settings::SettingsMessage;
 
-    let mut model = Model::default();
+    let mut model = android();
     let _ = model.update(Message::Settings(SettingsMessage::Open));
     let _ = model.update(Message::Proxy(ProxyMessage::Address(
         "socks5://user:pass@192.0.2.1:1080".to_owned(),
@@ -193,7 +193,7 @@ fn effect_samples(model: &mut Model) -> Vec<Value> {
             Effect::StartWrite(Vec::new()),
             Effect::PickVaultIso,
             Effect::TestProxy(None),
-            Effect::OpenLink(bonk_ui::incognito::TOR_PROJECT),
+            Effect::OpenLink(bonk_ui::incognito::TorSource::ANDROID.link),
             Effect::RunVault(bonk_ui::vault::vault_args(
                 VaultAction::Add,
                 "usb-S1-001-002",

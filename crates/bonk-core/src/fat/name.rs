@@ -1,9 +1,14 @@
+// Microsoft FAT specification, section 6.1: what a short name may hold besides letters and digits.
+const SHORT_PUNCTUATION: &[u8] = b"$%'-_@~`!(){}^#&";
+
 pub(super) fn short_name(part: &str) -> Option<[u8; 11]> {
     let (base, extension) = part.rsplit_once('.').unwrap_or((part, ""));
     let plain = |text: &str, max: usize| {
         !text.is_empty()
             && text.len() <= max
-            && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || SHORT_PUNCTUATION.contains(&b))
     };
     if !plain(base, 8) || !(extension.is_empty() || plain(extension, 3)) {
         return None;
@@ -14,8 +19,9 @@ pub(super) fn short_name(part: &str) -> Option<[u8; 11]> {
     Some(name)
 }
 
-// Microsoft FAT specification, section 7: 13 UTF-16 units per entry, stored last first, tied to their short
-// entry by its checksum.
+// Microsoft FAT specification, section 7: 13 UTF-16 units per entry at these offsets, stored last first, tied
+// to their short entry by its checksum.
+pub(crate) const LONG_NAME_SLOTS: [usize; 13] = [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30];
 #[derive(Debug, Default)]
 pub(super) struct LongName {
     units: Vec<u16>,
@@ -37,20 +43,18 @@ impl LongName {
             *self = Self::default();
             return;
         }
-        let mut units: Vec<u16> = (1..11)
-            .step_by(2)
-            .chain((14..26).step_by(2))
-            .chain((28..32).step_by(2))
-            .map(|at| u16::from_le_bytes([raw[at], raw[at + 1]]))
+        let mut units: Vec<u16> = LONG_NAME_SLOTS
+            .iter()
+            .map(|&at| u16::from_le_bytes([raw[at], raw[at + 1]]))
             .collect();
         units.append(&mut self.units);
         self.units = units;
         self.next = order - 1;
     }
 
-    pub(super) fn take(&mut self, short: &[u8]) -> Option<String> {
+    pub(super) fn take(&mut self, short: &[u8; 11]) -> Option<String> {
         let done = std::mem::take(self);
-        if done.next != 0 || done.checksum != Some(checksum(short)) {
+        if done.next != 0 || done.checksum != Some(short_checksum(short)) {
             return None;
         }
         let end = done
@@ -62,8 +66,8 @@ impl LongName {
     }
 }
 
-fn checksum(short: &[u8]) -> u8 {
-    short[..11]
+pub(crate) fn short_checksum(short: &[u8; 11]) -> u8 {
+    short
         .iter()
         .fold(0u8, |sum, byte| sum.rotate_right(1).wrapping_add(*byte))
 }

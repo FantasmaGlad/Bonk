@@ -5,6 +5,7 @@ use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use bonk_hal::Lang;
 use bonk_ui::command::ViewOptions;
 use bonk_ui::event::Event;
+use bonk_ui::incognito::TorSource;
 use bonk_ui::model::{Effect, Model};
 use serde_json::{Value, json};
 
@@ -24,8 +25,11 @@ use messages::{drive_event, message_of};
 pub(crate) static CANCEL: AtomicBool = AtomicBool::new(false);
 pub(crate) static EVENTS: Mutex<VecDeque<Event>> = Mutex::new(VecDeque::new());
 
-pub(crate) static MODEL: LazyLock<Mutex<Model>> =
-    LazyLock::new(|| Mutex::new(Model::new(ViewOptions::default(), Lang::En).0));
+pub(crate) static MODEL: LazyLock<Mutex<Model>> = LazyLock::new(|| {
+    let mut model = Model::new(ViewOptions::default(), Lang::En).0;
+    model.tor_source = TorSource::ANDROID;
+    Mutex::new(model)
+});
 
 /// A panic while holding a lock poisons it: refusing access afterwards would leave the screen dead until the
 /// app restarts. The state is taken as it was; a running write has its own checks (read-back, hash), and the

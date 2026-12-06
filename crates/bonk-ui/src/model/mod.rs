@@ -206,6 +206,7 @@ pub struct Model {
     pub menu_filter: crate::catalog::MenuFilter,
     /// A local Tor, offered by the incognito button; never used without it.
     pub tor: Option<String>,
+    pub tor_source: crate::incognito::TorSource,
     pub incognito_at_start: bool,
     pub proxy: crate::proxy::ProxyForm,
     pub notify: bool,

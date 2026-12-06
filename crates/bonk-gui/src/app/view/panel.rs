@@ -14,7 +14,7 @@ use bonk_ui::recap;
 use bonk_ui::text as phrases;
 
 use super::super::catalog::{CatalogState, find_url};
-use super::super::{App, Focus, Message, VaultMessage, WRITE_DELAY, WriteState};
+use super::super::{App, Focus, Message, VaultMessage, WriteState};
 use super::menu::{menu_button, menu_list};
 use super::{boxed, ring};
 
@@ -169,7 +169,7 @@ impl App {
         let elapsed = opened.elapsed();
         let empty = image.trim().is_empty();
         let refused = self.refuses_address(image);
-        let ready = elapsed >= WRITE_DELAY && !empty && !refused;
+        let ready = self.write_ready(image, elapsed);
         let refusal = refused.then(|| -> Element<'a, Message> {
             text(self.address_refusal())
                 .size(13)

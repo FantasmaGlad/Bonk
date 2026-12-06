@@ -51,7 +51,7 @@ impl App {
     }
 
     fn tor_project_link(&self) -> Element<'_, Message> {
-        button(text("torproject.org").size(13))
+        button(text(self.tor_source.shown).size(13))
             .on_press(Message::OpenTorProject)
             .padding([2, 4])
             .style(theme::link_button)

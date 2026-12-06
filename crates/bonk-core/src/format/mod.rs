@@ -15,6 +15,13 @@ use crate::block::BlockError;
 
 pub(crate) const ALIGNMENT: u64 = crate::partition::ALIGNMENT_BYTES;
 
+/// Blocks of a 4-byte-entry FAT (FAT32, exFAT) sized on the whole volume, the two reserved entries included:
+/// it always covers the clusters left after it, where an exact fit oscillates and a FAT a few entries short
+/// would corrupt the volume.
+pub(crate) fn fat_blocks(sectors: u64, per_cluster: u64, block: u64) -> u64 {
+    ((sectors / per_cluster + 2) * 4).div_ceil(block)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Filesystem {

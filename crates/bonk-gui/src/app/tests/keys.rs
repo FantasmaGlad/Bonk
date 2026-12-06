@@ -51,7 +51,9 @@ fn incognito_button_toggles_tor_by_keyboard_or_leads_to_the_project() {
     let effects = app.model.update(Message::Nav(Nav::Activate));
     assert_eq!(
         effects,
-        vec![Effect::OpenLink(bonk_ui::incognito::TOR_PROJECT)]
+        vec![Effect::OpenLink(
+            bonk_ui::incognito::TorSource::DESKTOP.link
+        )]
     );
     let _ = app.update(Message::TorDetected(Some(
         "socks5h://127.0.0.1:9050".to_owned(),
