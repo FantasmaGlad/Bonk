@@ -40,7 +40,7 @@ Bonk with its window and the `bonk` command; on Android, the app. On macOS, the 
 | <img src="docs/icons/debian.svg" width="20" height="20" valign="middle" alt="debian">&nbsp;**Debian,&nbsp;Ubuntu** |  | [`.deb`](https://packages.bonk-os.app/download/bonk_amd64.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk_arm64.deb) | Upcoming | glibc 2.17+ |
 | <img src="docs/icons/fedora.svg" width="20" height="20" valign="middle" alt="fedora">&nbsp;**Fedora,&nbsp;RHEL** |  | [`.rpm`](https://packages.bonk-os.app/download/bonk.x86_64.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.aarch64.rpm) | Upcoming | glibc 2.17+ |
 | <img src="docs/icons/opensuse.svg" width="20" height="20" valign="middle" alt="opensuse">&nbsp;**openSUSE,&nbsp;SLES** |  | [`.rpm`](https://packages.bonk-os.app/download/bonk.x86_64.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.aarch64.rpm) | Upcoming | glibc 2.17+ |
-| <img src="docs/icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**Arch&nbsp;Linux** |  | [`.pkg.tar.zst`](https://packages.bonk-os.app/download/bonk-x86_64.pkg.tar.zst) |  | Upcoming | pacman |
+| <img src="docs/icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**Arch&nbsp;Linux** |  | [`.pkg.tar.zst`](https://packages.bonk-os.app/download/bonk-x86_64.pkg.tar.zst) |  | Upcoming | glibc 2.17+ |
 | <img src="docs/icons/linux.svg" width="20" height="20" valign="middle" alt="linux">&nbsp;**Any&nbsp;Linux** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-i686.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-aarch64.tar.gz) | Upcoming | glibc 2.17+ |
 | <img src="docs/icons/windows.svg" width="20" height="20" valign="middle" alt="windows">&nbsp;**Windows** | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-i686-setup.exe) | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-x86_64-setup.exe) | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-aarch64-setup.exe) |  | Windows 10+ |
 | <img src="docs/icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**macOS** |  | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-universal.dmg) | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-universal.dmg) |  | macOS 12+, Universal |
@@ -112,7 +112,7 @@ curl -fsSL https://packages.bonk-os.app/install.sh | sh
 | <img src="docs/icons/linux.svg" width="20" height="20" valign="middle" alt="bonk-packages">&nbsp;**[bonk-packages](https://github.com/FantasmaGlad/bonk-packages)** | package repositories |
 | <img src="docs/icons/homebrew.svg" width="20" height="20" valign="middle" alt="homebrew-bonk">&nbsp;**[homebrew-bonk](https://github.com/FantasmaGlad/homebrew-bonk)** | Homebrew tap |
 | <img src="crates/bonk/assets/icons/32x32/bonk.png" width="20" height="20" valign="middle" alt="bonk-security">&nbsp;**[bonk-security](https://github.com/FantasmaGlad/bonk-security)** | security site |
-| <img src="crates/bonk/assets/icons/32x32/bonk.png" width="20" height="20" valign="middle" alt="bonk-collaboration">&nbsp;**[bonk-collaboration](https://github.com/FantasmaGlad/bonk-collaboration)** | project documentation and work tracking |
+| <img src="docs/icons/bonk-collaboration.png" width="20" height="20" valign="middle" alt="bonk-collaboration">&nbsp;**[bonk-collaboration](https://github.com/FantasmaGlad/bonk-collaboration)** | project documentation and work tracking |
 
 ## Related websites
 
@@ -120,6 +120,6 @@ curl -fsSL https://packages.bonk-os.app/install.sh | sh
 | :--- | :--- |
 | <img src="crates/bonk/assets/icons/32x32/bonk.png" width="20" height="20" valign="middle" alt="bonk-os.app">&nbsp;**[bonk-os.app](https://bonk-os.app)** | website, downloads and guide |
 | <img src="crates/bonk/assets/icons/32x32/bonk.png" width="20" height="20" valign="middle" alt="catalog.bonk-os.app">&nbsp;**[catalog.bonk-os.app](https://catalog.bonk-os.app)** | image catalog |
-| <img src="docs/icons/linux.svg" width="20" height="20" valign="middle" alt="packages.bonk-os.app">&nbsp;**[packages.bonk-os.app](https://packages.bonk-os.app)** | package repositories |
+| <img src="crates/bonk/assets/icons/32x32/bonk.png" width="20" height="20" valign="middle" alt="packages.bonk-os.app">&nbsp;**[packages.bonk-os.app](https://packages.bonk-os.app)** | package repositories |
 | <img src="crates/bonk/assets/icons/32x32/bonk.png" width="20" height="20" valign="middle" alt="security.bonk-os.app">&nbsp;**[security.bonk-os.app](https://security.bonk-os.app)** | security reports |
-| <img src="crates/bonk/assets/icons/32x32/bonk.png" width="20" height="20" valign="middle" alt="docs.bonk-os.app">&nbsp;**[docs.bonk-os.app](https://docs.bonk-os.app)** | project documentation and work tracking |
+| <img src="docs/icons/bonk-collaboration.png" width="20" height="20" valign="middle" alt="docs.bonk-os.app">&nbsp;**[docs.bonk-os.app](https://docs.bonk-os.app)** | project documentation and work tracking |

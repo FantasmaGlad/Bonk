@@ -44,10 +44,7 @@ pub(crate) fn filter(
     let Some(disk) = info::find(disks, &args.target) else {
         return Ok(Outcome::Failed(
             Code::DiskNotFound,
-            format!(
-                "disk not found: '{}' (identifiers: bonk list --all)",
-                args.target
-            ),
+            info::disk_not_found(&args.target),
         ));
     };
     let options = FilterOptions {

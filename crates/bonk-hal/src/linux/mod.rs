@@ -117,7 +117,7 @@ fn whole_disk_volume(
         label: udev.prop("ID_FS_LABEL").map(str::to_owned),
         fs_type: None,
         size_bytes,
-        is_system_volume: mounts.iter().any(|m| m == "/"),
+        is_system_volume: mounted_at_root(&mounts),
         is_active_esp: is_active_esp(udev, &mounts),
         mount_points: mounts,
         holders: Vec::new(),
@@ -192,7 +192,7 @@ fn read_partitions(ctx: &Context<'_>, disk_dir: &Path) -> Result<Vec<Partition>,
                 label: udev.prop("ID_FS_LABEL").map(str::to_owned),
                 fs_type: signature(&udev, ctx.swaps.contains(entry.as_str())),
                 size_bytes: read_size(&dir)?,
-                is_system_volume: mounts.iter().any(|m| m == "/"),
+                is_system_volume: mounted_at_root(&mounts),
                 is_active_esp: is_active_esp(&udev, &mounts),
                 holders: list_dir_optional(&dir.join("holders"))?,
                 mount_points: mounts,
@@ -292,6 +292,10 @@ fn signature(udev: &UdevRecord, swapped: bool) -> Option<String> {
     udev.prop("ID_FS_TYPE")
         .map(str::to_owned)
         .or_else(|| swapped.then(|| "swap".to_owned()))
+}
+
+fn mounted_at_root(mounts: &[String]) -> bool {
+    mounts.iter().any(|m| m == "/")
 }
 
 fn is_active_esp(udev: &UdevRecord, mounts: &[String]) -> bool {

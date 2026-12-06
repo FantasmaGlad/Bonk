@@ -9,7 +9,6 @@ use clap::Args;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::errors::report;
 use crate::transfer::{self, ProgressMode};
 
 const HASH_CHUNK: usize = 4 << 20;
@@ -67,7 +66,14 @@ pub(crate) fn run(
         download(args, deps, &mut sink)
     };
     transfer::end_progress_line(mode, err);
-    finish(result, mode, args.json, out, err)
+    let result = result.map(|download| DownloadDone {
+        schema_version: job::SCHEMA_VERSION,
+        event: "result",
+        download,
+    });
+    transfer::print_outcome(result, mode, args.json, out, err, |done, out| {
+        writeln!(out, "{}", done.download.path)
+    })
 }
 
 fn download(
@@ -151,38 +157,6 @@ fn check(
             path.display()
         ),
     })
-}
-
-fn finish(
-    result: Result<Downloaded, JobError>,
-    mode: ProgressMode,
-    json: bool,
-    out: &mut dyn Write,
-    err: &mut dyn Write,
-) -> u8 {
-    let download = match result {
-        Ok(download) => download,
-        Err(error) => {
-            if mode == ProgressMode::Json {
-                transfer::error_event(&error, out);
-            }
-            return report(err, error.code, error.message);
-        }
-    };
-    let written = if mode == ProgressMode::Json || json {
-        let done = DownloadDone {
-            schema_version: job::SCHEMA_VERSION,
-            event: "result",
-            download,
-        };
-        transfer::print_json(out, &done, mode == ProgressMode::Json)
-    } else {
-        writeln!(out, "{}", download.path)
-    };
-    match written {
-        Ok(()) => 0,
-        Err(error) => report(err, Code::OutputFailed, error),
-    }
 }
 
 #[cfg(test)]

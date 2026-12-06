@@ -1,4 +1,5 @@
 use super::{MBR_PROTECTIVE, Mbr, MbrEntry, Severity, u32_le};
+use crate::bytes::put_u32;
 
 const CHS_HEADS: u64 = 255;
 const CHS_SECTORS: u64 = 63;
@@ -16,6 +17,24 @@ pub(crate) fn chs(lba: u64) -> [u8; 3] {
     let [sector, ..] = (lba % CHS_SECTORS + 1).to_le_bytes();
     let [cylinder_low, cylinder_high, ..] = cylinder.to_le_bytes();
     [head, sector | (cylinder_high << 6), cylinder_low]
+}
+
+/// Signature and up to four entries `(type, first, sectors)`, no boot code.
+pub(crate) fn mbr_sector(block: usize, signature: u32, entries: &[(u8, u32, u32)]) -> Vec<u8> {
+    let mut sector = vec![0u8; block];
+    put_u32(&mut sector, 440, signature);
+    for (index, &(kind, first, sectors)) in entries.iter().take(4).enumerate() {
+        let at = 446 + index * 16;
+        let last = u64::from(first) + u64::from(sectors).saturating_sub(1);
+        sector[at + 1..at + 4].copy_from_slice(&chs(u64::from(first)));
+        sector[at + 4] = kind;
+        sector[at + 5..at + 8].copy_from_slice(&chs(last));
+        put_u32(&mut sector, at + 8, first);
+        put_u32(&mut sector, at + 12, sectors);
+    }
+    sector[510] = 0x55;
+    sector[511] = 0xAA;
+    sector
 }
 
 pub(super) fn parse_mbr(sector: &[u8]) -> Option<Mbr> {

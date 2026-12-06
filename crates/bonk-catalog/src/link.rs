@@ -12,12 +12,13 @@ pub enum LinkError {
 
 impl fmt::Display for LinkError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::NotAnInstallLink => "not a bonk://install/<image> link",
-            Self::InvalidImageId => {
-                "invalid image identifier: 1 to 128 characters among a-z, 0-9, '.', '_' and '-'"
-            }
-        })
+        match self {
+            Self::NotAnInstallLink => write!(f, "not a {PREFIX}<image> link"),
+            Self::InvalidImageId => write!(
+                f,
+                "invalid image identifier: 1 to {MAX_ID} characters among a-z, 0-9, '.', '_' and '-'"
+            ),
+        }
     }
 }
 

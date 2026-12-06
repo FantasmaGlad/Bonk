@@ -5,6 +5,7 @@ use bonk_hal::{Elevation, FilterOptions};
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use super::detected;
 use crate::errors::Code;
 use crate::job::target::open_read_only;
 use crate::job::translate::support_lost;
@@ -42,14 +43,7 @@ pub(super) fn read_error(error: FormatError) -> JobError {
 pub fn vault_list(job: &VaultListJob, deps: &Deps<'_>) -> Result<VaultListDone, JobError> {
     let (device, info) =
         open_read_only(&job.target, job.options, job.elevation, job.trace_io, deps)?;
-    let layout = vault::detect(&*device)
-        .map_err(read_error)?
-        .ok_or_else(|| {
-            fail(
-                Code::NotAVault,
-                "no Bonk vault on this disk: prepare it with `bonk vault init`",
-            )
-        })?;
+    let layout = detected(&*device)?;
     let images = vault::images(&*device, &layout).map_err(read_error)?;
     Ok(VaultListDone {
         schema_version: SCHEMA_VERSION,

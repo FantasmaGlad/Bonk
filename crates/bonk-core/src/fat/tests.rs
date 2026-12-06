@@ -116,3 +116,16 @@ fn long_name_reads_across_entries_and_ignores_case() {
     );
     assert_eq!(fat.read("bonk/a-name-much-longer-than-thirteen", 64), None);
 }
+
+#[test]
+fn short_only_names_with_punctuation_are_found() {
+    let files: &[(&str, &[u8])] = &[("EFI/GRUB-X.CFG", b"menu"), ("EFI/A~1$!.TXT", b"x")];
+    for image in [fat32(files), small(Kind::Fat16, files).image] {
+        let fat = Fat::open(image.as_slice(), 0).expect("FAT");
+        assert_eq!(
+            fat.read("efi/grub-x.cfg", 64).as_deref(),
+            Some(&b"menu"[..])
+        );
+        assert_eq!(fat.read("EFI/A~1$!.TXT", 64).as_deref(), Some(&b"x"[..]));
+    }
+}

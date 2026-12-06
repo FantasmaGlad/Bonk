@@ -3,6 +3,7 @@ use bonk_hal::Elevation;
 
 use bonk_ops::job::{
     Target, TraceIo, VaultAddJob, VaultInitJob, VaultListJob, VaultRemoveJob, VaultUpdateJob,
+    vault_init_writes,
 };
 
 use crate::serve::Config;
@@ -64,7 +65,7 @@ pub(in crate::serve) fn prepare_vault(
                 grub: Some(grub),
                 options: p.write_options(),
                 trace_io,
-                dry_run: p.dry_run || !p.yes,
+                dry_run: p.dry_run,
                 yes: p.yes,
                 elevation,
             }))
@@ -79,12 +80,11 @@ pub(in crate::serve) fn vault_init_task(
     p: &TransferParams,
     cfg: &Config,
 ) -> Result<Task, Failure> {
-    // A plan or a refusal for want of confirmation writes nothing: no GRUB needed.
-    let (boot, grub) = if p.dry_run || !(p.yes || p.force) {
-        (bonk_core::vault::VaultBoot::default(), None)
-    } else {
+    let (boot, grub) = if vault_init_writes(p.dry_run, p.yes, p.force) {
         let (boot, grub) = vault_grub(p, cfg)?;
         (boot, Some(grub))
+    } else {
+        (bonk_core::vault::VaultBoot::default(), None)
     };
     Ok(Task::VaultInit(Box::new(VaultInitJob {
         target,

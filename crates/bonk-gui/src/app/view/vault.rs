@@ -4,9 +4,9 @@ use iced::Element;
 use iced::widget::{button, column, progress_bar, row, text};
 
 use bonk_ui::disk as disk_text;
-use bonk_ui::outcome;
 use bonk_ui::text as phrases;
 use bonk_ui::vault::{VaultAction, VaultWords};
+use bonk_ui::{outcome, recap};
 
 use crate::theme;
 
@@ -112,12 +112,7 @@ fn busy<'a>(
 fn confirming<'a>(lang: Lang, words: &VaultWords, disk: &Disk) -> Element<'a, Message> {
     column![
         text(disk_text::summary(lang, disk)).size(13),
-        text(lang.pick(
-            "All the data on this disk will be erased. This cannot be undone.",
-            "Toutes les données de ce disque seront effacées. Cette action est irréversible.",
-        ))
-        .size(13)
-        .color(theme::muted()),
+        text(recap::warning(lang)).size(13).color(theme::muted()),
         row![
             action_button(words.erase, Some(VaultMessage::ConfirmPrepare), true),
             action_button(

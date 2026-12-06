@@ -30,7 +30,7 @@ class ProtocolTest {
                 Write("usb-S1-001-002", "/dev/bus/usb/001/002", "/x.iso", "", raw = false, mbr = true),
                 PickVaultIso,
                 ProxyTest,
-                OpenLink("https://www.torproject.org/"),
+                OpenLink("https://orbot.app/"),
                 VaultRun("add", "usb-S1-001-002", "/dev/bus/usb/001/002", "/proc/self/fd/43"),
                 VaultRun("update", "usb-S1-001-002", "/dev/bus/usb/001/002"),
             ),
@@ -124,7 +124,7 @@ class ProtocolTest {
                 CatalogFilter("media"),
             )
         val expected = samples.getValue("messages").jsonArray
-        assertEquals(expected.size, sent.size, "un message de Rust n'a pas de type Kotlin, ou l'inverse")
+        assertEquals(expected.size, sent.size, "a Rust message has no Kotlin type, or the reverse")
         sent.zip(expected).forEach { (message, sample) ->
             assertEquals(sample, Json.parseToJsonElement(Protocol.encode(message)), "$message")
         }
@@ -151,7 +151,7 @@ class ProtocolTest {
         assertEquals(null, draft.notice)
         assertTrue(states.all { it.lang in setOf("fr", "en") })
         assertEquals(emptyList(), idle.disks)
-        assertEquals(IncognitoView(false, false, "Incognito : aucun Tor en marche. Ouvrez le navigateur Tor et connectez-le, ou lancez Orbot ou le service tor.", "torproject.org"), idle.incognito)
+        assertEquals(IncognitoView(false, false, "Incognito : aucun Tor en marche. Lancez Orbot.", "orbot.app"), idle.incognito)
         assertTrue(checkNotNull(draft.incognito).on)
 
         val panel = assertIs<DraftPanel>(draft.panel)

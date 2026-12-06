@@ -1,8 +1,39 @@
 use crate::catalog::CatalogState;
 use crate::model::{Effect, Effects, Focus, Message, Model};
 
-/// Offered when no local Tor answers: Bonk never installs it.
-pub const TOR_PROJECT: &str = "https://www.torproject.org/";
+/// Where to get a Tor that Bonk reaches, offered when none answers: Bonk never installs it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TorSource {
+    pub link: &'static str,
+    pub shown: &'static str,
+    missing: [&'static str; 2],
+}
+
+impl TorSource {
+    pub const DESKTOP: Self = Self {
+        link: "https://www.torproject.org/",
+        shown: "torproject.org",
+        missing: [
+            "Incognito: no Tor running. Open Tor Browser and connect, or start the tor service.",
+            "Incognito : aucun Tor en marche. Ouvrez le navigateur Tor et connectez-le, ou lancez le service tor.",
+        ],
+    };
+    // Tor Browser for Android keeps its Tor to itself: other apps reach Tor through Orbot.
+    pub const ANDROID: Self = Self {
+        link: "https://orbot.app/",
+        shown: "orbot.app",
+        missing: [
+            "Incognito: no Tor running. Start Orbot.",
+            "Incognito : aucun Tor en marche. Lancez Orbot.",
+        ],
+    };
+}
+
+impl Default for TorSource {
+    fn default() -> Self {
+        Self::DESKTOP
+    }
+}
 
 impl Model {
     #[must_use]
@@ -89,10 +120,10 @@ impl Model {
                 "Incognito: waiting for Tor",
                 "Incognito : en attente de Tor",
             ),
-            (None, false) => self.lang.pick(
-                "Incognito: no Tor running. Open Tor Browser and connect, or start Orbot or the tor service.",
-                "Incognito : aucun Tor en marche. Ouvrez le navigateur Tor et connectez-le, ou lancez Orbot ou le service tor.",
-            ),
+            (None, false) => {
+                let [en, fr] = self.tor_source.missing;
+                self.lang.pick(en, fr)
+            }
             (Some(_), true) => self
                 .lang
                 .pick("Incognito on (Tor)", "Incognito activé (Tor)"),
@@ -128,7 +159,7 @@ impl Model {
             }
             Message::OpenTorProject => {
                 self.focus = Some(Focus::Tor);
-                return vec![Effect::OpenLink(TOR_PROJECT)];
+                return vec![Effect::OpenLink(self.tor_source.link)];
             }
             _ => {}
         }
@@ -155,8 +186,22 @@ mod tests {
         assert!(!model.incognito());
         assert_eq!(
             model.update(Message::OpenTorProject),
-            vec![Effect::OpenLink(TOR_PROJECT)]
+            vec![Effect::OpenLink(TorSource::DESKTOP.link)]
         );
+    }
+
+    #[test]
+    fn on_android_the_missing_tor_hint_and_link_name_orbot_only() {
+        let mut model = Model {
+            tor_source: TorSource::ANDROID,
+            ..Model::default()
+        };
+        assert!(!model.incognito_label().contains("Tor Browser"));
+        assert_eq!(
+            model.update(Message::OpenTorProject),
+            vec![Effect::OpenLink("https://orbot.app/")]
+        );
+        assert!(!Model::default().incognito_label().contains("Orbot"));
     }
 
     #[test]

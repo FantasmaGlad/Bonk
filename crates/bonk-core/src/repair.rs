@@ -1,4 +1,4 @@
-use crate::bytes::{put_u32, put_u64};
+use crate::bytes::put_u32;
 use std::fmt;
 use std::ops::Range;
 
@@ -7,7 +7,9 @@ use serde::Serialize;
 
 use crate::analysis::{ImageKind, ImageReport};
 use crate::block::{BlockDevice, BlockError};
-use crate::partition::{Gpt, GptHeader, Layout, MBR_PROTECTIVE, crc32, inspect};
+use crate::partition::{
+    Gpt, GptHeader, GptHeaderFields, Layout, MBR_PROTECTIVE, crc32, gpt_header_bytes, inspect,
+};
 use crate::read_at::read_range;
 
 const REPAIRABLE: [&str; 8] = [
@@ -112,22 +114,21 @@ struct Common<'a> {
 
 fn header_bytes(common: &Common<'_>, at: &Placement) -> Vec<u8> {
     let model = common.model;
-    let mut h = vec![0u8; common.block];
-    h[..8].copy_from_slice(b"EFI PART");
-    put_u32(&mut h, 8, model.revision);
-    put_u32(&mut h, 12, 92);
-    put_u64(&mut h, 24, at.my_lba);
-    put_u64(&mut h, 32, at.alternate_lba);
-    put_u64(&mut h, 40, model.first_usable_lba);
-    put_u64(&mut h, 48, common.last_usable);
-    h[56..72].copy_from_slice(&common.guid);
-    put_u64(&mut h, 72, at.entries_lba);
-    put_u32(&mut h, 80, model.entry_count);
-    put_u32(&mut h, 84, model.entry_size);
-    put_u32(&mut h, 88, common.table_crc);
-    let crc = crc32(&h[..92]);
-    put_u32(&mut h, 16, crc);
-    h
+    gpt_header_bytes(
+        common.block,
+        &GptHeaderFields {
+            revision: model.revision,
+            my_lba: at.my_lba,
+            alternate_lba: at.alternate_lba,
+            first_usable: model.first_usable_lba,
+            last_usable: common.last_usable,
+            guid: common.guid,
+            entries_lba: at.entries_lba,
+            entry_count: model.entry_count,
+            entry_size: model.entry_size,
+            table_crc: common.table_crc,
+        },
+    )
 }
 
 /// Read back from the header: the text form has mixed-endian fields.
@@ -291,6 +292,7 @@ fn resize_protective_mbr(
 mod tests {
     use super::*;
     use crate::block::MemoryDevice;
+    use crate::bytes::put_u64;
     use crate::partition::testing::{ESP, LINUX, gpt_image};
 
     fn image() -> Vec<u8> {

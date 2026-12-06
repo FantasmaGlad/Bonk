@@ -39,15 +39,17 @@ fn open_vault(
         },
         deps,
     )?;
-    let plan = vault::detect(&*device)
-        .map_err(read_error)?
-        .ok_or_else(|| {
-            fail(
-                Code::NotAVault,
-                "no Bonk vault on this disk: prepare it with `bonk vault init`",
-            )
-        })?;
+    let plan = detected(&*device)?;
     Ok((device, info, plan))
+}
+
+fn detected(device: &dyn BlockDevice) -> Result<VaultPlan, JobError> {
+    vault::detect(device).map_err(read_error)?.ok_or_else(|| {
+        fail(
+            Code::NotAVault,
+            "no Bonk vault on this disk: prepare it with `bonk vault init`",
+        )
+    })
 }
 
 fn confirmed(yes: bool, what: &str) -> Result<(), JobError> {

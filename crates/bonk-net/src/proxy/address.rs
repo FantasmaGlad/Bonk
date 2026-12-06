@@ -4,7 +4,7 @@ use super::credentials::Credentials;
 use super::{ProxyError, Scheme, endpoint};
 use crate::Secret;
 
-const MAX_ADDRESS: usize = 2048;
+pub(super) const MAX_ADDRESS: usize = 2048;
 
 /// Shown with its password masked; only [`ProxyAddress::secret_url`] carries it, for the HTTP client.
 #[derive(Clone, PartialEq, Eq)]

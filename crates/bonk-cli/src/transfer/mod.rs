@@ -11,7 +11,7 @@ mod write;
 pub(crate) use args::*;
 pub(crate) use inspect::{run_image_info, schema_image};
 pub(crate) use output::{
-    end_progress_line, error_event, finish, print_json, progress_mode, schema_error, schema_plan,
+    end_progress_line, finish, print_outcome, progress_mode, schema_error, schema_plan,
     schema_progress, schema_repair, schema_verify, schema_write, schema_write_extract, sink,
     target_line,
 };

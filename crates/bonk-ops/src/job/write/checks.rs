@@ -14,13 +14,23 @@ use crate::job::types::{Deps, JobError, SourceInfo, Target, WriteMode, fail};
 use super::*;
 
 pub(in crate::job) fn confirm(job: &WriteJob, chosen: &Chosen) -> Result<(), JobError> {
-    if !job.yes && !job.force {
-        return Err(fail(
-            Code::ConfirmationRequired,
-            "write without confirmation: add --yes or --force (or describe the operation with --dry-run)",
-        ));
-    }
+    require_confirmation("write", job.yes || job.force)?;
     confirm_internal(chosen, job.options, job.force)
+}
+
+pub(in crate::job) fn require_confirmation(
+    operation: &str,
+    confirmed: bool,
+) -> Result<(), JobError> {
+    if confirmed {
+        return Ok(());
+    }
+    Err(fail(
+        Code::ConfirmationRequired,
+        format!(
+            "{operation} without confirmation: add --yes or --force (or describe the operation with --dry-run)"
+        ),
+    ))
 }
 
 /// Without this pass, trailing data or an oversized image shows only after the key is erased.
@@ -37,12 +47,7 @@ pub(in crate::job) fn rehearse(
     let (len, _) =
         engine::hash_source_ignoring(&mut source.reader, None, DEFAULT_CHUNK, &[], &mut report)
             .map_err(|e| map_verify_error(e, info.format))?;
-    if let Some(available) = available.filter(|available| len > *available) {
-        return Err(fail(
-            Code::SourceTooLarge,
-            format!("the decompressed image is {len} bytes, the target {available} bytes"),
-        ));
-    }
+    refuse_if_too_large(Some(len), available)?;
     check_complete(image, len, mode)
 }
 

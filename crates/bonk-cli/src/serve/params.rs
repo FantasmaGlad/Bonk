@@ -188,7 +188,10 @@ impl TransferParams {
                 .ok_or_else(|| {
                     failure(
                         Code::ProtocolError,
-                        format!("unknown fs: '{name}' (fat32, exfat, ntfs or ext4)"),
+                        format!(
+                            "unknown fs: '{name}' ({})",
+                            one_of(Filesystem::ALL.map(Filesystem::name))
+                        ),
                     )
                 }),
         }
@@ -204,7 +207,10 @@ impl TransferParams {
                 .ok_or_else(|| {
                     failure(
                         Code::ProtocolError,
-                        format!("unknown table: '{name}' (gpt or mbr)"),
+                        format!(
+                            "unknown table: '{name}' ({})",
+                            one_of(TableKind::ALL.map(TableKind::name))
+                        ),
                     )
                 }),
         }
@@ -214,5 +220,28 @@ impl TransferParams {
         self.source
             .clone()
             .ok_or_else(|| failure(Code::ProtocolError, "parameter 'source' required"))
+    }
+}
+
+fn one_of<const N: usize>(names: [&str; N]) -> String {
+    match names.split_last() {
+        Some((last, [])) => (*last).to_owned(),
+        Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
+        None => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn choices_read_as_a_list() {
+        assert_eq!(
+            one_of(Filesystem::ALL.map(Filesystem::name)),
+            "fat32, exfat, ntfs or ext4"
+        );
+        assert_eq!(one_of(TableKind::ALL.map(TableKind::name)), "gpt or mbr");
+        assert_eq!(one_of(["auto"]), "auto");
     }
 }

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use bonk_hal::Lang;
 use iced::widget::{
-    button, column, container, image, pick_list, row, scrollable, text, text_input,
+    Column, button, column, container, image, pick_list, row, scrollable, text, text_input,
 };
 use iced::{Element, Length};
 
@@ -189,9 +189,7 @@ fn menu_row<'a>(
                 .color(theme::muted());
             container(column![line, note]).padding([4, 8]).into()
         }
-        ChoiceSource::NotForUsb | ChoiceSource::Vault { .. } => {
-            container(line).padding([4, 8]).into()
-        }
+        ChoiceSource::NotForUsb | ChoiceSource::Vault => container(line).padding([4, 8]).into(),
     }
 }
 
@@ -202,20 +200,15 @@ pub(crate) fn menu_list<'a>(
     highlighted: usize,
     lang: Lang,
 ) -> Element<'a, Message> {
-    let mut index = 0;
-    let mut lines = column![].spacing(2);
-    for system in filter.apply(systems) {
-        for choice in filter.choices(system) {
-            let writable = matches!(choice.source, ChoiceSource::Download { .. });
-            lines = lines.push(menu_row(
-                system,
-                choice,
-                writable && index == highlighted,
-                lang,
-            ));
-            index += usize::from(writable);
-        }
-    }
+    let lines = Column::with_children(
+        filter
+            .rows(systems)
+            .into_iter()
+            .map(|(system, choice, index)| {
+                menu_row(system, choice, index == Some(highlighted), lang)
+            }),
+    )
+    .spacing(2);
     // Right margin: the scrollbar must not cover a row's text.
     column![
         menu_search(filter, lang),

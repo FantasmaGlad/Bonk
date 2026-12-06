@@ -42,7 +42,7 @@ fn verify_lines(done: &job::VerifyDone, out: &mut dyn Write) -> std::io::Result<
         target_line(&done.target)
     )?;
     if done.ignored_ranges.is_empty() {
-        cache_warning(&done.verify, out)?;
+        cache_warning(done.verify.cache_dropped, out)?;
         return writeln!(out, "  SHA-256: {}", done.verify.sha256);
     }
     let excluded: u64 = done.ignored_ranges.iter().map(|r| r.length).sum();
@@ -50,7 +50,7 @@ fn verify_lines(done: &job::VerifyDone, out: &mut dyn Write) -> std::io::Result<
         out,
         "  Excluded from the comparison: {excluded} bytes of GPT fields its repair rewrites"
     )?;
-    cache_warning(&done.verify, out)?;
+    cache_warning(done.verify.cache_dropped, out)?;
     // Repaired bytes are zeroed on both sides, so this hash never matches the publisher's.
     writeln!(
         out,

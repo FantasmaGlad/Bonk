@@ -8,7 +8,10 @@ use crate::job::types::{Deps, JobError, SourceInfo, WriteOutcome};
 
 use super::*;
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "write() has already analysed the image and chosen the target"
+)]
 pub(in crate::job) fn write_windows(
     windows: &WindowsImage,
     file: &ImageFile,

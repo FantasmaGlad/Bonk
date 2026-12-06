@@ -1,4 +1,5 @@
 mod gpt;
+mod gpt_header;
 mod mbr;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
@@ -13,7 +14,10 @@ use crate::bytes::{u16_le, u32_le, u64_le};
 use crate::read_at::read_range;
 
 use gpt::{check_gpt, read_header};
-pub(crate) use mbr::{CHS_PAST_LIMIT, chs};
+pub(crate) use gpt_header::{GptHeaderFields, gpt_header_bytes};
+#[cfg(test)]
+pub(crate) use mbr::chs;
+pub(crate) use mbr::{CHS_PAST_LIMIT, mbr_sector};
 use mbr::{check_mbr, parse_mbr};
 
 const GPT_SIGNATURE: &[u8; 8] = b"EFI PART";

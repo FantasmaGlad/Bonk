@@ -2,11 +2,11 @@ use std::path::Path;
 
 use bonk_core::BlockDevice;
 use bonk_core::codec::{Format, Source};
-use bonk_core::partition::inspect;
 use bonk_core::repair::{RepairReport, needs_repair, repair_gpt, repairs};
 use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Phase, Progress};
 
 use crate::errors::Code;
+use crate::job::repair::{inspected, refuse_unkept_repair};
 use crate::job::source::ImageFile;
 use crate::job::target::{Chosen, OpenRequest, open_target, reread_table};
 use crate::job::translate::{guarded, map_verify_error, map_write_error};
@@ -157,7 +157,7 @@ pub(in crate::job) fn verify_written(
 pub(in crate::job) fn repair_if_needed(
     device: &mut dyn BlockDevice,
 ) -> Result<Option<RepairReport>, JobError> {
-    let layout = inspect(device).map_err(|e| fail(Code::GptRepairFailed, e))?;
+    let layout = inspected(device)?;
     if !needs_repair(&layout) {
         return Ok(None);
     }
@@ -166,13 +166,7 @@ pub(in crate::job) fn repair_if_needed(
     // out with a success.
     device.flush().map_err(|e| fail(Code::GptRepairFailed, e))?;
     drop_cache_before_verify(device);
-    let after = inspect(device).map_err(|e| fail(Code::GptRepairFailed, e))?;
-    if needs_repair(&after) {
-        return Err(fail(
-            Code::GptRepairFailed,
-            "the repaired GPT did not read back: the drive may not keep what is written at its end",
-        ));
-    }
+    refuse_unkept_repair(&inspected(device)?)?;
     log::info!(target: "bonk::write", actions = report.actions.join(",").as_str(); "gpt repaired and read back");
     Ok(Some(report))
 }

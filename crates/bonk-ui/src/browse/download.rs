@@ -63,7 +63,7 @@ impl Model {
                 choice.id == id
                     && matches!(
                         choice.source,
-                        ChoiceSource::Download { .. } | ChoiceSource::Vault { .. }
+                        ChoiceSource::Download { .. } | ChoiceSource::Vault
                     )
             })
         });

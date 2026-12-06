@@ -24,10 +24,17 @@ fn usb() -> Value {
     json!({"device": "/dev/bus/usb/001/002", "model": "UDisk", "serial": "S1", "size_bytes": 32_000_000_000_u64})
 }
 
+fn android() -> Model {
+    Model {
+        tor_source: bonk_ui::incognito::TorSource::ANDROID,
+        ..Model::default()
+    }
+}
+
 fn loaded() -> Model {
     let mut model = Model {
         auto_select: true,
-        ..Model::default()
+        ..android()
     };
     let disks: Vec<Disk> = disk_of(&usb()).into_iter().collect();
     let _ = model.update(Message::Loaded(Ok(disks)));

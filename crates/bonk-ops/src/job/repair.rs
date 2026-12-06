@@ -1,14 +1,14 @@
 use std::path::Path;
 
 use bonk_core::BlockDevice;
-use bonk_core::partition::inspect;
+use bonk_core::partition::{Layout, inspect};
 use bonk_core::repair::{RepairError, RepairReport, needs_repair, repair_gpt};
 use bonk_hal::{Access, Elevation, FilterOptions};
 
 use super::target::{OpenRequest, choose, open_read_only, open_target, reread_table};
 use super::types::{Deps, JobError, RepairDone, SCHEMA_VERSION, Target, TraceIo, fail};
 use super::verify::drop_cache_before_verify;
-use super::write::confirm_internal;
+use super::write::{confirm_internal, require_confirmation};
 use crate::errors::Code;
 
 pub struct RepairJob {
@@ -26,20 +26,25 @@ fn codes(layout: &bonk_core::partition::Layout) -> Vec<String> {
     layout.findings.iter().map(|f| f.code.to_owned()).collect()
 }
 
-fn inspected(device: &dyn BlockDevice) -> Result<bonk_core::partition::Layout, JobError> {
+pub(in crate::job) fn inspected(device: &dyn BlockDevice) -> Result<Layout, JobError> {
     inspect(device).map_err(|e| fail(Code::GptRepairFailed, e))
+}
+
+pub(in crate::job) fn refuse_unkept_repair(after: &Layout) -> Result<(), JobError> {
+    if needs_repair(after) {
+        return Err(fail(
+            Code::GptRepairFailed,
+            "the repaired GPT did not read back: the drive may not keep what is written at its end",
+        ));
+    }
+    Ok(())
 }
 
 pub fn repair(job: &RepairJob, deps: &Deps<'_>) -> Result<RepairDone, JobError> {
     if job.dry_run {
         return plan(job, deps);
     }
-    if !(job.yes || job.force) {
-        return Err(fail(
-            Code::ConfirmationRequired,
-            "repair without confirmation: add --yes or --force (or describe it with --dry-run)",
-        ));
-    }
+    require_confirmation("repair", job.yes || job.force)?;
     let chosen = choose(&job.target, job.options, deps)?;
     confirm_internal(&chosen, job.options, job.force)?;
     let request = OpenRequest {
@@ -58,11 +63,8 @@ pub fn repair(job: &RepairJob, deps: &Deps<'_>) -> Result<RepairDone, JobError> 
         None
     };
     let after = inspected(&*device)?;
-    if needed && needs_repair(&after) {
-        return Err(fail(
-            Code::GptRepairFailed,
-            "the repaired GPT did not read back: the drive may not keep what is written at its end",
-        ));
+    if needed {
+        refuse_unkept_repair(&after)?;
     }
     drop(device);
     // The system rereads the changed table, otherwise it keeps the old one until replug.

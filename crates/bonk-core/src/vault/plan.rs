@@ -4,10 +4,10 @@ use serde::Serialize;
 use crate::block::BlockDevice;
 use crate::format::exfat::read::Reader;
 use crate::format::table::{
-    self, GUID_ESP, MBR_ESP, PartitionPlan, Slot, TableKind, gpt_type, mbr_type, usable_end,
+    self, GUID_ESP, PartitionPlan, Slot, TableKind, gpt_type, mbr_type, usable_end,
 };
 use crate::format::{ALIGNMENT, Filesystem, FormatError, Ids, exfat, fat32};
-use crate::partition::{ESP_GUID_TEXT, Layout, MbrEntry, Severity, inspect};
+use crate::partition::{ESP_GUID_TEXT, Layout, MBR_ESP, MbrEntry, Severity, inspect};
 
 use super::*;
 

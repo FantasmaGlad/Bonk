@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use bonk_core::format::table::TableKind;
 use bonk_core::write::Phase;
@@ -97,6 +97,16 @@ impl Model {
         }
     }
 
+    /// An image, the cooling-off delay over, an address the route allows, and no vault action on a drive:
+    /// one drive process at a time. The caller reads the clock once, for the button and its label alike.
+    #[must_use]
+    pub fn write_ready(&self, image: &str, elapsed: Duration) -> bool {
+        !image.trim().is_empty()
+            && elapsed >= WRITE_DELAY
+            && !self.refuses_address(image)
+            && !self.vault.is_busy()
+    }
+
     pub fn start_write(&mut self, internal_confirmed: bool) -> Effects {
         self.focus = Some(Focus::Action);
         let WriteState::Draft {
@@ -110,11 +120,7 @@ impl Model {
         else {
             return Vec::new();
         };
-        if image.trim().is_empty()
-            || opened.elapsed() < WRITE_DELAY
-            || !self.offered(disk_id)
-            || self.refuses_address(image)
-        {
+        if !self.write_ready(image, opened.elapsed()) || !self.offered(disk_id) {
             return Vec::new();
         }
         if self.is_internal(disk_id) && !internal_confirmed {

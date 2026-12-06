@@ -148,18 +148,7 @@ pub fn vault_add(
         job.trace_io,
         deps,
     )?;
-    if !vault::vault_families(&*device, &plan)
-        .iter()
-        .any(|family| family.id == kind.family.id)
-    {
-        return Err(fail(
-            Code::IsoNotForVault,
-            format!(
-                "{name}: this vault's menu does not start {} yet: bonk vault update first",
-                kind.family.name
-            ),
-        ));
-    }
+    refuse_unknown_family(&*device, &plan, &name, &kind)?;
     let mut file = std::fs::File::open(&job.source).map_err(|e| {
         fail(
             Code::SourceUnreadable,
@@ -167,25 +156,16 @@ pub fn vault_add(
         )
     })?;
     let mut report = guarded(deps, progress);
-    let mut advance = Advance::start(Phase::Write, size, &mut report);
     log::info!(target: "bonk::write", name = name.as_str(), bytes = size; "vault add starting");
-    let added = vault::add_image(
-        &mut PacedFlush::new(&mut *device),
+    let sha256 = add_and_verify(
+        &mut *device,
         &plan,
         &name,
         size,
         kind.family.location,
         &mut file,
-        &mut |n| advance.add(n),
-    )
-    .map_err(edit_error)?;
-    device.flush().map_err(|e| fail(Code::WriteFailed, e))?;
-    drop_cache_before_verify(&mut *device);
-    let mut advance = Advance::start(Phase::Verify, size, &mut report);
-    vault::verify_image(&*device, &plan, &name, &added.sha256, &mut |n| {
-        advance.add(n)
-    })
-    .map_err(|e| fail(Code::VerifyMismatch, e))?;
+        &mut report,
+    )?;
     log::info!(target: "bonk::write", name = name.as_str(); "vault add finished");
     Ok(VaultAddDone {
         schema_version: SCHEMA_VERSION,
@@ -196,9 +176,58 @@ pub fn vault_add(
         family: kind.family.id,
         family_name: kind.family.name,
         arch: kind.arch,
-        sha256: added.sha256,
+        sha256,
         verified: true,
     })
+}
+
+fn refuse_unknown_family(
+    device: &dyn BlockDevice,
+    plan: &VaultPlan,
+    name: &str,
+    kind: &vault::IsoKind,
+) -> Result<(), JobError> {
+    if vault::vault_families(device, plan)
+        .iter()
+        .any(|family| family.id == kind.family.id)
+    {
+        return Ok(());
+    }
+    Err(fail(
+        Code::IsoNotForVault,
+        format!(
+            "{name}: this vault's menu does not start {} yet: bonk vault update first",
+            kind.family.name
+        ),
+    ))
+}
+
+fn add_and_verify(
+    device: &mut dyn BlockDevice,
+    plan: &VaultPlan,
+    name: &str,
+    size: u64,
+    location: bool,
+    file: &mut std::fs::File,
+    report: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<String, JobError> {
+    let mut advance = Advance::start(Phase::Write, size, &mut *report);
+    let added = vault::add_image(
+        &mut PacedFlush::new(&mut *device),
+        plan,
+        name,
+        size,
+        location,
+        file,
+        &mut |n| advance.add(n),
+    )
+    .map_err(edit_error)?;
+    device.flush().map_err(|e| fail(Code::WriteFailed, e))?;
+    drop_cache_before_verify(device);
+    let mut advance = Advance::start(Phase::Verify, size, &mut *report);
+    vault::verify_image(device, plan, name, &added.sha256, &mut |n| advance.add(n))
+        .map_err(|e| fail(Code::VerifyMismatch, e))?;
+    Ok(added.sha256)
 }
 
 /// # Errors

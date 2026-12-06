@@ -24,7 +24,18 @@ pub(super) struct Chosen {
     pub(super) mounts: Vec<String>,
 }
 
+fn size_unknown() -> JobError {
+    fail(
+        Code::InvalidArgument,
+        "target image size unknown: give it with --size",
+    )
+}
+
 impl Chosen {
+    pub(super) fn known_size(&self) -> Result<u64, JobError> {
+        self.info.size_bytes.ok_or_else(size_unknown)
+    }
+
     /// What the plan must use before opening; 512 when the system does not say, or for an image file.
     pub(super) fn block_size(&self) -> u32 {
         self.disk
@@ -276,12 +287,7 @@ fn open_image(
     let device = if path.exists() {
         FileDevice::open(path, request.access, DEFAULT_BLOCK_SIZE).map_err(open_error)?
     } else if request.access == Access::ReadWrite {
-        let wanted = size.or(request.size_hint).ok_or_else(|| {
-            fail(
-                Code::InvalidArgument,
-                "target image size unknown: give it with --size",
-            )
-        })?;
+        let wanted = size.or(request.size_hint).ok_or_else(size_unknown)?;
         FileDevice::create(
             path,
             wanted.div_ceil(u64::from(DEFAULT_BLOCK_SIZE)) * u64::from(DEFAULT_BLOCK_SIZE),

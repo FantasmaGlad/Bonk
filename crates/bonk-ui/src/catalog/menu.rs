@@ -55,12 +55,25 @@ impl MenuFilter {
             .collect()
     }
 
-    /// In menu order: the keyboard index and the app's touched row refer to it.
+    /// Every shown row, in menu order; only writable rows carry an index, the one the keyboard and the
+    /// app's touched row refer to.
+    pub fn rows<'a>(&self, systems: &'a [System]) -> Vec<(&'a System, &'a Choice, Option<usize>)> {
+        let mut index = 0;
+        let mut rows = Vec::new();
+        for system in self.apply(systems) {
+            for choice in self.choices(system) {
+                let writable = matches!(choice.source, ChoiceSource::Download { .. });
+                rows.push((system, choice, writable.then_some(index)));
+                index += usize::from(writable);
+            }
+        }
+        rows
+    }
+
     pub fn writable<'a>(&self, systems: &'a [System]) -> Vec<&'a Choice> {
-        self.apply(systems)
+        self.rows(systems)
             .into_iter()
-            .flat_map(|system| self.choices(system))
-            .filter(|choice| matches!(choice.source, ChoiceSource::Download { .. }))
+            .filter_map(|(_, choice, index)| index.map(|_| choice))
             .collect()
     }
 

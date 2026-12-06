@@ -1,7 +1,8 @@
+use crate::iso9660::{self, BOOT_RECORD_DESCRIPTOR, is_descriptor};
 use crate::read_at::ReadAt;
 
-const ISO_SECTOR: usize = 2048;
-const BOOT_RECORD: u64 = 17 * ISO_SECTOR as u64;
+const ISO_SECTOR: usize = iso9660::SECTOR as usize;
+const BOOT_RECORD: u64 = (iso9660::FIRST_DESCRIPTOR + 1) * iso9660::SECTOR;
 const ENTRY: usize = 32;
 const BOOTABLE: u8 = 0x88;
 const SECTION_MORE: u8 = 0x90;
@@ -24,8 +25,7 @@ fn sector(source: &(impl ReadAt + ?Sized), offset: u64) -> Option<[u8; ISO_SECTO
 
 // Boot record volume descriptor, El Torito Bootable CD-ROM Format Specification 1.0, section 2.0.
 fn catalog_lba(record: &[u8; ISO_SECTOR]) -> Option<u64> {
-    let is_el_torito = record[0] == 0
-        && &record[1..6] == b"CD001"
+    let is_el_torito = is_descriptor(record, BOOT_RECORD_DESCRIPTOR)
         && record[7..].starts_with(b"EL TORITO SPECIFICATION");
     is_el_torito.then(|| {
         u64::from(u32::from_le_bytes([

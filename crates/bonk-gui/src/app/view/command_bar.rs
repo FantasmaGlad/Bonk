@@ -34,13 +34,11 @@ impl App {
     pub(super) fn requested_notice(&self) -> Option<Element<'_, Message>> {
         if let Some(bonk_ui::source::ImageSource::Kept { path, .. }) = &self.library.chosen {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
-            let line = match self.lang {
-                bonk_hal::Lang::En => format!("{name} is chosen: select the disk to write it to."),
-                bonk_hal::Lang::Fr => {
-                    format!("{name} est choisie : sélectionnez le disque où l'écrire.")
-                }
-            };
-            return Some(text(line).size(14).into());
+            return Some(
+                text(bonk_ui::text::kept_line(self.lang, &name))
+                    .size(14)
+                    .into(),
+            );
         }
         let disk_chosen = matches!(self.write, super::super::WriteState::Draft { .. });
         let (id, state) = self.requested()?;
