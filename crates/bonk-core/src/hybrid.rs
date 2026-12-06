@@ -2,12 +2,10 @@ use std::fmt;
 
 use crate::efi::volume_loaders;
 use crate::eltorito::{BootImage, PLATFORM_EFI, boot_images};
-use crate::partition::chs;
+use crate::partition::{MBR_ESP, mbr_sector};
 use crate::read_at::ReadAt;
 
 pub const MBR_LEN: usize = 512;
-const ENTRY: usize = 446;
-const MBR_ESP: u8 = 0xEF;
 const MBR_SLOTS: usize = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,20 +41,17 @@ pub fn hybrid_mbr(source: &(impl ReadAt + ?Sized)) -> Result<[u8; MBR_LEN], NotH
         return Err(NotHybrid::SystemAreaUsed);
     }
     let images = efi_images(source)?;
+    let entries = images
+        .iter()
+        .map(|image| {
+            let first = u32::try_from(image.first_sector).ok()?;
+            let sectors = u32::try_from(image.sectors).ok()?;
+            Some((MBR_ESP, first, sectors))
+        })
+        .collect::<Option<Vec<_>>>()
+        .ok_or(NotHybrid::ImageOutOfReach)?;
     let mut mbr = [0u8; MBR_LEN];
-    for (slot, image) in images.iter().enumerate() {
-        let first = u32::try_from(image.first_sector).map_err(|_| NotHybrid::ImageOutOfReach)?;
-        let sectors = u32::try_from(image.sectors).map_err(|_| NotHybrid::ImageOutOfReach)?;
-        let at = ENTRY + slot * 16;
-        let partition = &mut mbr[at..at + 16];
-        partition[1..4].copy_from_slice(&chs(image.first_sector));
-        partition[4] = MBR_ESP;
-        partition[5..8].copy_from_slice(&chs(image.first_sector + image.sectors - 1));
-        partition[8..12].copy_from_slice(&first.to_le_bytes());
-        partition[12..16].copy_from_slice(&sectors.to_le_bytes());
-    }
-    mbr[510] = 0x55;
-    mbr[511] = 0xAA;
+    mbr.copy_from_slice(&mbr_sector(MBR_LEN, 0, &entries));
     Ok(mbr)
 }
 
