@@ -1,4 +1,5 @@
 mod gpt;
+mod gpt_header;
 mod mbr;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
@@ -13,6 +14,7 @@ use crate::bytes::{u16_le, u32_le, u64_le};
 use crate::read_at::read_range;
 
 use gpt::{check_gpt, read_header};
+pub(crate) use gpt_header::{GptHeaderFields, gpt_header_bytes};
 pub(crate) use mbr::{CHS_PAST_LIMIT, chs};
 use mbr::{check_mbr, parse_mbr};
 
