@@ -452,3 +452,80 @@ fn written_url_gives_its_host() {
         Vec::<String>::new()
     );
 }
+
+const CONNECTION_MARKERS: &[&str] = &[
+    "TcpStream::connect",
+    "UdpSocket",
+    "socket2",
+    "new_agent()",
+    "Agent::new",
+    "Agent::config_builder",
+    "ureq::agent(",
+    "ureq::get(",
+    "ureq::head(",
+    "ureq::post(",
+    "ureq::put(",
+    "ureq::delete(",
+    "ureq::run(",
+];
+
+/// Every caller of `bonk_net::agent`, the one way out, with what it fetches; an entry no longer needed fails.
+const ROUTE_USERS: &[(&str, &str)] = &[
+    (
+        "bonk-catalog/src/download/http.rs",
+        "catalog, its signature, logos and checksum files",
+    ),
+    (
+        "bonk-catalog/src/download/mod.rs",
+        "images and sources, resumable, into a path or an open file",
+    ),
+    (
+        "bonk-catalog/src/download/remote.rs",
+        "an image at an address, inspected by range requests",
+    ),
+];
+
+/// Only bonk-net connects, over the route it chose and its own tests prove; a new network feature calls
+/// `bonk_net::agent` and joins `ROUTE_USERS`.
+#[test]
+fn every_connection_takes_the_bonk_net_route() {
+    let mut used = vec![false; ROUTE_USERS.len()];
+    for entry in fs::read_dir(crates_dir()).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name == "bonk-net" || !entry.path().join("Cargo.toml").is_file() {
+            continue;
+        }
+        if name != "bonk-catalog" {
+            assert!(
+                !dependencies(&name).iter().any(|dep| dep == "ureq"),
+                "{name} depends on ureq: fetch through bonk-catalog or bonk-net"
+            );
+        }
+        let mut files = Vec::new();
+        sources(&entry.path().join("src"), &mut files);
+        for file in files {
+            let text = production(&file);
+            let relative = file
+                .strip_prefix(crates_dir())
+                .unwrap_or(&file)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if let Some(marker) = CONNECTION_MARKERS.iter().find(|m| text.contains(**m)) {
+                panic!("{relative} connects by itself ({marker}): go through bonk_net::agent");
+            }
+            if text.contains("bonk_net::agent(") {
+                let known = ROUTE_USERS.iter().position(|(path, _)| *path == relative);
+                let index = known.unwrap_or_else(|| {
+                    panic!("{relative} calls bonk_net::agent: add it to ROUTE_USERS with what it fetches")
+                });
+                used[index] = true;
+            }
+        }
+    }
+    for ((path, _), used) in ROUTE_USERS.iter().zip(used) {
+        assert!(
+            used,
+            "route user no longer calls bonk_net::agent, remove it: {path}"
+        );
+    }
+}
