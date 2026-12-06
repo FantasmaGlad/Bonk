@@ -6,6 +6,8 @@ const SECTOR: u64 = 2048;
 const FIRST_DESCRIPTOR: u64 = 16;
 /// Bounds what a damaged or hostile image makes Bonk read for one directory.
 const MAX_DIRECTORY_BYTES: u32 = 1 << 20;
+pub(crate) const PRIMARY_DESCRIPTOR: u8 = 1;
+pub(crate) const BOOT_RECORD_DESCRIPTOR: u8 = 0;
 const FLAG_DIRECTORY: u8 = 2;
 
 pub struct Iso<R> {
@@ -55,6 +57,11 @@ fn record_of(record: &[u8]) -> Option<Record> {
     })
 }
 
+/// ECMA-119, section 8.1: a volume descriptor of this type, with the standard identifier.
+pub(crate) fn is_descriptor(record: &[u8], kind: u8) -> bool {
+    record.first() == Some(&kind) && record.get(1..6) == Some(b"CD001".as_slice())
+}
+
 impl<R: Read + Seek> Iso<R> {
     /// # Errors
     /// Not an ISO 9660 image, or unreadable.
@@ -62,7 +69,7 @@ impl<R: Read + Seek> Iso<R> {
         let mut descriptor = [0u8; SECTOR as usize];
         reader.seek(SeekFrom::Start(FIRST_DESCRIPTOR * SECTOR))?;
         reader.read_exact(&mut descriptor)?;
-        if descriptor[0] != 1 || &descriptor[1..6] != b"CD001" {
+        if !is_descriptor(&descriptor, PRIMARY_DESCRIPTOR) {
             return Err(invalid("not an ISO 9660 image"));
         }
         let root = record_of(&descriptor[156..190]).ok_or_else(|| invalid("root directory"))?;
