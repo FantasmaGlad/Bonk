@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use super::{ALIGNMENT, Filesystem, FormatError, Ids, zero_range};
 use crate::block::BlockDevice;
-use crate::partition::{CHS_PAST_LIMIT, MBR_PROTECTIVE, chs, crc32};
+use crate::partition::{CHS_PAST_LIMIT, MBR_PROTECTIVE, crc32, mbr_sector};
 use crate::read_at::read_range;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -61,7 +61,6 @@ pub const GUID_LINUX: [u8; 16] = [
 pub const GUID_ESP: [u8; 16] = [
     0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11, 0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B,
 ];
-pub(crate) const MBR_ESP: u8 = 0xEF;
 
 pub(crate) fn gpt_type(fs: Filesystem) -> [u8; 16] {
     match fs {
@@ -123,24 +122,6 @@ pub(crate) struct Slot<'a> {
     pub(crate) mbr_type: u8,
     pub(crate) guid: [u8; 16],
     pub(crate) name: Option<&'a str>,
-}
-
-/// Signature and up to four entries `(type, first, sectors)`, no boot code.
-fn mbr_sector(block: usize, signature: u32, entries: &[(u8, u32, u32)]) -> Vec<u8> {
-    let mut sector = vec![0u8; block];
-    put_u32(&mut sector, 440, signature);
-    for (index, &(kind, first, sectors)) in entries.iter().take(4).enumerate() {
-        let at = 446 + index * 16;
-        let last = u64::from(first) + u64::from(sectors).saturating_sub(1);
-        sector[at + 1..at + 4].copy_from_slice(&chs(u64::from(first)));
-        sector[at + 4] = kind;
-        sector[at + 5..at + 8].copy_from_slice(&chs(last));
-        put_u32(&mut sector, at + 8, first);
-        put_u32(&mut sector, at + 12, sectors);
-    }
-    sector[510] = 0x55;
-    sector[511] = 0xAA;
-    sector
 }
 
 /// UEFI 2.10, 5.2.3: no disk signature, and an end CHS of 0xFFFFFF past what CHS addresses.
@@ -343,6 +324,7 @@ mod tests {
 
     use super::*;
     use crate::block::{BlockError, MemoryDevice, check_access};
+    use crate::partition::chs;
     use crate::partition::{Severity, inspect};
 
     const MIB: u64 = 1 << 20;
