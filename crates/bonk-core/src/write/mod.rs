@@ -26,6 +26,8 @@ pub enum Phase {
     Flush,
     /// Read-back and comparison.
     Verify,
+    /// Reading a drive into an image file.
+    Read,
 }
 
 /// Progress of an operation, reported at each block.
@@ -230,8 +232,10 @@ pub fn write_image(
 }
 
 mod paced;
+mod save;
 mod verify;
 pub use paced::*;
+pub use save::*;
 pub use verify::*;
 
 #[cfg(test)]

@@ -35,6 +35,7 @@ pub enum Code {
     Cancelled,
     DeviceOpenDenied,
     GptRepairFailed,
+    ReadFailed,
     FormatFailed,
     FilesystemUnavailable,
     NotAVault,
@@ -340,6 +341,15 @@ pub const CATALOG: &[Entry] = &[
             "the repaired table did not read back: the drive does not keep what is written at its end (failing or counterfeit drive)",
         ],
         remedy: "Inspect the drive with `bonk debug layout` and write the image again if needed.",
+    },
+    Entry {
+        code: Code::ReadFailed,
+        id: "E4006",
+        exit: EXIT_RUNTIME_ERROR,
+        title: "Reading the drive failed",
+        title_fr: "Échec de la lecture du disque",
+        causes: &["drive I/O error (faulty drive or reader, unplugged during the read)"],
+        remedy: "Nothing was written to the drive and the partial image file was removed: plug the drive into another port or reader and run the backup again.",
     },
     Entry {
         code: Code::LogSettingInvalid,

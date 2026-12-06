@@ -1,4 +1,5 @@
 mod args;
+mod backup;
 mod inspect;
 mod lines;
 mod meter;
@@ -9,6 +10,7 @@ mod verify;
 mod write;
 
 pub(crate) use args::*;
+pub(crate) use backup::{run_backup, schema_backup};
 pub(crate) use inspect::{run_image_info, schema_image};
 pub(crate) use output::{
     end_progress_line, finish, print_outcome, progress_mode, schema_error, schema_plan,

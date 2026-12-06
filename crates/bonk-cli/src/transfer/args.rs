@@ -238,6 +238,23 @@ impl VerifyArgs {
     }
 }
 
+/// Copy a whole disk to an image file, writing nothing to the disk; the file is read back
+#[derive(Debug, Args)]
+#[command(long_about = None)]
+pub(crate) struct BackupArgs {
+    #[command(flatten)]
+    pub(super) common: CommonArgs,
+
+    /// Image file to create, raw, as large as the disk; an existing file is never replaced
+    pub(super) file: PathBuf,
+}
+
+impl BackupArgs {
+    pub(crate) fn touches_real_disk(&self) -> bool {
+        !self.common.simulate
+    }
+}
+
 /// Repair the GPT of a disk (or an image): backup at the end of the drive, primary restored
 #[derive(Debug, Args)]
 #[command(long_about = None)]

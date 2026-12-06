@@ -49,6 +49,7 @@ pub(crate) fn phase_name(phase: Phase) -> &'static str {
         Phase::Write => "write",
         Phase::Flush => "flushing buffers",
         Phase::Verify => "verification",
+        Phase::Read => "reading the drive",
     }
 }
 
