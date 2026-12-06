@@ -1,20 +1,9 @@
-use std::collections::BTreeMap;
-use std::fs;
-use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use super::*;
-
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Stored {
-    #[serde(default)]
-    pub(crate) version: u32,
-    #[serde(default)]
-    pub(crate) values: BTreeMap<String, String>,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -39,53 +28,6 @@ pub(crate) fn default_path(var: &dyn Fn(&str) -> Option<String>) -> Option<PathB
         return Some(PathBuf::from(explicit));
     }
     bonk_hal::paths::config_file(var)
-}
-
-pub(crate) fn load(path: &Path) -> Result<Stored, String> {
-    match fs::read_to_string(path) {
-        Ok(text) => serde_json::from_str(&text)
-            .map_err(|e| format!("{}: unreadable configuration file: {e}", path.display())),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Stored::default()),
-        Err(e) => Err(format!("{}: could not read: {e}", path.display())),
-    }
-}
-
-pub(crate) fn lock(path: &Path) -> io::Result<fs::File> {
-    let lock = path.with_extension("lock");
-    let fail =
-        |e: io::Error| io::Error::new(e.kind(), format!("{}: could not lock: {e}", lock.display()));
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(fail)?;
-    }
-    bonk_hal::private_file::lock_exclusive(&lock).map_err(fail)
-}
-
-/// In one step (temporary file, then rename): a cut never leaves a half-written file. Private to its owner: it
-/// may hold a proxy password.
-pub(crate) fn save(path: &Path, stored: &Stored) -> io::Result<()> {
-    let fail = |e: io::Error| {
-        io::Error::new(
-            e.kind(),
-            format!("{}: could not write: {e}", path.display()),
-        )
-    };
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(fail)?;
-    }
-    let tmp = path.with_extension("json.tmp");
-    match fs::remove_file(&tmp) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(fail(e)),
-        _ => {}
-    }
-    let mut file = bonk_hal::private_file::create_private(&tmp).map_err(fail)?;
-    let body = serde_json::to_string_pretty(&Stored {
-        version: 1,
-        values: stored.values.clone(),
-    })
-    .map_err(io::Error::other)?;
-    writeln!(file, "{body}").map_err(fail)?;
-    file.sync_all().map_err(fail)?;
-    fs::rename(&tmp, path).map_err(fail)
 }
 
 /// A valid `BONK_*` variable, else a valid file value, else the default. An invalid value is ignored, never

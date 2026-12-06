@@ -3,6 +3,7 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use bonk_net::Secret;
+use bonk_ops::config_file::UpdateError;
 use clap::Subcommand;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -113,20 +114,17 @@ pub(crate) fn run(
             let shown = shown(key, &value);
             update(path, |stored| {
                 stored.values.insert(key.name.to_owned(), value);
-                Ok(())
             })?;
             writeln!(out, "{} = {shown}", key.name)?;
             Ok(())
         }
         ConfigAction::Reset { key } => {
-            update(path, |stored| {
-                match key {
-                    Some(name) => {
-                        stored.values.remove(key_of(name)?.name);
-                    }
-                    None => stored.values.clear(),
+            let key = key.as_deref().map(key_of).transpose()?;
+            update(path, |stored| match key {
+                Some(key) => {
+                    stored.values.remove(key.name);
                 }
-                Ok(())
+                None => stored.values.clear(),
             })?;
             writeln!(out, "Settings restored to their default values.")?;
             Ok(())
@@ -138,17 +136,11 @@ fn read(path: Option<&Path>) -> Result<Stored, ConfigError> {
     path.map_or_else(|| Ok(Stored::default()), |p| load(p).map_err(invalid))
 }
 
-/// Read, change and write under one exclusive lock: two writers never lose each other's change.
-fn update(
-    path: Option<&Path>,
-    change: impl FnOnce(&mut Stored) -> Result<(), ConfigError>,
-) -> Result<(), ConfigError> {
-    let path = need_path(path)?;
-    let _lock = lock(path)?;
-    let mut stored = load(path).map_err(invalid)?;
-    change(&mut stored)?;
-    save(path, &stored)?;
-    Ok(())
+fn update(path: Option<&Path>, change: impl FnOnce(&mut Stored)) -> Result<(), ConfigError> {
+    bonk_ops::config_file::update(need_path(path)?, change).map_err(|error| match error {
+        UpdateError::Unreadable(message) => invalid(message),
+        UpdateError::Io(error) => ConfigError::Output(error),
+    })
 }
 
 pub(super) fn list(
