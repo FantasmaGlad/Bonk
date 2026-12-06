@@ -97,9 +97,23 @@ fn file_changed_on_the_server_starts_over() {
     let server = Server::start(body.clone(), |_| Reply::Serve);
     let temp = Temp::new("change");
     fs::write(temp.part(), b"older version").unwrap();
-    fs::write(temp.0.join("image.iso.part.validateur"), "\"v0\"").unwrap();
+    fs::write(temp.0.join("image.iso.part.validator"), "\"v0\"").unwrap();
     run(&server.url(), &temp.dest()).unwrap();
     assert_eq!(fs::read(temp.dest()).unwrap(), body);
+}
+
+#[test]
+fn validator_file_under_its_former_name_is_taken_over() {
+    let body = data(1 << 20);
+    let server = Server::start(body.clone(), |_| Reply::Serve);
+    let temp = Temp::new("former-validator");
+    fs::write(temp.part(), b"older version").unwrap();
+    let former = temp.0.join("image.iso.part.validateur");
+    fs::write(&former, "\"v0\"").unwrap();
+    run(&server.url(), &temp.dest()).unwrap();
+    assert_eq!(fs::read(temp.dest()).unwrap(), body);
+    assert!(!former.exists());
+    assert!(!temp.0.join("image.iso.part.validator").exists());
 }
 
 #[test]
