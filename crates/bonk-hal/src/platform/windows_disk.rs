@@ -93,13 +93,7 @@ pub(super) fn prepare(path: &Path, access: Access) -> Result<(), BlockError> {
     match open_file(path, access) {
         Ok(_) => Ok(()),
         Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
-            Err(BlockError::Io(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                format!(
-                    "{}: insufficient rights, elevation disabled",
-                    path.display()
-                ),
-            )))
+            Err(super::denied_without_elevation(path.display()))
         }
         Err(error) => Err(BlockError::Io(error)),
     }
@@ -198,10 +192,7 @@ impl BlockDevice for WindowsDisk {
     }
 
     fn flush(&mut self) -> Result<(), BlockError> {
-        if !self.read_only {
-            self.file.sync_all()?;
-        }
-        Ok(())
+        crate::image::flush_checked(&self.file, self.read_only)
     }
 }
 

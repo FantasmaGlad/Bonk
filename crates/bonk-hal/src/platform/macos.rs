@@ -202,8 +202,7 @@ impl Platform for Macos {
     }
 
     fn is_privileged(&self) -> bool {
-        // SAFETY: `geteuid` has no argument and no side effect.
-        unsafe { libc::geteuid() == 0 }
+        super::is_root()
     }
 
     fn kernel_release(&self) -> Option<String> {

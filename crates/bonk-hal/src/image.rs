@@ -126,10 +126,7 @@ impl BlockDevice for FileDevice {
     }
 
     fn flush(&mut self) -> Result<(), BlockError> {
-        if !self.read_only {
-            self.file.sync_all()?;
-        }
-        Ok(())
+        flush_checked(&self.file, self.read_only)
     }
 }
 
@@ -141,6 +138,13 @@ pub(crate) fn read_checked(
 ) -> Result<(), BlockError> {
     check_access(geometry.0, geometry.1, offset, buf.len())?;
     read_exact_at(file, buf, offset)?;
+    Ok(())
+}
+
+pub(crate) fn flush_checked(file: &File, read_only: bool) -> Result<(), BlockError> {
+    if !read_only {
+        file.sync_all()?;
+    }
     Ok(())
 }
 

@@ -27,6 +27,27 @@ use serde::Serialize;
 
 pub use unsupported::Unsupported;
 
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn proc_kernel_release() -> Option<String> {
+    std::fs::read_to_string("/proc/sys/kernel/osrelease")
+        .ok()
+        .map(|text| text.trim().to_owned())
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn is_root() -> bool {
+    // SAFETY: `geteuid` has no argument and cannot fail.
+    unsafe { libc::geteuid() == 0 }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+fn denied_without_elevation(path: impl std::fmt::Display) -> BlockError {
+    BlockError::Io(std::io::Error::new(
+        std::io::ErrorKind::PermissionDenied,
+        format!("{path}: insufficient rights, elevation disabled"),
+    ))
+}
+
 use crate::disk::Disk;
 use crate::enumerate::{EnumerateError, SourceRead};
 use crate::image::Access;
