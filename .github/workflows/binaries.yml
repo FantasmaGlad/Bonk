@@ -10,6 +10,8 @@ on:
       - ".github/workflows/binaries.yml"
       - ".github/workflows/packages.yml"
       - ".github/scripts/cli-packages.sh"
+      - ".github/scripts/archlinuxarm-image.sh"
+      - ".github/arch/**"
       - ".github/targets.json"
       - ".github/pip/ziglang.txt"
   schedule:
