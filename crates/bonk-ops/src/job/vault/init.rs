@@ -15,7 +15,7 @@ use crate::job::target::{OpenedForWriting, open_for_writing};
 use crate::job::translate::support_lost;
 use crate::job::types::{Deps, JobError, SCHEMA_VERSION, Target, TargetInfo, TraceIo, fail};
 use crate::job::verify::drop_cache_before_verify;
-use crate::job::write::confirm_internal;
+use crate::job::write::{confirm_internal, require_confirmation};
 
 pub struct VaultInitJob {
     pub target: Target,
@@ -109,23 +109,13 @@ pub(super) fn init_done(
 
 pub fn vault_init(job: &VaultInitJob, deps: &Deps<'_>) -> Result<VaultInitDone, JobError> {
     let chosen = choose(&job.target, job.options, deps)?;
-    let size = chosen.info.size_bytes.ok_or_else(|| {
-        fail(
-            Code::InvalidArgument,
-            "target image size unknown: give it with --size",
-        )
-    })?;
+    let size = chosen.known_size()?;
     let planned = vault::plan(size, chosen.block_size(), job.table).map_err(init_error)?;
     if job.dry_run {
         let block = chosen.block_size();
         return Ok(init_done(job, chosen.info, planned, block, chosen.mounts));
     }
-    if !job.yes && !job.force {
-        return Err(fail(
-            Code::ConfirmationRequired,
-            "vault init without confirmation: add --yes or --force (or describe the operation with --dry-run)",
-        ));
-    }
+    require_confirmation("vault init", job.yes || job.force)?;
     confirm_internal(&chosen, job.options, job.force)?;
     init_target(job, chosen, size, deps)
 }

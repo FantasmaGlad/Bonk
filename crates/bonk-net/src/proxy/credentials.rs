@@ -4,7 +4,7 @@ use super::{ProxyError, percent};
 use crate::Secret;
 
 // RFC 1929 carries the user and the password in one length byte each.
-const MAX_LEN: usize = 255;
+pub(super) const MAX_LEN: usize = 255;
 
 /// Kept percent-encoded, as written in the address.
 #[derive(Clone, PartialEq, Eq)]
