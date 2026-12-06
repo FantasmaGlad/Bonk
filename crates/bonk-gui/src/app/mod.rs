@@ -24,9 +24,7 @@ use iced::{Subscription, Task, Theme};
 use bonk_core::write::Phase;
 use bonk_ui::browse::BrowseMessage;
 use bonk_ui::library::{self, LibraryMessage};
-pub(crate) use bonk_ui::model::{
-    Effect, Focus, Message, Model, Nav, REFRESH_EVERY, WRITE_DELAY, WriteState,
-};
+pub(crate) use bonk_ui::model::{Effect, Focus, Message, Model, Nav, REFRESH_EVERY, WriteState};
 use bonk_ui::proxy::ProxyMessage;
 pub(crate) use bonk_ui::vault::{VaultMessage, VaultState};
 

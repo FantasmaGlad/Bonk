@@ -37,6 +37,42 @@ fn start_asks_kotlin_to_write_with_the_draft() {
 }
 
 #[test]
+fn a_running_vault_action_holds_the_write_back() {
+    let mut model = loaded();
+    let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
+    if let WriteState::Draft { opened, .. } = &mut model.write {
+        *opened = Instant::now()
+            .checked_sub(Duration::from_secs(4))
+            .unwrap_or(*opened);
+    }
+    model.vault = VaultState::Busy {
+        disk_id: "usb-other".to_owned(),
+        action: VaultAction::List,
+        pid: None,
+        phase: None,
+        done: 0,
+        total: None,
+        rate: 0.0,
+    };
+    assert_eq!(state(&model)["panel"]["enabled"], false);
+    assert!(model.update(Message::StartWrite).is_empty());
+    assert!(matches!(model.write, WriteState::Draft { .. }));
+}
+
+#[test]
+fn offline_an_address_never_enables_the_button() {
+    let mut model = loaded();
+    model.offline = true;
+    let _ = model.update(Message::ImageInput("https://example.org/a.iso".to_owned()));
+    if let WriteState::Draft { opened, .. } = &mut model.write {
+        *opened = Instant::now()
+            .checked_sub(Duration::from_secs(4))
+            .unwrap_or(*opened);
+    }
+    assert_eq!(state(&model)["panel"]["enabled"], false);
+}
+
+#[test]
 fn app_failure_carries_its_code() -> Result<(), Box<dyn std::error::Error>> {
     let mut model = loaded();
     let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
