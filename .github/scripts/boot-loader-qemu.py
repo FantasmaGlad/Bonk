@@ -9,8 +9,8 @@ from pathlib import Path
 MBR = Path("crates/bonk-core/src/boot/mbr.bin")
 VBR = Path("crates/bonk-core/src/boot/vbr.bin")
 STAGE2 = Path("crates/bonk-core/src/boot/stage2.bin")
-TEST_VBR = Path("boot/test-vbr.bin")
-TEST_BOOTMGR = Path("boot/test-bootmgr.bin")
+TEST_VBR = Path("crates/bonk-core/boot/test-vbr.bin")
+TEST_BOOTMGR = Path("crates/bonk-core/boot/test-bootmgr.bin")
 START = 2048
 RESERVED = 32
 END = 0x0FFFFFFF

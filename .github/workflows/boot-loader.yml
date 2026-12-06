@@ -3,7 +3,7 @@ name: boot-loader
 on:
   pull_request:
     paths:
-      - "boot/**"
+      - "crates/bonk-core/boot/**"
       - "crates/bonk-core/src/boot/**"
       - "crates/bonk-core/src/format/**"
       - "crates/bonk-ops/src/job/extract/**"
@@ -33,8 +33,8 @@ jobs:
         run: rustup toolchain install
       - name: Reassemble and compare with the committed binaries
         run: |
-          boot/assemble.sh
-          git diff --exit-code crates/bonk-core/src/boot/ boot/
+          crates/bonk-core/boot/assemble.sh
+          git diff --exit-code crates/bonk-core/src/boot/ crates/bonk-core/boot/
       - name: QEMU
         run: |
           sudo apt-get update

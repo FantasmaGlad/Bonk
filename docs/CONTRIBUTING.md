@@ -22,10 +22,10 @@ cargo test -p bonk --no-default-features --locked
 cargo deny check
 ```
 
-The BIOS boot code is edited in `boot/*.s`, then `boot/assemble.sh` regenerates `crates/bonk-core/src/boot/*.bin` and `boot/test-*.bin`, which are committed with it. Only the Rust toolchain is used.
+The BIOS boot code is edited in `crates/bonk-core/boot/*.s`, then `crates/bonk-core/boot/assemble.sh` regenerates `crates/bonk-core/src/boot/*.bin` and `crates/bonk-core/boot/test-*.bin`, which are committed with it. Only the Rust toolchain is used.
 
-After a change to `crates/bonk/assets/bonk-logo.png`, `python3 design/icons.py` (which needs Pillow) regenerates the icons, which are committed with it.
+After a change to `crates/bonk/assets/bonk-logo.png`, `python3 crates/bonk/assets/design/icons.py` (which needs Pillow) regenerates the icons, which are committed with it.
 
 Commits follow Conventional Commits, in lower case, with a scope: `fix(parser): reject truncated headers`.
 
-Contributions are accepted under the [MIT license](LICENSE). Security issues follow [SECURITY.md](SECURITY.md).
+Contributions are accepted under the [MIT license](../LICENSE). Security issues follow [SECURITY.md](SECURITY.md).

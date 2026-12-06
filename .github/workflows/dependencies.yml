@@ -7,7 +7,7 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "crates/**/Cargo.toml"
-      - "deny.toml"
+      - ".cargo/deny.toml"
       - ".github/workflows/dependencies.yml"
   # Monday 06:23 UTC, away from the busy round hours.
   schedule:

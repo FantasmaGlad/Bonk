@@ -1,4 +1,4 @@
-// Assembled from boot/ by boot/assemble.sh with the Rust toolchain only; CI reassembles and compares these bytes.
+// Assembled from crates/bonk-core/boot/ by assemble.sh with the Rust toolchain only; CI reassembles and compares them.
 
 pub const MBR: &[u8; 440] = include_bytes!("mbr.bin");
 

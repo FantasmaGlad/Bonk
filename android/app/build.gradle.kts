@@ -106,7 +106,7 @@ android {
 }
 
 val generateTokens by tasks.registering {
-    val input = rootProject.file("../design/tokens.json")
+    val input = rootProject.file("../crates/bonk/assets/design/tokens.json")
     val output = tokensOutput.get().file("app/bonkos/bonk/Tokens.kt").asFile
     inputs.file(input)
     outputs.file(output)
