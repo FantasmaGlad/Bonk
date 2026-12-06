@@ -20,6 +20,7 @@ mod fixture_guard;
 mod format;
 mod grammar;
 mod gui;
+mod hash;
 mod info;
 mod list;
 mod logging;

@@ -9,7 +9,8 @@ use clap::{CommandFactory, Parser, Subcommand};
 
 use crate::errors::{Code, report};
 use crate::{
-    cache, capabilities, catalog, debug, diagnose, fixture, format, info, list, network, vault,
+    cache, capabilities, catalog, debug, diagnose, fixture, format, hash, info, list, network,
+    vault,
 };
 
 /// Without a command, the window opens.
@@ -95,6 +96,8 @@ pub(crate) enum Command {
     Verify(VerifyArgs),
     /// Repair the GPT of a disk or an image
     RepairGpt(RepairArgs),
+    /// Hashes of an image file, to compare with those its publisher lists
+    Hash(hash::HashArgs),
     /// Return a disk to storage use: table, partition, filesystem
     Format(format::FormatArgs),
     /// Disk carrying several ISO images: prepare, list, add, remove, update

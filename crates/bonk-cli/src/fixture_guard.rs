@@ -49,6 +49,7 @@ pub(crate) fn fixture_conflict(command: &Option<Command>) -> Option<&'static str
             Some("bonk serve writes to the disks it lists: incompatible with --fixture")
         }
         Command::Format(_)
+        | Command::Hash(_)
         | Command::Vault { .. }
         | Command::Capabilities(_)
         | Command::Write(_)

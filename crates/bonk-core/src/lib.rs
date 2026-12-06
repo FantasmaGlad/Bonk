@@ -4,6 +4,7 @@ pub mod boot;
 mod bytes;
 pub mod codec;
 pub mod date;
+pub mod digest;
 pub mod efi;
 pub mod eltorito;
 pub mod fat;

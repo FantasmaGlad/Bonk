@@ -5,8 +5,8 @@ use serde_json::Value;
 
 use crate::errors::{Code, report};
 use crate::{
-    cache, capabilities, catalog, config, debug, diagnose, errors, format, info, list, network,
-    serve, transfer, vault,
+    cache, capabilities, catalog, config, debug, diagnose, errors, format, hash, info, list,
+    network, serve, transfer, vault,
 };
 
 /// Command name and generator of its output schema.
@@ -35,6 +35,7 @@ pub(crate) fn registry() -> Vec<Entry> {
         ("progress", transfer::schema_progress),
         ("progress-error", transfer::schema_error),
         ("format", format::schema_format),
+        ("hash", hash::schema),
         ("capabilities", capabilities::schema_capabilities),
         ("vault-init", vault::schema_init),
         ("vault-list", vault::schema_list),
