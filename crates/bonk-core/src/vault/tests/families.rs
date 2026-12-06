@@ -81,7 +81,7 @@ fn processor_recognized_as_by_the_menu() -> std::io::Result<()> {
     ];
     assert_eq!(arch("Ubuntu", &arm)?, Some(IsoArch::Aarch64));
     let riscv = [
-        ("casper/vmlinuz", 1),
+        ("casper/vmlinux", 1),
         ("casper/initrd", 1),
         ("EFI/boot/bootriscv64.efi", 1),
     ];
@@ -122,7 +122,7 @@ fn processor_recognized_as_by_the_menu() -> std::io::Result<()> {
 #[test]
 fn default_families_are_valid_and_unique() {
     let families = default_families();
-    assert_eq!(families.len(), 16);
+    assert_eq!(families.len(), 17);
     for family in &families {
         assert_eq!(family_errors(family), Vec::<String>::new());
     }
