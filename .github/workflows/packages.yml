@@ -59,6 +59,7 @@ jobs:
         include: ${{ fromJSON(inputs.linux) }}
     env:
       TARGET: ${{ matrix.target }}
+      NAME: ${{ matrix.name }}
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,7 +88,8 @@ jobs:
         shell: bash
         run: |
           cargo deb -p bonk --no-build --target "$TARGET" --locked --output dist/
-          cargo generate-rpm -p crates/bonk --target "$TARGET" --output dist/
+          # rpm names the processor as the release does, not as the Rust target does (riscv64gc).
+          cargo generate-rpm -p crates/bonk --target "$TARGET" --arch "${NAME#linux-}" --output dist/
           # The app must show up in the desktop launcher.
           dpkg-deb -c dist/*.deb | grep usr/share/applications/bonk.desktop > /dev/null
           # A bonk:// link clicked on the website must reach the window.
@@ -139,10 +141,10 @@ jobs:
         with:
           name: manual-pages
           path: man
-      - name: Install rpm and zstd
+      - name: Install rpm, zstd and the emulator
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends rpm zstd
+          sudo apt-get install -y --no-install-recommends rpm zstd qemu-user-static
       - name: Build the packages
         shell: bash
         run: |
@@ -155,11 +157,12 @@ jobs:
           for package in *.deb; do dpkg-deb -c "$package" | grep usr/share/man/man1/bonk-write.1.gz > /dev/null; done
           for package in *.rpm; do rpm -qlp "$package" | grep /usr/share/man/man1/bonk-write.1.gz > /dev/null; done
           for package in *.pkg.tar.zst; do tar --zstd -tf "$package" | grep usr/share/man/man1/bonk-write.1.gz > /dev/null; done
-      - name: Install in four distributions
+      - name: Install in five distributions
         run: |
           try_install() { docker run --rm --volume "$PWD/dist:/dist:ro" "$1" sh -ec "$2 && bonk --version && bonk explain E2001 > /dev/null"; }
           try_install debian:13 'dpkg -i /dist/bonk-cli_*_amd64.deb'
           docker run --rm --platform linux/386 --volume "$PWD/dist:/dist:ro" debian:12 sh -ec 'dpkg -i /dist/bonk-cli_*_i386.deb && bonk --version'
+          docker run --rm --platform linux/riscv64 --volume "$PWD/dist:/dist:ro" debian:13 sh -ec 'dpkg -i /dist/bonk-cli_*_riscv64.deb && bonk --version'
           # Release packages are unsigned: the package repository signs them.
           try_install fedora:latest 'rpm -i --nosignature /dist/bonk-cli-*.x86_64.rpm'
           try_install archlinux:latest 'pacman -U --noconfirm /dist/bonk-cli-*-x86_64.pkg.tar.zst'
