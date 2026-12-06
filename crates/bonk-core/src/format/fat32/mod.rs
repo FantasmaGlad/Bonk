@@ -58,9 +58,7 @@ pub fn geometry(sectors: u64, block: u32) -> Result<Geometry, FormatError> {
     }
     let cluster_bytes = cluster_bytes_for(volume_bytes).max(block);
     let per_cluster = u64::from(cluster_bytes / block);
-    // Sized on the whole volume, the FAT always covers the remaining clusters: an exact fit oscillates, and a
-    // FAT a few entries short would corrupt the volume.
-    let fat_sectors = ((sectors / per_cluster + 2) * 4).div_ceil(block64);
+    let fat_sectors = super::fat_blocks(sectors, per_cluster, block64);
     // Data area on a 1 MiB boundary, aligned with erase blocks.
     let start = RESERVED + FATS * fat_sectors;
     let aligned = (start * block64).next_multiple_of(ALIGNMENT) / block64;

@@ -67,8 +67,7 @@ pub fn geometry(sectors: u64, block: u32) -> Result<Geometry, FormatError> {
     // FAT and heap start on 1 MiB boundaries, aligned with erase blocks.
     let align = (ALIGNMENT / block64).max(1);
     let fat_offset = align.max(2 * BOOT_REGION);
-    // Sized on the whole volume, the FAT always covers the remaining clusters.
-    let fat_length = ((sectors / per_cluster + 2) * 4).div_ceil(block64);
+    let fat_length = super::fat_blocks(sectors, per_cluster, block64);
     let heap_offset = (fat_offset + fat_length).next_multiple_of(align);
     let clusters = (sectors.saturating_sub(heap_offset) / per_cluster).min(MAX_CLUSTERS);
     let too_large = || FormatError::TooLarge(format!("{volume_bytes} bytes: too large for exFAT"));
