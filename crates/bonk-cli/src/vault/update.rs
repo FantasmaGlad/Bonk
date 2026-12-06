@@ -26,7 +26,7 @@ pub(super) fn run_update(
         grub,
         options: args.common.write_options(),
         trace_io: args.common.trace_io.map(TraceIo::from),
-        dry_run: args.dry_run || !args.yes,
+        dry_run: args.dry_run,
         yes: args.yes,
         elevation: args.common.elevate.into(),
     };

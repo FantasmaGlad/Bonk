@@ -43,7 +43,9 @@ pub struct VaultUpdateDone {
 /// # Errors
 /// Not a vault, missing confirmation, write or read-back failure.
 pub fn vault_update(job: &VaultUpdateJob, deps: &Deps<'_>) -> Result<VaultUpdateDone, JobError> {
-    let access = if job.dry_run {
+    // Without --yes the update is described, never refused.
+    let dry_run = job.dry_run || !job.yes;
+    let access = if dry_run {
         Access::ReadOnly
     } else {
         Access::ReadWrite
@@ -61,7 +63,7 @@ pub fn vault_update(job: &VaultUpdateJob, deps: &Deps<'_>) -> Result<VaultUpdate
     let done = |event, updated, verified, target| VaultUpdateDone {
         schema_version: SCHEMA_VERSION,
         event,
-        dry_run: job.dry_run,
+        dry_run,
         target,
         grub: job.grub.clone(),
         bios: job.boot.bios_on(block_size).is_some(),
@@ -69,15 +71,14 @@ pub fn vault_update(job: &VaultUpdateJob, deps: &Deps<'_>) -> Result<VaultUpdate
         updated,
         verified,
     };
-    if up_to_date || job.dry_run {
+    if up_to_date || dry_run {
         return Ok(done(
-            if job.dry_run { "plan" } else { "result" },
+            if dry_run { "plan" } else { "result" },
             false,
             false,
             info,
         ));
     }
-    confirmed(job.yes, "vault update")?;
     if (deps.io.cancelled)() {
         return Err(fail(Code::Cancelled, "cancelled before updating the vault"));
     }

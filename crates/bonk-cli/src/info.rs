@@ -54,6 +54,10 @@ struct Report<'a> {
 }
 
 /// Stable id first, path as a fallback, allowed for reads; write commands only accept the id.
+pub(crate) fn disk_not_found(target: &str) -> String {
+    format!("disk not found: '{target}' (identifiers: bonk list --all)")
+}
+
 pub(crate) fn find<'a>(disks: &'a [Disk], target: &str) -> Option<&'a Disk> {
     disks
         .iter()
@@ -199,14 +203,7 @@ where
     };
     match run(args, view, &disks, out) {
         Ok(true) => 0,
-        Ok(false) => report(
-            err,
-            Code::DiskNotFound,
-            format!(
-                "disk not found: '{}' (identifiers: bonk list --all)",
-                args.target()
-            ),
-        ),
+        Ok(false) => report(err, Code::DiskNotFound, disk_not_found(args.target())),
         Err(error) => report(err, Code::OutputFailed, error),
     }
 }

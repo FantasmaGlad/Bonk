@@ -15,16 +15,15 @@ pub(super) fn run_init(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
-    // A plan, or a refusal for want of confirmation, writes nothing: neither needs the network nor GRUB.
-    let (boot, grub) = if args.dry_run || !(args.yes || args.force) {
-        (VaultBoot::default(), None)
-    } else {
+    let (boot, grub) = if job::vault_init_writes(args.dry_run, args.yes, args.force) {
         match grub(&args.grub, access) {
             Ok((boot, info)) => (boot, Some(info)),
             Err(error) => {
                 return finish::<VaultInitDone>(Err(error), &args.common, out, err, |_, _| Ok(()));
             }
         }
+    } else {
+        (VaultBoot::default(), None)
     };
     let job = VaultInitJob {
         target: args.common.target(),
