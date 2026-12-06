@@ -31,8 +31,16 @@ impl Failure {
         }
     }
 
-    pub(crate) fn to_json(&self) -> Value {
+    fn to_json(&self) -> Value {
         json!({"error": self.message, "code": self.code.id()})
+    }
+}
+
+/// The answer the app reads: bytes received, or the failure with its code.
+pub(crate) fn saved(result: Result<u64, Failure>) -> Value {
+    match result {
+        Ok(bytes) => json!({ "bytes": bytes }),
+        Err(failure) => failure.to_json(),
     }
 }
 
@@ -42,16 +50,7 @@ pub(crate) fn download(file: File, url: &str, sha256: &str, free: u64) -> Result
     let unreadable =
         |error: std::io::Error| Failure::new(Code::SourceUnreadable, error.to_string());
     let mut reader = file.try_clone().map_err(unreadable)?;
-    let needed = Cell::new(None);
-    let bytes = fetch(file, url, free, &needed).map_err(|error| match (error, needed.get()) {
-        (DownloadError::Cancelled, Some(total)) => Failure::new(
-            Code::DownloadFailed,
-            format!("not enough free space on the phone: {total} bytes needed"),
-        ),
-        // The app removes the file: nothing is left to resume, unlike on a computer.
-        (DownloadError::Cancelled, None) => Failure::new(Code::Cancelled, "download cancelled"),
-        (error, _) => Failure::new(Code::DownloadFailed, error.of_catalog_image()),
-    })?;
+    let bytes = received(file, url, free, DownloadError::of_catalog_image)?;
     reader.seek(SeekFrom::Start(0)).map_err(unreadable)?;
     let actual = hash_stream(&mut reader, Some(bytes), HASH_CHUNK, &mut report)
         .map_err(|error| Failure::new(Code::SourceUnreadable, error.to_string()))?;
@@ -62,6 +61,29 @@ pub(crate) fn download(file: File, url: &str, sha256: &str, free: u64) -> Result
         ));
     }
     Ok(bytes)
+}
+
+/// Into `file` only: the write that follows checks the hash, once.
+pub(crate) fn source(file: File, url: &str, free: u64) -> Result<u64, Failure> {
+    received(file, url, free, DownloadError::to_string)
+}
+
+fn received(
+    file: File,
+    url: &str,
+    free: u64,
+    describe: fn(&DownloadError) -> String,
+) -> Result<u64, Failure> {
+    let needed = Cell::new(None);
+    fetch(file, url, free, &needed).map_err(|error| match (error, needed.get()) {
+        (DownloadError::Cancelled, Some(total)) => Failure::new(
+            Code::DownloadFailed,
+            format!("not enough free space on the phone: {total} bytes needed"),
+        ),
+        // The app removes the file: nothing is left to resume, unlike on a computer.
+        (DownloadError::Cancelled, None) => Failure::new(Code::Cancelled, "download cancelled"),
+        (error, _) => Failure::new(Code::DownloadFailed, describe(&error)),
+    })
 }
 
 /// `needed` gets the announced size when it does not fit in `free`, which stops the download.
@@ -178,6 +200,15 @@ mod tests {
                     && f.message.contains("not enough free space")),
             "{failure:?}"
         );
+        std::fs::remove_file(path)
+    }
+
+    #[test]
+    fn a_source_is_kept_without_a_hash_check() -> io::Result<()> {
+        let (path, file) = scratch("source")?;
+        let result = source(file, &served("200 OK", BODY)?, u64::MAX);
+        assert_eq!(result, Ok(BODY.len() as u64));
+        assert_eq!(std::fs::read(&path)?, BODY);
         std::fs::remove_file(path)
     }
 

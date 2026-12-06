@@ -20,12 +20,10 @@ class Actions(
 
     /** The write belongs to the service: closing the screen does not stop it. */
     fun write(request: Write) {
-        Bridge.cancelled = false
         WriteService.start(context, request)
     }
 
     fun vault(request: VaultRun) {
-        Bridge.cancelled = false
         if (request.action == "list") {
             thread { operations.runVault(request) }
         } else {

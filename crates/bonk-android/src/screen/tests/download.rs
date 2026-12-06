@@ -1,6 +1,6 @@
 #![allow(clippy::expect_used)]
 
-use bonk_ui::browse::{BrowseMessage, DownloadState};
+use bonk_ui::browse::DownloadState;
 use bonk_ui::catalog::{Choice, System};
 use bonk_ui::settings::Screen;
 
@@ -80,16 +80,9 @@ fn share_url_takes_the_name_given_by_the_catalog() {
 }
 
 #[test]
-fn progress_and_failure_go_to_the_running_download() {
+fn a_failure_goes_to_the_running_download() {
     let mut model = on_debian_page();
     let _ = start(&mut model);
-    let progress = json!({"type": "download", "done": 5, "total": 10, "rate": 1.0});
-    assert!(matches!(
-        message_of(&progress, &model),
-        Some(Message::Browse(BrowseMessage::DownloadEvent(
-            Event::Progress { done: 5, .. }
-        )))
-    ));
     let start_write = json!({"type": "start"});
     assert!(
         message_of(&start_write, &model).is_none(),

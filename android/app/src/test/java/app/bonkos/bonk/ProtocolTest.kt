@@ -82,7 +82,6 @@ class ProtocolTest {
                 Start,
                 Cancel,
                 Dismiss,
-                Download(1024, 4096, 512.0),
                 Failed("the drive is no longer connected", "E1003"),
                 Failed("unexpected"),
                 CatalogFailed("404"),
@@ -164,7 +163,7 @@ class ProtocolTest {
     fun aTaskReachesTheServiceWithoutLoss() {
         val write = Write("usb-S1-001-002", "/dev/bus/usb/001/002", "https://x/y.iso", "ab", raw = true, mbr = false)
         assertEquals(write, Protocol.decodeTask(Protocol.encodeTask(write)))
-        val vault = VaultRun("init", "usb-S1-001-002", "/dev/bus/usb/001/002", grub = listOf(GrubDownload("x86_64", "https://x/BOOTX64.EFI", 5), GrubDownload("bios-core", "https://x/bios/core.img", 6)))
+        val vault = VaultRun("add", "usb-S1-001-002", "/dev/bus/usb/001/002", iso = "/proc/self/fd/43")
         assertEquals(vault, Protocol.decodeTask(Protocol.encodeTask(vault)))
     }
 

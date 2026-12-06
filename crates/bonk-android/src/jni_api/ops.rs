@@ -1,13 +1,16 @@
+use std::fs::File;
+use std::os::fd::FromRawFd;
+
 use bonk_core::msc::UsbDisk;
 use bonk_core::{BlockDevice, BlockError};
 use jni::EnvUnowned;
 use jni::errors::Error;
 use jni::objects::{JByteArray, JClass, JString};
-use jni::sys::{jboolean, jint};
+use jni::sys::{jboolean, jint, jlong};
 
 use super::text_of;
 use super::usb::transport;
-use crate::{vault, writer};
+use crate::{image, vault, writer};
 
 /// Blocks until the write ends: call off the UI thread.
 #[unsafe(no_mangle)]
@@ -68,7 +71,6 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_vault<'caller>(
     serial: JString<'caller>,
     iso: JString<'caller>,
     name: JString<'caller>,
-    grub: JString<'caller>,
 ) {
     env.with_env(|env| -> Result<_, Error> {
         let descriptors = env.convert_byte_array(&descriptors)?;
@@ -78,7 +80,6 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_vault<'caller>(
         let serial = text_of(env, &serial)?;
         let iso = text_of(env, &iso)?;
         let name = text_of(env, &name)?;
-        let grub = text_of(env, &grub)?;
         let request = vault::Request {
             action: &action,
             disk_id: &disk_id,
@@ -86,7 +87,6 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_vault<'caller>(
             serial: &serial,
             iso: &iso,
             name: &name,
-            grub: &grub,
         };
         vault::run(
             &request,
@@ -97,6 +97,25 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_vault<'caller>(
             },
         );
         Ok(())
+    })
+    .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+}
+
+/// Blocks until the image at `url` is in `fd`; the write that follows checks its hash.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_app_bonkos_bonk_Native_downloadSource<'caller>(
+    mut env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    fd: jint,
+    url: JString<'caller>,
+    free: jlong,
+) -> JString<'caller> {
+    // SAFETY: the app detached `fd` before the call, so Rust is its only owner and closes it.
+    let file = unsafe { File::from_raw_fd(fd) };
+    env.with_env(|env| -> Result<_, Error> {
+        let url = text_of(env, &url)?;
+        let free = u64::try_from(free).unwrap_or(0);
+        env.new_string(image::saved(image::source(file, &url, free)).to_string())
     })
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }

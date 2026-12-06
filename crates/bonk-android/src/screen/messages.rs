@@ -1,4 +1,3 @@
-use bonk_core::write::Phase;
 use bonk_ui::browse::BrowseMessage;
 use bonk_ui::catalog::CatalogState;
 use bonk_ui::event::{Event, Outcome};
@@ -75,7 +74,7 @@ pub(super) fn message_of(input: &Value, model: &Model) -> Option<Message> {
         "close_confirm" => Message::CloseInternal,
         "cancel" => Message::CancelWrite,
         "dismiss" => Message::DismissWrite,
-        "download" | "failed" => drive_event(model, app_event(input)?),
+        "failed" => drive_event(model, failure(input)?),
         "downloaded" => crate::browse::download::saved(input)?,
         "vault" if starts_vault_work(input) && crate::browse::download::running(model) => {
             return None;
@@ -115,19 +114,11 @@ fn chosen(input: &Value, model: &Model) -> Option<Message> {
     Some(Message::MenuChose(Box::new(choice.clone())))
 }
 
-/// Download progress, or a failure born in the app (cancel, key gone, download): its code, when it has one,
-/// shows the translated title, as for an engine error.
-fn app_event(input: &Value) -> Option<Event> {
-    Some(match input["type"].as_str()? {
-        "download" => Event::Progress {
-            phase: Phase::Download,
-            done: input["done"].as_u64()?,
-            total: input["total"].as_u64(),
-            rate: input["rate"].as_f64().unwrap_or(0.0),
-        },
-        _ => Event::Finished(Outcome::Failed {
-            code: input["code"].as_str().map(str::to_owned),
-            message: input["message"].as_str()?.to_owned(),
-        }),
-    })
+/// A failure born in the app (key gone, file refused): its code, when it has one, shows the translated
+/// title, as for an engine error.
+fn failure(input: &Value) -> Option<Event> {
+    Some(Event::Finished(Outcome::Failed {
+        code: input["code"].as_str().map(str::to_owned),
+        message: input["message"].as_str()?.to_owned(),
+    }))
 }

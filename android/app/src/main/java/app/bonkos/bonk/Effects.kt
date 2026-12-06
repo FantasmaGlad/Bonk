@@ -33,8 +33,6 @@ data class Write(
     val mbr: Boolean,
     /** A catalog image that starts only written as a hybrid: Rust adds the MBR after the ISO. */
     val hybrid: Boolean = false,
-    /** `socks5h://` address of Orbot: the image is downloaded through it, names resolved by Tor. */
-    val proxy: String? = null,
 ) : Effect
 
 @Serializable @SerialName("download_image")
@@ -46,19 +44,11 @@ data class OpenLink(val url: String) : Effect
 @Serializable @SerialName("vault_pick")
 data object PickVaultIso : Effect
 
-@Serializable
-data class GrubDownload(val name: String, val url: String, @SerialName("size_bytes") val sizeBytes: Long)
-
-/**
- * A vault action on the chosen disk. `iso` for `add`; `grub` for `init` and `update`, empty while the catalog
- * offers none (Rust then refuses with the reason).
- */
+/** A vault action on the chosen disk, `iso` for `add`; Rust fetches GRUB itself for `init` and `update`. */
 @Serializable @SerialName("vault")
 data class VaultRun(
     val action: String,
     @SerialName("disk_id") val diskId: String,
     val device: String?,
     val iso: String? = null,
-    val grub: List<GrubDownload> = emptyList(),
-    val proxy: String? = null,
 ) : Effect

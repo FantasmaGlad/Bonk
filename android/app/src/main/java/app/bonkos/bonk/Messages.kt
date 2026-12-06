@@ -80,9 +80,6 @@ data object Cancel : ToRust
 @Serializable @SerialName("dismiss")
 data object Dismiss : ToRust
 
-@Serializable @SerialName("download")
-data class Download(val done: Long, val total: Long?, val rate: Double) : ToRust
-
 @Serializable @SerialName("downloaded")
 data class Downloaded(val path: String, val bytes: Long) : ToRust
 
