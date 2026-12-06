@@ -2,9 +2,7 @@ use iced::widget::{Column, button, column, row, scrollable, text};
 use iced::{Element, Fill};
 
 use bonk_ui::browse::{BrowseMessage, DownloadState, variant_facts};
-use bonk_ui::catalog::{
-    Choice, ChoiceSource, System, affiliation_note, official_page_note, vault_note,
-};
+use bonk_ui::catalog::{Choice, ChoiceSource, System, affiliation_note, source_note};
 
 use crate::app::view::menu::sized_logo;
 use crate::theme;
@@ -61,26 +59,17 @@ impl App {
         ]
         .spacing(2)
         .width(Fill);
-        let action: Element<'a, Message> = match &choice.source {
-            ChoiceSource::Download { .. } => self.variant_buttons(&choice.id),
-            ChoiceSource::OfficialPage(page) => text(official_page_note(page, lang))
-                .size(12)
-                .color(theme::muted())
-                .into(),
-            ChoiceSource::Vault => row![
-                text(vault_note(lang)).size(12).color(theme::muted()),
+        let action: Element<'a, Message> = match (&choice.source, source_note(&choice.source, lang))
+        {
+            (_, None) => self.variant_buttons(&choice.id),
+            (ChoiceSource::Vault, Some(note)) => row![
+                text(note).size(12).color(theme::muted()),
                 self.download_button(&choice.id),
             ]
             .spacing(8)
             .align_y(iced::Center)
             .into(),
-            ChoiceSource::NotForUsb => text(lang.pick(
-                "Does not start from a drive",
-                "Ne démarre pas depuis une clé",
-            ))
-            .size(12)
-            .color(theme::muted())
-            .into(),
+            (_, Some(note)) => text(note).size(12).color(theme::muted()).into(),
         };
         super::super::boxed(row![about, action].spacing(12).align_y(iced::Center).into())
     }

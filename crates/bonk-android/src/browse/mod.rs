@@ -2,9 +2,7 @@ pub(crate) mod download;
 
 use bonk_hal::Lang;
 use bonk_ui::browse::{BrowseMessage, filter_lists, variant_facts, writable_count};
-use bonk_ui::catalog::{
-    CatalogState, Choice, ChoiceSource, System, affiliation_note, official_page_note, vault_note,
-};
+use bonk_ui::catalog::{CatalogState, Choice, System, affiliation_note, source_note};
 use bonk_ui::model::{Message, Model};
 use bonk_ui::settings::Screen;
 use serde_json::{Value, json};
@@ -100,21 +98,8 @@ fn system_page(model: &Model, system: &System) -> Value {
 
 /// `id` only when Bonk can download and write it; otherwise `note` says why not.
 fn variant(choice: &Choice, lang: Lang) -> Value {
-    let (id, note) = match &choice.source {
-        ChoiceSource::Download { .. } => (Some(choice.id.as_str()), None),
-        ChoiceSource::OfficialPage(page) => (None, Some(official_page_note(page, lang))),
-        ChoiceSource::Vault => (None, Some(vault_note(lang).to_owned())),
-        ChoiceSource::NotForUsb => (
-            None,
-            Some(
-                lang.pick(
-                    "Does not start from a drive",
-                    "Ne démarre pas depuis une clé",
-                )
-                .to_owned(),
-            ),
-        ),
-    };
+    let note = source_note(&choice.source, lang);
+    let id = note.is_none().then_some(choice.id.as_str());
     json!({
         "title": format!("{} {}", choice.name, choice.title(lang)),
         "facts": variant_facts(choice, lang),
@@ -159,7 +144,7 @@ fn filter_message(model: &Model, kind: &str, label: Option<String>) -> Option<Br
 
 #[cfg(test)]
 mod tests {
-    use bonk_ui::catalog::Choice;
+    use bonk_ui::catalog::{Choice, ChoiceSource};
 
     use super::*;
 

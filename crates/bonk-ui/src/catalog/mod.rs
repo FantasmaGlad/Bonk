@@ -152,6 +152,23 @@ pub fn official_page_note(page: &str, lang: Lang) -> String {
     }
 }
 
+/// What a variant that Bonk cannot write shows in place of its write button.
+#[must_use]
+pub fn source_note(source: &ChoiceSource, lang: Lang) -> Option<String> {
+    match source {
+        ChoiceSource::Download { .. } => None,
+        ChoiceSource::OfficialPage(page) => Some(official_page_note(page, lang)),
+        ChoiceSource::Vault => Some(vault_note(lang).to_owned()),
+        ChoiceSource::NotForUsb => Some(
+            lang.pick(
+                "Does not start from a drive",
+                "Ne démarre pas depuis une clé",
+            )
+            .to_owned(),
+        ),
+    }
+}
+
 #[derive(Debug, Default)]
 pub enum CatalogState {
     #[default]
