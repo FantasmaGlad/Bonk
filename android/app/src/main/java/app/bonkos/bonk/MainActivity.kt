@@ -37,6 +37,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.concurrent.thread
 
 private const val TAG = "Bonk"
 private const val CLOCK_MS = 500L
@@ -157,6 +158,7 @@ class MainActivity : ComponentActivity() {
             is OpenLink -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, effect.url.toUri())) }
                 .onFailure { Log.w(TAG, "no browser for ${effect.url}", it) }
             is SaveSetting -> getPreferences(MODE_PRIVATE).edit { putString(effect.key, effect.value) }
+            ProxyTest -> thread { Bridge.send(Protocol.message(Native.testProxy())) }
             is Relaunch -> {
                 // Written before the restart reads it.
                 getPreferences(MODE_PRIVATE).edit(commit = true) { putString(effect.key, effect.value) }
@@ -185,7 +187,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         Bridge.listener = answered
-        startNative(preferences, theme)
+        startNative(preferences, theme, filesDir.path)
         registerUsbEvents()
         actions.enumerate()
         openLink(intent)

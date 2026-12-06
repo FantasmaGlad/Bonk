@@ -28,14 +28,7 @@ pub(super) fn effects_out(
             }
             Effect::DetectTor | Effect::InspectImage(_) => in_rust(model, effect),
             Effect::CancelWrite(_) => CANCEL.store(true, Ordering::SeqCst),
-            Effect::StartWrite(_) => {
-                CANCEL.store(false, Ordering::SeqCst);
-                let _ = model.update(Message::Write(Event::Started(0)));
-                if let Some(mut write) = draft.clone() {
-                    write["do"] = json!("write");
-                    out.push(write);
-                }
-            }
+            Effect::StartWrite(_) => out.extend(write_out(model, draft.clone())),
             Effect::RunVault(args) => {
                 CANCEL.store(false, Ordering::SeqCst);
                 let _ = model.update(Message::Vault(VaultMessage::Event(Event::Started(0))));
@@ -53,11 +46,28 @@ pub(super) fn effects_out(
                 out.extend(crate::browse::download::effect(model, &args));
             }
             Effect::Copy(_) | Effect::ScrollList(_) | Effect::ScrollMenu(_) => {}
-            // Never asked for: the phone has no proxy form, and its route stays Orbot's.
-            Effect::TestProxy(_) | Effect::SaveProxy(_) | Effect::PauseProxy(_) => {}
+            Effect::TestProxy(_) | Effect::SaveProxy(_) | Effect::PauseProxy(_) => {
+                out.extend(proxy_out(model, effect));
+            }
         }
     }
     out
+}
+
+fn write_out(model: &mut Model, draft: Option<Value>) -> Option<Value> {
+    CANCEL.store(false, Ordering::SeqCst);
+    let _ = model.update(Message::Write(Event::Started(0)));
+    let mut write = draft?;
+    write["do"] = json!("write");
+    Some(write)
+}
+
+/// Saving answers at once, and what the model asks next goes out with it.
+fn proxy_out(model: &mut Model, effect: Effect) -> Vec<Value> {
+    let (task, more) = crate::proxy::effect(model, effect);
+    task.into_iter()
+        .chain(effects_out(model, more, None))
+        .collect()
 }
 
 fn in_rust(model: &mut Model, effect: Effect) {

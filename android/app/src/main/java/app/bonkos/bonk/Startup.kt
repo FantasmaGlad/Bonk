@@ -8,7 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import java.util.Locale
 
-internal fun startNative(preferences: SharedPreferences, theme: String) {
+internal fun startNative(preferences: SharedPreferences, theme: String, files: String) {
     Native.start(
         preferences.getString("lang", "auto") ?: "auto",
         theme,
@@ -17,6 +17,7 @@ internal fun startNative(preferences: SharedPreferences, theme: String) {
         preferences.getString("network.offline", "false") == "true",
         preferences.getString("network.incognito", "false") == "true",
         preferences.getString("notifications", "true") == "true",
+        files,
     )
 }
 

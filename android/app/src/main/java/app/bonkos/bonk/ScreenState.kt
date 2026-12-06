@@ -65,11 +65,33 @@ data class SettingsView(
     @SerialName("incognito_available") val incognitoAvailable: Boolean = false,
     @SerialName("incognito_label") val incognitoLabel: String = "",
     @SerialName("incognito_note") val incognitoNote: String = "",
+    val proxy: ProxyView? = null,
     @SerialName("notifications_title") val notificationsTitle: String = "",
     val notify: Boolean = true,
     @SerialName("notify_label") val notifyLabel: String = "",
     @SerialName("notify_note") val notifyNote: String = "",
 )
+
+/** The proxy relay section: Rust decides which buttons show and whether they act. */
+@Serializable
+data class ProxyView(
+    val title: String,
+    val description: String,
+    @SerialName("in_use") val inUse: String,
+    val address: String,
+    val user: String,
+    val password: String,
+    @SerialName("address_hint") val addressHint: String,
+    @SerialName("user_hint") val userHint: String,
+    @SerialName("password_hint") val passwordHint: String,
+    val editable: Boolean,
+    val buttons: List<ProxyButton>,
+    val notice: String? = null,
+    val status: String? = null,
+)
+
+@Serializable
+data class ProxyButton(val label: String, val action: String, val enabled: Boolean)
 
 @Serializable
 data class SettingsSection(val title: String, val note: String, val options: List<SettingsOption>)

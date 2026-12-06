@@ -7,5 +7,5 @@ pub mod tor;
 
 pub use client::agent;
 pub use proxy::{ProxyAddress, ProxyError, ProxySetting, Scheme, socks5h_instead};
-pub use route::{Blocked, block, route_direct, route_through, shown as route_shown};
+pub use route::{Blocked, block, route_direct, route_through, shown as route_shown, through};
 pub use secret::Secret;

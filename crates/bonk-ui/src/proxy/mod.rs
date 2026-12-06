@@ -4,9 +4,13 @@ use bonk_net::{ProxyAddress, ProxyError, ProxySetting, Secret};
 
 use crate::model::{Effect, Effects, Focus, Model};
 
+mod buttons;
 #[cfg(test)]
 mod tests;
 mod text;
+
+pub use buttons::ProxyButton;
+pub use text::ProxyLabels;
 
 /// A new proxy is typed here; the one in use lives in `saved` and is never shown with its password.
 #[derive(Debug, Default)]

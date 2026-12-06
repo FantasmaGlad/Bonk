@@ -58,7 +58,7 @@ fn settings_show_the_proxy_relay_without_any_password() {
         "Enregistrer",
         "Mettre en pause",
         "Retirer",
-        "socks5:// devient socks5h:// : les noms sont résolus par le proxy, jamais sur cet ordinateur.",
+        "socks5:// devient socks5h:// : les noms sont résolus par le proxy, jamais sur cet appareil.",
     ] {
         assert!(shows(&app, present), "{present}");
     }

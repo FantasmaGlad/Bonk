@@ -15,6 +15,8 @@ mod incognito;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 mod jni_api;
 #[cfg(any(target_os = "linux", target_os = "android"))]
+mod proxy;
+#[cfg(any(target_os = "linux", target_os = "android"))]
 pub mod screen;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 mod settings;

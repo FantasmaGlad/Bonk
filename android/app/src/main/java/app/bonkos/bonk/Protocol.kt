@@ -35,6 +35,9 @@ object Protocol {
 
     fun encode(message: ToRust): String = toRust.encodeToString(ToRust.serializer(), message)
 
+    /** A message Rust wrote for itself, such as the outcome of a proxy test, sent back through the screen. */
+    fun message(text: String): ToRust = toRust.decodeFromString(ToRust.serializer(), text)
+
     fun answer(text: String): Answer = fromRust.decodeFromString(Answer.serializer(), text)
 
     fun probe(text: String): Probe = fromRust.decodeFromString(Probe.serializer(), text)

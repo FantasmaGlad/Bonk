@@ -7,7 +7,10 @@ object Native {
 
     external fun dispatch(message: String): String
 
-    /** Choices kept in the preferences (`auto`, `en`, `fr`; `auto`, `light`, `dark`) and the system language. */
+    /**
+     * Choices kept in the preferences (`auto`, `en`, `fr`; `auto`, `light`, `dark`), the system language, and the
+     * app's private folder, where Rust keeps the proxy setting.
+     */
     external fun start(
         lang: String,
         theme: String,
@@ -16,7 +19,11 @@ object Native {
         offline: Boolean,
         incognito: Boolean,
         notify: Boolean,
+        files: String,
     )
+
+    /** Blocks: reaches the catalog server through the proxy the screen asked to test. */
+    external fun testProxy(): String
 
     /** The running write or download as its notification says it, `{title, body, percent, last}`, or `null`. */
     external fun notice(): String

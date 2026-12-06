@@ -28,6 +28,13 @@ data class ShowAll(val on: Boolean) : ToRust
 @Serializable @SerialName("settings")
 data class SettingsAction(val action: String, val value: String? = null) : ToRust
 
+/** A proxy relay action: `address`, `user`, `password` with the text typed, or a button's action. */
+@Serializable @SerialName("proxy")
+data class ProxyAction(val action: String, val value: String? = null) : ToRust
+
+@Serializable @SerialName("proxy_tested")
+data class ProxyTested(val ms: Long? = null, val error: String? = null) : ToRust
+
 @Serializable @SerialName("menu")
 data object ToggleMenu : ToRust
 

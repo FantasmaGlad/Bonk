@@ -46,6 +46,7 @@ pub(super) fn message_of(input: &Value, model: &Model) -> Option<Message> {
         "details" => Message::ToggleDetails,
         "show_all" => Message::ToggleAll(flag()),
         "settings" => crate::settings::message_of(input)?,
+        "proxy" | "proxy_tested" => crate::proxy::message_of(input)?,
         "incognito" | "tor_project" => crate::incognito::message_of(input, model)?,
         "catalog" | "catalog_search" | "catalog_system" | "catalog_write" | "catalog_download"
         | "catalog_filter" => crate::browse::message_of(input, model)?,
