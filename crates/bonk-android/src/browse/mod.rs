@@ -1,12 +1,8 @@
 pub(crate) mod download;
 
 use bonk_hal::Lang;
-use bonk_ui::browse::{
-    BrowseMessage, Options, desktop_label, media_label, options, variant_facts, writable_count,
-};
-use bonk_ui::catalog::{
-    CatalogState, Choice, ChoiceSource, System, affiliation_note, official_page_note, vault_note,
-};
+use bonk_ui::browse::{BrowseMessage, filter_lists, variant_facts, writable_count};
+use bonk_ui::catalog::{CatalogState, Choice, System, affiliation_note, source_note};
 use bonk_ui::model::{Message, Model};
 use bonk_ui::settings::Screen;
 use serde_json::{Value, json};
@@ -59,58 +55,24 @@ fn grid(model: &Model, systems: &[System]) -> Value {
     json!({
         "search": model.browse.filter.search,
         "search_hint": lang.pick("Search: Ubuntu, Fedora, Windows…", "Rechercher : Ubuntu, Fedora, Windows…"),
-        "filters": filters(model, &options(systems, &model.terms)),
+        "filters": filters(model, systems),
         "cards": cards,
         "none": lang.pick("No system matches.", "Aucun système ne correspond."),
     })
 }
 
-fn filters(model: &Model, offered: &Options) -> Vec<Value> {
-    let lang = model.lang;
-    let filter = &model.browse.filter;
-    let (uses, bases) = (model.terms.uses(), model.terms.bases());
-    let list = |kind: &str,
-                all: &str,
-                ids: &[String],
-                chosen: Option<&String>,
-                label: &dyn Fn(&str) -> String| {
-        json!({
-            "kind": kind,
-            "all": all,
-            "options": ids.iter().map(|id| label(id)).collect::<Vec<_>>(),
-            "chosen": chosen.map(|id| label(id)),
+fn filters(model: &Model, systems: &[System]) -> Vec<Value> {
+    filter_lists(systems, &model.terms, &model.browse.filter, model.lang)
+        .iter()
+        .map(|filter| {
+            json!({
+                "kind": filter.kind.name(),
+                "all": filter.all,
+                "options": filter.entries.iter().map(|(_, label)| label).collect::<Vec<_>>(),
+                "chosen": filter.chosen.as_deref().and_then(|id| filter.label_of(id)),
+            })
         })
-    };
-    vec![
-        list(
-            "uses",
-            lang.pick("All uses", "Tous les usages"),
-            &offered.uses,
-            filter.uses.as_ref(),
-            &|id| uses.label(id, lang),
-        ),
-        list(
-            "base",
-            lang.pick("All bases", "Toutes les bases"),
-            &offered.bases,
-            filter.base.as_ref(),
-            &|id| bases.label(id, lang),
-        ),
-        list(
-            "desktop",
-            lang.pick("All desktops", "Tous les bureaux"),
-            &offered.desktops,
-            filter.desktop.as_ref(),
-            &|id| desktop_label(id, lang),
-        ),
-        list(
-            "media",
-            lang.pick("All media", "Tous les supports"),
-            &offered.media,
-            filter.media.as_ref(),
-            &|id| media_label(id, lang),
-        ),
-    ]
+        .collect()
 }
 
 fn system_page(model: &Model, system: &System) -> Value {
@@ -136,21 +98,8 @@ fn system_page(model: &Model, system: &System) -> Value {
 
 /// `id` only when Bonk can download and write it; otherwise `note` says why not.
 fn variant(choice: &Choice, lang: Lang) -> Value {
-    let (id, note) = match &choice.source {
-        ChoiceSource::Download { .. } => (Some(choice.id.as_str()), None),
-        ChoiceSource::OfficialPage(page) => (None, Some(official_page_note(page, lang))),
-        ChoiceSource::Vault { .. } => (None, Some(vault_note(lang).to_owned())),
-        ChoiceSource::NotForUsb => (
-            None,
-            Some(
-                lang.pick(
-                    "Does not start from a drive",
-                    "Ne démarre pas depuis une clé",
-                )
-                .to_owned(),
-            ),
-        ),
-    };
+    let note = source_note(&choice.source, lang);
+    let id = note.is_none().then_some(choice.id.as_str());
     json!({
         "title": format!("{} {}", choice.name, choice.title(lang)),
         "facts": variant_facts(choice, lang),
@@ -180,32 +129,22 @@ pub(crate) fn message_of(input: &Value, model: &Model) -> Option<Message> {
 
 /// The app sends back the label it showed; no label removes the filter.
 fn filter_message(model: &Model, kind: &str, label: Option<String>) -> Option<BrowseMessage> {
-    let lang = model.lang;
     let CatalogState::Ready(systems) = &model.catalog else {
         return None;
     };
-    let offered = options(systems, &model.terms);
-    let find = |ids: &[String], name: &dyn Fn(&str) -> String| {
-        label
-            .as_ref()
-            .and_then(|label| ids.iter().find(|id| &name(id) == label).cloned())
-    };
-    Some(match kind {
-        "uses" => BrowseMessage::Uses(find(&offered.uses, &|id| {
-            model.terms.uses().label(id, lang)
-        })),
-        "base" => BrowseMessage::Base(find(&offered.bases, &|id| {
-            model.terms.bases().label(id, lang)
-        })),
-        "desktop" => BrowseMessage::Desktop(find(&offered.desktops, &|id| desktop_label(id, lang))),
-        "media" => BrowseMessage::Media(find(&offered.media, &|id| media_label(id, lang))),
-        _ => return None,
-    })
+    let filter = filter_lists(systems, &model.terms, &model.browse.filter, model.lang)
+        .into_iter()
+        .find(|filter| filter.kind.name() == kind)?;
+    Some(
+        filter
+            .kind
+            .message(label.and_then(|label| filter.id_of(&label))),
+    )
 }
 
 #[cfg(test)]
 mod tests {
-    use bonk_ui::catalog::Choice;
+    use bonk_ui::catalog::{Choice, ChoiceSource};
 
     use super::*;
 

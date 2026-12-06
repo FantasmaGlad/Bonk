@@ -63,22 +63,17 @@ fn waiting_line(model: &Model) -> String {
     }
 }
 
-/// Only writable rows carry an index: it is the position the app sends back when one is touched.
 fn rows(model: &Model, systems: &[System]) -> Vec<Value> {
     // Long list: building and rereading it at every tick would slow the whole screen for nothing.
     if !model.menu_open {
         return Vec::new();
     }
-    let mut index = 0;
-    let mut rows = Vec::new();
-    for system in model.menu_filter.apply(systems) {
-        for choice in model.menu_filter.choices(system) {
-            let usable = matches!(choice.source, ChoiceSource::Download { .. });
-            rows.push(row(model.lang, choice, usable.then_some(index)));
-            index += usize::from(usable);
-        }
-    }
-    rows
+    model
+        .menu_filter
+        .rows(systems)
+        .into_iter()
+        .map(|(_, choice, index)| row(model.lang, choice, index))
+        .collect()
 }
 
 fn row(lang: Lang, choice: &bonk_ui::catalog::Choice, index: Option<usize>) -> Value {

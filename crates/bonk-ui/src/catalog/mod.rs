@@ -94,11 +94,7 @@ pub enum ChoiceSource {
     /// No stable link at the publisher: the address of its page, to open oneself.
     OfficialPage(String),
     NotForUsb,
-    Vault {
-        url: String,
-        sha256: String,
-        file_name: Option<String>,
-    },
+    Vault,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -153,6 +149,23 @@ pub fn official_page_note(page: &str, lang: Lang) -> String {
     match lang {
         Lang::En => format!("download from {page}, then Other image"),
         Lang::Fr => format!("à télécharger sur {page}, puis Autre image"),
+    }
+}
+
+/// What a variant that Bonk cannot write shows in place of its write button.
+#[must_use]
+pub fn source_note(source: &ChoiceSource, lang: Lang) -> Option<String> {
+    match source {
+        ChoiceSource::Download { .. } => None,
+        ChoiceSource::OfficialPage(page) => Some(official_page_note(page, lang)),
+        ChoiceSource::Vault => Some(vault_note(lang).to_owned()),
+        ChoiceSource::NotForUsb => Some(
+            lang.pick(
+                "Does not start from a drive",
+                "Ne démarre pas depuis une clé",
+            )
+            .to_owned(),
+        ),
     }
 }
 
@@ -214,11 +227,7 @@ fn choice(image: &Image) -> Choice {
                 hybrid: image.hybrid,
             }
         }
-        ImageSource::Download { url, sha256, .. } if image.vault => ChoiceSource::Vault {
-            url: url.clone(),
-            sha256: sha256.clone(),
-            file_name: image.file_name.clone(),
-        },
+        ImageSource::Download { .. } if image.vault => ChoiceSource::Vault,
         ImageSource::Download { .. } => ChoiceSource::NotForUsb,
         ImageSource::OfficialPage { .. } if !image.usb_boot => ChoiceSource::NotForUsb,
         ImageSource::OfficialPage { official_page } => {
@@ -257,7 +266,7 @@ pub fn systems(report: &CatalogReport) -> Vec<System> {
             // What Bonk can write comes first, then what starts from a vault: a CD-only file is listed last.
             choices.sort_by_key(|c| match c.source {
                 ChoiceSource::NotForUsb => 2,
-                ChoiceSource::Vault { .. } => 1,
+                ChoiceSource::Vault => 1,
                 _ => 0,
             });
             (!choices.is_empty()).then(|| System {

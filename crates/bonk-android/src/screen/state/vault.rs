@@ -3,7 +3,7 @@ use bonk_hal::{Lang, format_size};
 use bonk_ui::model::Model;
 use bonk_ui::text;
 use bonk_ui::vault::{VaultAction, VaultState, VaultWords};
-use bonk_ui::{disk, outcome};
+use bonk_ui::{disk, outcome, recap};
 use serde_json::{Value, json};
 
 fn vault_button(label: &str, action: &str, primary: bool) -> Value {
@@ -113,12 +113,7 @@ fn vault_confirming(model: &Model, words: &VaultWords, disk_id: &str) -> VaultBo
         .find(|disk| disk.id == disk_id)
         .map(|disk| disk::summary(lang, disk))
         .into_iter()
-        .chain([lang
-            .pick(
-                "All the data on this disk will be erased. This cannot be undone.",
-                "Toutes les données de ce disque seront effacées. Cette action est irréversible.",
-            )
-            .to_owned()])
+        .chain([recap::warning(lang).to_owned()])
         .collect();
     let buttons = vec![
         vault_button(words.erase, "confirm", true),

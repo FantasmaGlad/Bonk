@@ -1,11 +1,13 @@
 mod download;
 mod filter;
 mod labels;
+mod lists;
 mod text;
 
 pub use download::{DownloadState, Step, download_args};
 pub use filter::{BrowseFilter, Options, options};
 pub use labels::{desktop_label, media_label};
+pub use lists::{FilterKind, FilterList, filter_lists};
 pub use text::{variant_facts, writable_count};
 
 use crate::catalog::{CatalogState, ChoiceSource, System};
