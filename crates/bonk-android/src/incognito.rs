@@ -1,5 +1,4 @@
 use bonk_net::{ProxyAddress, ProxySetting};
-use bonk_ui::incognito::TOR_PROJECT;
 use bonk_ui::model::{Message, Model};
 use serde_json::{Value, json};
 
@@ -11,7 +10,7 @@ pub(crate) fn state(model: &Model) -> Value {
         "available": model.tor.is_some() || model.use_tor,
         "on": model.incognito(),
         "label": model.incognito_label(),
-        "link": TOR_PROJECT.trim_start_matches("https://www.").trim_end_matches('/'),
+        "link": model.tor_source.shown,
     })
 }
 
@@ -95,11 +94,18 @@ mod tests {
     }
 
     #[test]
-    fn without_tor_the_button_is_inactive_and_gives_the_link() {
-        let model = Model::default();
+    fn without_tor_the_button_is_inactive_and_points_to_orbot() {
+        let model = Model {
+            tor_source: bonk_ui::incognito::TorSource::ANDROID,
+            ..Model::default()
+        };
         let shown = state(&model);
         assert_eq!(shown["available"], false);
-        assert_eq!(shown["link"], "torproject.org");
+        assert_eq!(shown["link"], "orbot.app");
+        assert_eq!(
+            shown["label"],
+            "Incognito : aucun Tor en marche. Lancez Orbot."
+        );
         assert_eq!(model.proxy(), None);
     }
 
