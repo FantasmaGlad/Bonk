@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::block::MemoryDevice;
+use crate::fat::short_checksum;
 use crate::format::fat32::tree::*;
 
 fn volume() -> Volume<'static> {
