@@ -63,7 +63,7 @@ jobs:
           cp "$work/disk.raw" "$work/gpt.img"
           sgdisk -n 1:34:400 "$work/gpt.img" > /dev/null
           truncate -s 2M "$work/exfat.img"
-          mkfs.exfat "$work/exfat.img" > /dev/null
+          mkfs.exfat -b 64K "$work/exfat.img" > /dev/null
           seed qcow2_source "$work/disk.qcow2"
           seed vhd_source "$work/disk.vhd"
           seed vhdx_source "$work/disk.vhdx"
