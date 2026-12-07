@@ -108,8 +108,9 @@ mod tests {
         .unwrap_or_else(|error| panic!("test family: {error}"))
     }
 
-    fn folder() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("bonk-icons-{}", std::process::id()));
+    fn folder(test: &str) -> PathBuf {
+        let name = format!("bonk-icons-{}-{test}", std::process::id());
+        let dir = std::env::temp_dir().join(name);
         let _ = fs::remove_dir_all(&dir);
         dir
     }
@@ -120,7 +121,7 @@ mod tests {
         use std::sync::atomic::AtomicUsize;
         use std::time::{Duration, Instant};
 
-        let dir = folder().with_extension("parallel");
+        let dir = folder("parallel");
         let logo = |n: u8| vec![n; 4];
         let mut families: Vec<Family> = (0..8)
             .map(|n| Family {
@@ -159,7 +160,7 @@ mod tests {
 
     #[test]
     fn only_the_signed_logo_is_kept_then_read_back() -> Result<(), String> {
-        let dir = folder();
+        let dir = folder("signed");
         let logo = b"png";
         let signed = family(hex(digest(&SHA256, logo).as_ref()));
         assert!(store(&dir, &signed, b"other").is_err());
