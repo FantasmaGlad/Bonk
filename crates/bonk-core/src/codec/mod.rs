@@ -25,6 +25,7 @@ pub enum Format {
     Zstd,
     /// Recognized but not supported: asks the user to decompress first.
     Bzip2,
+    /// Read by position, from its directory at the end: see [`zip::source`].
     Zip,
 }
 
@@ -68,6 +69,8 @@ impl fmt::Display for Format {
 #[derive(Debug)]
 pub enum CodecError {
     Unsupported(Format),
+    /// An archive Bonk reads, but not this one as it is: the message says what to do.
+    Archive(String),
     Io(io::Error),
 }
 
@@ -77,8 +80,9 @@ impl fmt::Display for CodecError {
             Self::Unsupported(format) => write!(
                 f,
                 "format {format} not supported: decompress the image with a system tool, \
-                 or provide it as .img, .iso, .gz, .xz or .zst"
+                 or provide it as .img, .iso, .gz, .xz, .zst or .zip"
             ),
+            Self::Archive(message) => f.write_str(message),
             Self::Io(err) => write!(f, "image unreadable: {err}"),
         }
     }
@@ -182,7 +186,7 @@ pub struct Source {
 }
 
 /// # Errors
-/// [`CodecError::Unsupported`] for bzip2 and zip.
+/// [`CodecError::Unsupported`] for bzip2, and for zip, which a stream cannot give: its directory is at the end.
 pub fn open(
     input: impl Read + Send + 'static,
     input_len: Option<u64>,
@@ -211,6 +215,8 @@ pub fn open(
         output_len,
     })
 }
+
+pub mod zip;
 
 #[cfg(test)]
 pub(crate) mod testing;

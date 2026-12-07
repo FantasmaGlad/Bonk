@@ -104,6 +104,7 @@ fn write_job(request: &Request<'_>) -> WriteJob {
     WriteJob {
         target: Target::Disk(request.disk_id.to_owned()),
         source: Path::new(request.source).to_path_buf(),
+        entry: None,
         options: FilterOptions::default(),
         verify: true,
         repair_gpt: true,

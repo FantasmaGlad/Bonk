@@ -3,7 +3,7 @@ use std::io::{self, Read};
 use std::path::Path;
 use std::sync::Arc;
 
-use bonk_core::codec::{self, CodecError, Source};
+use bonk_core::codec::{self, CodecError, Format, Source};
 use bonk_core::read_at::ReadAt;
 
 use super::types::{JobError, SourceInfo, fail};
@@ -13,6 +13,7 @@ pub struct ImageFile {
     source: Backing,
     path: String,
     len: u64,
+    entry: Option<String>,
 }
 
 #[derive(Clone)]
@@ -53,6 +54,7 @@ impl ImageFile {
             source: Backing::File(Arc::new(file)),
             path: path.display().to_string(),
             len: metadata.len(),
+            entry: None,
         })
     }
 
@@ -62,7 +64,15 @@ impl ImageFile {
             source: Backing::At(source),
             path: name,
             len,
+            entry: None,
         }
+    }
+
+    /// Names the image inside an archive that holds several files.
+    #[must_use]
+    pub fn entry(mut self, name: Option<String>) -> Self {
+        self.entry = name;
+        self
     }
 
     pub fn size(&self) -> u64 {
@@ -78,10 +88,33 @@ impl ImageFile {
     }
 
     pub(crate) fn decoded(&self) -> Result<(Source, SourceInfo), JobError> {
-        let source = codec::open(self.raw(), Some(self.len)).map_err(|e| match e {
-            CodecError::Unsupported(_) => fail(Code::SourceFormatUnsupported, e),
+        let opened = match codec::open(self.raw(), Some(self.len)) {
+            Err(CodecError::Unsupported(Format::Zip)) => codec::zip::source(
+                Arc::new(self.source.clone()),
+                self.len,
+                self.entry.as_deref(),
+            ),
+            opened => opened,
+        };
+        let source = opened.map_err(|e| match e {
+            CodecError::Unsupported(_) | CodecError::Archive(_) => {
+                fail(Code::SourceFormatUnsupported, e)
+            }
             CodecError::Io(_) => fail(Code::SourceUnreadable, format!("{}: {e}", self.path)),
         })?;
+        if let Some(name) = self
+            .entry
+            .as_deref()
+            .filter(|_| source.format != Format::Zip)
+        {
+            return Err(fail(
+                Code::InvalidArgument,
+                format!(
+                    "{} is not an archive: no file {name} to take from it",
+                    self.path
+                ),
+            ));
+        }
         let info = SourceInfo {
             path: self.path.clone(),
             format: source.format,
@@ -98,12 +131,18 @@ pub struct FileReader {
     position: u64,
 }
 
+impl ReadAt for Backing {
+    fn read_exact_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
+        match self {
+            Self::File(file) => bonk_hal::image::read_exact_at(file, buf, offset),
+            Self::At(source) => source.read_exact_at(offset, buf),
+        }
+    }
+}
+
 impl ReadAt for ImageFile {
     fn read_exact_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
-        match &self.source {
-            Backing::File(file) => bonk_hal::image::read_exact_at(file, buf, offset),
-            Backing::At(source) => source.read_exact_at(offset, buf),
-        }
+        self.source.read_exact_at(offset, buf)
     }
 }
 

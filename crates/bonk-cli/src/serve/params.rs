@@ -80,6 +80,8 @@ pub(super) struct CatalogParams {
 pub(super) struct TransferParams {
     pub(super) target: String,
     pub(super) source: Option<PathBuf>,
+    /// `disk.write`, `disk.verify`: the image inside a zip archive that holds several files.
+    pub(super) entry: Option<String>,
     pub(super) image: Option<String>,
     /// Its signature is checked wherever it comes from.
     pub(super) catalog_url: Option<String>,
