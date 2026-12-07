@@ -2,7 +2,7 @@ use crate::model::{Effect, Effects, Focus, Message, Model, WriteState};
 use crate::source::ImageSource;
 
 impl Model {
-    /// The fields of the write panel. [`Self::apply`] sends no other message here.
+    /// [`Self::apply`] sends no other message here.
     pub(super) fn apply_draft(&mut self, message: Message) -> Effects {
         let focus = match &message {
             Message::ImageInput(_) => Focus::Image,

@@ -155,7 +155,7 @@ jobs:
     name: android
     needs: [analysis, codeql]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
-    # The keystore lives in this environment, deployable from v*.*.* tags only; other runs sign with a debug key.
+    # The keystore lives in the release environment, entered on tags only; other runs sign with a debug key.
     environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30

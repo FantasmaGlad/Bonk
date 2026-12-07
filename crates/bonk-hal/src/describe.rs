@@ -68,7 +68,7 @@ pub fn state_label(eligibility: &Eligibility, lang: Lang) -> String {
     }
 }
 
-/// Short upper-case word: the verdict never relies on colour alone.
+/// Upper-case text: the verdict never relies on colour alone.
 #[must_use]
 pub fn verdict_badge(eligibility: &Eligibility, lang: Lang) -> &'static str {
     match eligibility {

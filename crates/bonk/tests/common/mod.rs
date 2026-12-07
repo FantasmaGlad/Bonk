@@ -28,7 +28,6 @@ pub fn decide(name: &str, present: bool, ci: bool) -> bool {
     false
 }
 
-/// False (with a message) outside CI when missing; panics in CI.
 pub fn tool_available(name: &str) -> bool {
     decide(name, installed(name), en_ci())
 }

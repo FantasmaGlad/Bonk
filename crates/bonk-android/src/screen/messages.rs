@@ -20,7 +20,7 @@ fn vault_message(action: &str) -> Option<VaultMessage> {
     })
 }
 
-/// What the engine or the app reports belongs to the drive work running: the vault's or the write's.
+/// An event names no task: it goes to the download, the vault action or the write, whichever runs.
 pub(super) fn drive_event(model: &Model, event: Event) -> Message {
     if crate::browse::download::running(model) {
         Message::Browse(BrowseMessage::DownloadEvent(event))

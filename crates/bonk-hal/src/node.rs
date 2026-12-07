@@ -29,7 +29,6 @@ mod imp {
         ))
     }
 
-    /// 512 when unreadable.
     fn logical_block_size(roots: &LinuxRoots, name: &str) -> u32 {
         fs::read_to_string(
             roots
@@ -150,9 +149,8 @@ mod imp {
             crate::image::flush_checked(&self.file, self.read_only)
         }
 
-        /// `posix_fadvise(DONTNEED)` on the whole device: the kernel drops its clean pages, so the read-back
-        /// reads the drive. Seen on a USB 2.0 key: without it the read-back ran at 2,193 MB/s, from cache.
-        /// Needs no privilege, unlike `BLKFLSBUF`.
+        /// `posix_fadvise(DONTNEED)` drops the device's clean pages so the read-back reads the drive; unlike
+        /// `BLKFLSBUF` it needs no privilege.
         fn drop_cache(&mut self) -> Result<(), BlockError> {
             use std::os::fd::AsRawFd;
 

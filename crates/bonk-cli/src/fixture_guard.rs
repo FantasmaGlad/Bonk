@@ -4,9 +4,7 @@ use crate::errors::{Code, report};
 use crate::grammar::{Cli, Command, DiskAction};
 use crate::{debug, fixture};
 
-/// What a command has that is incompatible with `--fixture`: anything that would read the real system or open
-/// a real disk (low level stays allowed on an image file). No default arm: a new command does not compile
-/// until its answer is written here, since forgetting it would allow writing to a real disk under
+/// No default arm: a new command does not compile until it states here whether it can reach a real disk under
 /// `--fixture`.
 pub(crate) fn fixture_conflict(command: &Option<Command>) -> Option<&'static str> {
     const DISK: &str = "--fixture only simulates the enumeration: writing to and raw reading of a disk are refused (use --simulate or --dry-run)";

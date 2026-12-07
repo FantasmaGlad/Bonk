@@ -97,7 +97,7 @@ pub fn check_geometry(size: u64, block_size: u32) -> Result<(), BlockError> {
     }
 }
 
-/// Checks alignment and bounds, overflow included. Every [`BlockDevice`] calls it before touching the drive.
+/// Every [`BlockDevice`] calls it before touching the drive.
 pub fn check_access(size: u64, block_size: u32, offset: u64, len: usize) -> Result<(), BlockError> {
     let len = len as u64;
     let block = u64::from(block_size);

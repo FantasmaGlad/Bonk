@@ -17,8 +17,8 @@ use kernel::*;
 /// No answer within this, the key is lost. Flushing its cache can take long.
 const TIMEOUT_MS: u32 = 60_000;
 
-/// The kernel allocates its buffer in one piece: on a phone with fragmented memory 1 MiB ends up refused
-/// while memory remains, and the write stopped there.
+/// The kernel allocates its buffer in one piece: with fragmented memory a 1 MiB transfer is refused while
+/// memory remains.
 const TRANSFER_START: usize = 256 << 10;
 const TRANSFER_MIN: usize = 16 << 10;
 
@@ -37,11 +37,11 @@ const DESCRIPTOR_STRING: u16 = 3;
 const DEVICE_SERIAL_INDEX: usize = 16;
 const REQUEST_TYPE_CLASS_INTERFACE_OUT: u8 = 0x21;
 
-/// Releasing it gives the key back to the kernel driver.
+/// Dropping it gives the key back to the kernel driver when it was claimed here.
 #[derive(Debug)]
 pub struct UsbfsTransport {
     device: File,
-    /// Device descriptor first, as read from the node; empty when Android handed them separately.
+    /// Device descriptor first: read from the node, or handed over by Android.
     descriptors: Vec<u8>,
     interface: StorageInterface,
     /// Claimed here, released here. On Android the app holds it.

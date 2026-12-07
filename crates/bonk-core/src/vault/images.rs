@@ -75,7 +75,7 @@ pub fn remove_image(
 ) -> Result<u64, FormatError> {
     let span = vault_span(plan);
     let freed = exfat::edit::remove_file(dev, span, name)?;
-    // Only Ubuntu ISOs have one: its absence is the usual case.
+    // Only families whose initramfs cannot read exFAT have one: its absence is the usual case.
     match exfat::edit::remove_file(dev, span, &format!("{name}{LOCATION_SUFFIX}")) {
         Ok(_) | Err(FormatError::Name(_)) => Ok(freed),
         Err(other) => Err(other),

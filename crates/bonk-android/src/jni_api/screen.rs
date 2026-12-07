@@ -6,7 +6,6 @@ use jni::sys::jboolean;
 use super::text_of;
 use crate::screen;
 
-/// A message for the shared screen: the state to draw and the effects to perform.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_app_bonkos_bonk_Native_dispatch<'caller>(
     mut env: EnvUnowned<'caller>,

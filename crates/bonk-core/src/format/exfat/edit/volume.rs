@@ -152,7 +152,7 @@ impl Volume {
     }
 }
 
-/// Writes bytes one at a time through whole device blocks: bitmap bytes and entries are scattered.
+/// Each range goes through a read and a write of whole device blocks: bitmap bytes and entries are scattered.
 pub(super) fn patch(
     dev: &mut dyn BlockDevice,
     writes: &[(u64, Vec<u8>)],

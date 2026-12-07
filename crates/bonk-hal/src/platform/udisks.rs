@@ -80,8 +80,7 @@ fn resolve(connection: &Connection, device: &Path) -> Result<OwnedObjectPath, Bl
         .ok_or_else(|| denied(format!("{} unknown to UDisks2", device.display())))
 }
 
-/// For a partition the kernel just created: the service finds it after the kernel. Seen on the test key:
-/// without waiting, `ResolveDevice` does not know it yet.
+/// UDisks2 learns of a new partition after the kernel: `ResolveDevice` fails until then.
 fn resolve_new(connection: &Connection, device: &Path) -> Result<OwnedObjectPath, BlockError> {
     const LOOKS: u32 = 40;
     const PAUSE: Duration = Duration::from_millis(250);

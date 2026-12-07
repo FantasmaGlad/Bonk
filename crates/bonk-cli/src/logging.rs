@@ -43,9 +43,7 @@ impl LogArgs {
     }
 }
 
-/// Without an explicit setting `-v` gives `debug` to Bonk and `info` to rendering, `-vv` gives `trace` and
-/// `debug`; without `-v`, Bonk warnings only: graphics libraries log as errors what Bonk recovers from (a
-/// settings portal that does not answer, a driver refusing a shader before the software renderer takes over).
+/// Rendering stays silent without `-v`: graphics libraries log as errors what Bonk recovers from.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Filter {
     default: LevelFilter,

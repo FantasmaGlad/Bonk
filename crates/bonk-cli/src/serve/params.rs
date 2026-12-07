@@ -103,7 +103,7 @@ pub(super) struct TransferParams {
     /// `never` (default: nobody at the screen) or `auto`.
     pub(super) elevate: Option<String>,
     pub(super) force: bool,
-    /// `disk.format` filesystem: `fat32`, `exfat`, `ntfs`, `ext4`.
+    /// `disk.format` filesystem, one of `Filesystem::ALL` by name.
     pub(super) fs: Option<String>,
     /// `disk.format` table: `gpt` (default) or `mbr`.
     pub(super) table: Option<String>,

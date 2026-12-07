@@ -7,7 +7,6 @@ use serde::Serialize;
 
 pub(crate) use bonk_ops::errors::*;
 
-/// `bonk: error: <message> [Exxxx]`; returns the exit code.
 pub(crate) fn report(err: &mut dyn Write, code: Code, message: impl Display) -> u8 {
     let _ = writeln!(err, "bonk: error: {message} [{}]", code.id());
     code.exit()

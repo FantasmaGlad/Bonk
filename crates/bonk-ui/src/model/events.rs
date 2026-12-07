@@ -9,7 +9,7 @@ pub fn ui_event(message: &Message) -> Option<(&'static str, String)> {
         Message::ToggleDetails => ("toggle_details", String::new()),
         Message::Nav(nav) => ("key", format!("{nav:?}")),
         Message::Copy => ("click_copy", String::new()),
-        // The event detail only carries the path length.
+        // Length only: a path may say who the user is.
         Message::ImageInput(text) => (
             "type_image_path",
             format!("{} characters", text.chars().count()),
@@ -21,7 +21,6 @@ pub fn ui_event(message: &Message) -> Option<(&'static str, String)> {
         Message::OpenTorProject => ("click_tor_project", String::new()),
         Message::ToggleMbr(on) => ("toggle_mbr", on.to_string()),
         Message::BrowseImage => ("click_browse", String::new()),
-        // As for typing, the event detail does not carry the chosen path.
         Message::ImagePicked(path) => (
             "image_picked",
             if path.is_some() { "chosen" } else { "none" }.to_owned(),
@@ -63,7 +62,6 @@ pub(super) fn vault_event(message: &crate::vault::VaultMessage) -> Option<(&'sta
         VaultMessage::Prepare => ("click_prepare_vault", String::new()),
         VaultMessage::ConfirmPrepare => ("click_confirm_vault", String::new()),
         VaultMessage::Browse => ("click_add_iso", String::new()),
-        // As for the image, the event detail does not carry the chosen path.
         VaultMessage::Picked(path) => ("iso_picked", path.is_some().to_string()),
         VaultMessage::Update => ("click_update_vault", String::new()),
         VaultMessage::Cancel => ("click_cancel_vault", String::new()),

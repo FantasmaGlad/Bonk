@@ -28,9 +28,7 @@ const UDEV_SENSITIVE_KEYS: [&str; 11] = [
     "ID_FS_LABEL_ENC",
 ];
 
-/// Masks what identifies the disk or its owner: serials, WWN, UUID, labels and the `by-uuid`, `by-partuuid`,
-/// `by-label` and `wwn-` links. The rest (bus, signatures, partition types) is what replaying the enumeration
-/// needs.
+/// Keeps what replaying the enumeration needs: bus, signatures, partition types.
 fn sanitize_udev(text: &str) -> String {
     text.lines()
         .map(|line| {

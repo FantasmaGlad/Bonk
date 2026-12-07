@@ -47,7 +47,7 @@ fn install_windows() {
     }
 }
 
-/// Call at the start of a write operation.
+/// Clears a stop left by a previous operation: call at the start of each one.
 pub fn install() {
     REQUESTED.store(false, Ordering::SeqCst);
     #[cfg(windows)]

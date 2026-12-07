@@ -125,7 +125,8 @@ fn whole_disk_volume(
 }
 
 fn read_disk(ctx: &Context<'_>, dir: &Path, name: &str) -> Result<Option<Disk>, EnumerateError> {
-    // Stacked devices, RAM disks and optical drives are not targets; they show up as `holders` of real disks.
+    // Stacked devices (dm, md) show up as holders of real disks; RAM disks, optical and floppy drives are never
+    // targets.
     if is_ignored(name) || read_optional(&dir.join("hidden")).as_deref() == Some("1") {
         return Ok(None);
     }

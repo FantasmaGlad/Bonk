@@ -89,7 +89,6 @@ impl ProxyAddress {
         self.port
     }
 
-    /// The only form that carries the password.
     #[must_use]
     pub fn secret_url(&self) -> Secret {
         let userinfo = self.credentials.as_ref().map(Credentials::secret);

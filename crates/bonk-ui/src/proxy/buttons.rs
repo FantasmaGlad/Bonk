@@ -24,7 +24,6 @@ fn button(
 }
 
 impl Model {
-    /// The buttons of the proxy relay section, in order, as every screen shows them.
     #[must_use]
     pub fn proxy_buttons(&self) -> Vec<ProxyButton> {
         let lang = self.lang;

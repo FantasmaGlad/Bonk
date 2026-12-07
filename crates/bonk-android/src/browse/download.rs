@@ -7,7 +7,6 @@ use bonk_ui::outcome;
 use bonk_ui::text;
 use serde_json::{Value, json};
 
-/// The download panel of the system page; `null` when none concerns this system.
 pub(super) fn panel(model: &Model, system: &System) -> Value {
     let Some(download) = &model.browse.download else {
         return Value::Null;

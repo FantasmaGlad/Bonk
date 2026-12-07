@@ -8,7 +8,7 @@ use crate::block::BlockDevice;
 use crate::format::{ALIGNMENT, FormatError, zero_range};
 use crate::read_at::read_range;
 
-/// Minimum reserved sectors (specification).
+/// Reserved sectors of a FAT32 volume as the specification suggests; alignment adds to them.
 const RESERVED: u64 = 32;
 pub(super) const FATS: u64 = 2;
 pub(super) const ROOT_CLUSTER: u32 = 2;
@@ -143,7 +143,8 @@ fn boot_sector(block: u32, geo: &Geometry, volume: &Volume<'_>) -> Result<Vec<u8
     s[21] = MEDIA;
     put_u16(&mut s, 24, 63);
     put_u16(&mut s, 26, 255);
-    // Hidden sectors only serve boot code, checked above: beyond 32 bits the field stays 0.
+    // Hidden sectors only serve boot code, which `check_bios_boot` refuses past 32 bits: beyond, the field
+    // stays 0.
     put_u32(&mut s, 28, u32::try_from(volume.first_lba).unwrap_or(0));
     put_u32(&mut s, 32, narrow(volume.sectors)?);
     put_u32(&mut s, 36, narrow(geo.fat_sectors)?);

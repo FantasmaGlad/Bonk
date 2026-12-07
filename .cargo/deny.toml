@@ -1,4 +1,4 @@
-# Built targets only: every target of .github/targets.json, plus the cross lints of ci.yml.
+# Built targets only: every target of .github/targets.json, plus x86_64-pc-windows-gnu, cross-linted by ci.yml.
 [graph]
 targets = [
     "x86_64-unknown-linux-gnu",

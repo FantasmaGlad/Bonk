@@ -16,8 +16,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 
 /**
- * The text typed stays on the screen. Rust answers each key later: taking its echo as the value would put
- * the cursor back before the letters typed meanwhile. Only a value Rust sets itself replaces the text.
+ * Rust answers each key later, so only a value Rust sets itself replaces the text: taking its echo as the
+ * value would put the cursor back before the letters typed meanwhile.
  */
 @Composable
 internal fun TextInput(

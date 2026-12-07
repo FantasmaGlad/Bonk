@@ -108,7 +108,8 @@ impl Notifications {
         }
     }
 
-    /// Dropped when it repeats the previous one, or comes less than a second after it within the same step.
+    /// Dropped when it repeats the previous one or, unless it is the last, comes less than a second after it
+    /// within the same step.
     pub fn send(&mut self, notice: Notice) {
         if self.previous.as_ref() == Some(&notice) || !self.throttle.admit(&notice, Instant::now())
         {

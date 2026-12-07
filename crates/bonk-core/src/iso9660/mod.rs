@@ -27,7 +27,7 @@ fn invalid(what: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, what.to_owned())
 }
 
-/// The Rock Ridge name (`NM`) when present, else the ISO 9660 name without its version, compared without case.
+/// The Rock Ridge name (`NM`) when present, else the ISO 9660 name without its version.
 fn name_of(record: &[u8]) -> Option<String> {
     let length = usize::from(*record.get(32)?);
     let raw = record.get(33..33 + length)?;

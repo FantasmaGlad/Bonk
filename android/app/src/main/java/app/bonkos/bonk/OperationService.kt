@@ -58,7 +58,8 @@ abstract class OperationService : Service() {
         } else {
             startForeground(notificationId, build(null))
         }
-        // Foreground first: Android refuses to stop a service that is not there yet.
+        // Foreground first, even to cancel: a service started with startForegroundService must call
+        // startForeground before it stops.
         if (intent?.action == ACTION_CANCEL) {
             Bridge.send(cancel)
             launchedNothing(startId)
