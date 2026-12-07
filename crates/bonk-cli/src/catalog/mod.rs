@@ -20,6 +20,7 @@ pub(crate) use report::*;
 
 pub(crate) fn run(
     action: &CatalogAction,
+    notices: &crate::notices::Opener,
     deps: &job::Deps<'_>,
     quiet: bool,
     out: &mut dyn Write,
@@ -27,7 +28,7 @@ pub(crate) fn run(
 ) -> u8 {
     match action {
         CatalogAction::List(args) => run_list(args, out, err),
-        CatalogAction::Download(args) => download::run(args, deps, quiet, out, err),
+        CatalogAction::Download(args) => download::run(args, notices, deps, quiet, out, err),
         CatalogAction::Check(args) => check::run(args, out, err),
     }
 }

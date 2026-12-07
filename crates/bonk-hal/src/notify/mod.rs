@@ -35,6 +35,14 @@ pub enum Step {
     Downloaded {
         path: String,
     },
+    Verified,
+    Saved {
+        path: String,
+    },
+    VaultReady,
+    VaultAdded {
+        name: String,
+    },
     Failed {
         message: String,
     },
@@ -78,10 +86,16 @@ pub struct Notifications {
 impl Notifications {
     #[must_use]
     pub fn start() -> Self {
+        Self::start_with(system)
+    }
+
+    /// The notifier is made on the thread that shows the notices: a system connection need not move.
+    #[must_use]
+    pub fn start_with(notifier: impl FnOnce() -> Box<dyn Notifier> + Send + 'static) -> Self {
         let (sender, receiver) = mpsc::channel();
         let thread = std::thread::Builder::new()
             .name("bonk-notify".to_owned())
-            .spawn(move || serve(receiver))
+            .spawn(move || serve(receiver, notifier()))
             .inspect_err(|error| {
                 log::warn!(target: "bonk::hal", error:% = error; "no notifications: thread refused");
             })
@@ -117,8 +131,7 @@ impl Drop for Notifications {
     }
 }
 
-fn serve(receiver: Receiver<Notice>) {
-    let mut notifier = system();
+fn serve(receiver: Receiver<Notice>, mut notifier: Box<dyn Notifier>) {
     loop {
         match receiver.recv_timeout(IDLE_AFTER) {
             Ok(notice) => notifier.show(&notice),

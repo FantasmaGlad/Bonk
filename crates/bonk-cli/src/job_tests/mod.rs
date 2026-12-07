@@ -25,12 +25,14 @@ mod download;
 mod format;
 mod inspect;
 mod internal;
+mod notices;
 pub(crate) mod vault;
 mod vault_families;
 mod verify;
 mod write;
 
 use devices::*;
+use notices::Shown;
 
 const DISK_SIZE: usize = 64 << 20;
 
@@ -160,6 +162,7 @@ struct Scenario {
     vars: Vec<(String, String)>,
     capabilities: Vec<Capability>,
     catalog: ServedCatalog,
+    notices: Shown,
 }
 
 impl Scenario {
@@ -181,6 +184,7 @@ impl Scenario {
             vars: Vec::new(),
             capabilities: Vec::new(),
             catalog: ServedCatalog::default(),
+            notices: Shown::default(),
         }
     }
 
@@ -199,6 +203,7 @@ impl Scenario {
             io: self.io(),
             vars: self.vars.clone(),
             catalog: self.catalog.access(),
+            notices: self.notices.opener(),
             ..Env::default()
         };
         let (mut out, mut err) = (Vec::new(), Vec::new());

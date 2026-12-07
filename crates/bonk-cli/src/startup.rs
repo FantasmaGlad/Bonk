@@ -19,6 +19,7 @@ pub(crate) struct Env {
     pub(crate) vars: Vec<(String, String)>,
     pub(crate) io: job::Io,
     pub(crate) catalog: catalog::Access,
+    pub(crate) notices: crate::notices::Opener,
     pub(crate) privileged: bool,
     /// Built without the window: with no command, the help is the expected answer.
     pub(crate) windowless: bool,
@@ -36,6 +37,7 @@ impl Env {
                 .collect(),
             io: job::Io::default(),
             catalog: catalog::Access::default(),
+            notices: crate::notices::Opener::default(),
             privileged: bonk_hal::platform::current().is_privileged(),
             windowless: false,
             installs_route: true,

@@ -3,7 +3,6 @@ mod backup;
 mod inspect;
 mod lines;
 mod meter;
-mod notify;
 mod output;
 mod repair;
 mod verify;

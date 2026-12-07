@@ -5,9 +5,9 @@ use bonk_core::format::table::{PartitionPlan, TableKind};
 use bonk_hal::format_size;
 use clap::{Args, Subcommand};
 
-use crate::catalog;
 use crate::config::ViewDefaults;
 use crate::format::TableArg;
+use crate::startup::Env;
 use crate::transfer::CommonArgs;
 use bonk_ops::job::{
     Deps, VaultAddDone, VaultInitDone, VaultListDone, VaultRemoveDone, VaultUpdateDone,
@@ -56,6 +56,10 @@ pub(crate) struct InitArgs {
     /// Confirm: without --yes or --force, Bonk does nothing
     #[arg(long)]
     yes: bool,
+
+    /// Show each step and the end in the system's notifications (Linux, Windows)
+    #[arg(long)]
+    notify: bool,
 
     /// Describe what would be done without writing anything
     #[arg(long)]
@@ -147,6 +151,10 @@ pub(crate) struct AddArgs {
     #[arg(long, value_name = "FILE")]
     families: Option<PathBuf>,
 
+    /// Show each step and the end in the system's notifications (Linux, Windows)
+    #[arg(long)]
+    notify: bool,
+
     /// Confirm: without --yes, Bonk does nothing
     #[arg(long)]
     yes: bool,
@@ -205,17 +213,18 @@ fn size(part: PartitionPlan, block_size: u32) -> String {
 pub(crate) fn run(
     action: &VaultAction,
     view: &ViewDefaults,
-    access: &catalog::Access,
+    env: &Env,
     deps: &Deps<'_>,
     quiet: bool,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
     bonk_hal::interrupt::install();
+    let access = &env.catalog;
     match action {
-        VaultAction::Init(args) => run_init(args, access, deps, out, err),
+        VaultAction::Init(args) => run_init(args, env, deps, out, err),
         VaultAction::List(args) => run_list(args, view, deps, out, err),
-        VaultAction::Add(args) => run_add(args, access, deps, quiet, out, err),
+        VaultAction::Add(args) => run_add(args, env, deps, quiet, out, err),
         VaultAction::Remove(args) => run_remove(args, deps, out, err),
         VaultAction::Update(args) => run_update(args, access, deps, out, err),
     }

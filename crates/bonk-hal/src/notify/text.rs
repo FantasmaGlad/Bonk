@@ -3,43 +3,9 @@ use bonk_core::write::Phase;
 use super::{Notice, Step};
 use crate::{Lang, format_size};
 
-/// GNOME ignores the progress hint: the body carries the figure too.
 pub(super) fn notice(step: &Step, lang: Lang) -> Notice {
     let (title, body, percent) = match step {
-        Step::Progress { phase, done, total } => {
-            let percent = total.filter(|total| *total > 0).map(|total| {
-                u8::try_from(done.saturating_mul(100) / total)
-                    .unwrap_or(100)
-                    .min(100)
-            });
-            let body = match (percent, total) {
-                (Some(percent), Some(total)) => {
-                    format!(
-                        "{percent} % · {} / {}",
-                        format_size(*done, lang),
-                        format_size(*total, lang)
-                    )
-                }
-                _ => format_size(*done, lang),
-            };
-            (step_label(lang, *phase).to_owned(), body, percent)
-        }
-        Step::Written { verified } => (
-            lang.pick("Drive ready", "Clé prête").to_owned(),
-            if *verified {
-                lang.pick("Written and verified.", "Écrite et relue.")
-            } else {
-                lang.pick("Written, not verified.", "Écrite, sans relecture.")
-            }
-            .to_owned(),
-            Some(100),
-        ),
-        Step::Downloaded { path } => (
-            lang.pick("Image downloaded", "Image téléchargée")
-                .to_owned(),
-            path.clone(),
-            Some(100),
-        ),
+        Step::Progress { phase, done, total } => progress(lang, *phase, *done, *total),
         Step::Failed { message } => (
             lang.pick("Failed", "Échec").to_owned(),
             first_line(message),
@@ -51,12 +17,82 @@ pub(super) fn notice(step: &Step, lang: Lang) -> Notice {
                 .to_owned(),
             None,
         ),
+        done => {
+            let (title, body) = success(done, lang);
+            (title.to_owned(), body, Some(100))
+        }
     };
     Notice {
         title,
         body,
         percent,
         last: !matches!(step, Step::Progress { .. }),
+    }
+}
+
+/// GNOME ignores the progress hint: the body carries the figure too.
+fn progress(
+    lang: Lang,
+    phase: Phase,
+    done: u64,
+    total: Option<u64>,
+) -> (String, String, Option<u8>) {
+    let percent = total.filter(|total| *total > 0).map(|total| {
+        u8::try_from(done.saturating_mul(100) / total)
+            .unwrap_or(100)
+            .min(100)
+    });
+    let body = match (percent, total) {
+        (Some(percent), Some(total)) => {
+            format!(
+                "{percent} % · {} / {}",
+                format_size(done, lang),
+                format_size(total, lang)
+            )
+        }
+        _ => format_size(done, lang),
+    };
+    (step_label(lang, phase).to_owned(), body, percent)
+}
+
+fn success(step: &Step, lang: Lang) -> (&'static str, String) {
+    let fixed = |en: &'static str, fr: &'static str| lang.pick(en, fr).to_owned();
+    match step {
+        Step::Written { verified: true } => (
+            lang.pick("Drive ready", "Clé prête"),
+            fixed("Written and verified.", "Écrite et relue."),
+        ),
+        Step::Written { verified: false } => (
+            lang.pick("Drive ready", "Clé prête"),
+            fixed("Written, not verified.", "Écrite, sans relecture."),
+        ),
+        Step::Downloaded { path } => (
+            lang.pick("Image downloaded", "Image téléchargée"),
+            path.clone(),
+        ),
+        Step::Verified => (
+            lang.pick("Verification passed", "Vérification réussie"),
+            fixed(
+                "The drive is identical to the image.",
+                "La clé est identique à l'image.",
+            ),
+        ),
+        Step::Saved { path } => (
+            lang.pick("Backup done", "Sauvegarde terminée"),
+            path.clone(),
+        ),
+        Step::VaultReady => (
+            lang.pick("Vault ready", "Coffre prêt"),
+            fixed(
+                "It can receive ISO images.",
+                "Il peut recevoir des images ISO.",
+            ),
+        ),
+        Step::VaultAdded { name } => (
+            lang.pick("Added to the vault", "Ajoutée au coffre"),
+            name.clone(),
+        ),
+        Step::Progress { .. } | Step::Failed { .. } | Step::Cancelled => ("", String::new()),
     }
 }
 
@@ -120,6 +156,14 @@ mod tests {
             Step::Written { verified: true },
             Step::Downloaded {
                 path: "Download/a.iso".to_owned(),
+            },
+            Step::Verified,
+            Step::Saved {
+                path: "key.img".to_owned(),
+            },
+            Step::VaultReady,
+            Step::VaultAdded {
+                name: "a.iso".to_owned(),
             },
             Step::Failed {
                 message: "E3005\nsuite".to_owned(),

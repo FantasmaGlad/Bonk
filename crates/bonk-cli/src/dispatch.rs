@@ -95,7 +95,7 @@ where
         route,
         ..
     } = prepared;
-    let enumerate = deps.enumerate;
+    let (enumerate, notices) = (deps.enumerate, &env.notices);
     match command {
         None | Some(Command::Gui(_)) if no_gui => {
             let _ = writeln!(err, "{}", Cli::command().render_help());
@@ -110,24 +110,18 @@ where
             Ok(image) => open_window(env, view, image, &route, err, gui),
             Err(error) => report(err, Code::InvalidArgument, error),
         },
-        Some(Command::Disk { action }) => match action {
-            DiskAction::List(args) => list::run_list(&args, &view, out, err, enumerate),
-            DiskAction::Info(args) => {
-                info::run_info(&args, &view, &env.catalog, out, err, enumerate)
-            }
-            DiskAction::Write(args) => transfer::run_write(&args, deps, quiet, out, err),
-            DiskAction::Verify(args) => transfer::run_verify(&args, &view, deps, quiet, out, err),
-            DiskAction::RepairGpt(args) => transfer::run_repair(&args, deps, out, err),
-        },
-        Some(Command::Write(args)) => transfer::run_write(&args, deps, quiet, out, err),
-        Some(Command::Verify(args)) => transfer::run_verify(&args, &view, deps, quiet, out, err),
+        Some(Command::Disk { action }) => run_disk(action, &view, env, deps, quiet, out, err),
+        Some(Command::Write(args)) => transfer::run_write(&args, notices, deps, quiet, out, err),
+        Some(Command::Verify(args)) => {
+            transfer::run_verify(&args, &view, notices, deps, quiet, out, err)
+        }
         Some(Command::RepairGpt(args)) => transfer::run_repair(&args, deps, out, err),
-        Some(Command::Backup(args)) => transfer::run_backup(&args, &view, deps, quiet, out, err),
+        Some(Command::Backup(args)) => {
+            transfer::run_backup(&args, &view, notices, deps, quiet, out, err)
+        }
         Some(Command::Hash(args)) => hash::run_hash(&args, out, err),
         Some(Command::Format(args)) => format::run_format(&args, deps, out, err),
-        Some(Command::Vault { action }) => {
-            vault::run(&action, &view, &env.catalog, deps, quiet, out, err)
-        }
+        Some(Command::Vault { action }) => vault::run(&action, &view, env, deps, quiet, out, err),
         Some(Command::Capabilities(args)) => capabilities::run_capabilities(&args, deps, out, err),
         Some(Command::List(args)) => list::run_list(&args, &view, out, err, enumerate),
         Some(Command::Info(args)) => {
@@ -139,7 +133,7 @@ where
             let base = catalog::base_url(None, variable.map(|(_, url)| url.clone()));
             network::run(&action, &route, &base, &env.catalog.fetch, out, err)
         }
-        Some(Command::Catalog { action }) => catalog::run(&action, deps, quiet, out, err),
+        Some(Command::Catalog { action }) => catalog::run(&action, notices, deps, quiet, out, err),
         Some(Command::Cache { action }) => cache::run(&action, out, err),
         Some(Command::Schema(args)) => schema::run_schema(&args, out, err),
         Some(Command::Completions { shell }) => grammar::run_completions(shell, out, err),
@@ -153,5 +147,26 @@ where
         Some(Command::Debug { action }) => debug::run_debug(action, out, err, enumerate),
         Some(Command::Explain(args)) => errors::run_explain(&args, out, err),
         Some(Command::Diagnose(args)) => diagnose::run_diagnose(&args, out, err, enumerate),
+    }
+}
+
+fn run_disk<O: Write, E: Write>(
+    action: DiskAction,
+    view: &crate::config::ViewDefaults,
+    env: &Env,
+    deps: &job::Deps<'_>,
+    quiet: bool,
+    out: &mut O,
+    err: &mut E,
+) -> u8 {
+    let (enumerate, notices) = (deps.enumerate, &env.notices);
+    match action {
+        DiskAction::List(args) => list::run_list(&args, view, out, err, enumerate),
+        DiskAction::Info(args) => info::run_info(&args, view, &env.catalog, out, err, enumerate),
+        DiskAction::Write(args) => transfer::run_write(&args, notices, deps, quiet, out, err),
+        DiskAction::Verify(args) => {
+            transfer::run_verify(&args, view, notices, deps, quiet, out, err)
+        }
+        DiskAction::RepairGpt(args) => transfer::run_repair(&args, deps, out, err),
     }
 }
