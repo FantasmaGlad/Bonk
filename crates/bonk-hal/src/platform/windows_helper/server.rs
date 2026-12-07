@@ -67,6 +67,21 @@ pub(in crate::platform) fn hand_over(file: &File, client: u32) -> io::Result<usi
     Ok(copy as usize)
 }
 
+fn format_partition(request: &Value, path: &str) -> Result<Value, String> {
+    let (disk, part) = partition_numbers(path).ok_or("not a partition")?;
+    check_allowed(
+        &format!(r"\\.\PhysicalDrive{disk}"),
+        FreshTable::Partition(part),
+    )?;
+    let fs = Filesystem::ALL
+        .into_iter()
+        .find(|fs| request["fs"] == fs.name())
+        .ok_or("unknown filesystem")?;
+    windows_disk::format_partition(Path::new(path), fs, request["label"].as_str())
+        .map_err(|e| e.to_string())?;
+    Ok(json!({}))
+}
+
 pub(in crate::platform) fn respond(
     request: &Value,
     client: u32,
@@ -105,20 +120,7 @@ pub(in crate::platform) fn respond(
             windows_disk::rescan(Path::new(path)).map_err(|e| text(&e))?;
             Ok(json!({}))
         }
-        Some("format") => {
-            let (disk, part) = partition_numbers(path).ok_or("not a partition")?;
-            check_allowed(
-                &format!(r"\\.\PhysicalDrive{disk}"),
-                FreshTable::Partition(part),
-            )?;
-            let fs = Filesystem::ALL
-                .into_iter()
-                .find(|fs| request["fs"] == fs.name())
-                .ok_or("unknown filesystem")?;
-            windows_disk::format_partition(Path::new(path), fs, request["label"].as_str())
-                .map_err(|e| text(&e))?;
-            Ok(json!({}))
-        }
+        Some("format") => format_partition(request, path),
         Some(other) => Err(format!("unknown request: {other}")),
         None => Err("no request".to_owned()),
     }

@@ -76,51 +76,55 @@ pub(super) fn choose(
     deps: &Deps<'_>,
 ) -> Result<Chosen, JobError> {
     match target {
-        Target::Disk(id) => {
-            let disks = enumerate(deps)?;
-            let found = disks
-                .iter()
-                .find(|d| d.id == *id)
-                .ok_or_else(|| map_open_target(OpenTargetError::NotFound(id.clone())))?;
-            let identity = TargetIdentity::from(found);
-            let disk = reverify(&identity, &disks, options).map_err(map_open_target)?;
-            Ok(Chosen {
-                info: TargetInfo {
-                    kind: TargetKind::Disk,
-                    id: Some(disk.id.clone()),
-                    path: disk.path.clone(),
-                    size_bytes: Some(disk.size_bytes),
-                },
-                mounts: mount_points(disk),
-                place: Place::Disk(disk.clone()),
-            })
-        }
-        Target::Image { path, size } => {
-            let size_bytes = match fs::metadata(path) {
-                Ok(m) if m.is_file() => Some(m.len()),
-                Ok(_) => {
-                    return Err(fail(
-                        Code::SourceUnreadable,
-                        format!("{} is not a regular image file", path.display()),
-                    ));
-                }
-                Err(_) => *size,
-            };
-            Ok(Chosen {
-                info: TargetInfo {
-                    kind: TargetKind::Image,
-                    id: None,
-                    path: path.display().to_string(),
-                    size_bytes,
-                },
-                place: Place::Image {
-                    path: path.clone(),
-                    size: *size,
-                },
-                mounts: Vec::new(),
-            })
-        }
+        Target::Disk(id) => choose_disk(id, options, deps),
+        Target::Image { path, size } => choose_image(path, *size),
     }
+}
+
+fn choose_disk(id: &str, options: FilterOptions, deps: &Deps<'_>) -> Result<Chosen, JobError> {
+    let disks = enumerate(deps)?;
+    let found = disks
+        .iter()
+        .find(|d| d.id == id)
+        .ok_or_else(|| map_open_target(OpenTargetError::NotFound(id.to_owned())))?;
+    let identity = TargetIdentity::from(found);
+    let disk = reverify(&identity, &disks, options).map_err(map_open_target)?;
+    Ok(Chosen {
+        info: TargetInfo {
+            kind: TargetKind::Disk,
+            id: Some(disk.id.clone()),
+            path: disk.path.clone(),
+            size_bytes: Some(disk.size_bytes),
+        },
+        mounts: mount_points(disk),
+        place: Place::Disk(disk.clone()),
+    })
+}
+
+fn choose_image(path: &Path, size: Option<u64>) -> Result<Chosen, JobError> {
+    let size_bytes = match fs::metadata(path) {
+        Ok(m) if m.is_file() => Some(m.len()),
+        Ok(_) => {
+            return Err(fail(
+                Code::SourceUnreadable,
+                format!("{} is not a regular image file", path.display()),
+            ));
+        }
+        Err(_) => size,
+    };
+    Ok(Chosen {
+        info: TargetInfo {
+            kind: TargetKind::Image,
+            id: None,
+            path: path.display().to_string(),
+            size_bytes,
+        },
+        place: Place::Image {
+            path: path.to_owned(),
+            size,
+        },
+        mounts: Vec::new(),
+    })
 }
 
 fn open_error(err: BlockError) -> JobError {
