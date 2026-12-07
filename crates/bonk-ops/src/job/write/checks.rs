@@ -167,7 +167,7 @@ pub(in crate::job) fn confirm_internal(
     options: FilterOptions,
     force: bool,
 ) -> Result<(), JobError> {
-    let Some(disk) = &chosen.disk else {
+    let Some(disk) = chosen.disk() else {
         return Ok(());
     };
     if !evaluate(disk, options).is_internal() {

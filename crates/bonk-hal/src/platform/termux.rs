@@ -8,7 +8,7 @@ use bonk_core::format::Filesystem;
 use bonk_core::msc::UsbDisk;
 use bonk_core::{BlockDevice, BlockError};
 
-use super::{Capability, Elevation, Missing, Platform, writing_capabilities};
+use super::{Capability, Elevation, Missing, OpenedDisk, Platform, writing_capabilities};
 use crate::disk::{Bus, Disk, DiskKind};
 use crate::enumerate::{EnumerateError, SourceRead};
 use crate::image::Access;
@@ -66,6 +66,36 @@ impl Termux {
         UsbfsTransport::from_device(unsafe { File::from_raw_fd(copy) })
     }
 
+    fn open_described(&self) -> Result<(UsbDisk<UsbfsTransport>, Disk), BlockError> {
+        let mut transport = self.transport().map_err(BlockError::Io)?;
+        let serial = transport.serial();
+        let drive = UsbDisk::open(transport)?;
+        let model = drive
+            .inquiry()
+            .map(|found| {
+                format!("{} {}", found.vendor, found.product)
+                    .trim()
+                    .to_owned()
+            })
+            .unwrap_or_default();
+        let disk = Disk {
+            id: disk_id(&self.node, serial.as_deref()),
+            path: self.node.clone(),
+            model,
+            serial,
+            size_bytes: drive.size(),
+            bus: Bus::Usb,
+            kind: DiskKind::Physical,
+            removable_flag: true,
+            logical_block_size: Some(drive.block_size()),
+            location: None,
+            fs_type: None,
+            holders: Vec::new(),
+            partitions: Vec::new(),
+        };
+        Ok((drive, disk))
+    }
+
     fn not_this_drive(&self, path: &Path) -> BlockError {
         BlockError::Io(io::Error::new(
             io::ErrorKind::NotFound,
@@ -84,33 +114,10 @@ impl Platform for Termux {
             what: self.node.clone(),
             source,
         };
-        let mut transport = self.transport().map_err(io_error)?;
-        let serial = transport.serial();
-        let disk =
-            UsbDisk::open(transport).map_err(|e| io_error(io::Error::other(e.to_string())))?;
-        let model = disk
-            .inquiry()
-            .map(|found| {
-                format!("{} {}", found.vendor, found.product)
-                    .trim()
-                    .to_owned()
-            })
-            .unwrap_or_default();
-        Ok(vec![Disk {
-            id: disk_id(&self.node, serial.as_deref()),
-            path: self.node.clone(),
-            model,
-            serial,
-            size_bytes: disk.size(),
-            bus: Bus::Usb,
-            kind: DiskKind::Physical,
-            removable_flag: true,
-            logical_block_size: Some(disk.block_size()),
-            location: None,
-            fs_type: None,
-            holders: Vec::new(),
-            partitions: Vec::new(),
-        }])
+        let (_, disk) = self
+            .open_described()
+            .map_err(|e| io_error(io::Error::other(e.to_string())))?;
+        Ok(vec![disk])
     }
 
     fn enumerate_recorded(&self) -> (Result<Vec<Disk>, EnumerateError>, Vec<SourceRead>) {
@@ -142,12 +149,15 @@ impl Platform for Termux {
         _access: Access,
         _elevation: Elevation,
         _cancelled: &dyn Fn() -> bool,
-    ) -> Result<Box<dyn BlockDevice>, BlockError> {
+    ) -> Result<OpenedDisk, BlockError> {
         if path != Path::new(&self.node) {
             return Err(self.not_this_drive(path));
         }
-        let transport = self.transport().map_err(BlockError::Io)?;
-        Ok(Box::new(UsbDisk::open(transport)?))
+        let (drive, disk) = self.open_described()?;
+        Ok(OpenedDisk {
+            device: Box::new(drive),
+            disk,
+        })
     }
 
     fn capabilities(&self) -> Vec<Capability> {

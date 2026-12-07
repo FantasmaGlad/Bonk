@@ -30,11 +30,11 @@ pub(in crate::job) fn write_windows(
     if job.dry_run {
         let block = chosen.block_size();
         let mut steps = vec!["unmount", "write_table", "write_fat32", "copy_files"];
-        if chosen.disk.is_none() {
+        if chosen.disk().is_none() {
             steps.remove(0);
         }
         steps.push("verify_files");
-        if chosen.disk.is_some() {
+        if chosen.disk().is_some() {
             steps.push("reread_table");
         }
         return Ok(plan(

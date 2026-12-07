@@ -1,15 +1,15 @@
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
 
+use bonk_core::BlockError;
 use bonk_core::analysis::ImageReport;
 use bonk_core::codec::Format;
 use bonk_core::format::Filesystem;
 use bonk_core::format::table::{PartitionPlan, TableKind};
 use bonk_core::repair::RepairReport;
 use bonk_core::write::{VerifyReport, WriteReport};
-use bonk_core::{BlockDevice, BlockError};
 use bonk_hal::platform::Capability;
-use bonk_hal::{Access, Disk, Elevation, EnumerateError, OpenTargetError};
+use bonk_hal::{Access, Disk, Elevation, EnumerateError, OpenTargetError, OpenedDisk};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -40,8 +40,7 @@ pub(super) fn fail(code: Code, message: impl Display) -> JobError {
 }
 
 pub type UnmountFn = Box<dyn Fn(&Disk, Elevation) -> Result<Vec<String>, OpenTargetError>>;
-pub type OpenNodeFn =
-    Box<dyn Fn(&Path, Access, Elevation) -> Result<Box<dyn BlockDevice>, BlockError>>;
+pub type OpenNodeFn = Box<dyn Fn(&Path, Access, Elevation) -> Result<OpenedDisk, BlockError>>;
 pub type PrepareFn = Box<dyn Fn(&Path, Access, Elevation) -> Result<(), BlockError>>;
 
 pub type FormatPartitionFn =

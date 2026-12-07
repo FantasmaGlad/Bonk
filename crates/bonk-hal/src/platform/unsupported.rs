@@ -1,9 +1,9 @@
 use std::path::Path;
 
+use bonk_core::BlockError;
 use bonk_core::format::Filesystem;
-use bonk_core::{BlockDevice, BlockError};
 
-use super::{Capability, Elevation, Missing, Platform, format_capability};
+use super::{Capability, Elevation, Missing, OpenedDisk, Platform, format_capability};
 use crate::disk::Disk;
 use crate::enumerate::{EnumerateError, SourceRead};
 use crate::image::Access;
@@ -91,7 +91,7 @@ impl Platform for Unsupported {
         _access: Access,
         _elevation: Elevation,
         _cancelled: &dyn Fn() -> bool,
-    ) -> Result<Box<dyn BlockDevice>, BlockError> {
+    ) -> Result<OpenedDisk, BlockError> {
         Err(no_raw_access())
     }
 

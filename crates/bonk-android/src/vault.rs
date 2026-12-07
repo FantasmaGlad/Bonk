@@ -127,12 +127,19 @@ fn outcome(
         });
     }
     let open = Rc::new(open);
-    let io = android_io({
-        let open = Rc::clone(&open);
-        move || open()
-    });
     let id = request.disk_id.to_owned();
-    let enumerate = move || Ok(as_on_drive(&disks, &id, &*open));
+    let described = Rc::new({
+        let open = Rc::clone(&open);
+        move || as_on_drive(&disks, &id, &*open)
+    });
+    let io = android_io(
+        {
+            let described = Rc::clone(&described);
+            move || described()
+        },
+        move || open(),
+    );
+    let enumerate = move || Ok(described());
     let deps = Deps {
         enumerate: &enumerate,
         io: &io,

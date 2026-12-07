@@ -1,11 +1,12 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use std::io::{self, Cursor, Read};
+use std::path::Path;
 use std::sync::atomic::AtomicUsize;
 use std::time::Duration;
 
 use bonk_core::{BlockDevice, BlockError, MemoryDevice};
-use bonk_hal::{Bus, DiskKind, FilterOptions, Partition};
+use bonk_hal::{Bus, DiskKind, FilterOptions, OpenedDisk, Partition};
 
 use super::*;
 use crate::list;
@@ -95,12 +96,13 @@ fn fake(slow: bool, enumerate: EnumerateFn) -> Fake {
         slow,
     };
     let dev = device.clone();
+    let listed = Arc::clone(&enumerate);
     Fake {
         device,
         cfg: Config {
             enumerate,
             make_io: Arc::new(move |cancel| {
-                let dev = dev.clone();
+                let (dev, listed) = (dev.clone(), Arc::clone(&listed));
                 Io {
                     prepare: Box::new(|_, _, _| Ok(())),
                     unmount: Box::new(|_, _| Ok(vec![])),
@@ -108,8 +110,13 @@ fn fake(slow: bool, enumerate: EnumerateFn) -> Fake {
                     format_partition: Box::new(|_, _, _, _| Ok(())),
                     rescan: Box::new(|_, _| Ok(())),
                     pause: Box::new(|| {}),
-                    open_node: Box::new(move |_, _, _| {
-                        Ok(Box::new(dev.clone()) as Box<dyn BlockDevice>)
+                    open_node: Box::new(move |path, _, _| {
+                        let disks = listed().unwrap_or_default();
+                        let held = disks.into_iter().find(|d| Path::new(&d.path) == path);
+                        Ok(OpenedDisk {
+                            device: Box::new(dev.clone()),
+                            disk: held.expect("a disk at the opened path"),
+                        })
                     }),
                     cancelled: Box::new(move || cancel.load(Ordering::SeqCst)),
                 }

@@ -56,7 +56,7 @@ fn check_available(fs: Filesystem, chosen: &Chosen, deps: &Deps<'_>) -> Result<(
     if fs.is_native() {
         return Ok(());
     }
-    if chosen.disk.is_none() {
+    if chosen.disk().is_none() {
         return Err(fail(
             Code::FilesystemUnavailable,
             format!(
@@ -227,7 +227,7 @@ fn format_target(
         unmounted,
         ids,
         identity,
-    } = open_for_writing(chosen, &job.target, &request, deps, "formatting")?;
+    } = open_for_writing(chosen, &request, deps, "formatting")?;
     let filesystem = settled.filesystem;
     log::info!(
         target: "bonk::write",
