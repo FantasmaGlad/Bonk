@@ -198,3 +198,10 @@ fn zstd_invalid_signature_after_the_magic_is_an_error() {
     .err();
     assert!(matches!(error, Some(CodecError::Io(_))));
 }
+
+#[test]
+fn vmdk_text_descriptor_is_refused_as_such() {
+    let text = b"# Disk DescriptorFile\nversion=1\nRW 8 FLAT \"disk-flat.vmdk\" 0\n";
+    let error = open(Cursor::new(text.to_vec()), None).err();
+    assert!(error.is_some_and(|e| e.to_string().contains("vmdk descriptor")));
+}

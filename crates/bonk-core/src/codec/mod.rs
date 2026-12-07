@@ -31,6 +31,8 @@ pub enum Format {
     Vhd,
     /// Read by position, through its cluster tables: see [`qcow2::source`].
     Qcow2,
+    /// Read by position, through its grain tables: see [`vmdk::source`].
+    Vmdk,
 }
 
 impl Format {
@@ -48,6 +50,8 @@ impl Format {
             Self::Zip
         } else if head.starts_with(qcow2::MAGIC) {
             Self::Qcow2
+        } else if head.starts_with(vmdk::MAGIC) {
+            Self::Vmdk
         } else {
             Self::Raw
         }
@@ -64,6 +68,7 @@ impl Format {
             Self::Zip => "zip",
             Self::Vhd => "vhd",
             Self::Qcow2 => "qcow2",
+            Self::Vmdk => "vmdk",
         }
     }
 }
@@ -88,7 +93,7 @@ impl fmt::Display for CodecError {
             Self::Unsupported(format) => write!(
                 f,
                 "format {format} not supported: decompress the image with a system tool, \
-                 or provide it as .img, .iso, .gz, .xz, .zst, .zip, .vhd or .qcow2"
+                 or provide it as .img, .iso, .gz, .xz, .zst, .zip, .vhd, .qcow2 or .vmdk"
             ),
             Self::Archive(message) => f.write_str(message),
             Self::Io(err) => write!(f, "image unreadable: {err}"),
@@ -202,6 +207,12 @@ pub fn open(
     let mut buffered = BufReader::with_capacity(64 * 1024, input);
     let format = Format::detect(buffered.fill_buf()?);
     let (reader, output_len): (Box<dyn Read + Send>, Option<u64>) = match format {
+        Format::Raw if buffered.buffer().starts_with(vmdk::DESCRIPTOR) => {
+            return Err(CodecError::Archive(
+                "vmdk descriptor, a text that names the files of the disk: give the disk as one vmdk or raw file"
+                    .to_owned(),
+            ));
+        }
         Format::Raw => (Box::new(buffered), input_len),
         Format::Gzip => (Box::new(flate2::read::MultiGzDecoder::new(buffered)), None),
         // Block by block with `lzma-rust2`: `lzma-rs` decodes a whole block in memory, the whole image for a
@@ -215,7 +226,7 @@ pub fn open(
             None,
         ),
         Format::Zstd => (Box::new(ZstdFrames::new(buffered)?), None),
-        Format::Bzip2 | Format::Zip | Format::Vhd | Format::Qcow2 => {
+        Format::Bzip2 | Format::Zip | Format::Vhd | Format::Qcow2 | Format::Vmdk => {
             return Err(CodecError::Unsupported(format));
         }
     };
@@ -228,6 +239,7 @@ pub fn open(
 
 pub mod qcow2;
 pub mod vhd;
+pub mod vmdk;
 mod window;
 pub mod zip;
 

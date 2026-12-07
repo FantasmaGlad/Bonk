@@ -44,6 +44,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "vmdk_source"
+path = "fuzz_targets/vmdk_source.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "zip_source"
 path = "fuzz_targets/zip_source.rs"
 test = false
