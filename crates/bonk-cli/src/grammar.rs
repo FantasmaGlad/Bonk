@@ -146,6 +146,9 @@ pub(crate) enum Command {
         client_pid: u32,
         #[arg(long)]
         pipe: String,
+        /// Number of the only disk this helper serves
+        #[arg(long)]
+        disk: u32,
     },
 }
 

@@ -137,12 +137,14 @@ where
         Some(Command::Cache { action }) => cache::run(&action, out, err),
         Some(Command::Schema(args)) => schema::run_schema(&args, out, err),
         Some(Command::Completions { shell }) => grammar::run_completions(shell, out, err),
-        Some(Command::ElevatedHelper { client_pid, pipe }) => {
-            match bonk_hal::platform::run_elevated_helper(client_pid, &pipe) {
-                Ok(()) => 0,
-                Err(error) => report(err, Code::DeviceOpenDenied, error),
-            }
-        }
+        Some(Command::ElevatedHelper {
+            client_pid,
+            pipe,
+            disk,
+        }) => match bonk_hal::platform::run_elevated_helper(client_pid, &pipe, disk) {
+            Ok(()) => 0,
+            Err(error) => report(err, Code::DeviceOpenDenied, error),
+        },
         Some(Command::Serve) => serve::run_serve(env, view),
         Some(Command::Debug { action }) => debug::run_debug(action, out, err, enumerate),
         Some(Command::Explain(args)) => errors::run_explain(&args, out, err),

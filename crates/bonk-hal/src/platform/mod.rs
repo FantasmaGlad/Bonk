@@ -167,18 +167,18 @@ pub fn is_device_path(path: &str) -> bool {
     path.starts_with("/dev/") || path.starts_with(r"\\.\")
 }
 
-/// `bonk elevated-helper`, Windows only.
+/// `bonk elevated-helper`, Windows only. It serves `\\.\PhysicalDrive<disk>` and nothing else.
 ///
 /// # Errors
 /// Unusable pipe, or a client that is not the announced one; always elsewhere.
-pub fn run_elevated_helper(client: u32, pipe: &str) -> Result<(), String> {
+pub fn run_elevated_helper(client: u32, pipe: &str, disk: u32) -> Result<(), String> {
     #[cfg(windows)]
     {
-        windows_helper::serve(client, pipe)
+        windows_helper::serve(client, pipe, disk)
     }
     #[cfg(not(windows))]
     {
-        let _ = (client, pipe);
+        let _ = (client, pipe, disk);
         Err("the elevated helper only exists on Windows".to_owned())
     }
 }
