@@ -66,6 +66,7 @@ pub enum RepairError {
     NotGpt,
     NoValidHeader,
     TooSmall,
+    PartitionOverTable,
 }
 
 impl fmt::Display for RepairError {
@@ -78,6 +79,10 @@ impl fmt::Display for RepairError {
                 "no valid GPT header (primary and backup are damaged): nothing can serve as a model"
             ),
             Self::TooSmall => write!(f, "drive too small for the GPT table and its partitions"),
+            Self::PartitionOverTable => write!(
+                f,
+                "a partition starts where the primary GPT table must be restored"
+            ),
         }
     }
 }
@@ -182,6 +187,10 @@ fn plan(dev: &dyn BlockDevice, gpt: &Gpt, block: u64) -> Result<Rebuild, RepairE
         .max(primary_entries_lba + table_sectors);
     if last_usable < first_usable || gpt.entries.iter().any(|e| e.last_lba > last_usable) {
         return Err(RepairError::TooSmall);
+    }
+    let table_end = primary_entries_lba + table_sectors;
+    if !from_primary && gpt.entries.iter().any(|e| e.first_lba < table_end) {
+        return Err(RepairError::PartitionOverTable);
     }
     let padded = usize::try_from(table_sectors * block).unwrap_or(table.len());
     table.resize(padded, 0);
@@ -411,6 +420,34 @@ mod tests {
         let after = inspect(&dev)?;
         assert!(!needs_repair(&after), "{:?}", codes(&after));
         assert_eq!(after.gpt.as_ref().map(|g| g.entries.len()), Some(2));
+        Ok(())
+    }
+
+    #[test]
+    fn backup_found_at_the_end_when_a_damaged_primary_names_another_sector()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut bytes = image();
+        put_u64(&mut bytes, 512 + 32, 1000);
+        let mut dev = MemoryDevice::from_bytes(bytes, 512)?;
+        let report = repair_gpt(&mut dev)?;
+        assert!(report.actions.contains(&"primary_header_restored"));
+        assert!(!needs_repair(&inspect(&dev)?));
+        Ok(())
+    }
+
+    #[test]
+    fn table_is_not_restored_over_a_partition() -> Result<(), Box<dyn std::error::Error>> {
+        let mut bytes = gpt_image(4096, &[(3, 2559, ESP, "EFI"), (2560, 4000, LINUX, "root")]);
+        bytes[512..1024].fill(0);
+        let before = bytes.clone();
+        let mut dev = MemoryDevice::from_bytes(bytes, 512)?;
+        assert!(matches!(
+            repair_gpt(&mut dev),
+            Err(RepairError::PartitionOverTable)
+        ));
+        let mut after = vec![0u8; before.len()];
+        dev.read_at(0, &mut after)?;
+        assert_eq!(after, before);
         Ok(())
     }
 

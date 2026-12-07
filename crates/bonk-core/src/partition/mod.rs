@@ -13,7 +13,7 @@ use crate::block::{BlockDevice, BlockError};
 use crate::bytes::{u16_le, u32_le, u64_le};
 use crate::read_at::read_range;
 
-use gpt::{check_gpt, read_header};
+use gpt::{HeaderAndEntries, check_gpt, read_header};
 pub(crate) use gpt_header::{GptHeaderFields, gpt_header_bytes};
 #[cfg(test)]
 pub(crate) use mbr::chs;
@@ -143,18 +143,37 @@ fn logical_block_size(dev: &dyn BlockDevice, size: u64) -> u32 {
         .unwrap_or(512)
 }
 
+/// A damaged primary header may name any sector: the last one is tried when the named one holds no valid
+/// header.
+fn read_backup(
+    dev: &dyn BlockDevice,
+    block: u64,
+    named: u64,
+    last_lba: u64,
+) -> Result<Option<HeaderAndEntries>, BlockError> {
+    let at = |lba: u64| {
+        if lba > 1 {
+            read_header(dev, lba, block)
+        } else {
+            Ok(None)
+        }
+    };
+    let found = at(named)?;
+    if named == last_lba || found.as_ref().is_some_and(|(h, _)| h.header_crc_ok) {
+        return Ok(found);
+    }
+    let fallback = at(last_lba)?.filter(|(h, _)| h.header_crc_ok);
+    Ok(fallback.or(found))
+}
+
 /// Entries come from the first copy whose table checksum holds, else from any readable copy.
 fn read_gpt(dev: &dyn BlockDevice, block: u64, last_lba: u64) -> Result<Option<Gpt>, BlockError> {
     let primary = read_header(dev, 1, block)?;
-    let backup_lba = primary
+    let named = primary
         .as_ref()
         .map_or(last_lba, |(h, _)| h.alternate_lba)
         .min(last_lba);
-    let backup = if backup_lba > 1 {
-        read_header(dev, backup_lba, block)?
-    } else {
-        None
-    };
+    let backup = read_backup(dev, block, named, last_lba)?;
     if primary.is_none() && backup.is_none() {
         return Ok(None);
     }
