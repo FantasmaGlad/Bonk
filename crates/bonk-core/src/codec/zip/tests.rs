@@ -2,6 +2,7 @@ use std::io::{Read, Write};
 use std::sync::Arc;
 
 use super::*;
+use crate::read_at::ReadAt;
 
 const WIDE: u32 = u32::MAX;
 

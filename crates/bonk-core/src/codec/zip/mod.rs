@@ -1,8 +1,8 @@
 use std::io::{self, BufReader, Read};
 use std::sync::Arc;
 
+use super::window::{Positional, Window};
 use super::{CodecError, Format, Source};
-use crate::read_at::ReadAt;
 use directory::{DEFLATE, LOCAL, LOCAL_LEN, STORED, invalid, u16_at, u32_at};
 
 mod directory;
@@ -15,8 +15,6 @@ const IMAGE_SUFFIXES: [&str; 8] = [
     ".img", ".iso", ".raw", ".bin", ".dd", ".wic", ".usb", ".hddimg",
 ];
 const LISTED: usize = 12;
-
-type Positional = Arc<dyn ReadAt + Send + Sync>;
 
 fn is_image_name(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
@@ -68,22 +66,6 @@ pub fn choose<'a>(entries: &'a [Entry], wanted: Option<&str>) -> Result<&'a Entr
             "the archive holds several files, name the image among {}",
             listed(&files)
         ))),
-    }
-}
-
-struct Window {
-    source: Positional,
-    position: u64,
-    end: u64,
-}
-
-impl Read for Window {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        let left = self.end - self.position;
-        let n = usize::try_from(left).map_or(buf.len(), |left| left.min(buf.len()));
-        self.source.read_exact_at(self.position, &mut buf[..n])?;
-        self.position += n as u64;
-        Ok(n)
     }
 }
 
@@ -145,11 +127,7 @@ pub fn source(source: Positional, len: u64, wanted: Option<&str>) -> Result<Sour
         .checked_add(skipped)
         .and_then(|start| Some((start, start.checked_add(entry.compressed)?)))
         .filter(|(_, end)| *end <= len)
-        .map(|(position, end)| Window {
-            source: Arc::clone(&source),
-            position,
-            end,
-        })
+        .map(|(position, end)| Window::new(Arc::clone(&source), position, end))
         .ok_or_else(|| invalid("entry beyond the end of the archive"))?;
     let packed = BufReader::with_capacity(64 * 1024, window);
     let plain: Box<dyn Read + Send> = match entry.method {

@@ -30,6 +30,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "vhd_source"
+path = "fuzz_targets/vhd_source.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "zip_source"
 path = "fuzz_targets/zip_source.rs"
 test = false
