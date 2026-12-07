@@ -11,7 +11,11 @@ use bonk_catalog::{Advance, DownloadError, Hooks, download, fetch_limited, fetch
 use support::*;
 
 fn run(url: &str, dest: &std::path::Path) -> Result<u64, DownloadError> {
-    run_with(url, dest, &|| false, Duration::from_secs(20))
+    run_with(url, dest, &|| false, Duration::from_secs(20), None)
+}
+
+fn run_capped(url: &str, dest: &std::path::Path, limit: u64) -> Result<u64, DownloadError> {
+    run_with(url, dest, &|| false, Duration::from_secs(20), Some(limit))
 }
 
 fn run_with(
@@ -19,6 +23,7 @@ fn run_with(
     dest: &std::path::Path,
     cancelled: &dyn Fn() -> bool,
     silence_limit: Duration,
+    size_limit: Option<u64>,
 ) -> Result<u64, DownloadError> {
     let mut progress = |_: Advance| {};
     download(
@@ -29,6 +34,7 @@ fn run_with(
             cancelled,
             pause: &|_| {},
             silence_limit,
+            size_limit,
         },
     )
 }
@@ -160,6 +166,51 @@ fn missing_page_is_final_at_once() {
 }
 
 #[test]
+fn body_longer_than_the_expected_size_is_refused_keeping_nothing() {
+    const LIMIT: u64 = 1 << 20;
+    for (reply, tag) in [(Reply::Serve, "announced"), (Reply::Unsized, "unannounced")] {
+        let server = Server::start(data(3 << 20), move |_| reply.clone());
+        let temp = Temp::new(&format!("over-{tag}"));
+        assert!(
+            matches!(
+                run_capped(&server.url(), &temp.dest(), LIMIT),
+                Err(DownloadError::Inconsistent(_))
+            ),
+            "{tag}"
+        );
+        assert!(!temp.dest().exists(), "{tag}");
+        assert_eq!(fs::metadata(temp.part()).unwrap().len(), 0, "{tag}");
+        assert_eq!(server.requests().len(), 1, "{tag}");
+    }
+}
+
+#[test]
+fn body_of_the_expected_size_is_kept() {
+    let body = data(1 << 20);
+    for (reply, tag) in [(Reply::Serve, "announced"), (Reply::Unsized, "unannounced")] {
+        let server = Server::start(body.clone(), move |_| reply.clone());
+        let temp = Temp::new(&format!("exact-{tag}"));
+        assert_eq!(
+            run_capped(&server.url(), &temp.dest(), 1 << 20).unwrap(),
+            1 << 20,
+            "{tag}"
+        );
+        assert_eq!(fs::read(temp.dest()).unwrap(), body, "{tag}");
+    }
+}
+
+#[test]
+fn partial_file_longer_than_the_expected_size_starts_over() {
+    let body = data(4096);
+    let server = Server::start(body.clone(), |_| Reply::Serve);
+    let temp = Temp::new("part-over");
+    fs::write(temp.part(), data(8192)).unwrap();
+    run_capped(&server.url(), &temp.dest(), 4096).unwrap();
+    assert_eq!(fs::read(temp.dest()).unwrap(), body);
+    assert_eq!(requested_start(&server.requests()[0]), None);
+}
+
+#[test]
 fn silent_server_is_dropped_after_several_attempts() {
     let server = Server::start(Vec::new(), |_| Reply::Mute);
     let temp = Temp::new("mute");
@@ -168,6 +219,7 @@ fn silent_server_is_dropped_after_several_attempts() {
         &temp.dest(),
         &|| false,
         Duration::from_millis(20),
+        None,
     );
     assert!(matches!(result, Err(DownloadError::Network(_))));
 }
@@ -187,7 +239,8 @@ fn cancel_keeps_the_partial_file() {
             &server.url(),
             &temp.dest(),
             &cancelled,
-            Duration::from_secs(20)
+            Duration::from_secs(20),
+            None
         ),
         Err(DownloadError::Cancelled)
     ));

@@ -23,6 +23,9 @@ pub(super) fn fill(
     hooks: &mut Hooks<'_>,
 ) -> Result<(), DownloadError> {
     let mut failures = 0;
+    if hooks.size_limit.is_some_and(|limit| partial.done > limit) {
+        partial.restart()?;
+    }
     loop {
         let before = partial.done;
         match attempt(agent, url, partial, hooks)? {
@@ -69,8 +72,28 @@ fn attempt(
         }
     };
     match accept(head, url, partial)? {
-        Accepted::Body(total) => receive(&events, url, total, partial, hooks),
+        Accepted::Body(total) => {
+            within(hooks.size_limit, total.unwrap_or(0), url, partial)?;
+            receive(&events, url, total, partial, hooks)
+        }
         Accepted::Done(attempt) => Ok(attempt),
+    }
+}
+
+fn within(
+    limit: Option<u64>,
+    size: u64,
+    url: &str,
+    partial: &mut Partial,
+) -> Result<(), DownloadError> {
+    match limit {
+        Some(limit) if size > limit => {
+            partial.restart()?;
+            Err(DownloadError::Inconsistent(format!(
+                "{url}: more than the {limit} bytes expected"
+            )))
+        }
+        _ => Ok(()),
     }
 }
 
@@ -131,6 +154,8 @@ fn receive(
     loop {
         match next_event(events, hooks)? {
             Next::Event(Event::Chunk(chunk)) => {
+                let size = partial.done + chunk.len() as u64;
+                within(hooks.size_limit, size, url, partial)?;
                 partial.file.write_all(&chunk)?;
                 partial.done += chunk.len() as u64;
                 (hooks.progress)(Advance {

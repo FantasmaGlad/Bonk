@@ -90,6 +90,8 @@ pub struct Hooks<'a> {
     pub cancelled: &'a dyn Fn() -> bool,
     pub pause: &'a dyn Fn(u32),
     pub silence_limit: Duration,
+    /// Size the file may not exceed, when a trusted source gives it: a server cannot fill the disk.
+    pub size_limit: Option<u64>,
 }
 
 /// Resumes `<dest>.part` if present. Retries alone while the network gives new bytes; after a final cut the
