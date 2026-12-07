@@ -1,11 +1,11 @@
 /// A name from the network or the catalog must not escape the cache directory: one path segment, not
-/// encoded.
+/// encoded. On Windows a colon names a drive (`C:x.iso`) or a stream of another file.
 #[must_use]
 pub fn is_plain_file_name(name: &str) -> bool {
     !name.is_empty()
         && name != "."
         && name != ".."
-        && !name.contains(['/', '%', '\\', '\0'])
+        && !name.contains(['/', '%', '\\', '\0', ':'])
         && !name.chars().any(char::is_control)
 }
 
@@ -43,6 +43,7 @@ mod tests {
             "https://a.org/x/..",
             "https://a.org/x/%2e%2e%2fetc",
             "https://a.org/a\\b",
+            "https://a.org/C:x.iso",
         ] {
             assert_eq!(file_name(url), None, "{url}");
         }
@@ -56,7 +57,9 @@ mod tests {
             download_name(share, Some("GLF-OS-STABLE.iso")),
             Some("GLF-OS-STABLE.iso")
         );
-        for refused in ["", ".", "..", "a/b", "a\\b", "%2e", "a\u{0}b", "a\nb"] {
+        for refused in [
+            "", ".", "..", "a/b", "a\\b", "%2e", "a\u{0}b", "a\nb", "C:x.iso", "a.iso:s",
+        ] {
             assert_eq!(download_name(share, Some(refused)), None, "{refused:?}");
         }
     }

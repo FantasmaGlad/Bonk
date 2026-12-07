@@ -122,6 +122,7 @@ fn common_names(der: &[u8]) -> Vec<String> {
     names
 }
 
+/// Names read in the certificate table. The signature is not verified: a forged table reads the same.
 #[must_use]
 pub fn signer(file: &[u8]) -> Option<Signer> {
     let coff = coff_offset(file)?;
