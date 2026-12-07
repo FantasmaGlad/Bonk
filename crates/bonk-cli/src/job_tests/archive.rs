@@ -144,6 +144,62 @@ fn vmdk_sparse(image: &[u8]) -> Vec<u8> {
     out
 }
 
+fn crc32c_sealed(record: &mut [u8]) {
+    let mut crc = u32::MAX;
+    for byte in record.iter() {
+        crc ^= u32::from(*byte);
+        for _ in 0..8 {
+            crc = (crc >> 1) ^ (0x82F6_3B78 & 0u32.wrapping_sub(crc & 1));
+        }
+    }
+    record[4..8].copy_from_slice(&(!crc).to_le_bytes());
+}
+
+fn vhdx_entry(table: &mut [u8], index: usize, id: &[u8; 16], fields: [u32; 4]) {
+    let entry = &mut table[index * 32..][..32];
+    entry[..16].copy_from_slice(id);
+    entry[16..].copy_from_slice(&fields.map(u32::to_le_bytes).concat());
+}
+
+/// Blocks of 1 MiB: headers and region tables, block table at 2 MiB, metadata at 3 MiB, blocks from 4 MiB.
+fn vhdx_dynamic(image: &[u8]) -> Vec<u8> {
+    const MIB: usize = 1 << 20;
+    const BAT: &[u8; 16] = b"\x66\x77\xC2\x2D\x23\xF6\x00\x42\x9D\x64\x11\x5E\x9B\xFD\x4A\x08";
+    const METADATA: &[u8; 16] = b"\x06\xA2\x7C\x8B\x90\x47\x9A\x4B\xB8\xFE\x57\x5F\x05\x0F\x88\x6E";
+    const PARAMETERS: &[u8; 16] =
+        b"\x37\x67\xA1\xCA\x36\xFA\x43\x4D\xB3\xB6\x33\xF0\xAA\x44\xE7\x6B";
+    const SIZE: &[u8; 16] = b"\x24\x42\xA5\x2F\x1B\xCD\x76\x48\xB2\x11\x5D\xBE\xD8\x3B\xF4\xB8";
+    const SECTOR: &[u8; 16] = b"\x1D\xBF\x41\x81\x6F\xA9\x09\x47\xBA\x47\xF2\x33\xA8\xFA\xAB\x5F";
+    let mut out = vec![0u8; 4 * MIB];
+    out[..8].copy_from_slice(b"vhdxfile");
+    for at in [64 << 10, 128 << 10] {
+        out[at..at + 4].copy_from_slice(b"head");
+        crc32c_sealed(&mut out[at..at + 4096]);
+    }
+    for at in [192 << 10, 256 << 10] {
+        out[at..at + 4].copy_from_slice(b"regi");
+        out[at + 8] = 2;
+        vhdx_entry(&mut out[at + 16..], 0, BAT, [2 << 20, 0, 1 << 20, 1]);
+        vhdx_entry(&mut out[at + 16..], 1, METADATA, [3 << 20, 0, 1 << 20, 1]);
+        crc32c_sealed(&mut out[at..at + (64 << 10)]);
+    }
+    let metadata = &mut out[3 * MIB..];
+    metadata[..8].copy_from_slice(b"metadata");
+    metadata[10] = 3;
+    vhdx_entry(&mut metadata[32..], 0, PARAMETERS, [1 << 16, 8, 4, 0]);
+    vhdx_entry(&mut metadata[32..], 1, SIZE, [(1 << 16) + 8, 8, 4, 0]);
+    vhdx_entry(&mut metadata[32..], 2, SECTOR, [(1 << 16) + 16, 4, 4, 0]);
+    metadata[1 << 16..][..4].copy_from_slice(&(1u32 << 20).to_le_bytes());
+    metadata[(1 << 16) + 8..][..8].copy_from_slice(&(image.len() as u64).to_le_bytes());
+    metadata[(1 << 16) + 16..][..4].copy_from_slice(&512u32.to_le_bytes());
+    for index in 0..image.len().div_ceil(MIB) {
+        let entry = ((4 + index) * MIB) as u64 | 6;
+        out[2 * MIB + index * 8..][..8].copy_from_slice(&entry.to_le_bytes());
+    }
+    out.extend(image);
+    out
+}
+
 #[test]
 fn disk_of_a_virtual_machine_is_written_as_its_sectors() {
     let plain = TempSource::from_bytes("vm-plain", &image(0));
@@ -151,6 +207,7 @@ fn disk_of_a_virtual_machine_is_written_as_its_sectors() {
         ("vm-vhd", vhd_fixed(&image(0))),
         ("vm-qcow2", qcow2_plain(&image(0))),
         ("vm-vmdk", vmdk_sparse(&image(0))),
+        ("vm-vhdx", vhdx_dynamic(&image(0))),
     ] {
         let disk = TempSource::from_bytes(name, &bytes);
         let scenario = Scenario::new();

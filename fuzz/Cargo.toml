@@ -98,3 +98,10 @@ path = "fuzz_targets/efi_loaders.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "vhdx_source"
+path = "fuzz_targets/vhdx_source.rs"
+test = false
+doc = false
+bench = false

@@ -33,6 +33,8 @@ pub enum Format {
     Qcow2,
     /// Read by position, through its grain tables: see [`vmdk::source`].
     Vmdk,
+    /// Read by position, through its block table: see [`vhdx::source`].
+    Vhdx,
 }
 
 impl Format {
@@ -52,6 +54,8 @@ impl Format {
             Self::Qcow2
         } else if head.starts_with(vmdk::MAGIC) {
             Self::Vmdk
+        } else if head.starts_with(vhdx::MAGIC) {
+            Self::Vhdx
         } else {
             Self::Raw
         }
@@ -69,6 +73,7 @@ impl Format {
             Self::Vhd => "vhd",
             Self::Qcow2 => "qcow2",
             Self::Vmdk => "vmdk",
+            Self::Vhdx => "vhdx",
         }
     }
 }
@@ -93,7 +98,7 @@ impl fmt::Display for CodecError {
             Self::Unsupported(format) => write!(
                 f,
                 "format {format} not supported: decompress the image with a system tool, \
-                 or provide it as .img, .iso, .gz, .xz, .zst, .zip, .vhd, .qcow2 or .vmdk"
+                 or provide it as .img, .iso, .gz, .xz, .zst, .zip, .vhd, .vhdx, .qcow2 or .vmdk"
             ),
             Self::Archive(message) => f.write_str(message),
             Self::Io(err) => write!(f, "image unreadable: {err}"),
@@ -226,7 +231,7 @@ pub fn open(
             None,
         ),
         Format::Zstd => (Box::new(ZstdFrames::new(buffered)?), None),
-        Format::Bzip2 | Format::Zip | Format::Vhd | Format::Qcow2 | Format::Vmdk => {
+        Format::Bzip2 | Format::Zip | Format::Vhd | Format::Qcow2 | Format::Vmdk | Format::Vhdx => {
             return Err(CodecError::Unsupported(format));
         }
     };
@@ -239,6 +244,7 @@ pub fn open(
 
 pub mod qcow2;
 pub mod vhd;
+pub mod vhdx;
 pub mod vmdk;
 mod window;
 pub mod zip;
