@@ -221,6 +221,10 @@ fn blocks_pointing_outside_the_file_are_errors() {
     assert!(refusal(patched(TABLE_AT + 3 * 8, &last)).contains("block beyond the end"));
     let partly = ((4 * MIB as u64) | PARTLY_PRESENT).to_le_bytes();
     assert!(refusal(patched(TABLE_AT, &partly)).contains("differencing disk"));
+    for state in [4u64, 5] {
+        let error = refusal(patched(TABLE_AT, &state.to_le_bytes()));
+        assert!(error.contains("unknown state"), "{error}");
+    }
 }
 
 #[test]

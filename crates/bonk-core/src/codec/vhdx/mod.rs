@@ -16,6 +16,8 @@ const MAX_BLOCK: u64 = 256 << 20;
 const MAX_BLOCKS: u64 = (64 << 20) / 8;
 const HAS_PARENT: u32 = 1 << 1;
 const REQUIRED_ITEM: u32 = 1 << 2;
+const NOT_PRESENT: u64 = 0;
+const UNMAPPED: u64 = 3;
 const PRESENT: u64 = 6;
 const PARTLY_PRESENT: u64 = 7;
 
@@ -282,7 +284,8 @@ impl Read for Blocks {
                 self.source.read_exact_at(at, &mut buf[..n])?;
             }
             PARTLY_PRESENT => return Err(invalid("block of a differencing disk")),
-            _ => buf[..n].fill(0),
+            NOT_PRESENT..=UNMAPPED => buf[..n].fill(0),
+            _ => return Err(invalid("block in an unknown state")),
         }
         self.position += n as u64;
         Ok(n)

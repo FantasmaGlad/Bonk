@@ -35,6 +35,20 @@ fn tree_reads_with_its_three_content_forms() {
 }
 
 #[test]
+fn directory_listed_twice_is_refused() {
+    let mut image = testing::image();
+    // The record of `empty` in the root directory, pointed at the entry of `SOURCES`.
+    let icb = (300 + 2) * 2048 + 140 + 24;
+    assert_eq!(image[icb..icb + 4], 6u32.to_le_bytes());
+    image[icb..icb + 4].copy_from_slice(&3u32.to_le_bytes());
+    let udf = Udf::open(image.as_slice()).unwrap();
+    assert!(matches!(
+        udf.tree(),
+        Err(UdfError::Malformed("directory listed twice"))
+    ));
+}
+
+#[test]
 fn without_an_anchor_it_is_not_udf() {
     let image = vec![0u8; 1 << 20];
     assert!(matches!(Udf::open(image.as_slice()), Err(UdfError::NotUdf)));

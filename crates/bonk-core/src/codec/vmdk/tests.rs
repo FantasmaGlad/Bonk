@@ -238,6 +238,24 @@ fn grains_pointing_outside_the_file_are_errors() {
 }
 
 #[test]
+fn compressed_grain_of_the_wrong_size_is_an_error() {
+    let image = image();
+    for plain in [
+        &image[..GRAIN / 2],
+        &[&image[..GRAIN], &[1u8][..]].concat()[..],
+    ] {
+        let mut bytes = disk(&image, Layout::Stream, DESCRIPTOR);
+        let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+        let _ = encoder.write_all(plain);
+        let packed = encoder.finish().unwrap_or_default();
+        bytes[1032..1036].copy_from_slice(&(packed.len() as u32).to_le_bytes());
+        bytes[1036..1036 + packed.len()].copy_from_slice(&packed);
+        let error = refusal(bytes);
+        assert!(error.contains("wrong size"), "{error}");
+    }
+}
+
+#[test]
 fn no_flipped_header_or_table_byte_panics() {
     for layout in [Layout::Sparse, Layout::Stream] {
         let whole = disk(&image(), layout, DESCRIPTOR);
