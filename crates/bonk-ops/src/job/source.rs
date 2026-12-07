@@ -87,13 +87,24 @@ impl ImageFile {
         }
     }
 
+    /// Unreadable counts as no: the read of the image reports the error.
+    fn ends_as_vhd(&self) -> bool {
+        let mut sector = [0u8; codec::vhd::FOOTER_LEN as usize];
+        self.len
+            .checked_sub(codec::vhd::FOOTER_LEN)
+            .is_some_and(|at| self.source.read_exact_at(at, &mut sector).is_ok())
+            && codec::vhd::is_footer(&sector)
+    }
+
     pub(crate) fn decoded(&self) -> Result<(Source, SourceInfo), JobError> {
+        let positional = || Arc::new(self.source.clone());
         let opened = match codec::open(self.raw(), Some(self.len)) {
-            Err(CodecError::Unsupported(Format::Zip)) => codec::zip::source(
-                Arc::new(self.source.clone()),
-                self.len,
-                self.entry.as_deref(),
-            ),
+            Err(CodecError::Unsupported(Format::Zip)) => {
+                codec::zip::source(positional(), self.len, self.entry.as_deref())
+            }
+            Ok(raw) if raw.format == Format::Raw && self.ends_as_vhd() => {
+                codec::vhd::source(positional(), self.len)
+            }
             opened => opened,
         };
         let source = opened.map_err(|e| match e {

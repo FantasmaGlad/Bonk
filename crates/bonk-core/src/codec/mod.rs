@@ -27,6 +27,8 @@ pub enum Format {
     Bzip2,
     /// Read by position, from its directory at the end: see [`zip::source`].
     Zip,
+    /// Known by the footer that ends the file: see [`vhd::source`].
+    Vhd,
 }
 
 impl Format {
@@ -56,6 +58,7 @@ impl Format {
             Self::Zstd => "zstd",
             Self::Bzip2 => "bzip2",
             Self::Zip => "zip",
+            Self::Vhd => "vhd",
         }
     }
 }
@@ -80,7 +83,7 @@ impl fmt::Display for CodecError {
             Self::Unsupported(format) => write!(
                 f,
                 "format {format} not supported: decompress the image with a system tool, \
-                 or provide it as .img, .iso, .gz, .xz, .zst or .zip"
+                 or provide it as .img, .iso, .gz, .xz, .zst, .zip or .vhd"
             ),
             Self::Archive(message) => f.write_str(message),
             Self::Io(err) => write!(f, "image unreadable: {err}"),
@@ -207,7 +210,7 @@ pub fn open(
             None,
         ),
         Format::Zstd => (Box::new(ZstdFrames::new(buffered)?), None),
-        Format::Bzip2 | Format::Zip => return Err(CodecError::Unsupported(format)),
+        Format::Bzip2 | Format::Zip | Format::Vhd => return Err(CodecError::Unsupported(format)),
     };
     Ok(Source {
         reader,
@@ -216,6 +219,8 @@ pub fn open(
     })
 }
 
+pub mod vhd;
+mod window;
 pub mod zip;
 
 #[cfg(test)]

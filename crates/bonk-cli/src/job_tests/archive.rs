@@ -92,3 +92,27 @@ fn entry_named_for_a_plain_image_is_a_usage_error() {
     assert!(err.contains("is not an archive"), "{err}");
     assert!(scenario.log().is_empty(), "{:?}", scenario.log());
 }
+
+fn vhd_fixed(image: &[u8]) -> Vec<u8> {
+    let mut footer = vec![0u8; 512];
+    footer[..8].copy_from_slice(b"conectix");
+    footer[16..24].fill(0xFF);
+    footer[48..56].copy_from_slice(&(image.len() as u64).to_be_bytes());
+    footer[60..64].copy_from_slice(&2u32.to_be_bytes());
+    let sum: u32 = footer.iter().map(|byte| u32::from(*byte)).sum();
+    footer[64..68].copy_from_slice(&(!sum).to_be_bytes());
+    [image, &footer].concat()
+}
+
+#[test]
+fn disk_of_a_vhd_is_written_without_its_footer() {
+    let plain = TempSource::from_bytes("vhd-plain", &image(0));
+    let disk = TempSource::from_bytes("vhd-fixed", &vhd_fixed(&image(0)));
+    let scenario = Scenario::new();
+    let (code, err) = write_raw(&scenario, &disk, &[]);
+    assert_eq!(code, 0, "{err}");
+    for source in [&plain, &disk] {
+        let (code, _, err) = scenario.run(&["verify", "usb-a", &source.arg()]);
+        assert_eq!(code, 0, "{err}");
+    }
+}
