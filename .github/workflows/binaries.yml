@@ -74,8 +74,8 @@ jobs:
         run: |
           table=.github/targets.json
           {
-            echo "build=$(jq -c '[.[] | del(.compatibility, .emulated, .packages, .deb, .rpm, .pacman)]' "$table")"
-            echo "compatibility=$(jq -c '[.[] as $t | ($t.compatibility // [])[] | {image: ., name: $t.name, os: $t.os, platform: ($t.emulated // "")}]' "$table")"
+            echo "build=$(jq -c '[.[] | del(.compatibility, .platform, .packages, .deb, .rpm, .pacman)]' "$table")"
+            echo "compatibility=$(jq -c '[.[] as $t | ($t.compatibility // [])[] | {image: ., name: $t.name, os: $t.os, platform: ($t.platform // "")}]' "$table")"
             echo "packages=$(jq -c '[.[] | select(.packages) | {name, os, target}]' "$table")"
             echo "arch=$(jq -c '[.[] | select(.packages and .pacman) | {name, pacman}]' "$table")"
           } >> "$GITHUB_OUTPUT"
@@ -110,7 +110,7 @@ jobs:
         with:
           name: binary-${{ matrix.name }}
           path: dist
-      # No runner has this processor: the container runs under QEMU.
+      # A platform the runner's processor cannot run goes through QEMU.
       - name: Register the emulator
         if: matrix.platform
         run: |
