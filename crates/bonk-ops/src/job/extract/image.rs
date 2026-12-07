@@ -176,7 +176,8 @@ pub(super) fn plan_items(
 /// `install.swm`, `install2.swm` and so on, in the folder of the WIM they split.
 fn wim_parts(image: &ImageFile, wim_file: &udf::File) -> Result<Vec<Item>, JobError> {
     let read = |offset, len: u64| -> Result<Vec<u8>, JobError> {
-        let mut bytes = vec![0; len as usize];
+        let len = usize::try_from(len).map_err(|_| wim_error("resource table too large"))?;
+        let mut bytes = vec![0; len];
         udf::read_content(image, &wim_file.content, offset, &mut bytes)
             .map_err(|e| fail(Code::SourceUnreadable, e))?;
         Ok(bytes)

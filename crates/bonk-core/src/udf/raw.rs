@@ -8,6 +8,7 @@ pub(super) const MAX_DESCRIPTORS: u64 = 4096;
 pub(super) const MAX_DEPTH: usize = 32;
 pub(super) const MAX_ENTRIES: usize = 1_000_000;
 pub(super) const MAX_DIRECTORY_BYTES: u64 = 64 << 20;
+pub(super) const MAX_TREE_BYTES: u64 = 256 << 20;
 
 pub(super) const TAG_PARTITION: u16 = 5;
 pub(super) const TAG_LOGICAL_VOLUME: u16 = 6;

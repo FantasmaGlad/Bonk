@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fmt;
 use std::io;
 
@@ -211,7 +212,9 @@ impl<'a, R: ReadAt + ?Sized> Udf<'a, R> {
         if entry.size > MAX_DIRECTORY_BYTES {
             return Err(UdfError::Malformed("directory too large"));
         }
-        let mut bytes = vec![0; entry.size as usize];
+        let size =
+            usize::try_from(entry.size).map_err(|_| UdfError::Malformed("directory too large"))?;
+        let mut bytes = vec![0; size];
         read_content(self.reader, &entry.content, 0, &mut bytes)?;
         Ok(bytes)
     }
@@ -221,10 +224,20 @@ impl<'a, R: ReadAt + ?Sized> Udf<'a, R> {
     pub fn tree(&self) -> Result<Tree, UdfError> {
         let mut tree = Tree::default();
         let mut pending = vec![(self.root, Vec::new())];
+        let mut visited = HashSet::new();
+        let mut read = 0u64;
         while let Some((at, path)) = pending.pop() {
+            // A directory has one parent: listed twice, it would be walked without end.
+            if !visited.insert(at.block) {
+                return Err(UdfError::Malformed("directory listed twice"));
+            }
             let directory = self.read_entry(at)?;
             if !directory.directory {
                 return Err(UdfError::Malformed("directory expected"));
+            }
+            read += directory.size;
+            if read > MAX_TREE_BYTES {
+                return Err(UdfError::Malformed("directories too large"));
             }
             let bytes = self.directory_bytes(&directory)?;
             self.collect_directory(&bytes, &path, &mut tree, &mut pending)?;

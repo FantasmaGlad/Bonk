@@ -225,9 +225,15 @@ impl Grains {
         let packed = Window::new(Arc::clone(&self.source), start, end);
         let mut plain = Vec::new();
         flate2::read::ZlibDecoder::new(packed)
-            .take(self.grain)
+            .take(self.grain + 1)
             .read_to_end(&mut plain)
             .map_err(|e| invalid(&format!("compressed grain: {e}")))?;
+        // Only the last grain of the disk may hold less than a full grain.
+        let wanted = self.grain.min(self.size.saturating_sub(index * self.grain));
+        let held = plain.len() as u64;
+        if held > self.grain || held < wanted {
+            return Err(invalid("compressed grain of the wrong size"));
+        }
         plain.resize(
             usize::try_from(self.grain).map_err(|_| invalid("grain too large"))?,
             0,

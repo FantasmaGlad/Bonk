@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -156,12 +158,12 @@ impl<'a> Reader<'a> {
         self.root
     }
 
-    /// Bounded by the volume, so a looping chain stops.
     pub(super) fn chain(&self, first: u32) -> Result<Vec<u32>, FormatError> {
         let mut chain = Vec::new();
+        let mut seen = HashSet::new();
         let mut cluster = first;
         loop {
-            if !self.valid(cluster) || chain.len() as u64 > u64::from(self.clusters) {
+            if !self.valid(cluster) || !seen.insert(cluster) {
                 return Err(invalid("exFAT cluster chain broken"));
             }
             chain.push(cluster);
@@ -306,8 +308,10 @@ impl<'a> Reader<'a> {
     pub fn files(&self) -> Result<Vec<FileEntry>, FormatError> {
         let mut files = Vec::new();
         let mut seen = 0usize;
-        let mut pending = vec![(String::new(), self.read(self.root, None, false)?, 0usize)];
-        while let Some((prefix, directory, depth)) = pending.pop() {
+        let mut pending = vec![(String::new(), self.root, None, false, 0usize)];
+        while let Some((prefix, first, length, contiguous, depth)) = pending.pop() {
+            // Read when taken: a pending directory holds no content.
+            let directory = self.read(first, length, contiguous)?;
             for raw in Self::entries(&directory, &mut None) {
                 seen += 1;
                 if seen > MAX_ENTRIES {
@@ -320,8 +324,13 @@ impl<'a> Reader<'a> {
                         size_bytes: raw.length,
                     });
                 } else if depth < MAX_DEPTH {
-                    let content = self.read(raw.first_cluster, Some(raw.length), raw.contiguous)?;
-                    pending.push((format!("{path}/"), content, depth + 1));
+                    pending.push((
+                        format!("{path}/"),
+                        raw.first_cluster,
+                        Some(raw.length),
+                        raw.contiguous,
+                        depth + 1,
+                    ));
                 }
             }
         }

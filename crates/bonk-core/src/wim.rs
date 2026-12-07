@@ -16,6 +16,8 @@ const AT_XML: usize = 72;
 const AT_BOOT: usize = 96;
 const AT_INTEGRITY: usize = 124;
 const RESOURCE_LEN: usize = 24;
+/// Five million resources: the table is read in one piece, and no install image comes close.
+const MAX_LOOKUP_BYTES: u64 = 256 << 20;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum WimError {
@@ -131,6 +133,9 @@ pub fn read_header(header: &[u8], file_size: u64) -> Result<Header, WimError> {
         .is_none_or(|end| end > file_size)
     {
         return Err(WimError::Malformed("resource table outside the file"));
+    }
+    if lookup.stored > MAX_LOOKUP_BYTES {
+        return Err(WimError::Malformed("resource table too large"));
     }
     Ok(Header {
         lookup_offset: lookup.offset,
@@ -513,6 +518,17 @@ mod tests {
         assert_eq!(
             read_header(&header, size),
             Err(WimError::Malformed("resource table outside the file"))
+        );
+    }
+
+    #[test]
+    fn oversized_table_is_refused_before_reading() {
+        let (mut header, _, _) = wim(1, 10, false);
+        let stored = MAX_LOOKUP_BYTES + 1;
+        header[AT_LOOKUP..AT_LOOKUP + 7].copy_from_slice(&stored.to_le_bytes()[..7]);
+        assert_eq!(
+            read_header(&header, u64::MAX),
+            Err(WimError::Malformed("resource table too large"))
         );
     }
 }
