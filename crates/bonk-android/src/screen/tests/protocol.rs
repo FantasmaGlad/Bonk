@@ -143,9 +143,7 @@ fn vault_samples(model: &mut Model) -> Vec<Value> {
     samples
 }
 
-/// The contract between Rust and the app, written to a file the Kotlin tests read back: effects as Rust
-/// emits them, messages as it accepts them. A change on one side breaks the other in CI.
-/// `BONK_UPDATE_PROTOCOL=1 cargo test -p bonk-android` rewrites the file after an intended change.
+/// `BONK_UPDATE_PROTOCOL=1` rewrites the samples the Kotlin tests read back, after an intended change.
 #[test]
 fn kotlin_protocol_follows_its_samples() -> Result<(), Box<dyn std::error::Error>> {
     let mut model = loaded();

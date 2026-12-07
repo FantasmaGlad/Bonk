@@ -150,9 +150,8 @@ mod imp {
             crate::image::flush_checked(&self.file, self.read_only)
         }
 
-        /// `posix_fadvise(DONTNEED)` on the whole device: the kernel drops its clean pages, so the read-back
-        /// reads the drive. Seen on a USB 2.0 key: without it the read-back ran at 2,193 MB/s, from cache.
-        /// Needs no privilege, unlike `BLKFLSBUF`.
+        /// `posix_fadvise(DONTNEED)` drops the clean pages without privilege, unlike `BLKFLSBUF`, so the
+        /// read-back reads the drive: without it a USB 2.0 key read back at 2,193 MB/s, from cache.
         fn drop_cache(&mut self) -> Result<(), BlockError> {
             use std::os::fd::AsRawFd;
 

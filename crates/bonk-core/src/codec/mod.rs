@@ -118,8 +118,8 @@ fn zstd_error(err: impl fmt::Display) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, format!("zstd: {err}"))
 }
 
-/// All frames of a zstd stream. `ruzstd::StreamingDecoder` stops after the first one with a normal end, so a
-/// `pzstd` file would be half written yet verify. Also checks each frame checksum, which that decoder skips.
+/// `ruzstd::StreamingDecoder` stops after the first frame with a normal end and skips frame checksums: a
+/// `pzstd` file would be half written yet verify.
 struct ZstdFrames<R> {
     source: R,
     decoder: FrameDecoder,

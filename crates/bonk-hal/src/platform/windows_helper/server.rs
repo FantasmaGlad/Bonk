@@ -17,11 +17,8 @@ use crate::platform::windows_disk;
 use crate::safety::{Eligibility, FilterOptions, evaluate};
 use crate::windows_facts::{FreshTable, helper_refuses, partition_numbers};
 
-/// With the widest options: the client's request is not trusted, but it may have allowed an internal or
-/// virtual disk. The system disk and its kind stay refused regardless.
-///
-/// `fresh_table`: Bonk just wrote the table, and Windows may have given the new partition a letter. That
-/// mount says nothing about the disk.
+/// Enumerated with the widest options since the client is untrusted and the system disk stays refused anyway;
+/// a letter Windows gave to a partition of a table Bonk just wrote does not exclude the disk.
 pub(in crate::platform) fn check_allowed(path: &str, fresh: FreshTable) -> Result<(), String> {
     let disks = Windows.enumerate().map_err(|e| e.to_string())?;
     let disk = disks

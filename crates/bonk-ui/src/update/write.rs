@@ -8,7 +8,7 @@ use crate::event::{Event, write_args};
 use crate::model::{Effect, Effects, Focus, Message, Model, WRITE_DELAY, WriteState};
 
 impl Model {
-    /// Starting, following and closing a write. [`Self::apply`] sends no other message here.
+    /// [`Self::apply`] sends no other message here.
     pub(super) fn apply_write(&mut self, message: Message) -> Effects {
         match message {
             Message::StartWrite => return self.start_write(false),

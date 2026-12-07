@@ -59,7 +59,7 @@ impl Model {
         }
     }
 
-    /// Which disks show, and which one is chosen. [`Self::apply`] sends no other message here.
+    /// [`Self::apply`] sends no other message here.
     pub(super) fn apply_view(&mut self, message: Message) -> Effects {
         match message {
             Message::ToggleInternal(on) => {

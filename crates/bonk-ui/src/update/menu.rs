@@ -4,7 +4,7 @@ use crate::model::{Effects, Focus, Message, Model, WriteState};
 use crate::source::ImageSource;
 
 impl Model {
-    /// The catalog menu. [`Self::apply`] sends no other message here.
+    /// [`Self::apply`] sends no other message here.
     pub(super) fn apply_menu(&mut self, message: Message) -> Effects {
         match message {
             Message::RequestImage(id) => return self.request_image(id),

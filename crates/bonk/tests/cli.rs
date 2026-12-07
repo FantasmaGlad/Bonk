@@ -174,10 +174,8 @@ fn log_goes_to_stderr_and_output_stays_json() -> TestResult {
     Ok(())
 }
 
-/// Under a virtual display (Xvfb) wgpu may panic ("incompatible window kind") instead of switching to
-/// software rendering: Bonk then relaunches with `tiny-skia`, and the window stays open until `timeout` stops
-/// it (code 124), without a panic. When wgpu succeeds (software driver present), only opening without a panic
-/// is checked. Skipped outside CI if `xvfb-run` or `timeout` is missing; in CI their absence fails the test.
+/// Under Xvfb wgpu may panic ("incompatible window kind") instead of switching to software rendering: the
+/// relaunch with `tiny-skia` must then keep the window open until `timeout` stops it (code 124).
 #[cfg(all(unix, not(target_os = "macos")))]
 #[cfg(feature = "gui")]
 #[test]
