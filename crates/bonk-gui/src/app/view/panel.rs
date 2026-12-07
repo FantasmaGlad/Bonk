@@ -232,8 +232,8 @@ impl App {
             ring(
                 text_input(
                     lang.pick(
-                        "Path or https:// address of the image (.img, .iso, .gz, .xz, .zst)",
-                        "Chemin ou adresse https:// de l'image (.img, .iso, .gz, .xz, .zst)",
+                        "Path or https:// address of the image (.img, .iso, .gz, .xz, .zst, .zip)",
+                        "Chemin ou adresse https:// de l'image (.img, .iso, .gz, .xz, .zst, .zip)",
                     ),
                     image
                 )

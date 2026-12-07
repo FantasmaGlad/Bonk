@@ -98,6 +98,7 @@ fn write_job(args: &WriteArgs, source: PathBuf, expected_sha256: Option<String>)
     WriteJob {
         target: args.common.target(),
         source,
+        entry: args.entry.clone(),
         options: args.common.write_options(),
         verify: !args.no_verify,
         repair_gpt: !args.no_repair_gpt,

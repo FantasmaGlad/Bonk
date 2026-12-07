@@ -145,7 +145,15 @@ pub(in crate::job) fn verify_written(
     }
     let report = engine::verify(device, write.bytes, &write.sha256, DEFAULT_CHUNK, progress)
         .map_err(|e| match ImageFile::open(&job.source) {
-            Ok(image) => locate_mismatch(e, &image, device, write.bytes, &[], format, progress),
+            Ok(image) => locate_mismatch(
+                e,
+                &image.entry(job.entry.clone()),
+                device,
+                write.bytes,
+                &[],
+                format,
+                progress,
+            ),
             Err(_) => map_verify_error(e, format),
         })?;
     log::info!(target: "bonk::write", bytes = report.bytes; "verification passed");

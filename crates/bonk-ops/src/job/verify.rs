@@ -18,6 +18,8 @@ use crate::errors::Code;
 pub struct VerifyJob {
     pub target: Target,
     pub source: PathBuf,
+    /// The image inside a zip archive that holds several files.
+    pub entry: Option<String>,
     pub options: FilterOptions,
     pub trace_io: Option<TraceIo>,
     pub elevation: Elevation,
@@ -28,7 +30,7 @@ pub fn verify(
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<VerifyDone, JobError> {
-    let file = ImageFile::open(&job.source)?;
+    let file = ImageFile::open(&job.source)?.entry(job.entry.clone());
     let (mut source, source_info) = file.decoded()?;
     let (mut device, info) =
         open_read_only(&job.target, job.options, job.elevation, job.trace_io, deps)?;

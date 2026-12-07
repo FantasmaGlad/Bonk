@@ -30,6 +30,8 @@ pub(in crate::job) use windows::*;
 pub struct WriteJob {
     pub target: Target,
     pub source: PathBuf,
+    /// The image inside a zip archive that holds several files.
+    pub entry: Option<String>,
     pub options: FilterOptions,
     pub verify: bool,
     pub repair_gpt: bool,
@@ -78,7 +80,7 @@ pub fn write(
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<WriteOutcome, JobError> {
     refuse_source_as_target(job)?;
-    let file = ImageFile::open(&job.source)?;
+    let file = ImageFile::open(&job.source)?.entry(job.entry.clone());
     let (source, source_info) = file.decoded()?;
     let chosen = choose(&job.target, job.options, deps)?;
     let (image, head) = analyze_source(&file, &job.source, source_info.size_bytes)?;

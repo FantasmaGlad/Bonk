@@ -149,10 +149,14 @@ pub(crate) struct WriteArgs {
     #[command(flatten)]
     pub(super) common: CommonArgs,
 
-    /// Image to write: a file (.img, .iso, .gz, .xz, .zst; the format is recognized by its content) or
+    /// Image to write: a file (.img, .iso, .gz, .xz, .zst, .zip; the format is recognized by its content) or
     /// an https:// address to download (http:// only on this computer: localhost, 127.0.0.1, [::1]), with its hash
     #[arg(required_unless_present = "image", conflicts_with = "image")]
     pub(super) source: Option<PathBuf>,
+
+    /// File to take as the image in a zip archive that holds several
+    #[arg(long, value_name = "NAME")]
+    pub(super) entry: Option<String>,
 
     /// Image of the signed catalog (`bonk catalog list`): its official link and hash are used
     #[arg(long, value_name = "ID", conflicts_with_all = ["sha256", "sha256_file"])]
@@ -230,6 +234,10 @@ pub(crate) struct VerifyArgs {
 
     /// Reference image
     pub(super) source: PathBuf,
+
+    /// File to take as the image in a zip archive that holds several
+    #[arg(long, value_name = "NAME")]
+    pub(super) entry: Option<String>,
 
     /// Show each step and the end in the system's notifications (Linux, Windows)
     #[arg(long)]

@@ -22,6 +22,7 @@ pub(crate) fn run_verify(
     let job = VerifyJob {
         target: args.common.target(),
         source: args.source.clone(),
+        entry: args.entry.clone(),
         options: args.common.options(view),
         trace_io: args.common.trace_io.map(TraceIo::from),
         elevation: args.common.elevate.into(),

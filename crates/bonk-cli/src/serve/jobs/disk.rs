@@ -60,6 +60,7 @@ pub(in crate::serve) fn prepare_disk(
         DiskKind::Verify => Task::Verify(VerifyJob {
             target: a.target,
             source: p.source()?,
+            entry: p.entry,
             options: a.options,
             trace_io: a.trace,
             elevation: a.elevation,
@@ -132,6 +133,7 @@ pub(in crate::serve) fn write_task(a: DiskArgs, p: TransferParams) -> Result<Tas
         Box::new(WriteJob {
             target: a.target,
             source: found.source,
+            entry: p.entry,
             options: a.options,
             verify: !p.no_verify,
             repair_gpt: !p.no_repair_gpt,
