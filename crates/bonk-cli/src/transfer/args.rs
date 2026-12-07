@@ -230,6 +230,10 @@ pub(crate) struct VerifyArgs {
 
     /// Reference image
     pub(super) source: PathBuf,
+
+    /// Show each step and the end in the system's notifications (Linux, Windows)
+    #[arg(long)]
+    pub(super) notify: bool,
 }
 
 impl VerifyArgs {
@@ -247,6 +251,10 @@ pub(crate) struct BackupArgs {
 
     /// Image file to create, raw, as large as the disk; an existing file is never replaced
     pub(super) file: PathBuf,
+
+    /// Show each step and the end in the system's notifications (Linux, Windows)
+    #[arg(long)]
+    pub(super) notify: bool,
 }
 
 impl BackupArgs {

@@ -9,7 +9,9 @@ use clap::Args;
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use crate::notices::Opener;
 use crate::transfer::{self, ProgressMode};
+use bonk_hal::notify::Step;
 
 const HASH_CHUNK: usize = 4 << 20;
 
@@ -30,6 +32,9 @@ pub(crate) struct DownloadArgs {
     /// Result as JSON
     #[arg(long)]
     json: bool,
+    /// Show each step and the end in the system's notifications (Linux, Windows)
+    #[arg(long)]
+    notify: bool,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -55,6 +60,7 @@ pub(crate) fn schema() -> serde_json::Value {
 
 pub(crate) fn run(
     args: &DownloadArgs,
+    notices: &Opener,
     deps: &Deps<'_>,
     quiet: bool,
     out: &mut dyn Write,
@@ -63,7 +69,15 @@ pub(crate) fn run(
     let mode = transfer::progress_mode(args.progress, quiet);
     let result = {
         let mut sink = transfer::sink(mode, &mut *out, &mut *err);
-        download(args, deps, &mut sink)
+        notices.open(args.notify).watch(
+            &mut sink,
+            |progress| download(args, deps, progress),
+            |kept| {
+                Some(Step::Downloaded {
+                    path: kept.path.clone(),
+                })
+            },
+        )
     };
     transfer::end_progress_line(mode, err);
     let result = result.map(|download| DownloadDone {

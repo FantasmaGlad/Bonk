@@ -6,10 +6,13 @@ use bonk_ops::job::{self, BackupJob, Deps, TraceIo};
 use super::args::*;
 use super::output::*;
 use crate::config::ViewDefaults;
+use crate::notices::Opener;
+use bonk_hal::notify::Step;
 
 pub(crate) fn run_backup(
     args: &BackupArgs,
     view: &ViewDefaults,
+    notices: &Opener,
     deps: &Deps<'_>,
     quiet: bool,
     out: &mut dyn Write,
@@ -24,12 +27,20 @@ pub(crate) fn run_backup(
         elevation: args.common.elevate.into(),
     };
     let result = {
-        let mut progress = sink(
+        let mut shown = sink(
             progress_mode(args.common.progress, quiet),
             &mut *out,
             &mut *err,
         );
-        job::backup(&job, deps, &mut progress)
+        notices.open(args.notify).watch(
+            &mut shown,
+            |progress| job::backup(&job, deps, progress),
+            |done| {
+                Some(Step::Saved {
+                    path: done.destination.clone(),
+                })
+            },
+        )
     };
     finish(result, &args.common, out, err, backup_lines)
 }

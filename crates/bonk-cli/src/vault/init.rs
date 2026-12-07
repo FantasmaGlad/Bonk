@@ -4,19 +4,20 @@ use bonk_core::vault::VaultBoot;
 use bonk_ops::job::{self, Deps, TraceIo, VaultInitDone, VaultInitJob};
 
 use super::{InitArgs, size};
-use crate::catalog;
+use crate::startup::Env;
 use crate::transfer::{finish, target_line};
 use crate::vault::grub;
+use bonk_hal::notify::Step;
 
 pub(super) fn run_init(
     args: &InitArgs,
-    access: &catalog::Access,
+    env: &Env,
     deps: &Deps<'_>,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
     let (boot, grub) = if job::vault_init_writes(args.dry_run, args.yes, args.force) {
-        match grub(&args.grub, access) {
+        match grub(&args.grub, &env.catalog) {
             Ok((boot, info)) => (boot, Some(info)),
             Err(error) => {
                 return finish::<VaultInitDone>(Err(error), &args.common, out, err, |_, _| Ok(()));
@@ -37,13 +38,11 @@ pub(super) fn run_init(
         force: args.force,
         elevation: args.common.elevate.into(),
     };
-    finish(
-        job::vault_init(&job, deps),
-        &args.common,
-        out,
-        err,
-        init_lines,
-    )
+    let result = job::vault_init(&job, deps);
+    env.notices
+        .open(args.notify)
+        .end(&result, |done| (!done.dry_run).then_some(Step::VaultReady));
+    finish(result, &args.common, out, err, init_lines)
 }
 
 pub(super) fn init_lines(done: &VaultInitDone, out: &mut dyn Write) -> io::Result<()> {

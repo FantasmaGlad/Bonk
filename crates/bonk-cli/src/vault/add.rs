@@ -9,24 +9,34 @@ use bonk_ops::job::{self, Deps, JobError, TraceIo, VaultAddDone, VaultAddJob};
 
 use super::AddArgs;
 use crate::catalog::{self, Destination, download};
+use crate::startup::Env;
 use crate::transfer::{finish, progress_mode, sink, target_line};
 use crate::vault::arch_name;
+use bonk_hal::notify::Step;
 
 pub(super) fn run_add(
     args: &AddArgs,
-    access: &catalog::Access,
+    env: &Env,
     deps: &Deps<'_>,
     quiet: bool,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
     let result = {
-        let mut progress = sink(
+        let mut shown = sink(
             progress_mode(args.common.progress, quiet),
             &mut *out,
             &mut *err,
         );
-        add(args, access, deps, &mut progress)
+        env.notices.open(args.notify).watch(
+            &mut shown,
+            |progress| add(args, &env.catalog, deps, progress),
+            |done| {
+                Some(Step::VaultAdded {
+                    name: done.name.clone(),
+                })
+            },
+        )
     };
     finish(result, &args.common, out, err, |done, out| {
         writeln!(

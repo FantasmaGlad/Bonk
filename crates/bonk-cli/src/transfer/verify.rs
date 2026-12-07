@@ -6,10 +6,13 @@ use super::args::*;
 use super::lines::cache_warning;
 use super::output::*;
 use crate::config::ViewDefaults;
+use crate::notices::Opener;
+use bonk_hal::notify::Step;
 use bonk_ops::job::{self, Deps, TraceIo, VerifyJob};
 pub(crate) fn run_verify(
     args: &VerifyArgs,
     view: &ViewDefaults,
+    notices: &Opener,
     deps: &Deps<'_>,
     quiet: bool,
     out: &mut dyn Write,
@@ -24,12 +27,16 @@ pub(crate) fn run_verify(
         elevation: args.common.elevate.into(),
     };
     let result = {
-        let mut progress = sink(
+        let mut shown = sink(
             progress_mode(args.common.progress, quiet),
             &mut *out,
             &mut *err,
         );
-        job::verify(&job, deps, &mut progress)
+        notices.open(args.notify).watch(
+            &mut shown,
+            |progress| job::verify(&job, deps, progress),
+            |_| Some(Step::Verified),
+        )
     };
     finish(result, &args.common, out, err, verify_lines)
 }

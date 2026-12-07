@@ -7,12 +7,14 @@ use bonk_ops::job::{Deps, TraceIo, WriteJob, WriteOutcome};
 
 use super::args::*;
 use super::lines::{done_lines, extracted_lines, plan_lines};
-use super::notify::Notices;
 use super::output::*;
 use crate::fetch;
+use crate::notices::Opener;
+use bonk_hal::notify::Step;
 
 pub(crate) fn run_write(
     args: &WriteArgs,
+    opener: &Opener,
     deps: &Deps<'_>,
     quiet: bool,
     out: &mut dyn Write,
@@ -39,7 +41,7 @@ pub(crate) fn run_write(
     let mut job = write_job(args, source.clone(), expected_sha256);
     job.mode = crate::catalog::mode_for(job.mode, hybrid);
     log::debug!(target: "bonk::cli", target_kind = if args.common.simulate { "image" } else { "disk" }, dry_run = args.dry_run; "command write");
-    let mut notices = Notices::new(args.notify);
+    let mut notices = opener.open(args.notify);
     let mut download: Option<Progress> = None;
     let result = {
         let mut shown = sink(
@@ -62,7 +64,7 @@ pub(crate) fn run_write(
         };
         fetch::write(&request, &mut job, deps, &mut progress)
     };
-    notices.end(&result);
+    notices.end(&result, written);
     let no_repair_gpt = args.no_repair_gpt;
     let code = finish(
         result,
@@ -79,6 +81,17 @@ pub(crate) fn run_write(
         cache_note(args, &source, out);
     }
     code
+}
+
+fn written(outcome: &WriteOutcome) -> Option<Step> {
+    match outcome {
+        WriteOutcome::Plan(_) => None,
+        WriteOutcome::Done(done) => Some(Step::Written {
+            verified: done.verify.is_some(),
+        }),
+        // A Windows drive is always read back file by file.
+        WriteOutcome::Extracted(_) => Some(Step::Written { verified: true }),
+    }
 }
 
 fn write_job(args: &WriteArgs, source: PathBuf, expected_sha256: Option<String>) -> WriteJob {

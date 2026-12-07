@@ -27,6 +27,7 @@ mod logging;
 #[cfg(test)]
 mod man_tests;
 mod network;
+mod notices;
 mod schema;
 mod serve;
 mod slot;
