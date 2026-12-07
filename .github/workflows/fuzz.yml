@@ -46,7 +46,7 @@ jobs:
         run: |
           work=$(mktemp -d)
           seed() { mkdir -p "fuzz/corpus/$1"; cp "$2" "fuzz/corpus/$1/seed-$(basename "$2")"; }
-          yes bonk | head -c 65536 > "$work/disk.raw"
+          head -c 65536 /dev/zero | tr '\0' b > "$work/disk.raw"
           truncate -s 256K "$work/disk.raw"
           qemu-img convert -f raw -O qcow2 "$work/disk.raw" "$work/disk.qcow2"
           qemu-img convert -f raw -O vpc -o subformat=dynamic "$work/disk.raw" "$work/disk.vhd"
