@@ -90,7 +90,8 @@ jobs:
           seconds=$((BUDGET / $(wc -w <<< "$targets")))
           for target in $targets; do
             # Inputs may grow to the largest file known for the target.
-            largest=$(find "fuzz/corpus/$target" -type f -printf '%s\n' 2> /dev/null | sort -n | tail -1)
+            mkdir -p "fuzz/corpus/$target"
+            largest=$(find "fuzz/corpus/$target" -type f -printf '%s\n' | sort -n | tail -1)
             cargo +nightly fuzz run "$target" -- -max_total_time="$seconds" -max_len="${largest:-4096}"
           done
       - name: Save the corpus
