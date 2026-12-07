@@ -133,6 +133,9 @@ pub fn verify(
         return Err(CatalogError::BadSignature);
     }
     let catalog = parse(manifest)?;
+    if trust.now_unix == 0 {
+        return Err(CatalogError::NoClock);
+    }
     if catalog.expires_unix <= trust.now_unix {
         return Err(CatalogError::Expired {
             expires_unix: catalog.expires_unix,

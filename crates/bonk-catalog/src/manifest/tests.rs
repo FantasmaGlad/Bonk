@@ -188,6 +188,24 @@ fn forged_signature_changed_byte_or_other_key_are_refused() -> Result<(), Box<dy
 }
 
 #[test]
+fn unreadable_clock_refuses_a_catalog_that_may_be_expired() -> Result<(), Box<dyn std::error::Error>>
+{
+    let (key, public) = pair(1)?;
+    let bytes = manifest(1, NOW + 1, &debian());
+    let signature = key.sign(&bytes);
+    let trust = Trust {
+        keys: &[public],
+        now_unix: 0,
+        seen_sequence: 0,
+    };
+    assert_eq!(
+        verify(&bytes, signature.as_ref(), &trust),
+        Err(CatalogError::NoClock)
+    );
+    Ok(())
+}
+
+#[test]
 fn expired_old_or_future_format_are_refused_even_signed() -> Result<(), Box<dyn std::error::Error>>
 {
     let (key, public) = pair(1)?;

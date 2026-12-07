@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod analysis;
 pub mod block;
 pub mod boot;

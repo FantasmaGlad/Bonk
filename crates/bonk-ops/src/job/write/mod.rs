@@ -81,8 +81,12 @@ pub fn write(
 ) -> Result<WriteOutcome, JobError> {
     refuse_source_as_target(job)?;
     let file = ImageFile::open(&job.source)?.entry(job.entry.clone());
-    let (source, source_info) = file.decoded()?;
     let chosen = choose(&job.target, job.options, deps)?;
+    // Before any parsing: a file that is not the published one is not read further.
+    if let Some(expected) = &job.expected_sha256 {
+        check_sha256(&file, &job.source, expected, deps, progress)?;
+    }
+    let (source, source_info) = file.decoded()?;
     let (image, head) = analyze_source(&file, &job.source, source_info.size_bytes)?;
     let planned = route_of(&file, &source_info, &image, &head, job.mode)?;
     let way = planned.way();
@@ -112,9 +116,6 @@ pub fn write(
         chosen.info.size_bytes,
     )?;
 
-    if let Some(expected) = &job.expected_sha256 {
-        check_sha256(&file, &job.source, expected, deps, progress)?;
-    }
     let sha256_checked = job.expected_sha256.is_some();
 
     if job.dry_run {

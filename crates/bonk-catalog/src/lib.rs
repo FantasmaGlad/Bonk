@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod download;
 mod file_name;
 pub mod icons;

@@ -8,11 +8,13 @@ pub(super) fn https_required(url: &str) -> Result<bool, DownloadError> {
     if url.starts_with("https://") {
         return Ok(true);
     }
-    let host = url.strip_prefix("http://").map(|rest| {
-        let authority = rest.split('/').next().unwrap_or(rest);
-        authority
+    // What precedes an `@` is a user name: the host that follows it is the one contacted.
+    let host = url.strip_prefix("http://").and_then(|rest| {
+        let authority = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+        let host = authority
             .rsplit_once(':')
-            .map_or(authority, |(host, _)| host)
+            .map_or(authority, |(host, _)| host);
+        (!authority.contains('@')).then_some(host)
     });
     match host {
         Some("127.0.0.1" | "localhost" | "[::1]") => Ok(false),
@@ -79,4 +81,33 @@ pub fn fetch_limited(url: &str, limit: u64) -> Result<Vec<u8>, DownloadError> {
 fn compressed_bound(len: u64) -> u64 {
     len.saturating_add(18)
         .saturating_add(len.div_ceil(65_535).max(1).saturating_mul(5))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plain_http_is_for_this_machine_only() {
+        for local in [
+            "http://127.0.0.1/x.iso",
+            "http://localhost:8080/x.iso",
+            "http://[::1]:8080/x.iso",
+        ] {
+            assert!(matches!(https_required(local), Ok(false)), "{local}");
+        }
+        for remote in [
+            "http://example.org/x.iso",
+            "http://127.0.0.1:80@example.org/x.iso",
+            "http://localhost@example.org/x.iso",
+            "http://127.0.0.1:x@example.org:80/x.iso",
+            "ftp://127.0.0.1/x.iso",
+        ] {
+            assert!(
+                matches!(https_required(remote), Err(DownloadError::Scheme(_))),
+                "{remote}"
+            );
+        }
+        assert!(matches!(https_required("https://example.org/x"), Ok(true)));
+    }
 }

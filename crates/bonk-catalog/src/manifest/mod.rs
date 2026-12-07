@@ -32,6 +32,7 @@ pub enum CatalogError {
     Unreadable(String),
     UnsupportedVersion(u32),
     Expired { expires_unix: u64 },
+    NoClock,
     Rollback { sequence: u64, seen: u64 },
     InvalidImage { id: String, reason: &'static str },
     InvalidGrub(&'static str),
@@ -48,6 +49,9 @@ impl fmt::Display for CatalogError {
             }
             Self::Expired { expires_unix } => {
                 write!(f, "catalog expired (at unix time {expires_unix})")
+            }
+            Self::NoClock => {
+                f.write_str("the system clock cannot be read: the catalog may be expired")
             }
             Self::Rollback { sequence, seen } => {
                 write!(
