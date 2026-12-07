@@ -62,6 +62,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           Set-MpPreference -DisableRealtimeMonitoring $false -MAPSReporting Advanced -SubmitSamplesConsent SendAllSamples -ErrorAction Continue
+          # The x86_64 image ships with real-time protection off; it takes a moment to start.
+          foreach ($try in 1..12) {
+            if ((Get-MpComputerStatus).RealTimeProtectionEnabled) { break }
+            Start-Sleep -Seconds 5
+          }
+          if (-not (Get-MpComputerStatus).RealTimeProtectionEnabled) { throw 'real-time protection is off' }
           $native = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'aarch64' } else { 'x86_64' }
           Get-ChildItem files\unpacked -Recurse -Filter bonk.exe | Where-Object { $_.FullName -match "$native|i686" } | ForEach-Object {
             & $_.FullName --version
