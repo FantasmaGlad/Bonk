@@ -16,6 +16,7 @@ pub(crate) struct Request<'a> {
     pub(crate) sha256_file: Option<&'a str>,
     pub(crate) cache_dir: Option<&'a Path>,
     pub(crate) file_name: Option<&'a str>,
+    pub(crate) size_bytes: Option<u64>,
 }
 
 #[derive(Debug, Default)]
@@ -23,6 +24,7 @@ pub(crate) struct Fetch {
     pub(crate) sha256_file: Option<String>,
     pub(crate) cache_dir: Option<PathBuf>,
     pub(crate) file_name: Option<String>,
+    pub(crate) size_bytes: Option<u64>,
 }
 
 impl Fetch {
@@ -32,6 +34,7 @@ impl Fetch {
             sha256_file: self.sha256_file.as_deref(),
             cache_dir: self.cache_dir.as_deref(),
             file_name: self.file_name.as_deref(),
+            size_bytes: self.size_bytes,
         }
     }
 }
@@ -40,6 +43,8 @@ impl Fetch {
 pub(crate) struct Named<'a> {
     pub(crate) url: &'a str,
     pub(crate) file_name: Option<&'a str>,
+    /// Given by the signed catalog only.
+    pub(crate) size_bytes: Option<u64>,
 }
 
 /// A cache file to forget if it proves wrong: downloading it again is the only remedy.
@@ -115,17 +120,16 @@ fn resolve(
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<Option<Downloaded>, JobError> {
     let source = request.source.to_str().filter(|s| bonk_catalog::is_url(s));
-    let name = source_name(
-        request.source,
-        source.map(|url| Named {
-            url,
-            file_name: request.file_name,
-        }),
-    )?;
+    let named = source.map(|url| Named {
+        url,
+        file_name: request.file_name,
+        size_bytes: request.size_bytes,
+    });
+    let name = source_name(request.source, named)?;
     if let Some(expected) = &job.expected_sha256 {
         job::normalize_sha256(expected)?;
     }
-    let Some(url) = source else {
+    let Some(named) = named else {
         if let Some(location) = request.sha256_file {
             job.expected_sha256 = Some(sha256_from_file(location, &name)?);
         }
@@ -142,14 +146,14 @@ fn resolve(
         job.expected_sha256 = Some(sha256_from_file(location, &name)?);
     }
     let sha256 = job::normalize_sha256(job.expected_sha256.as_deref().unwrap_or_default())?;
-    let dest = cached_download(url, request.cache_dir, &sha256, &name, deps, progress)?;
+    let dest = cached_download(named, request.cache_dir, &sha256, &name, deps, progress)?;
     job.source.clone_from(&dest);
     job.expected_sha256 = Some(sha256);
     Ok(Some(Downloaded(dest)))
 }
 
 fn source_name(path: &Path, named: Option<Named<'_>>) -> Result<String, JobError> {
-    let Some(Named { url, file_name }) = named else {
+    let Some(Named { url, file_name, .. }) = named else {
         return Ok(path
             .file_name()
             .map_or_else(String::new, |name| name.to_string_lossy().into_owned()));
@@ -169,7 +173,7 @@ fn source_name(path: &Path, named: Option<Named<'_>>) -> Result<String, JobError
 }
 
 fn cached_download(
-    url: &str,
+    named: Named<'_>,
     cache_dir: Option<&Path>,
     sha256: &str,
     name: &str,
@@ -180,7 +184,7 @@ fn cached_download(
     if already_kept {
         log::info!(target: "bonk::catalog", path = dest.display().to_string().as_str(); "image already downloaded");
     } else {
-        fetch_to(url, &dest, deps, progress).map_err(|f| download_error(&f))?;
+        fetch_to(named, &dest, deps, progress).map_err(|f| download_error(&f))?;
     }
     Ok(dest)
 }
@@ -195,7 +199,7 @@ pub(crate) fn kept_or_fetched(
     let name = source_name(Path::new(named.url), Some(named))?;
     let (dest, already_kept) = cache_entry(cache_dir, sha256, &name)?;
     if !already_kept {
-        fetch_to(named.url, &dest, deps, progress).map_err(|f| catalog_download_error(&f))?;
+        fetch_to(named, &dest, deps, progress).map_err(|f| catalog_download_error(&f))?;
     }
     Ok((dest, already_kept))
 }
@@ -217,7 +221,7 @@ fn cache_entry(
 }
 
 fn fetch_to(
-    url: &str,
+    named: Named<'_>,
     dest: &Path,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
@@ -250,6 +254,7 @@ fn fetch_to(
         cancelled: &cancelled,
         pause: &pause,
         silence_limit: SILENCE_LIMIT,
+        size_limit: named.size_bytes,
     };
-    bonk_catalog::download(url, dest, &mut hooks).map(drop)
+    bonk_catalog::download(named.url, dest, &mut hooks).map(drop)
 }

@@ -29,6 +29,7 @@ fn run(url: &str, path: &Path) -> Result<u64, DownloadError> {
             cancelled: &|| false,
             pause: &|_| {},
             silence_limit: Duration::from_secs(20),
+            size_limit: None,
         },
     )
 }

@@ -128,6 +128,7 @@ pub(crate) fn fetch_checked(
     let named = crate::fetch::Named {
         url: &url,
         file_name: source.file_name.as_deref(),
+        size_bytes: Some(source.size_bytes),
     };
     let (dest, already_kept) =
         crate::fetch::kept_or_fetched(named, cache_dir, &sha256, deps, progress)?;

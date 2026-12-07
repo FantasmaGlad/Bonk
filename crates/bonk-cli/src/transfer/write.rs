@@ -21,20 +21,27 @@ pub(crate) fn run_write(
     err: &mut dyn Write,
 ) -> u8 {
     bonk_hal::interrupt::install();
-    let (source, expected_sha256, file_name, hybrid) = match &args.image {
+    let (source, expected_sha256, file_name, size_bytes, hybrid) = match &args.image {
         Some(id) => match crate::catalog::image_source(
             id,
             args.catalog_url.as_deref(),
             args.cache_dir.as_deref(),
             crate::catalog::Destination::Drive,
         ) {
-            Ok(found) => (found.url, Some(found.sha256), found.file_name, found.hybrid),
+            Ok(found) => (
+                found.url,
+                Some(found.sha256),
+                found.file_name,
+                Some(found.size_bytes),
+                found.hybrid,
+            ),
             Err(error) => return finish::<()>(Err(error), &args.common, out, err, |_, _| Ok(())),
         },
         None => (
             args.source.clone().unwrap_or_default(),
             args.sha256.clone(),
             args.file_name.clone(),
+            None,
             false,
         ),
     };
@@ -61,6 +68,7 @@ pub(crate) fn run_write(
             sha256_file: args.sha256_file.as_deref(),
             cache_dir: args.cache_dir.as_deref(),
             file_name: file_name.as_deref(),
+            size_bytes,
         };
         fetch::write(&request, &mut job, deps, &mut progress)
     };

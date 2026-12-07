@@ -93,6 +93,7 @@ pub(in crate::serve) struct WriteSource {
     pub(in crate::serve) source: PathBuf,
     pub(in crate::serve) sha256: Option<String>,
     pub(in crate::serve) file_name: Option<String>,
+    pub(in crate::serve) size_bytes: Option<u64>,
     pub(in crate::serve) hybrid: bool,
 }
 
@@ -103,6 +104,7 @@ pub(in crate::serve) fn write_source(p: &TransferParams) -> Result<WriteSource, 
             source: p.source()?,
             sha256: p.sha256.clone(),
             file_name: p.file_name.clone(),
+            size_bytes: None,
             hybrid: false,
         });
     };
@@ -123,6 +125,7 @@ pub(in crate::serve) fn write_source(p: &TransferParams) -> Result<WriteSource, 
         source: found.url,
         sha256: Some(found.sha256),
         file_name: found.file_name,
+        size_bytes: Some(found.size_bytes),
         hybrid: found.hybrid,
     })
 }
@@ -150,6 +153,7 @@ pub(in crate::serve) fn write_task(a: DiskArgs, p: TransferParams) -> Result<Tas
             sha256_file: p.sha256_file,
             cache_dir: p.cache_dir,
             file_name: found.file_name,
+            size_bytes: found.size_bytes,
         },
     ))
 }

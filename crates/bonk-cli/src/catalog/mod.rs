@@ -317,8 +317,8 @@ mod tests {
         let catalog = catalog();
         let source = resolve_image(&catalog, "u26", Destination::Drive)?;
         assert_eq!(
-            (source.url.to_str(), source.sha256.len()),
-            (Some("https://h/x.iso"), 64)
+            (source.url.to_str(), source.sha256.len(), source.size_bytes),
+            (Some("https://h/x.iso"), 64, 2_000_000_000)
         );
         let unknown = resolve_image(&catalog, "missing", Destination::Drive)
             .err()

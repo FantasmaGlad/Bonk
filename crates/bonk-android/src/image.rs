@@ -118,6 +118,7 @@ fn fetch(
             cancelled: &cancelled,
             pause: &pause,
             silence_limit: SILENCE_LIMIT,
+            size_limit: None,
         },
     )
 }

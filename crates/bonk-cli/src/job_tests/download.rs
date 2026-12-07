@@ -298,3 +298,34 @@ fn catalog_image_missing_at_the_publisher_says_the_catalog_will_pick_it_up() {
     let error = crate::fetch::catalog_download_error(&DownloadError::Cancelled);
     assert_eq!(error.code, Code::Cancelled);
 }
+
+#[test]
+fn catalog_image_longer_than_its_signed_size_is_refused_and_not_kept() {
+    use crate::errors::Code;
+    let body = vec![0xCD; 1 << 20];
+    let (url, _) = serve_file(body.clone());
+    let sha = sha256_of(&body);
+    let cache = TempSource::dir("cache-over");
+    let scenario = Scenario::new();
+    let (io, enumerate) = (scenario.io(), scenario.enumerate());
+    let deps = bonk_ops::job::Deps {
+        enumerate: &enumerate,
+        io: &io,
+    };
+    let fetch = |size_bytes| {
+        let named = crate::fetch::Named {
+            url: &url,
+            file_name: None,
+            size_bytes: Some(size_bytes),
+        };
+        let cache_dir = PathBuf::from(cache.arg());
+        crate::fetch::kept_or_fetched(named, Some(&cache_dir), &sha, &deps, &mut |_| {
+            bonk_core::write::Control::Continue
+        })
+    };
+    let error = fetch((1 << 20) - 1).expect_err("one byte too many");
+    assert_eq!(error.code, Code::DownloadFailed, "{}", error.message);
+    let (kept, already_kept) = fetch(1 << 20).expect("the signed size");
+    assert!(!already_kept);
+    assert_eq!(std::fs::read(kept).unwrap(), body);
+}

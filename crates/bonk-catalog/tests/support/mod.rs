@@ -21,6 +21,8 @@ pub enum Reply {
     Status(u16),
     Gzip,
     Raw(Vec<u8>),
+    /// The whole body with no announced length.
+    Unsized,
     /// `/image.iso` sends to `/mirror.iso`, as a mirror redirector does at each request.
     Redirect,
 }
@@ -81,7 +83,7 @@ pub fn requested_start(request: &str) -> Option<usize> {
     requested_range(request).map(|(start, _)| start)
 }
 
-fn answer_gzip(mut stream: TcpStream, gzip: &[u8]) {
+fn answer_gzip(stream: &mut TcpStream, gzip: &[u8]) {
     let _ = write!(
         stream,
         "HTTP/1.1 200 OK\r\ncontent-encoding: gzip\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
@@ -90,33 +92,29 @@ fn answer_gzip(mut stream: TcpStream, gzip: &[u8]) {
     let _ = stream.write_all(gzip);
 }
 
-fn answer(mut stream: TcpStream, request: &str, body: &[u8], reply: Reply) {
-    let (start, end) = requested_range(request).unzip();
-    let end = end.flatten();
-    let fresh = request.contains(&format!("if-range: {ETAG}"));
-    let honour = reply != Reply::IgnoreRange && (fresh || !request.contains("if-range:"));
+/// Replies that ignore the requested range; `false` leaves the request to be served.
+fn answer_scripted(stream: &mut TcpStream, request: &str, body: &[u8], reply: &Reply) -> bool {
     match reply {
-        Reply::Mute => {
-            std::thread::sleep(Duration::from_secs(5));
-            return;
-        }
+        Reply::Mute => std::thread::sleep(Duration::from_secs(5)),
         Reply::Status(status) => {
             let _ = write!(
                 stream,
                 "HTTP/1.1 {status} X\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
             );
-            return;
         }
         Reply::Gzip if request.contains("accept-encoding: gzip") => {
-            return answer_gzip(stream, &gzip_stored(body));
+            answer_gzip(stream, &gzip_stored(body));
         }
-        Reply::Raw(gzip) => return answer_gzip(stream, &gzip),
+        Reply::Raw(gzip) => answer_gzip(stream, gzip),
+        Reply::Unsized => {
+            let _ = write!(stream, "HTTP/1.1 200 OK\r\nconnection: close\r\n\r\n");
+            let _ = stream.write_all(body);
+        }
         Reply::Redirect if request.starts_with("get /image.iso ") => {
             let _ = write!(
                 stream,
                 "HTTP/1.1 302 F\r\nlocation: /mirror.iso\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
             );
-            return;
         }
         Reply::WrongStart => {
             let _ = write!(
@@ -124,10 +122,20 @@ fn answer(mut stream: TcpStream, request: &str, body: &[u8], reply: Reply) {
                 "HTTP/1.1 206 P\r\ncontent-range: bytes 1-1/{}\r\ncontent-length: 1\r\nconnection: close\r\n\r\nx",
                 body.len()
             );
-            return;
         }
-        _ => {}
+        _ => return false,
     }
+    true
+}
+
+fn answer(mut stream: TcpStream, request: &str, body: &[u8], reply: Reply) {
+    if answer_scripted(&mut stream, request, body, &reply) {
+        return;
+    }
+    let (start, end) = requested_range(request).unzip();
+    let end = end.flatten();
+    let fresh = request.contains(&format!("if-range: {ETAG}"));
+    let honour = reply != Reply::IgnoreRange && (fresh || !request.contains("if-range:"));
     let served = match start {
         Some(start) if honour && start >= body.len() => {
             let _ = write!(

@@ -120,6 +120,7 @@ pub(crate) struct CatalogSource {
     pub(crate) sha256: String,
     /// Set only when the address does not end with the file's name.
     pub(crate) file_name: Option<String>,
+    pub(crate) size_bytes: u64,
     /// Starts from a drive only written with `--mode hybrid`.
     pub(crate) hybrid: bool,
 }
@@ -183,10 +184,15 @@ pub(crate) fn resolve_image(
         });
     }
     match &image.source {
-        ImageSource::Download { url, sha256, .. } => Ok(CatalogSource {
+        ImageSource::Download {
+            url,
+            sha256,
+            size_bytes,
+        } => Ok(CatalogSource {
             url: PathBuf::from(url),
             sha256: sha256.clone(),
             file_name: image.file_name.clone(),
+            size_bytes: *size_bytes,
             hybrid: image.hybrid,
         }),
         ImageSource::OfficialPage { official_page } => Err(JobError {
