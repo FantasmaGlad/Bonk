@@ -63,7 +63,7 @@ impl Model {
         Vec::new()
     }
 
-    /// Opens the window for one catalog image. The catalog is read at once, without waiting for a disk.
+    /// The catalog is read at once, without waiting for a disk; offline the link is ignored.
     pub fn request_image(&mut self, id: String) -> Effects {
         if self.offline {
             log::info!(target: "bonk::gui", image = id.as_str(); "link ignored: offline mode");

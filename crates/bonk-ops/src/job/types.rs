@@ -67,7 +67,7 @@ impl Default for Io {
 }
 
 impl Io {
-    /// On Unix, Ctrl+C and SIGTERM also cancel once `interrupt::install` ran.
+    /// Ctrl+C, SIGTERM on Unix and the stop event on Windows also cancel once `interrupt::install` ran.
     pub fn with_cancel(cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>) -> Self {
         let cancelled = std::sync::Arc::new(move || {
             bonk_hal::interrupt::requested()

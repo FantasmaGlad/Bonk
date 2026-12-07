@@ -36,7 +36,6 @@ impl Failure {
     }
 }
 
-/// The answer the app reads: bytes received, or the failure with its code.
 pub(crate) fn saved(result: Result<u64, Failure>) -> Value {
     match result {
         Ok(bytes) => json!({ "bytes": bytes }),

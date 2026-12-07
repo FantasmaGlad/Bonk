@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing to back up or transfer: the language is asked again and the catalog reread online.
-     Same choice as allowBackup="false", in the form Android 12+ expects. -->
+<!-- Nothing is backed up or transferred: the private files may hold a proxy password, and settings fall back
+     to their defaults. Same choice as allowBackup="false", in the form Android 12+ expects. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />

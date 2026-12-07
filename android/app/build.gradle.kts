@@ -69,7 +69,8 @@ android {
     }
 
     buildTypes {
-        // Compose is very slow in debug. Without the official key, the debug key is enough for tests.
+        // Without the official key the release build takes the debug key: enough to test it, Compose being very
+        // slow in debug.
         release {
             isMinifyEnabled = true
             isShrinkResources = true

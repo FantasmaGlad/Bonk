@@ -124,8 +124,8 @@ fn write_volume(
     ids: &Ids,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(PartitionPlan, Option<u32>), JobError> {
-    // On the real drive, before the table: the plan counted 512-byte sectors, and a table written for nothing
-    // would already have erased the key.
+    // Planned again on the opened drive, before the table: its sector size may differ from the reported one, and
+    // a table written for nothing would already have erased the key.
     let block = device.block_size();
     let planned = table::plan(device.size(), block, kind).map_err(format_error)?;
     let cluster_bytes =

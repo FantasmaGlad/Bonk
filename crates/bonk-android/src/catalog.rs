@@ -17,8 +17,7 @@ pub(crate) fn network(address: &str) -> Result<Vec<u8>, String> {
     bonk_catalog::fetch_bytes(address).map_err(|error| error.to_string())
 }
 
-/// Fetches and checks the signed catalog, then hands it to the screen; a file not received makes
-/// `manifest::load` fall back to the last verified copy.
+/// A file not received makes `manifest::load` fall back to the last verified copy.
 pub(crate) fn load(dir: &str, fetch: &Fetch) -> Result<(), String> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

@@ -21,7 +21,8 @@ pub(super) fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
 }
 
 const VALIDATOR_SUFFIX: &str = ".validator";
-// Written until 0.1.10: taken over at the next download, and still not an image of the cache.
+// Suffix written up to 0.1.10: renamed at the next download, and left out of the cache listing like the
+// current one.
 const FORMER_VALIDATOR_SUFFIX: &str = ".validateur";
 
 #[must_use]

@@ -72,7 +72,8 @@ impl Model {
         }
     }
 
-    /// In offline mode an image is a file on this machine: a web address would reach the network.
+    /// While the network is closed (offline, Tor awaited) an image is a local file: a web address would reach the
+    /// network.
     #[must_use]
     pub fn refuses_address(&self, image: &str) -> bool {
         let image = image.trim().to_ascii_lowercase();

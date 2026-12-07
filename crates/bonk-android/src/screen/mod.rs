@@ -31,9 +31,8 @@ pub(crate) static MODEL: LazyLock<Mutex<Model>> = LazyLock::new(|| {
     Mutex::new(model)
 });
 
-/// A panic while holding a lock poisons it: refusing access afterwards would leave the screen dead until the
-/// app restarts. The state is taken as it was; a running write has its own checks (read-back, hash), and the
-/// worst case is a screen to refresh.
+/// A poisoned lock is taken as it was: refusing it would leave the screen dead until restart, and a running
+/// write has its own checks.
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

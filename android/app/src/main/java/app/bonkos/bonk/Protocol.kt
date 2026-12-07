@@ -9,7 +9,6 @@ class BonkFailure(val code: String, message: String) : Exception(message)
 @Serializable
 data class Outcome(val error: String? = null)
 
-/** A downloaded image: its size, or why it is not kept, with the code the screen explains. */
 @Serializable
 data class Saved(val bytes: Long = 0, val error: String? = null, val code: String? = null)
 

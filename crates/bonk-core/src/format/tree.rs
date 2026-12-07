@@ -113,7 +113,7 @@ pub(super) fn check_room(used: u64, available: u64, cluster_bytes: u64) -> Resul
     Ok(())
 }
 
-/// `advance` gets the bytes of each block and returns false to stop.
+/// `advance` gets the byte count of each chunk written and returns false to stop.
 pub(super) fn write_contiguous(
     dev: &mut dyn BlockDevice,
     offset: u64,

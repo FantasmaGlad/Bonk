@@ -275,7 +275,6 @@ pub struct GrubBios {
 }
 
 impl GrubBios {
-    /// SHA-256 of each file, by its role: `boot`, `core`.
     #[must_use]
     pub fn hashes(&self) -> BTreeMap<String, String> {
         BTreeMap::from([

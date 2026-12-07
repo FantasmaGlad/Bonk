@@ -5,7 +5,6 @@ use crate::read_at::ReadAt;
 
 pub type Positional = Arc<dyn ReadAt + Send + Sync>;
 
-/// A range of a positional source, read as a stream.
 pub(super) struct Window {
     source: Positional,
     position: u64,

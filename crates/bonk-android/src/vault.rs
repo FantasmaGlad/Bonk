@@ -16,7 +16,6 @@ use bonk_ui::event::{Event, Outcome};
 use crate::screen::{self, MODEL, lock};
 use crate::writer::{android_io, finished, push, report, same_drive};
 
-/// The catalog's GRUB, with the address it is served from and the folder that keeps its files.
 #[derive(Clone)]
 struct Offered {
     base: String,

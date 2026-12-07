@@ -23,9 +23,9 @@ const REPAIRABLE: [&str; 8] = [
     "gpt_headers_not_pointing_to_each_other",
 ];
 
-/// Byte ranges of a GPT image that [`repair_gpt`] rewrites on a larger drive, which verification ignores: the
-/// protective MBR entry size, then the primary header checksum and four positions; `head` is the image start
-/// (8 KiB covers 4 KiB sectors), empty for a non-GPT image.
+/// Byte ranges [`repair_gpt`] rewrites on a larger drive, for verification to ignore: the protective MBR entry's
+/// start and size, the primary header checksum and its four positions; `head` is the image start, 8 KiB to
+/// cover 4 KiB sectors.
 #[must_use]
 pub fn ranges_rewritten_by_repair(head: &[u8]) -> Vec<Range<u64>> {
     for block in [512usize, 4096] {

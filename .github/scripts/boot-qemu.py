@@ -10,8 +10,8 @@ from qemu_machine import connect_monitor, firmware
 
 # The BIOS loader only writes to the screen: fixed wait, shorter than the menu countdown.
 BIOS_MENU_SECONDS = 25
-# The GRUB menu shows shortly after the firmware banner.
 UEFI_BOOT_LIMIT_SECONDS = 180
+# The GRUB menu shows shortly after the firmware banner.
 GRUB_MENU_SECONDS = 8
 KEY_GAP_SECONDS = 0.15
 # The serial port is ttyS0 on a PC, ttyAMA0 on the `virt` ARM machine.

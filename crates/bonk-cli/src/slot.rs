@@ -21,7 +21,7 @@ impl JobSlot {
 pub(crate) struct SlotGuard(Arc<AtomicBool>);
 
 impl SlotGuard {
-    /// Releases, then runs `respond`: this order is what guarantees the invariant.
+    /// Released before `respond` runs: the client that reads the response may send its next request at once.
     pub(crate) fn release_then<R>(self, respond: impl FnOnce() -> R) -> R {
         drop(self);
         respond()

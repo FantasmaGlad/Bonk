@@ -163,7 +163,7 @@ pub(crate) fn write_checked(
     Ok(())
 }
 
-// Positional access: no shared cursor, so no state to resync between calls.
+// Positional access: no caller relies on the file cursor.
 
 #[cfg(unix)]
 pub fn read_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<usize> {

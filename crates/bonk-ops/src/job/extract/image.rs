@@ -173,7 +173,7 @@ pub(super) fn plan_items(
     Ok((items, count))
 }
 
-/// `install.swm`, `install2.swm`, … in the folder of the WIM they split.
+/// `install.swm`, `install2.swm` and so on, in the folder of the WIM they split.
 fn wim_parts(image: &ImageFile, wim_file: &udf::File) -> Result<Vec<Item>, JobError> {
     let read = |offset, len: u64| -> Result<Vec<u8>, JobError> {
         let mut bytes = vec![0; len as usize];

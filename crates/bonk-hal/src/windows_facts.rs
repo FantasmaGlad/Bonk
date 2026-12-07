@@ -15,7 +15,6 @@ const GPT_LDM: [&str; 2] = [
     "af9b60a0-1431-4f62-bc68-3311714a69ad",
 ];
 const GPT_SPACES: &str = "e75caf8f-f680-4cee-afa3-b001e56efc2d";
-/// MBR types of the EFI system partition and of a dynamic disk.
 const MBR_ESP: u8 = 0xEF;
 const MBR_LDM: u8 = 0x42;
 

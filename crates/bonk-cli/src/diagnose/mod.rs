@@ -129,7 +129,6 @@ impl Environment {
     }
 }
 
-/// An enumeration failure is not a diagnosis failure: it is in the report.
 #[cfg(test)]
 pub(crate) fn build(
     args: &DiagnoseArgs,
@@ -139,6 +138,7 @@ pub(crate) fn build(
     build_with_capture(args, env, enumeration, None)
 }
 
+/// An enumeration failure is not a diagnosis failure: it is in the report.
 pub(crate) fn build_with_capture(
     args: &DiagnoseArgs,
     env: &Environment,

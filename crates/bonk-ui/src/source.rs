@@ -21,8 +21,7 @@ impl ImageSource {
 }
 
 impl Model {
-    /// Replaces the image of the open write panel; without a panel, nothing changes. A known hash also
-    /// gives the mode back to Bonk; a chosen file keeps the hash and mode the user set.
+    /// A known hash gives the mode back to Bonk; a chosen file keeps the hash and mode the user set.
     pub fn fill_draft(&mut self, source: &ImageSource) {
         let WriteState::Draft {
             image,

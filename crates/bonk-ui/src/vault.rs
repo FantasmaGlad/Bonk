@@ -87,7 +87,7 @@ impl VaultWords {
     }
 }
 
-/// The vault panel of the selected disk. Every action runs `bonk vault`, as writing runs `bonk write`.
+/// Each action is a `bonk vault` command line; an interface without the command runs it itself.
 #[derive(Debug, Default)]
 pub enum VaultState {
     #[default]
