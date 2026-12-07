@@ -289,6 +289,12 @@ pub fn partition_numbers(path: &str) -> Option<(u32, u32)> {
     Some((disk_number(disk)?, part.parse().ok()?))
 }
 
+/// The disk a whole-disk or partition path belongs to.
+#[must_use]
+pub fn disk_of(path: &str) -> Option<u32> {
+    disk_number(path).or_else(|| partition_numbers(path).map(|(disk, _)| disk))
+}
+
 /// How far a table Bonk just wrote lifts the exclusion of a partition the system mounted on its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FreshTable {
@@ -439,6 +445,9 @@ mod tests {
             Some((2, 1))
         );
         assert_eq!(partition_numbers(r"\\.\PhysicalDrive2"), None);
+        assert_eq!(disk_of(r"\\.\PhysicalDrive2"), Some(2));
+        assert_eq!(disk_of(r"\\.\PhysicalDrive2\Partition1"), Some(2));
+        assert_eq!(disk_of(r"\\.\C:"), None);
         assert_eq!(partition_numbers(r"\\.\PhysicalDrive2\Partition1;x"), None);
     }
 

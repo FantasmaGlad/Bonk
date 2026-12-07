@@ -29,24 +29,27 @@ use crate::image::Access;
 use crate::platform::windows_disk;
 use crate::platform::windows_query::wide;
 use crate::target::OpenTargetError;
+use crate::windows_facts::disk_of;
 
 use super::*;
 
+/// One helper per disk: it serves no other, and the next disk asks for the rights again.
 pub(in crate::platform) struct Session {
+    disk: u32,
     pipe: File,
     reader: BufReader<File>,
 }
 
 pub(in crate::platform) static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 
-pub(in crate::platform) fn start() -> io::Result<Session> {
+pub(in crate::platform) fn start(disk: u32) -> io::Result<Session> {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_nanos());
     let client = std::process::id();
     let name = format!(r"\\.\pipe\bonk-helper-{client}-{nanos}");
     let pipe = create_pipe(&name)?;
-    let process = launch_helper(&name, client)?;
+    let process = launch_helper(&name, client, disk)?;
     // SAFETY: valid handle from `ShellExecuteExW`.
     let helper = unsafe { GetProcessId(process) };
     // A helper that dies before connecting would leave `ConnectNamedPipe` blocked: this thread unblocks it,
@@ -61,6 +64,7 @@ pub(in crate::platform) fn start() -> io::Result<Session> {
     });
     accept(&pipe, helper)?;
     Ok(Session {
+        disk,
         reader: BufReader::new(pipe.try_clone()?),
         pipe,
     })
@@ -89,11 +93,11 @@ pub(in crate::platform) fn create_pipe(name: &str) -> io::Result<File> {
 }
 
 /// The helper is this executable, started with the `runas` verb: the system asks for the rights.
-pub(in crate::platform) fn launch_helper(name: &str, client: u32) -> io::Result<HANDLE> {
+pub(in crate::platform) fn launch_helper(name: &str, client: u32, disk: u32) -> io::Result<HANDLE> {
     let exe = wide(&std::env::current_exe()?.to_string_lossy());
     let verb = wide("runas");
     let parameters = wide(&format!(
-        "{HELPER_COMMAND} --client-pid {client} --pipe {name}"
+        "{HELPER_COMMAND} --client-pid {client} --pipe {name} --disk {disk}"
     ));
     // SAFETY: zeroed plain struct, then fields valid for the whole call.
     let process = unsafe {
@@ -139,12 +143,17 @@ pub(in crate::platform) fn accept(pipe: &File, helper: u32) -> io::Result<()> {
     Ok(())
 }
 
-pub(in crate::platform) fn ask(request: &Value) -> io::Result<Value> {
+pub(in crate::platform) fn ask(path: &str, request: &Value) -> io::Result<Value> {
+    let disk = disk_of(path).ok_or_else(|| {
+        io::Error::new(io::ErrorKind::InvalidInput, format!("{path}: not a disk"))
+    })?;
     let mut slot = SESSION
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if slot.is_none() {
-        *slot = Some(start()?);
+    if slot.as_ref().is_none_or(|session| session.disk != disk) {
+        // Dropped first: the helper of another disk stops when its pipe closes.
+        *slot = None;
+        *slot = Some(start(disk)?);
     }
     let session = slot
         .as_mut()
@@ -163,7 +172,11 @@ pub(in crate::platform) fn ask(request: &Value) -> io::Result<Value> {
 }
 
 pub(in crate::platform) fn prepare(path: &Path, access: Access) -> Result<(), BlockError> {
-    ask(&json!({"op": "check", "path": path.to_string_lossy(), "access": access_name(access)}))?;
+    let path = path.to_string_lossy();
+    ask(
+        &path,
+        &json!({"op": "check", "path": path, "access": access_name(access)}),
+    )?;
     Ok(())
 }
 
@@ -171,8 +184,11 @@ pub(in crate::platform) fn open(
     path: &Path,
     access: Access,
 ) -> Result<Box<dyn BlockDevice>, BlockError> {
-    let reply =
-        ask(&json!({"op": "open", "path": path.to_string_lossy(), "access": access_name(access)}))?;
+    let path = path.to_string_lossy();
+    let reply = ask(
+        &path,
+        &json!({"op": "open", "path": path, "access": access_name(access)}),
+    )?;
     let handle = reply["handle"]
         .as_u64()
         .and_then(|h| usize::try_from(h).ok())
@@ -183,7 +199,7 @@ pub(in crate::platform) fn open(
 }
 
 pub(in crate::platform) fn unmount(disk: &Disk) -> Result<Vec<String>, OpenTargetError> {
-    let reply = ask(&json!({"op": "unmount", "path": disk.path}))
+    let reply = ask(&disk.path, &json!({"op": "unmount", "path": disk.path}))
         .map_err(|e| OpenTargetError::Unmount(e.to_string()))?;
     Ok(reply["unmounted"]
         .as_array()
@@ -197,7 +213,8 @@ pub(in crate::platform) fn unmount(disk: &Disk) -> Result<Vec<String>, OpenTarge
 }
 
 pub(in crate::platform) fn rescan(path: &Path) -> Result<(), BlockError> {
-    ask(&json!({"op": "rescan", "path": path.to_string_lossy()}))?;
+    let path = path.to_string_lossy();
+    ask(&path, &json!({"op": "rescan", "path": path}))?;
     Ok(())
 }
 
@@ -206,8 +223,10 @@ pub(in crate::platform) fn format(
     fs: Filesystem,
     label: Option<&str>,
 ) -> Result<(), BlockError> {
+    let partition = partition.to_string_lossy();
     ask(
-        &json!({"op": "format", "path": partition.to_string_lossy(), "fs": fs.name(), "label": label}),
+        &partition,
+        &json!({"op": "format", "path": partition, "fs": fs.name(), "label": label}),
     )?;
     Ok(())
 }

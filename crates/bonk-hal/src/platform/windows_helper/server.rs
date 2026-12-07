@@ -15,7 +15,7 @@ use crate::platform::Platform;
 use crate::platform::windows::Windows;
 use crate::platform::windows_disk;
 use crate::safety::{Eligibility, FilterOptions, evaluate};
-use crate::windows_facts::{FreshTable, helper_refuses, partition_numbers};
+use crate::windows_facts::{FreshTable, disk_of, helper_refuses, partition_numbers};
 
 /// Enumerated with the widest options since the client is untrusted and the system disk stays refused anyway;
 /// a letter Windows gave to a partition of a table Bonk just wrote does not exclude the disk.
@@ -67,8 +67,16 @@ pub(in crate::platform) fn hand_over(file: &File, client: u32) -> io::Result<usi
     Ok(copy as usize)
 }
 
-pub(in crate::platform) fn respond(request: &Value, client: u32) -> Result<Value, String> {
+pub(in crate::platform) fn respond(
+    request: &Value,
+    client: u32,
+    disk: u32,
+) -> Result<Value, String> {
     let path = request["path"].as_str().ok_or("no path")?;
+    // The rights were asked for one disk, named on the command line the system showed.
+    if disk_of(path) != Some(disk) {
+        return Err(format!("{path}: this helper only serves disk {disk}"));
+    }
     let access = if request["access"] == "ro" {
         Access::ReadOnly
     } else {
@@ -117,7 +125,7 @@ pub(in crate::platform) fn respond(request: &Value, client: u32) -> Result<Value
 }
 
 /// When the pipe closes the process exits and its locks go.
-pub(in crate::platform) fn serve(client: u32, pipe: &str) -> Result<(), String> {
+pub(in crate::platform) fn serve(client: u32, pipe: &str, disk: u32) -> Result<(), String> {
     let text = |e: io::Error| e.to_string();
     let mut writer = OpenOptions::new()
         .read(true)
@@ -135,7 +143,7 @@ pub(in crate::platform) fn serve(client: u32, pipe: &str) -> Result<(), String> 
         let line = line.map_err(text)?;
         let reply = serde_json::from_str::<Value>(&line)
             .map_err(|e| e.to_string())
-            .and_then(|request| respond(&request, client))
+            .and_then(|request| respond(&request, client, disk))
             .unwrap_or_else(|error| json!({ "error": error }));
         writeln!(writer, "{reply}").map_err(text)?;
     }
