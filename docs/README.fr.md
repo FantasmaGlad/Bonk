@@ -35,15 +35,15 @@ Bonk avec sa fenêtre et la commande `bonk` ; sur Android, l'application. Sous m
 
 | Plateforme | x86 | x86_64 | ARM64 | RISC-V | Prérequis |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| <img src="icons/debian.svg" width="20" height="20" valign="middle" alt="debian">&nbsp;**Debian,&nbsp;Ubuntu** |  | [`.deb`](https://packages.bonk-os.app/download/bonk_amd64.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk_arm64.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk_riscv64.deb) | glibc&nbsp;2.17+ |
-| <img src="icons/fedora.svg" width="20" height="20" valign="middle" alt="fedora">&nbsp;<img src="icons/opensuse.svg" width="20" height="20" valign="middle" alt="opensuse">&nbsp;**Fedora,&nbsp;RHEL,&nbsp;SUSE** |  | [`.rpm`](https://packages.bonk-os.app/download/bonk.x86_64.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.aarch64.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.riscv64.rpm) | glibc&nbsp;2.17+ |
-| <img src="icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**Arch&nbsp;Linux** |  | [`.pkg.tar.zst`](https://packages.bonk-os.app/download/bonk-x86_64.pkg.tar.zst) | [`.pkg.tar.zst`](https://packages.bonk-os.app/download/bonk-aarch64.pkg.tar.zst) |  | glibc&nbsp;2.17+ |
+| <img src="icons/debian.svg" width="20" height="20" valign="middle" alt="debian">&nbsp;**Debian,&nbsp;Ubuntu** | [`.deb`](https://packages.bonk-os.app/download/bonk_i386.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk_amd64.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk_arm64.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk_riscv64.deb) | glibc&nbsp;2.17+ |
+| <img src="icons/fedora.svg" width="20" height="20" valign="middle" alt="fedora">&nbsp;<img src="icons/opensuse.svg" width="20" height="20" valign="middle" alt="opensuse">&nbsp;**Fedora,&nbsp;RHEL,&nbsp;SUSE** | [`.rpm`](https://packages.bonk-os.app/download/bonk.i686.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.x86_64.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.aarch64.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.riscv64.rpm) | glibc&nbsp;2.17+ |
+| <img src="icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**Arch&nbsp;Linux** | [`.pkg.tar.zst`](https://packages.bonk-os.app/download/bonk-pentium4.pkg.tar.zst) | [`.pkg.tar.zst`](https://packages.bonk-os.app/download/bonk-x86_64.pkg.tar.zst) | [`.pkg.tar.zst`](https://packages.bonk-os.app/download/bonk-aarch64.pkg.tar.zst) |  | glibc&nbsp;2.17+ |
 | <img src="icons/linux.svg" width="20" height="20" valign="middle" alt="linux">&nbsp;**Tout&nbsp;Linux** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-i686.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-aarch64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-riscv64.tar.gz) | glibc&nbsp;2.17+ |
 | <img src="icons/windows.svg" width="20" height="20" valign="middle" alt="windows">&nbsp;**Windows** | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-i686-setup.exe) | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-x86_64-setup.exe) | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-aarch64-setup.exe) |  | Windows&nbsp;10+ |
 | <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**macOS** |  | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-universal.dmg) | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-universal.dmg) |  | macOS&nbsp;12+ |
 | <img src="icons/android.svg" width="20" height="20" valign="middle" alt="android">&nbsp;**Android** |  | [`.apk`](https://packages.bonk-os.app/download/bonk-android-x86_64.apk) | [`.apk`](https://packages.bonk-os.app/download/bonk-android-arm64.apk) |  | Android&nbsp;8+ |
 
-Chaque plateforme publiée est essayée et validée sur du matériel réel. RISC-V est essayé sous émulation seulement et demande glibc&nbsp;2.27+.
+Chaque plateforme publiée est essayée et validée sur du matériel réel. RISC-V est essayé sous émulation seulement et demande glibc&nbsp;2.27+. Les versions x86 demandent un processeur avec SSE2.
 
 ## Ligne de commande seule
 
@@ -58,7 +58,7 @@ Sans fenêtre ni bibliothèque graphique, pour les serveurs et les scripts. S'in
 
 ## Gestionnaires de paquets
 
-Ajouter d'abord le dépôt signé de Bonk, comme indiqué sur [bonk-os.app/install](https://bonk-os.app/install/).
+Ajouter d'abord le dépôt signé de Bonk, comme indiqué sur [bonk-os.app/install](https://bonk-os.app/install/) ; sous Gentoo, le dépôt [bonk-overlay](https://github.com/FantasmaGlad/bonk-overlay).
 
 | Gestionnaire | Bonk | Ligne de commande seule |
 | :--- | :--- | :--- |
@@ -67,6 +67,7 @@ Ajouter d'abord le dépôt signé de Bonk, comme indiqué sur [bonk-os.app/insta
 | <img src="icons/opensuse.svg" width="20" height="20" valign="middle" alt="opensuse">&nbsp;**Zypper** | `sudo zypper install bonk` | `sudo zypper install bonk-cli` |
 | <img src="icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**pacman** | `sudo pacman -S bonk` | `sudo pacman -S bonk-cli` |
 | <img src="icons/homebrew.svg" width="20" height="20" valign="middle" alt="homebrew">&nbsp;**Homebrew** | `brew install fantasmaglad/bonk/bonk` | `brew install fantasmaglad/bonk/bonk-cli` |
+| <img src="icons/gentoo.svg" width="20" height="20" valign="middle" alt="gentoo">&nbsp;**Portage** | `sudo emerge sys-apps/bonk-bin` | `sudo emerge sys-apps/bonk-cli-bin` |
 
 Scoop, avec `bonk-cli.json` pour la ligne de commande seule :
 
@@ -74,7 +75,7 @@ Scoop, avec `bonk-cli.json` pour la ligne de commande seule :
 scoop install https://packages.bonk-os.app/scoop/bonk.json
 ```
 
-Avec APT, DNF (`--allowerasing`), Zypper et pacman, installer `bonk-cli` remplace `bonk` (Zypper et pacman demandent d'abord) ; avec Homebrew et Scoop, retirer `bonk` d'abord. Pour revenir, retirer `bonk-cli`, puis installer `bonk`.
+Avec APT, DNF (`--allowerasing`), Zypper et pacman, installer `bonk-cli` remplace `bonk` (Zypper et pacman demandent d'abord) ; avec Homebrew, Scoop et Portage, retirer `bonk` d'abord. Pour revenir, retirer `bonk-cli`, puis installer `bonk`.
 
 ## Installer
 
@@ -102,5 +103,6 @@ irm https://packages.bonk-os.app/install.ps1 | iex
 | <img src="../crates/bonk/assets/icons/32x32/bonk.png" width="20" height="20" valign="middle" alt="bonk-catalog">&nbsp;**[bonk-catalog](https://github.com/FantasmaGlad/bonk-catalog)** | [catalog.bonk-os.app](https://catalog.bonk-os.app) | catalogue des images |
 | <img src="icons/linux.svg" width="20" height="20" valign="middle" alt="bonk-packages">&nbsp;**[bonk-packages](https://github.com/FantasmaGlad/bonk-packages)** | [packages.bonk-os.app](https://packages.bonk-os.app) | dépôts de paquets |
 | <img src="icons/homebrew.svg" width="20" height="20" valign="middle" alt="homebrew-bonk">&nbsp;**[homebrew-bonk](https://github.com/FantasmaGlad/homebrew-bonk)** |  | dépôt Homebrew |
+| <img src="icons/gentoo.svg" width="20" height="20" valign="middle" alt="bonk-overlay">&nbsp;**[bonk-overlay](https://github.com/FantasmaGlad/bonk-overlay)** |  | dépôt Gentoo |
 | <img src="../crates/bonk/assets/icons/32x32/bonk.png" width="20" height="20" valign="middle" alt="bonk-security">&nbsp;**[bonk-security](https://github.com/FantasmaGlad/bonk-security)** | [security.bonk-os.app](https://security.bonk-os.app) | site de sécurité |
 | <img src="icons/bonk-collaboration.png" width="20" height="20" valign="middle" alt="bonk-collaboration">&nbsp;**[bonk-collaboration](https://github.com/FantasmaGlad/bonk-collaboration)** | [docs.bonk-os.app](https://docs.bonk-os.app) | documentation du projet |
