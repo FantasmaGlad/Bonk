@@ -79,7 +79,7 @@ assets = [
     { source = "assets/man/*.1.gz", dest = "/usr/share/man/man1/", mode = "644", doc = true },
 ]
 
-# Named here because a package built for another processor gets no automatic library requirement.
+# Named here: the 32-bit package gets no automatic library requirement.
 [package.metadata.generate-rpm.requires]
 glibc = "*"
 
