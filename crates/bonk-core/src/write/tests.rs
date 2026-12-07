@@ -450,3 +450,40 @@ fn sha256_text_is_64_hex_digits_in_either_case() {
     assert!(!is_sha256(&format!("{}g", &digest[1..])));
     assert!(!is_sha256(""));
 }
+
+#[test]
+fn save_copies_the_whole_device_and_hashes_it() -> Result<(), Box<dyn std::error::Error>> {
+    let content = data(5 * 512);
+    let mut dev = MemoryDevice::new(5 * 512, 512)?;
+    dev.write_at(0, &content)?;
+    let mut saved = Vec::new();
+    let mut seen = Vec::new();
+    let mut record = |p: &Progress| {
+        seen.push((p.phase, p.bytes_done));
+        Control::Continue
+    };
+    let report = save_device(&mut dev, &mut saved, 1024, &mut record)?;
+    assert_eq!(saved, content);
+    assert_eq!((report.bytes, report.sha256), (2560, sha(&content)));
+    assert_eq!(seen.last(), Some(&(Phase::Read, 2560)));
+    Ok(())
+}
+
+#[test]
+fn save_stops_when_asked_or_when_the_output_fails() -> Result<(), Box<dyn std::error::Error>> {
+    struct Full;
+    impl std::io::Write for Full {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::StorageFull.into())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut dev = MemoryDevice::new(4 * 512, 512)?;
+    let cancelled = save_device(&mut dev, &mut Vec::new(), 512, &mut |_| Control::Cancel);
+    assert!(matches!(cancelled, Err(SaveError::Cancelled)));
+    let full = save_device(&mut dev, &mut Full, 512, &mut silent());
+    assert!(matches!(full, Err(SaveError::Output(_))));
+    Ok(())
+}

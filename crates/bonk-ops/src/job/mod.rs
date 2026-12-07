@@ -1,4 +1,5 @@
 mod advance;
+mod backup;
 mod extract;
 mod format;
 mod inspect;
@@ -11,6 +12,7 @@ mod vault;
 mod verify;
 mod write;
 
+pub use backup::{BackupDone, BackupJob, backup};
 pub use extract::{ExtractDone, ExtractReport, ExtractVerify, Extraction, Firmware};
 pub use format::{FormatJob, default_filesystem, format};
 pub use inspect::{ImageInspection, inspect, inspect_image};

@@ -34,6 +34,7 @@ pub(crate) fn fixture_conflict(command: &Option<Command>) -> Option<&'static str
         | Command::Disk {
             action: DiskAction::RepairGpt(a),
         } if a.touches_real_disk() => Some(DISK),
+        Command::Backup(a) if a.touches_real_disk() => Some(DISK),
         Command::Format(a) if a.touches_real_disk() => Some(DISK),
         Command::Vault { action } if action.touches_real_disk() => Some(DISK),
         Command::ElevatedHelper { .. } => Some(DISK),
@@ -50,6 +51,7 @@ pub(crate) fn fixture_conflict(command: &Option<Command>) -> Option<&'static str
         }
         Command::Format(_)
         | Command::Hash(_)
+        | Command::Backup(_)
         | Command::Vault { .. }
         | Command::Capabilities(_)
         | Command::Write(_)

@@ -2,7 +2,7 @@ use crate::config::ConfigAction;
 use crate::errors::ExplainArgs;
 use crate::logging::LogArgs;
 use crate::schema::SchemaArgs;
-use crate::transfer::{RepairArgs, VerifyArgs, WriteArgs};
+use crate::transfer::{BackupArgs, RepairArgs, VerifyArgs, WriteArgs};
 use std::io::Write;
 
 use clap::{CommandFactory, Parser, Subcommand};
@@ -96,6 +96,8 @@ pub(crate) enum Command {
     Verify(VerifyArgs),
     /// Repair the GPT of a disk or an image
     RepairGpt(RepairArgs),
+    /// Copy a whole disk to an image file, writing nothing to the disk
+    Backup(BackupArgs),
     /// Hashes of an image file, to compare with those its publisher lists
     Hash(hash::HashArgs),
     /// Return a disk to storage use: table, partition, filesystem

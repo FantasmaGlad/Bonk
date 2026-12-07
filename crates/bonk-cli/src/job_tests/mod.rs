@@ -16,6 +16,7 @@ use crate::errors::{
 use crate::startup::Env;
 use bonk_ops::job::Io;
 
+mod backup;
 mod cache;
 mod catalog_check;
 mod compressed;

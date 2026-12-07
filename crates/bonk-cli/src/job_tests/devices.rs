@@ -84,6 +84,7 @@ pub(super) struct Faults {
     pub(super) flush: bool,
     pub(super) unplugged_after: Option<u64>,
     pub(super) lost_after: Option<u64>,
+    pub(super) unreadable_from: Option<u64>,
 }
 
 pub(super) struct Faulty {
@@ -101,6 +102,13 @@ impl BlockDevice for Faulty {
         512
     }
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), BlockError> {
+        if self
+            .faults
+            .unreadable_from
+            .is_some_and(|from| offset + buf.len() as u64 > from)
+        {
+            return Err(BlockError::Io(io::Error::other("bad sector")));
+        }
         self.inner.read_at(offset, buf)?;
         let first = self.faults.first_read && offset == 0 && !self.first_read_done.replace(true);
         if (self.faults.reads || first) && offset == 0 {

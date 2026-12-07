@@ -122,6 +122,7 @@ where
         Some(Command::Write(args)) => transfer::run_write(&args, deps, quiet, out, err),
         Some(Command::Verify(args)) => transfer::run_verify(&args, &view, deps, quiet, out, err),
         Some(Command::RepairGpt(args)) => transfer::run_repair(&args, deps, out, err),
+        Some(Command::Backup(args)) => transfer::run_backup(&args, &view, deps, quiet, out, err),
         Some(Command::Hash(args)) => hash::run_hash(&args, out, err),
         Some(Command::Format(args)) => format::run_format(&args, deps, out, err),
         Some(Command::Vault { action }) => {
