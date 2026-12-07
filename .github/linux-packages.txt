@@ -8,6 +8,8 @@ libxkbcommon-x11-0
 gzip
 xz-utils
 zstd
+# Reference tool that makes the disk files (qcow2, vhd, vhdx, vmdk) the write tests read.
+qemu-utils
 # Reference tools that read back what `bonk format` writes.
 gdisk
 dosfstools
