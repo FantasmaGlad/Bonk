@@ -105,6 +105,9 @@ impl ImageFile {
             Err(CodecError::Unsupported(Format::Qcow2)) => {
                 codec::qcow2::source(positional(), self.len)
             }
+            Err(CodecError::Unsupported(Format::Vmdk)) => {
+                codec::vmdk::source(positional(), self.len)
+            }
             Ok(raw) if raw.format == Format::Raw && self.ends_as_vhd() => {
                 codec::vhd::source(positional(), self.len)
             }

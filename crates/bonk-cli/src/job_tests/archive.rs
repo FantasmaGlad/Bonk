@@ -122,12 +122,35 @@ fn qcow2_plain(image: &[u8]) -> Vec<u8> {
     out
 }
 
+/// Sectors: header, descriptor, grain directory, one grain table of 512 entries, then 64 KiB grains.
+fn vmdk_sparse(image: &[u8]) -> Vec<u8> {
+    const GRAIN: usize = 128 * 512;
+    let mut out = vec![0u8; 7 * 512];
+    out[..8].copy_from_slice(b"KDMV\x01\0\0\0");
+    out[12..20].copy_from_slice(&((image.len() / 512) as u64).to_le_bytes());
+    out[20..28].copy_from_slice(&128u64.to_le_bytes());
+    out[28..36].copy_from_slice(&1u64.to_le_bytes());
+    out[36..44].copy_from_slice(&1u64.to_le_bytes());
+    out[44..48].copy_from_slice(&512u32.to_le_bytes());
+    out[56..64].copy_from_slice(&2u64.to_le_bytes());
+    let text = b"# Disk DescriptorFile\nparentCID=ffffffff\nRW 2048 SPARSE \"disk.vmdk\"\n";
+    out[512..512 + text.len()].copy_from_slice(text);
+    out[1024..1028].copy_from_slice(&3u32.to_le_bytes());
+    for index in 0..image.len().div_ceil(GRAIN) {
+        let sector = (7 + index * 128) as u32;
+        out[3 * 512 + index * 4..][..4].copy_from_slice(&sector.to_le_bytes());
+    }
+    out.extend(image);
+    out
+}
+
 #[test]
 fn disk_of_a_virtual_machine_is_written_as_its_sectors() {
     let plain = TempSource::from_bytes("vm-plain", &image(0));
     for (name, bytes) in [
         ("vm-vhd", vhd_fixed(&image(0))),
         ("vm-qcow2", qcow2_plain(&image(0))),
+        ("vm-vmdk", vmdk_sparse(&image(0))),
     ] {
         let disk = TempSource::from_bytes(name, &bytes);
         let scenario = Scenario::new();
