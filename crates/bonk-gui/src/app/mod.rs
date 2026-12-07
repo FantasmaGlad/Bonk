@@ -308,7 +308,9 @@ async fn pick_image(lang: Lang) -> Option<PathBuf> {
         .set_title(lang.pick("Choose the image to write", "Choisir l'image à écrire"))
         .add_filter(
             lang.pick("Disk images", "Images de disque"),
-            &["iso", "img", "raw", "gz", "xz", "zst", "zip", "vhd"],
+            &[
+                "iso", "img", "raw", "gz", "xz", "zst", "zip", "vhd", "qcow2",
+            ],
         )
         .add_filter(lang.pick("All files", "Tous les fichiers"), &["*"])
         .pick_file()

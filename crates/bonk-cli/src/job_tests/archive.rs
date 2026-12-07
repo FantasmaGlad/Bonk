@@ -104,15 +104,38 @@ fn vhd_fixed(image: &[u8]) -> Vec<u8> {
     [image, &footer].concat()
 }
 
+/// 64 KiB clusters: header, first-level table, one second-level table, then the image.
+fn qcow2_plain(image: &[u8]) -> Vec<u8> {
+    const CLUSTER: usize = 1 << 16;
+    let mut out = vec![0u8; 3 * CLUSTER];
+    out[..8].copy_from_slice(b"QFI\xFB\0\0\0\x02");
+    out[20..24].copy_from_slice(&16u32.to_be_bytes());
+    out[24..32].copy_from_slice(&(image.len() as u64).to_be_bytes());
+    out[36..40].copy_from_slice(&1u32.to_be_bytes());
+    out[40..48].copy_from_slice(&(CLUSTER as u64).to_be_bytes());
+    out[CLUSTER..CLUSTER + 8].copy_from_slice(&(2 * CLUSTER as u64).to_be_bytes());
+    for index in 0..image.len().div_ceil(CLUSTER) {
+        let at = ((3 + index) * CLUSTER) as u64;
+        out[2 * CLUSTER + index * 8..][..8].copy_from_slice(&at.to_be_bytes());
+    }
+    out.extend(image);
+    out
+}
+
 #[test]
-fn disk_of_a_vhd_is_written_without_its_footer() {
-    let plain = TempSource::from_bytes("vhd-plain", &image(0));
-    let disk = TempSource::from_bytes("vhd-fixed", &vhd_fixed(&image(0)));
-    let scenario = Scenario::new();
-    let (code, err) = write_raw(&scenario, &disk, &[]);
-    assert_eq!(code, 0, "{err}");
-    for source in [&plain, &disk] {
-        let (code, _, err) = scenario.run(&["verify", "usb-a", &source.arg()]);
-        assert_eq!(code, 0, "{err}");
+fn disk_of_a_virtual_machine_is_written_as_its_sectors() {
+    let plain = TempSource::from_bytes("vm-plain", &image(0));
+    for (name, bytes) in [
+        ("vm-vhd", vhd_fixed(&image(0))),
+        ("vm-qcow2", qcow2_plain(&image(0))),
+    ] {
+        let disk = TempSource::from_bytes(name, &bytes);
+        let scenario = Scenario::new();
+        let (code, err) = write_raw(&scenario, &disk, &[]);
+        assert_eq!(code, 0, "{name}: {err}");
+        for source in [&plain, &disk] {
+            let (code, _, err) = scenario.run(&["verify", "usb-a", &source.arg()]);
+            assert_eq!(code, 0, "{name}: {err}");
+        }
     }
 }
