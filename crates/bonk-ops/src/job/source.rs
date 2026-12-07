@@ -102,6 +102,9 @@ impl ImageFile {
             Err(CodecError::Unsupported(Format::Zip)) => {
                 codec::zip::source(positional(), self.len, self.entry.as_deref())
             }
+            Err(CodecError::Unsupported(Format::Qcow2)) => {
+                codec::qcow2::source(positional(), self.len)
+            }
             Ok(raw) if raw.format == Format::Raw && self.ends_as_vhd() => {
                 codec::vhd::source(positional(), self.len)
             }

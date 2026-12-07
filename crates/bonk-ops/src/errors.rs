@@ -190,10 +190,11 @@ pub const CATALOG: &[Entry] = &[
         causes: &[
             "compressed format recognized but not supported (bzip2...)",
             "differencing VHD, which holds only the changes to another disk",
+            "qcow2 disk that is encrypted, backed by another disk, or keeps its data in another file",
             "zip archive that is encrypted, split, packed by another method than deflate, or holds several images",
             "Windows install.esd with solid resources over 4 GiB",
         ],
-        remedy: "Decompress the image with a system tool, or provide it as .img, .iso, .gz, .xz, .zst, .zip or .vhd; for a zip archive of several files, name the image with --entry. For a Windows install.esd over 4 GiB: Microsoft's ISO of the same Windows.",
+        remedy: "Decompress the image with a system tool, or provide it as .img, .iso, .gz, .xz, .zst, .zip, .vhd or .qcow2; for a zip archive of several files, name the image with --entry. For a Windows install.esd over 4 GiB: Microsoft's ISO of the same Windows.",
     },
     Entry {
         code: Code::SourceTooLarge,

@@ -40,8 +40,10 @@ jobs:
         run: |
           targets=$(cargo +nightly fuzz list)
           test -n "$targets"
+          # A fixed budget shared by the targets: one more target must not outgrow the job's time limit.
+          seconds=$((2400 / $(wc -w <<< "$targets")))
           for target in $targets; do
-            cargo +nightly fuzz run "$target" -- -max_total_time=300
+            cargo +nightly fuzz run "$target" -- -max_total_time="$seconds"
           done
       - name: Save the corpus
         if: always() && github.event_name != 'pull_request'
