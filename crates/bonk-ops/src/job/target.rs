@@ -2,13 +2,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use bonk_core::format::Ids;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use bonk_core::trace::TracedDevice;
 use bonk_core::{BlockDevice, BlockError, DEFAULT_BLOCK_SIZE};
 use bonk_hal::{
-    Access, Disk, Elevation, FileDevice, FilterOptions, OpenTargetError, TargetIdentity,
-    mount_points, reverify,
+    Access, Disk, Elevation, FileDevice, FilterOptions, OpenTargetError, OpenedDisk,
+    TargetIdentity, mount_points, reverify,
 };
 
 use super::types::{Deps, JobError, Target, TargetInfo, TargetKind, TraceIo, fail};
@@ -20,8 +20,13 @@ pub(super) type OpenedTarget = (Box<dyn BlockDevice>, TargetInfo, Vec<String>);
 /// enumeration's (a disk swapped meanwhile would pass unnoticed).
 pub(super) struct Chosen {
     pub(super) info: TargetInfo,
-    pub(super) disk: Option<Disk>,
+    pub(super) place: Place,
     pub(super) mounts: Vec<String>,
+}
+
+pub(super) enum Place {
+    Disk(Disk),
+    Image { path: PathBuf, size: Option<u64> },
 }
 
 fn size_unknown() -> JobError {
@@ -38,10 +43,16 @@ impl Chosen {
 
     /// What the plan must use before opening; 512 when the system does not say, or for an image file.
     pub(super) fn block_size(&self) -> u32 {
-        self.disk
-            .as_ref()
+        self.disk()
             .and_then(|disk| disk.logical_block_size)
             .unwrap_or(DEFAULT_BLOCK_SIZE)
+    }
+
+    pub(super) fn disk(&self) -> Option<&Disk> {
+        match &self.place {
+            Place::Disk(disk) => Some(disk),
+            Place::Image { .. } => None,
+        }
     }
 }
 
@@ -81,7 +92,7 @@ pub(super) fn choose(
                     size_bytes: Some(disk.size_bytes),
                 },
                 mounts: mount_points(disk),
-                disk: Some(disk.clone()),
+                place: Place::Disk(disk.clone()),
             })
         }
         Target::Image { path, size } => {
@@ -102,7 +113,10 @@ pub(super) fn choose(
                     path: path.display().to_string(),
                     size_bytes,
                 },
-                disk: None,
+                place: Place::Image {
+                    path: path.clone(),
+                    size: *size,
+                },
                 mounts: Vec::new(),
             })
         }
@@ -164,14 +178,13 @@ pub(super) struct OpenedForWriting {
 
 pub(super) fn open_for_writing(
     chosen: Chosen,
-    target: &Target,
     request: &OpenRequest,
     deps: &Deps<'_>,
     before: &str,
 ) -> Result<OpenedForWriting, JobError> {
     let seed = fresh_seed(&chosen.info.path);
-    let identity = chosen.disk.as_ref().map(TargetIdentity::from);
-    let (device, info, unmounted) = open_target(chosen, target, request, deps)?;
+    let identity = chosen.disk().map(TargetIdentity::from);
+    let (device, info, unmounted) = open_target(chosen, request, deps)?;
     if (deps.io.cancelled)() {
         return Err(fail(Code::Cancelled, format!("cancelled before {before}")));
     }
@@ -206,7 +219,6 @@ pub(super) fn open_read_only(
     let chosen = choose(target, options, deps)?;
     let (device, info, _) = open_target(
         chosen,
-        target,
         &OpenRequest {
             options,
             access: Access::ReadOnly,
@@ -221,16 +233,14 @@ pub(super) fn open_read_only(
 
 pub(super) fn open_target(
     chosen: Chosen,
-    target: &Target,
     request: &OpenRequest,
     deps: &Deps<'_>,
 ) -> Result<OpenedTarget, JobError> {
-    let (device, unmounted) = match (&chosen.disk, target) {
-        (Some(disk), _) => open_disk(disk, request, deps)?,
-        (None, Target::Image { path, size }) => (open_image(path, *size, request)?, Vec::new()),
-        (None, Target::Disk(_)) => unreachable!("a disk target always has a chosen disk"),
+    let (device, unmounted) = match &chosen.place {
+        Place::Disk(disk) => open_disk(disk, request, deps)?,
+        Place::Image { path, size } => (open_image(path, *size, request)?, Vec::new()),
     };
-    let device = traced(device, request.trace_io, chosen.disk.is_some());
+    let device = traced(device, request.trace_io, chosen.disk().is_some());
     let mut info = chosen.info;
     info.size_bytes = Some(device.size());
     Ok((device, info, unmounted))
@@ -266,17 +276,20 @@ fn open_disk(
     if (deps.io.cancelled)() {
         return Err(fail(Code::Cancelled, "cancelled before opening the disk"));
     }
-    let node = opened.map_err(open_error)?;
-    if node.size() != identity.size_bytes {
+    let OpenedDisk { device, disk: held } = opened.map_err(open_error)?;
+    // The path may have been taken by another disk since the check above: only what the open handle
+    // shows decides.
+    reverify(&identity, std::slice::from_ref(&held), options).map_err(map_open_target)?;
+    if device.size() != identity.size_bytes {
         return Err(map_open_target(OpenTargetError::IdentityChanged {
             expected: Box::new(identity.clone()),
             actual: Box::new(TargetIdentity {
-                size_bytes: node.size(),
+                size_bytes: device.size(),
                 ..identity
             }),
         }));
     }
-    Ok((node, unmounted))
+    Ok((device, unmounted))
 }
 
 fn open_image(

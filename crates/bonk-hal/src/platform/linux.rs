@@ -2,10 +2,13 @@ use std::io;
 use std::path::Path;
 use std::process::Command;
 
+use bonk_core::BlockError;
 use bonk_core::format::Filesystem;
-use bonk_core::{BlockDevice, BlockError};
 
-use super::{Capability, Elevation, Missing, Platform, udisks, writing_capabilities};
+use super::{
+    Capability, Elevation, Missing, OpenedDisk, Platform, described_while_held, udisks,
+    writing_capabilities,
+};
 use crate::disk::{Disk, Partition};
 use crate::enumerate::{EnumerateError, SourceRead};
 use crate::image::Access;
@@ -57,7 +60,7 @@ impl Platform for Linux {
         access: Access,
         elevation: Elevation,
         cancelled: &dyn Fn() -> bool,
-    ) -> Result<Box<dyn BlockDevice>, BlockError> {
+    ) -> Result<OpenedDisk, BlockError> {
         let node = match BlockNode::open(path, access) {
             Err(BlockError::Io(error))
                 if error.kind() == io::ErrorKind::PermissionDenied
@@ -71,7 +74,7 @@ impl Platform for Linux {
             }
             other => other,
         }?;
-        Ok(Box::new(node))
+        described_while_held(Box::new(node), path, self.enumerate())
     }
 
     fn capabilities(&self) -> Vec<Capability> {

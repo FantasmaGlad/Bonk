@@ -54,7 +54,7 @@ pub fn repair(job: &RepairJob, deps: &Deps<'_>) -> Result<RepairDone, JobError> 
         size_hint: None,
         trace_io: job.trace_io,
     };
-    let (mut device, info, _) = open_target(chosen, &job.target, &request, deps)?;
+    let (mut device, info, _) = open_target(chosen, &request, deps)?;
     let before = inspected(&*device)?;
     let needed = needs_repair(&before);
     let repair = if needed {

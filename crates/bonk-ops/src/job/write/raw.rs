@@ -54,7 +54,7 @@ pub(in crate::job) fn write_raw(
         source = source_info.path.as_str(), format = source_info.format.name();
         "write starting"
     );
-    if chosen.disk.is_some() {
+    if chosen.disk().is_some() {
         announce_authorization(source_info.size_bytes, deps, progress)?;
     }
     let request = OpenRequest::read_write(
@@ -63,7 +63,7 @@ pub(in crate::job) fn write_raw(
         job.trace_io,
         source_info.size_bytes,
     );
-    let (mut device, info, unmounted) = open_target(chosen, &job.target, &request, deps)?;
+    let (mut device, info, unmounted) = open_target(chosen, &request, deps)?;
     let mut report_progress = guarded(deps, progress);
     let write = engine::write_image(
         &mut source.reader,

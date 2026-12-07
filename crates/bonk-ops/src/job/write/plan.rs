@@ -57,7 +57,7 @@ pub(in crate::job) fn planned_steps(
     if job.repair_gpt && bonk_core::repair::repairs(image) {
         steps.push("repair_gpt_if_needed");
     }
-    if chosen.disk.is_some() {
+    if chosen.disk().is_some() {
         steps.push("reread_table");
     }
     steps

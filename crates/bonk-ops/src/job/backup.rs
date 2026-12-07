@@ -48,7 +48,7 @@ pub fn backup(
         size_hint: None,
         trace_io: job.trace_io,
     };
-    let (mut device, target, _) = open_target(chosen, &job.target, &request, deps)?;
+    let (mut device, target, _) = open_target(chosen, &request, deps)?;
     let file = create(&job.destination)?;
     let mut report_progress = guarded(deps, progress);
     let saved = copy(&mut *device, file, &mut report_progress)

@@ -151,7 +151,7 @@ pub(super) fn run(
         unmounted,
         ids,
         ..
-    } = open_for_writing(chosen, &job.target, &request, deps, "extracting")?;
+    } = open_for_writing(chosen, &request, deps, "extracting")?;
     let (layout, volume, extraction) = write_volume(&mut *device, prepared, job.table, &ids)?;
     let write_failure = |e| format_failure(Code::WriteFailed, e);
     let total = layout.data_bytes();

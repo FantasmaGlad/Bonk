@@ -4,7 +4,7 @@ use std::sync::atomic::Ordering;
 use bonk_core::format::table::TableKind;
 use bonk_core::write::{Control, Progress};
 use bonk_core::{BlockDevice, BlockError};
-use bonk_hal::{Disk, Elevation, FilterOptions};
+use bonk_hal::{Disk, Elevation, FilterOptions, OpenedDisk};
 use bonk_ops::job::{self, Deps, Io, Target, WriteJob, WriteMode, WriteOutcome};
 use bonk_ui::event::{Event, Outcome, parse_line};
 use serde::Serialize;
@@ -24,12 +24,22 @@ fn unavailable(what: &str) -> BlockError {
 /// `open` opens the key the app handed over. No unmount and no table reread: Android detached its driver when
 /// handing the key, and takes it back when the app returns it.
 pub(crate) fn android_io(
+    disks: impl Fn() -> Vec<Disk> + 'static,
     open: impl Fn() -> Result<Box<dyn BlockDevice>, BlockError> + 'static,
 ) -> Io {
     Io {
         prepare: Box::new(|_, _, _| Ok(())),
         unmount: Box::new(|_, _| Ok(Vec::new())),
-        open_node: Box::new(move |_, _, _| open()),
+        open_node: Box::new(move |path, _, _| {
+            let disk = disks()
+                .into_iter()
+                .find(|disk| Path::new(&disk.path) == path)
+                .ok_or_else(|| unavailable("this drive"))?;
+            Ok(OpenedDisk {
+                device: open()?,
+                disk,
+            })
+        }),
         cancelled: Box::new(|| CANCEL.load(Ordering::SeqCst)),
         capabilities: Box::new(Vec::new),
         format_partition: Box::new(|_, _, _, _| Err(unavailable("host format"))),
@@ -142,7 +152,8 @@ pub(crate) fn write(
         }));
         return;
     }
-    let io = android_io(open);
+    let held = disks.clone();
+    let io = android_io(move || held.clone(), open);
     let enumerate = move || Ok(disks.clone());
     let deps = Deps {
         enumerate: &enumerate,

@@ -3,11 +3,14 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
+use bonk_core::BlockError;
 use bonk_core::format::Filesystem;
-use bonk_core::{BlockDevice, BlockError};
 use serde_json::Value;
 
-use super::{Capability, Elevation, Platform, Unsupported, macos_disk, native_capabilities};
+use super::{
+    Capability, Elevation, OpenedDisk, Platform, Unsupported, described_while_held, macos_disk,
+    native_capabilities,
+};
 use crate::disk::Disk;
 use crate::enumerate::{EnumerateError, SourceRead};
 use crate::image::Access;
@@ -176,10 +179,9 @@ impl Platform for Macos {
         access: Access,
         elevation: Elevation,
         cancelled: &dyn Fn() -> bool,
-    ) -> Result<Box<dyn BlockDevice>, BlockError> {
-        Ok(Box::new(macos_disk::open(
-            path, access, elevation, cancelled,
-        )?))
+    ) -> Result<OpenedDisk, BlockError> {
+        let device = macos_disk::open(path, access, elevation, cancelled)?;
+        described_while_held(Box::new(device), path, self.enumerate())
     }
 
     fn capabilities(&self) -> Vec<Capability> {

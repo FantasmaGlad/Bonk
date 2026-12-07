@@ -139,7 +139,7 @@ pub(super) fn init_target(
         unmounted,
         ids,
         identity,
-    } = open_for_writing(chosen, &job.target, &request, deps, "writing the vault")?;
+    } = open_for_writing(chosen, &request, deps, "writing the vault")?;
     log::info!(
         target: "bonk::write",
         target_path = info.path.as_str(), table = job.table.name();

@@ -3,10 +3,13 @@ use std::path::Path;
 use std::ptr::null_mut;
 use std::time::Instant;
 
+use bonk_core::BlockError;
 use bonk_core::format::Filesystem;
-use bonk_core::{BlockDevice, BlockError};
 
-use super::{Capability, Elevation, Platform, native_capabilities, windows_disk, windows_helper};
+use super::{
+    Capability, Elevation, OpenedDisk, Platform, described_while_held, native_capabilities,
+    windows_disk, windows_helper,
+};
 use crate::disk::Disk;
 use crate::enumerate::{EnumerateError, SourceRead};
 use crate::image::Access;
@@ -91,12 +94,13 @@ impl Platform for Windows {
         access: Access,
         elevation: Elevation,
         _cancelled: &dyn Fn() -> bool,
-    ) -> Result<Box<dyn BlockDevice>, BlockError> {
-        if through_helper(elevation) {
-            windows_helper::open(path, access)
+    ) -> Result<OpenedDisk, BlockError> {
+        let device = if through_helper(elevation) {
+            windows_helper::open(path, access)?
         } else {
-            Ok(Box::new(windows_disk::open(path, access)?))
-        }
+            Box::new(windows_disk::open(path, access)?)
+        };
+        described_while_held(device, path, self.enumerate())
     }
 
     fn capabilities(&self) -> Vec<Capability> {

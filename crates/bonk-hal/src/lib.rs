@@ -33,7 +33,7 @@ pub use image::{Access, FileDevice, same_file};
 pub use lang::{Lang, format_size};
 #[cfg(target_os = "linux")]
 pub use node::BlockNode;
-pub use platform::{Elevation, Platform};
+pub use platform::{Elevation, OpenedDisk, Platform};
 pub use safety::{
     Eligibility, Exclusion, FilterOptions, HiddenReason, RuleTrace, Warning, evaluate,
     evaluate_traced,

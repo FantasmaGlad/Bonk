@@ -58,6 +58,7 @@ fn open_device(target: &Path) -> Result<Box<dyn BlockDevice>, (Code, String)> {
                 Elevation::Auto,
                 &bonk_hal::interrupt::requested,
             )
+            .map(|opened| opened.device)
             .map_err(|error| {
                 (
                     Code::RawDiskUnavailable,

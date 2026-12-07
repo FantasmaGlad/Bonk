@@ -29,7 +29,6 @@ fn open_vault(
     let chosen = choose(target, options, deps)?;
     let (device, info, _) = open_target(
         chosen,
-        target,
         &OpenRequest {
             options,
             access,

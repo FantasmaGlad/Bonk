@@ -110,6 +110,38 @@ pub fn format_capability(fs: Filesystem) -> String {
     format!("format.{}", fs.name())
 }
 
+/// The disk is described while the handle is held: the description is that of the device being written,
+/// whatever took the path before the opening.
+pub struct OpenedDisk {
+    pub device: Box<dyn BlockDevice>,
+    pub disk: Disk,
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+fn described_while_held(
+    device: Box<dyn BlockDevice>,
+    path: &Path,
+    disks: Result<Vec<Disk>, EnumerateError>,
+) -> Result<OpenedDisk, BlockError> {
+    let gone = || {
+        std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            format!("{}: the disk disappeared once opened", path.display()),
+        )
+    };
+    // A `/dev/disk/by-id` link names a disk listed under its kernel name.
+    #[cfg(unix)]
+    let listed = &path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    #[cfg(not(unix))]
+    let listed = path;
+    let disk = disks
+        .map_err(|error| BlockError::Io(std::io::Error::other(error.to_string())))?
+        .into_iter()
+        .find(|disk| Path::new(&disk.path) == listed)
+        .ok_or_else(gone)?;
+    Ok(OpenedDisk { device, disk })
+}
+
 pub trait Platform: Send + Sync {
     fn enumerate(&self) -> Result<Vec<Disk>, EnumerateError>;
 
@@ -139,7 +171,7 @@ pub trait Platform: Send + Sync {
         access: Access,
         elevation: Elevation,
         cancelled: &dyn Fn() -> bool,
-    ) -> Result<Box<dyn BlockDevice>, BlockError>;
+    ) -> Result<OpenedDisk, BlockError>;
 
     fn capabilities(&self) -> Vec<Capability>;
 

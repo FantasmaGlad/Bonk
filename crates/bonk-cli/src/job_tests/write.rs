@@ -190,6 +190,33 @@ fn disk_replaced_between_the_two_enumerations_is_not_written() {
 }
 
 #[test]
+fn disk_replaced_after_the_last_enumeration_is_not_written() {
+    let source = TempSource::new("swapped", 4096);
+    for (held, code) in [(usb("S2"), "[E2002]"), (system_disk_at_sdb(), "[E2001]")] {
+        let mut scenario = Scenario::new();
+        scenario.held = Some(held);
+        let (exit, out, err) = scenario.run(&[
+            "write",
+            "usb-a",
+            &source.arg(),
+            "--yes",
+            "--progress",
+            "none",
+        ]);
+        assert_eq!(exit, EXIT_TARGET_REFUSED);
+        assert!(out.is_empty() && err.trim_end().ends_with(code), "{err}");
+        assert!(scenario.written(4096).iter().all(|b| *b == 0));
+    }
+}
+
+fn system_disk_at_sdb() -> Disk {
+    Disk {
+        partitions: vec![partition("/dev/sdb1", &["/"], true)],
+        ..usb("S1")
+    }
+}
+
+#[test]
 fn disk_forbidden_between_the_two_enumerations_is_not_written() {
     let source = TempSource::new("became", 4096);
     let mut scenario = Scenario::new();
