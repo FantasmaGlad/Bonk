@@ -1,12 +1,24 @@
-name: defender scan
+name: defender-scan
 
 on:
+  release:
+    types: [published]
   pull_request:
     paths:
       - ".github/workflows/defender-scan.yml"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (vX.Y.Z)"
+        required: true
+        type: string
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   scan:
@@ -17,37 +29,50 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-11-arm]
-    steps:
-      - name: Scan the published Windows files
+    defaults:
+      run:
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: v0.1.10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      DEFENDER: C:\Program Files\Windows Defender\MpCmdRun.exe
+    steps:
+      - name: Download the Windows files of the release
         run: |
-          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --dir files --pattern '*windows*'
+          $tag = if ($env:TAG) { $env:TAG } else { gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName }
+          gh release download $tag --repo $env:GITHUB_REPOSITORY --dir files --pattern '*windows*'
           Get-ChildItem files\*.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath files\unpacked }
-          $defender = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
-          Get-MpComputerStatus | Select-Object AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AMEngineVersion, AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Format-List
-          & $defender -SignatureUpdate
-          Get-MpComputerStatus | Select-Object AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Format-List
-          $found = 0
+
+      - name: Update the signatures
+        run: |
+          & $env:DEFENDER -SignatureUpdate
+          Get-MpComputerStatus | Format-List AntivirusEnabled, RealTimeProtectionEnabled, AMEngineVersion, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+
+      - name: Scan every file
+        run: |
+          $flagged = 0
           Get-ChildItem files -Recurse -File | ForEach-Object {
-            & $defender -Scan -ScanType 3 -File $_.FullName -DisableRemediation | Out-String | Write-Output
-            Write-Output "exit $LASTEXITCODE  $($_.FullName)"
-            if ($LASTEXITCODE -ne 0) { $found++ }
+            & $env:DEFENDER -Scan -ScanType 3 -File $_.FullName -DisableRemediation
+            if ($LASTEXITCODE -ne 0) { $flagged++ }
           }
+          Write-Output "files with a detection: $flagged"
+          exit [int]($flagged -gt 0)
+
+      - name: Run the programs under real-time protection
+        if: ${{ !cancelled() }}
+        run: |
           Set-MpPreference -DisableRealtimeMonitoring $false -MAPSReporting Advanced -SubmitSamplesConsent SendAllSamples -ErrorAction Continue
-          Start-Sleep -Seconds 20
-          Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled, IsTamperProtected | Format-List
           $native = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'aarch64' } else { 'x86_64' }
           Get-ChildItem files\unpacked -Recurse -Filter bonk.exe | Where-Object { $_.FullName -match "$native|i686" } | ForEach-Object {
             & $_.FullName --version
             & $_.FullName list
-            Write-Output "ran $($_.FullName): exit $LASTEXITCODE"
           }
+          # Cloud verdicts land after the process has exited.
           Start-Sleep -Seconds 60
-          Get-MpThreatDetection | Format-List
+          $detections = @(Get-MpThreatDetection)
+          $detections | Format-List
           Get-MpThreat | Format-List
           Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 40 -ErrorAction Continue |
             Where-Object { $_.Id -in 1006, 1007, 1015, 1116, 1117 } | Format-List TimeCreated, Id, Message
-          Write-Output "files with a detection: $found"
+          Write-Output "detections: $($detections.Count)"
+          exit [int]($detections.Count -gt 0)
