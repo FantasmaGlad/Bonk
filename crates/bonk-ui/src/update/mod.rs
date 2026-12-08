@@ -113,9 +113,6 @@ impl Model {
         self.focus = Some(focus);
         self.sync_write();
         self.fix_focus();
-        vec![Effect::SaveSetting {
-            key,
-            value: if on { "true" } else { "false" },
-        }]
+        vec![Effect::save_flag(key, on)]
     }
 }

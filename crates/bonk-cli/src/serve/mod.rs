@@ -58,7 +58,8 @@ struct State {
     watch: Option<WatchHandle>,
 }
 
-fn handle(line: &str, cfg: &Config, out: &Out, state: &mut State) {
+/// Answers an unreadable request or an unknown method itself.
+fn parse(line: &str, out: &Out) -> Option<(Request, Method)> {
     let request: Request = match serde_json::from_str(line) {
         Ok(request) => request,
         Err(e) => {
@@ -69,14 +70,13 @@ fn handle(line: &str, cfg: &Config, out: &Out, state: &mut State) {
                     format!("unreadable request: {e}"),
                 )),
             );
-            return;
+            return None;
         }
     };
     log::debug!(target: "bonk::cli", method = request.method.as_str(); "service request");
-    let id = &request.id;
     let Some(method) = Method::from_name(&request.method) else {
         out.respond(
-            id,
+            &request.id,
             Err(failure(
                 Code::ProtocolError,
                 format!(
@@ -85,8 +85,16 @@ fn handle(line: &str, cfg: &Config, out: &Out, state: &mut State) {
                 ),
             )),
         );
+        return None;
+    };
+    Some((request, method))
+}
+
+fn handle(line: &str, cfg: &Config, out: &Out, state: &mut State) {
+    let Some((request, method)) = parse(line, out) else {
         return;
     };
+    let id = &request.id;
     match method {
         Method::DiskWrite => start_or_fail(Kind::Disk(DiskKind::Write), &request, cfg, out, state),
         Method::DiskVerify => {

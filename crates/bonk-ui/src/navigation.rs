@@ -161,18 +161,7 @@ impl Model {
             Some(Focus::CloseSystem) => Message::Browse(BrowseMessage::CloseSystem),
             Some(Focus::Variant(id)) => Message::Browse(BrowseMessage::Write(id)),
             Some(Focus::Download(id)) => Message::Browse(BrowseMessage::Download(id)),
-            Some(Focus::DownloadAction) => Message::Browse(
-                if self
-                    .browse
-                    .download
-                    .as_ref()
-                    .is_some_and(crate::browse::DownloadState::running)
-                {
-                    BrowseMessage::CancelDownload
-                } else {
-                    BrowseMessage::DismissDownload
-                },
-            ),
+            Some(Focus::DownloadAction) => Message::Browse(self.download_activation()),
             Some(Focus::CatalogSearch) => return Vec::new(),
             Some(Focus::KeptWrite(sha256)) => Message::Library(LibraryMessage::Write(sha256)),
             Some(Focus::KeptRemove(sha256)) => Message::Library(LibraryMessage::Remove(sha256)),
@@ -180,15 +169,9 @@ impl Model {
             Some(Focus::Details) => Message::ToggleDetails,
             Some(Focus::Copy) => Message::Copy,
             Some(Focus::Advanced) => Message::ToggleAdvanced,
-            Some(Focus::Menu) => match (&self.catalog, self.menu_open) {
-                (CatalogState::Ready(systems), true) => {
-                    match self.menu_filter.writable(systems).get(self.menu_index) {
-                        Some(choice) => Message::MenuChose(Box::new((*choice).clone())),
-                        None => return Vec::new(),
-                    }
-                }
-                (CatalogState::Ready(_), false) => Message::ToggleMenu,
-                _ => return Vec::new(),
+            Some(Focus::Menu) => match self.menu_activation() {
+                Some(message) => message,
+                None => return Vec::new(),
             },
             Some(Focus::Browse) => Message::BrowseImage,
             Some(Focus::Tor) if self.tor.is_some() => Message::ToggleTor(!self.use_tor),
@@ -215,6 +198,31 @@ impl Model {
             },
         };
         self.apply(message)
+    }
+
+    fn download_activation(&self) -> BrowseMessage {
+        let running = self
+            .browse
+            .download
+            .as_ref()
+            .is_some_and(crate::browse::DownloadState::running);
+        if running {
+            BrowseMessage::CancelDownload
+        } else {
+            BrowseMessage::DismissDownload
+        }
+    }
+
+    fn menu_activation(&self) -> Option<Message> {
+        match (&self.catalog, self.menu_open) {
+            (CatalogState::Ready(systems), true) => {
+                let writable = self.menu_filter.writable(systems);
+                let choice = (*writable.get(self.menu_index)?).clone();
+                Some(Message::MenuChose(Box::new(choice)))
+            }
+            (CatalogState::Ready(_), false) => Some(Message::ToggleMenu),
+            _ => None,
+        }
     }
 
     fn settings_activation(&self, focus: Focus) -> Option<Message> {

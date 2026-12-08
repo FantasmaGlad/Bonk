@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use bonk_core::write::{Phase, Progress};
 use bonk_hal::format_size;
-use bonk_ops::job::{Deps, TraceIo, WriteJob, WriteOutcome};
+use bonk_ops::job::{Deps, JobError, TraceIo, WriteJob, WriteOutcome};
 
 use super::args::*;
 use super::lines::{done_lines, extracted_lines, plan_lines};
@@ -11,6 +11,51 @@ use super::output::*;
 use crate::fetch;
 use crate::notices::Opener;
 use bonk_hal::notify::Step;
+
+struct WriteSource {
+    path: PathBuf,
+    expected_sha256: Option<String>,
+    file_name: Option<String>,
+    size_bytes: Option<u64>,
+    hybrid: bool,
+}
+
+impl WriteSource {
+    fn resolve(args: &WriteArgs) -> Result<Self, JobError> {
+        let Some(id) = &args.image else {
+            return Ok(Self {
+                path: args.source.clone().unwrap_or_default(),
+                expected_sha256: args.sha256.clone(),
+                file_name: args.file_name.clone(),
+                size_bytes: None,
+                hybrid: false,
+            });
+        };
+        let found = crate::catalog::image_source(
+            id,
+            args.catalog_url.as_deref(),
+            args.cache_dir.as_deref(),
+            crate::catalog::Destination::Drive,
+        )?;
+        Ok(Self {
+            path: found.url,
+            expected_sha256: Some(found.sha256),
+            file_name: found.file_name,
+            size_bytes: Some(found.size_bytes),
+            hybrid: found.hybrid,
+        })
+    }
+
+    fn request<'a>(&'a self, args: &'a WriteArgs) -> fetch::Request<'a> {
+        fetch::Request {
+            source: &self.path,
+            sha256_file: args.sha256_file.as_deref(),
+            cache_dir: args.cache_dir.as_deref(),
+            file_name: self.file_name.as_deref(),
+            size_bytes: self.size_bytes,
+        }
+    }
+}
 
 pub(crate) fn run_write(
     args: &WriteArgs,
@@ -21,32 +66,12 @@ pub(crate) fn run_write(
     err: &mut dyn Write,
 ) -> u8 {
     bonk_hal::interrupt::install();
-    let (source, expected_sha256, file_name, size_bytes, hybrid) = match &args.image {
-        Some(id) => match crate::catalog::image_source(
-            id,
-            args.catalog_url.as_deref(),
-            args.cache_dir.as_deref(),
-            crate::catalog::Destination::Drive,
-        ) {
-            Ok(found) => (
-                found.url,
-                Some(found.sha256),
-                found.file_name,
-                Some(found.size_bytes),
-                found.hybrid,
-            ),
-            Err(error) => return finish::<()>(Err(error), &args.common, out, err, |_, _| Ok(())),
-        },
-        None => (
-            args.source.clone().unwrap_or_default(),
-            args.sha256.clone(),
-            args.file_name.clone(),
-            None,
-            false,
-        ),
+    let source = match WriteSource::resolve(args) {
+        Ok(source) => source,
+        Err(error) => return finish::<()>(Err(error), &args.common, out, err, |_, _| Ok(())),
     };
-    let mut job = write_job(args, source.clone(), expected_sha256);
-    job.mode = crate::catalog::mode_for(job.mode, hybrid);
+    let mut job = write_job(args, source.path.clone(), source.expected_sha256.clone());
+    job.mode = crate::catalog::mode_for(job.mode, source.hybrid);
     log::debug!(target: "bonk::cli", target_kind = if args.common.simulate { "image" } else { "disk" }, dry_run = args.dry_run; "command write");
     let mut notices = opener.open(args.notify);
     let mut download: Option<Progress> = None;
@@ -63,18 +88,24 @@ pub(crate) fn run_write(
             notices.progress(update);
             shown(update)
         };
-        let request = fetch::Request {
-            source: &source,
-            sha256_file: args.sha256_file.as_deref(),
-            cache_dir: args.cache_dir.as_deref(),
-            file_name: file_name.as_deref(),
-            size_bytes,
-        };
-        fetch::write(&request, &mut job, deps, &mut progress)
+        fetch::write(&source.request(args), &mut job, deps, &mut progress)
     };
     notices.end(&result, written);
-    let no_repair_gpt = args.no_repair_gpt;
-    let code = finish(
+    let code = report(result, args, download.as_ref(), out, err);
+    if code == 0 {
+        cache_note(args, &source.path, out);
+    }
+    code
+}
+
+fn report(
+    result: Result<WriteOutcome, JobError>,
+    args: &WriteArgs,
+    download: Option<&Progress>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
+    finish(
         result,
         &args.common,
         out,
@@ -82,13 +113,9 @@ pub(crate) fn run_write(
         |outcome, out| match outcome {
             WriteOutcome::Plan(plan) => plan_lines(plan, out),
             WriteOutcome::Extracted(done) => extracted_lines(done, out),
-            WriteOutcome::Done(done) => done_lines(done, download.as_ref(), no_repair_gpt, out),
+            WriteOutcome::Done(done) => done_lines(done, download, args.no_repair_gpt, out),
         },
-    );
-    if code == 0 {
-        cache_note(args, &source, out);
-    }
-    code
+    )
 }
 
 fn written(outcome: &WriteOutcome) -> Option<Step> {

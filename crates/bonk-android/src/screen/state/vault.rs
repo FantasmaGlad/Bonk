@@ -32,26 +32,10 @@ pub(in crate::screen) fn vault_state(model: &Model) -> Value {
             *action,
             phase.map(|phase| (phase, *done, *total, *rate)),
         ),
-        VaultState::NotVault { .. } if model.offline => (
-            vec![
-                words.not_vault.to_owned(),
-                words.secure_boot.to_owned(),
-                words.offline.to_owned(),
-            ],
-            None,
-            vec![close],
-        ),
-        VaultState::NotVault { .. } => (
-            vec![words.not_vault.to_owned(), words.secure_boot.to_owned()],
-            None,
-            vec![vault_button(words.prepare, "prepare", true), close],
-        ),
+        VaultState::NotVault { .. } => vault_not_vault(&words, model.offline, close),
         VaultState::Confirming { disk_id } => vault_confirming(model, &words, disk_id),
         VaultState::Ready { images: found, .. } => {
-            images = found
-                .iter()
-                .map(|(name, size)| json!({"name": name, "size": format_size(*size, lang)}))
-                .collect();
+            images = image_rows(found, lang);
             vault_ready(&words, found.is_empty(), model.network_closed(), close)
         }
         VaultState::Finished { outcome, .. } => (
@@ -86,6 +70,23 @@ fn vault_busy(
     let cancel = (action != VaultAction::List)
         .then(|| vault_button(lang.pick("Cancel", "Annuler"), "cancel", true));
     (lines, fraction, cancel.into_iter().collect())
+}
+
+fn vault_not_vault(words: &VaultWords, offline: bool, close: Value) -> VaultBody {
+    let mut lines = vec![words.not_vault.to_owned(), words.secure_boot.to_owned()];
+    if offline {
+        lines.push(words.offline.to_owned());
+        return (lines, None, vec![close]);
+    }
+    let prepare = vault_button(words.prepare, "prepare", true);
+    (lines, None, vec![prepare, close])
+}
+
+fn image_rows(found: &[(String, u64)], lang: Lang) -> Vec<Value> {
+    found
+        .iter()
+        .map(|(name, size)| json!({"name": name, "size": format_size(*size, lang)}))
+        .collect()
 }
 
 fn vault_ready(words: &VaultWords, empty: bool, offline: bool, close: Value) -> VaultBody {

@@ -53,6 +53,16 @@ pub enum Effect {
     PauseProxy(bool),
 }
 
+impl Effect {
+    #[must_use]
+    pub fn save_flag(key: &'static str, on: bool) -> Self {
+        Self::SaveSetting {
+            key,
+            value: if on { "true" } else { "false" },
+        }
+    }
+}
+
 pub type Effects = Vec<Effect>;
 
 #[derive(Debug, Clone)]

@@ -146,58 +146,55 @@ impl Model {
                 self.focus = Some(Focus::Settings);
                 Vec::new()
             }
-            SettingsMessage::Language(choice) => {
-                self.focus = Some(Focus::Language(choice));
-                if choice == self.lang_choice || !self.can_relaunch() {
-                    return Vec::new();
-                }
-                self.lang_choice = choice;
-                vec![Effect::Relaunch {
-                    key: "lang",
-                    value: choice.config_value(),
-                }]
-            }
-            SettingsMessage::Theme(choice) => {
-                self.focus = Some(Focus::Theme(choice));
-                if choice == self.theme_choice || !self.can_relaunch() {
-                    return Vec::new();
-                }
-                self.theme_choice = choice;
-                vec![Effect::Relaunch {
-                    key: "theme",
-                    value: choice.config_value(),
-                }]
-            }
+            SettingsMessage::Language(choice) => self.set_language(choice),
+            SettingsMessage::Theme(choice) => self.set_theme(choice),
             SettingsMessage::Offline(on) => self.set_offline(on),
-            SettingsMessage::IncognitoAtStart(on) => {
-                self.focus = Some(Focus::IncognitoAtStart);
-                if on && !self.can_start_incognito() {
-                    return Vec::new();
-                }
-                self.incognito_at_start = on;
-                vec![Effect::SaveSetting {
-                    key: "network.incognito",
-                    value: if on { "true" } else { "false" },
-                }]
-            }
+            SettingsMessage::IncognitoAtStart(on) => self.set_incognito_at_start(on),
             SettingsMessage::Notify(on) => {
                 self.focus = Some(Focus::Notify);
                 self.notify = on;
-                vec![Effect::SaveSetting {
-                    key: "notifications",
-                    value: if on { "true" } else { "false" },
-                }]
+                vec![Effect::save_flag("notifications", on)]
             }
         }
+    }
+
+    fn set_language(&mut self, choice: LangChoice) -> Effects {
+        self.focus = Some(Focus::Language(choice));
+        if choice == self.lang_choice || !self.can_relaunch() {
+            return Vec::new();
+        }
+        self.lang_choice = choice;
+        vec![Effect::Relaunch {
+            key: "lang",
+            value: choice.config_value(),
+        }]
+    }
+
+    fn set_theme(&mut self, choice: ThemeChoice) -> Effects {
+        self.focus = Some(Focus::Theme(choice));
+        if choice == self.theme_choice || !self.can_relaunch() {
+            return Vec::new();
+        }
+        self.theme_choice = choice;
+        vec![Effect::Relaunch {
+            key: "theme",
+            value: choice.config_value(),
+        }]
+    }
+
+    fn set_incognito_at_start(&mut self, on: bool) -> Effects {
+        self.focus = Some(Focus::IncognitoAtStart);
+        if on && !self.can_start_incognito() {
+            return Vec::new();
+        }
+        self.incognito_at_start = on;
+        vec![Effect::save_flag("network.incognito", on)]
     }
 
     fn set_offline(&mut self, on: bool) -> Effects {
         self.focus = Some(Focus::Offline);
         self.offline = on;
-        let mut effects = vec![Effect::SaveSetting {
-            key: "network.offline",
-            value: if on { "true" } else { "false" },
-        }];
+        let mut effects = vec![Effect::save_flag("network.offline", on)];
         if on {
             self.use_tor = false;
             if self.screen == Screen::Catalog {
