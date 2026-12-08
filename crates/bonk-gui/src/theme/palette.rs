@@ -3,7 +3,7 @@ use std::sync::{LazyLock, OnceLock};
 
 use iced::Color;
 
-/// The colours of one theme, read from `crates/bonk/assets/design/tokens.json`, the file Android reads too.
+/// The colors of one theme, read from `crates/bonk/assets/design/tokens.json`, the file Android reads too.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Colors {
     pub(crate) paper: Color,

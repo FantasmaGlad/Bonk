@@ -103,7 +103,7 @@ pub fn mount_points(disk: &Disk) -> Vec<String> {
         .iter()
         .flat_map(|partition| partition.mount_points.iter().cloned())
         .collect();
-    // The value breaks ties of equal length: `dedup` only removes neighbours.
+    // The value breaks ties of equal length: `dedup` only removes neighbors.
     mounts.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
     mounts.dedup();
     mounts

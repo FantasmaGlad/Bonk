@@ -14,7 +14,7 @@ use super::{Notice, Notifier};
 #[derive(Default)]
 pub(super) struct SystemNotifier {
     window: Option<HWND>,
-    /// A balloon per percent would pile up in the notification centre: only a new step or the end.
+    /// A balloon per percent would pile up in the notification center: only a new step or the end.
     title: String,
 }
 
@@ -57,7 +57,7 @@ impl SystemNotifier {
             // SAFETY: IDI_APPLICATION is a system icon, loaded without a module.
             data.hIcon = unsafe { LoadIconW(std::ptr::null_mut(), IDI_APPLICATION) };
             data.szTip = utf16("Bonk");
-            // SAFETY: `data` is initialised above and names this thread's window.
+            // SAFETY: `data` is initialized above and names this thread's window.
             if unsafe { Shell_NotifyIconW(NIM_ADD, &raw const data) } == 0 {
                 log::info!(target: "bonk::hal", "notification icon refused");
             }

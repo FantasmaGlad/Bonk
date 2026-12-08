@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-mod common;
+mod support;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -38,7 +38,7 @@ fn disk() -> Vec<u8> {
 
 fn run(command: &mut Command) -> TestResult {
     let output = command.output()?;
-    assert!(output.status.success(), "{}", common::diagnostic(&output));
+    assert!(output.status.success(), "{}", support::diagnostic(&output));
     Ok(())
 }
 
@@ -55,7 +55,7 @@ fn written_by_bonk(packed: &Path, target: &Path, format: &str) -> TestResult {
             "--json",
         ])
         .output()?;
-    common::assert_code(&output, 0);
+    support::assert_code(&output, 0);
     let json: serde_json::Value = serde_json::from_slice(&output.stdout)?;
     assert_eq!(json["source"]["format"], format);
     Ok(())
@@ -63,7 +63,7 @@ fn written_by_bonk(packed: &Path, target: &Path, format: &str) -> TestResult {
 
 #[test]
 fn disks_made_by_qemu_img_are_written_as_qemu_img_reads_them() -> TestResult {
-    if !common::tool_available("qemu-img") {
+    if !support::tool_available("qemu-img") {
         return Ok(());
     }
     let dir = std::env::temp_dir().join(format!("bonk-qemu-img-{}", std::process::id()));

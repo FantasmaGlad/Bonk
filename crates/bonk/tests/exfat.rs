@@ -9,7 +9,7 @@ use bonk_core::format::NewFile;
 use bonk_core::format::exfat::Volume;
 use bonk_core::format::exfat::tree::layout;
 
-mod common;
+mod support;
 
 const MIB: u64 = 1 << 20;
 
@@ -106,7 +106,7 @@ fn exfat_tree_passes_fsck_exfat() {
     }
 
     // Bonk's own read back needs no tool: only the official check depends on it.
-    if !common::tool_available("fsck.exfat") {
+    if !support::tool_available("fsck.exfat") {
         return;
     }
     let text = fsck(dev.as_bytes(), "arbo");
@@ -137,7 +137,7 @@ fn fsck(image: &[u8], label: &str) -> String {
 fn add_and_remove_pass_fsck_exfat() {
     use bonk_core::format::exfat::edit::{Span, remove_file};
 
-    if !common::tool_available("fsck.exfat") || !common::tool_available("mkfs.exfat") {
+    if !support::tool_available("fsck.exfat") || !support::tool_available("mkfs.exfat") {
         return;
     }
     for (label, image) in [("bonk", made_by_bonk()), ("mkfs", made_by_mkfs())] {

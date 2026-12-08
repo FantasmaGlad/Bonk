@@ -10,7 +10,7 @@ use super::*;
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "write() has already analysed the image and chosen the target"
+    reason = "write() has already analyzed the image and chosen the target"
 )]
 pub(in crate::job) fn write_windows(
     windows: &WindowsImage,

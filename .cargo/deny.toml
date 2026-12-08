@@ -48,13 +48,13 @@ allow = [
     "MPL-2.0",
     "CC0-1.0",
     "0BSD",
-    # Boost licence, permissive: required by clipboard-win and error-code (Iced's Windows dependencies).
+    # Boost license, permissive: required by clipboard-win and error-code (Iced's Windows dependencies).
     "BSL-1.0",
 ]
 # The list also covers future cases: do not report unused entries.
 unused-allowed-license = "allow"
 
-# Workspace crates (publish = false) carry the project licence: not checked.
+# Workspace crates (publish = false) carry the project license: not checked.
 [licenses.private]
 ignore = true
 

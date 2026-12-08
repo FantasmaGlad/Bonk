@@ -289,7 +289,6 @@ pub fn partition_numbers(path: &str) -> Option<(u32, u32)> {
     Some((disk_number(disk)?, part.parse().ok()?))
 }
 
-/// The disk a whole-disk or partition path belongs to.
 #[must_use]
 pub fn disk_of(path: &str) -> Option<u32> {
     disk_number(path).or_else(|| partition_numbers(path).map(|(disk, _)| disk))

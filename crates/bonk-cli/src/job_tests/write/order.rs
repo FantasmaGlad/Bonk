@@ -1,0 +1,111 @@
+use super::*;
+
+#[test]
+fn full_write_in_safeguard_order() {
+    let source = TempSource::new("order", 1 << 20);
+    let scenario = Scenario::new();
+    let (code, out, err) = write_to_key(&scenario, &source);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    // Unmount first, then open for writing, never the reverse; the table is reread only once the disk is
+    // closed, otherwise the kernel keeps the old partition sizes.
+    assert_eq!(
+        scenario.log(),
+        [
+            "prepare:/dev/sdb",
+            "unmount:usb-a",
+            "open:/dev/sdb:ReadWrite",
+            "drop_cache",
+            "rescan:/dev/sdb"
+        ]
+    );
+    assert_eq!(scenario.written(1 << 20), source.bytes());
+    assert!(out.contains("Unmounted: /run/media/u/A"), "{out}");
+    assert!(out.contains("Verification: passed"), "{out}");
+}
+
+#[test]
+fn unread_table_takes_nothing_from_the_write() {
+    let source = TempSource::new("table-not-reread", 1 << 20);
+    let mut scenario = Scenario::new();
+    scenario.rescan_fails = true;
+    let (code, out, err) = write_to_key(&scenario, &source);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    assert!(
+        scenario.log().contains(&"rescan:/dev/sdb".to_owned()),
+        "{:?}",
+        scenario.log()
+    );
+    assert_eq!(scenario.written(1 << 20), source.bytes());
+}
+
+#[test]
+fn simulated_write_rereads_no_table() {
+    let source = TempSource::new("simulated-source", 4096);
+    let target = TempSource::from_bytes("simulated-target", &[0; 4096]);
+    let scenario = Scenario::new();
+    let args = ["write", "--simulate", &target.arg(), &source.arg()];
+    let (code, plan, err) = scenario.run(&[&args[..], &["--dry-run"]].concat());
+    assert_eq!((code, err.as_str()), (0, ""), "{plan}");
+    assert!(!plan.contains("reread_table"), "{plan}");
+    let (code, out, err) = scenario.run(&[&args[..], &["--yes", "--progress", "none"]].concat());
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    assert!(
+        !scenario.log().iter().any(|call| call.starts_with("rescan")),
+        "{:?}",
+        scenario.log()
+    );
+}
+
+#[test]
+fn without_yes_nothing_is_touched() {
+    let source = TempSource::new("without-yes", 4096);
+    let scenario = Scenario::new();
+    let (code, out, err) = scenario.run(&["write", "usb-a", &source.arg()]);
+    assert_eq!(code, EXIT_USAGE);
+    assert!(
+        out.is_empty() && err.trim_end().ends_with("[E2004]"),
+        "{err}"
+    );
+    assert!(scenario.log().is_empty(), "{:?}", scenario.log());
+}
+
+#[test]
+fn dry_run_describes_without_doing_anything() {
+    let source = TempSource::new("dry", 4096);
+    let scenario = Scenario::new();
+    let (code, out, _) = scenario.run(&["write", "usb-a", &source.arg(), "--dry-run"]);
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("Plan (nothing is written)") && out.contains("Unmount: /run/media/u/A"),
+        "{out}"
+    );
+    assert!(
+        out.contains("unmount, write, flush, verify, repair_gpt_if_needed, reread_table"),
+        "{out}"
+    );
+    assert!(scenario.log().is_empty());
+    let (_, json, _) = scenario.run(&["write", "usb-a", &source.arg(), "--dry-run", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&json).expect("valid JSON");
+    assert_eq!(value["event"], "plan");
+    assert_eq!(value["target"]["id"], "usb-a");
+    assert_eq!(value["unmount"][0], "/run/media/u/A");
+    assert_eq!(value["route"], "raw");
+    assert!(out.contains("Route: written as is"), "{out}");
+    assert!(scenario.log().is_empty());
+}
+
+#[test]
+fn elevation_refusal_reaches_the_unmount() {
+    let source = TempSource::new("without-elevation", 4096);
+    let scenario = Scenario::new();
+    let (code, _, err) = scenario.run(&[
+        "write",
+        "usb-a",
+        &source.arg(),
+        "--yes",
+        "--elevate",
+        "never",
+    ]);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(scenario.seen_elevation.get(), Some(Elevation::Never));
+}

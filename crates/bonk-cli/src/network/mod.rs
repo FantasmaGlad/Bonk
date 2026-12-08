@@ -77,7 +77,7 @@ fn for_window(
     Ok(choose(None, stored, vars).unwrap_or_else(|(_, reason)| Route::Blocked(reason)))
 }
 
-/// A setting that cannot be read or honoured closes the network rather than letting traffic out directly.
+/// A setting that cannot be read or honored closes the network rather than letting traffic out directly.
 fn choose(
     option: Option<&str>,
     stored: &Result<Option<Stored>, String>,

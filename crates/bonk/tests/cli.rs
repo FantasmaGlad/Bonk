@@ -2,7 +2,7 @@
 
 use std::process::Command;
 
-mod common;
+mod support;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -13,7 +13,7 @@ fn bonk() -> Command {
 #[test]
 fn version_shows_the_package_number() -> TestResult {
     let output = bonk().arg("--version").output()?;
-    common::assert_code(&output, 0);
+    support::assert_code(&output, 0);
     let text = String::from_utf8(output.stdout)?;
     assert_eq!(text.trim(), format!("bonk {}", env!("CARGO_PKG_VERSION")));
     Ok(())
@@ -22,7 +22,7 @@ fn version_shows_the_package_number() -> TestResult {
 #[test]
 fn help_succeeds_and_starts_with_the_tool_description() -> TestResult {
     let output = bonk().arg("--help").output()?;
-    common::assert_code(&output, 0);
+    support::assert_code(&output, 0);
     let text = String::from_utf8(output.stdout)?;
     assert_eq!(
         text.lines().next(),
@@ -39,7 +39,7 @@ fn no_argument_and_no_display_points_to_the_command_line() -> TestResult {
         .env_remove("WAYLAND_DISPLAY")
         .env_remove("WAYLAND_SOCKET")
         .output()?;
-    common::assert_code(&output, 1);
+    support::assert_code(&output, 1);
     let error = String::from_utf8(output.stderr)?;
     assert!(
         error.starts_with("bonk: error: could not open the graphical interface"),
@@ -53,14 +53,14 @@ fn no_argument_and_no_display_points_to_the_command_line() -> TestResult {
 #[test]
 fn unknown_option_is_a_usage_error() -> TestResult {
     let output = bonk().arg("--unknown").output()?;
-    common::assert_code(&output, 2);
+    support::assert_code(&output, 2);
     Ok(())
 }
 
 #[test]
 fn list_help_describes_the_options() -> TestResult {
     let output = bonk().args(["list", "--help"]).output()?;
-    common::assert_code(&output, 0);
+    support::assert_code(&output, 0);
     let text = String::from_utf8(output.stdout)?;
     for option in ["--json", "--all", "--show-internal", "--allow-virtual"] {
         assert!(
@@ -95,7 +95,7 @@ fn list_json_succeeds_or_fails_cleanly() -> TestResult {
 #[test]
 fn runner_system_disk_is_forbidden() -> TestResult {
     let output = bonk().args(["list", "--all", "--json"]).output()?;
-    common::assert_code(&output, 0);
+    support::assert_code(&output, 0);
     let report: serde_json::Value = serde_json::from_slice(&output.stdout)?;
     let disks = report["disks"].as_array().ok_or("disks")?;
     let system: Vec<_> = disks
@@ -114,7 +114,7 @@ fn runner_system_disk_is_forbidden() -> TestResult {
         "{report}"
     );
     let sources = bonk().args(["debug", "sources", "--json"]).output()?;
-    common::assert_code(&sources, 0);
+    support::assert_code(&sources, 0);
     assert!(String::from_utf8(sources.stdout)?.contains(":facts"));
     Ok(())
 }
@@ -123,7 +123,7 @@ fn runner_system_disk_is_forbidden() -> TestResult {
 #[test]
 fn list_outside_linux_fails_with_a_clear_message() -> TestResult {
     let output = bonk().arg("list").output()?;
-    common::assert_code(&output, 1);
+    support::assert_code(&output, 1);
     let error = String::from_utf8(output.stderr)?;
     assert!(error.contains("not available yet"), "{error}");
     Ok(())
@@ -152,7 +152,7 @@ fn log_goes_to_stderr_and_output_stays_json() -> TestResult {
     let output = bonk()
         .args(["-vv", "--log-format", "json", "diagnose"])
         .output()?;
-    common::assert_code(&output, 0);
+    support::assert_code(&output, 0);
     let report = String::from_utf8(output.stdout)?;
     assert!(
         report.trim_start().starts_with('{') && report.contains("\"schema_version\""),
@@ -181,8 +181,8 @@ fn log_goes_to_stderr_and_output_stays_json() -> TestResult {
 #[test]
 fn under_a_virtual_display_rendering_falls_back_to_software() -> TestResult {
     // Without an X server `bonk` does not even start and the test would say nothing of the fallback: skipped
-    // outside CI, failed in CI (`common::decide`).
-    if !common::virtual_display_available() {
+    // outside CI, failed in CI (`support::decide`).
+    if !support::virtual_display_available() {
         return Ok(());
     }
     // An auth file of our own: without one, xvfb-run makes a temporary directory and exits 5 when removing it
@@ -315,7 +315,7 @@ fn replay_without_write(
         .arg(capture)
         .args(["write", &id, "/dev/null", "--yes"])
         .output()?;
-    common::assert_code(&refusal, 2);
+    support::assert_code(&refusal, 2);
     assert!(
         String::from_utf8_lossy(&refusal.stderr)
             .trim_end()
@@ -326,11 +326,11 @@ fn replay_without_write(
         .arg(capture)
         .args(["debug", "sources"])
         .output()?;
-    common::assert_code(&sources, 2);
+    support::assert_code(&sources, 2);
     let fake = folder.join("fake.json");
     std::fs::write(&fake, "{}")?;
     let invalid = bonk().arg("--fixture").arg(&fake).arg("list").output()?;
-    common::assert_code(&invalid, 2);
+    support::assert_code(&invalid, 2);
     Ok(())
 }
 
@@ -385,7 +385,7 @@ fn fixture_refuses_the_service() -> Result<(), Box<dyn std::error::Error>> {
         .arg(&capture)
         .arg("serve")
         .output()?;
-    common::assert_code(&refusal, 2);
+    support::assert_code(&refusal, 2);
     let error = String::from_utf8_lossy(&refusal.stderr);
     assert!(error.contains("--fixture"), "{error}");
     assert!(error.trim_end().ends_with("[E5005]"), "{error}");
@@ -396,12 +396,12 @@ fn fixture_refuses_the_service() -> Result<(), Box<dyn std::error::Error>> {
 #[test]
 fn no_gui_shows_help_and_never_opens_the_window() -> Result<(), Box<dyn std::error::Error>> {
     let alone = bonk().env("DISPLAY", ":0").arg("--no-gui").output()?;
-    common::assert_code(&alone, 2);
+    support::assert_code(&alone, 2);
     assert!(String::from_utf8_lossy(&alone.stderr).contains("Usage"));
     let contradiction = bonk().args(["--no-gui", "gui"]).output()?;
-    common::assert_code(&contradiction, 2);
+    support::assert_code(&contradiction, 2);
     let command = bonk().args(["--no-gui", "explain", "E2001"]).output()?;
-    common::assert_code(&command, 0);
+    support::assert_code(&command, 0);
     Ok(())
 }
 
