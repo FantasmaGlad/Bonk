@@ -291,12 +291,7 @@ fn no_production_file_exceeds_the_cap() {
                 && !name.ends_with("tests.rs")
                 && !file_path.components().any(|c| c.as_os_str() == "tests")
             {
-                let text = read(&file_path);
-                let production = text
-                    .split("#[cfg(test)]\nmod tests {")
-                    .next()
-                    .unwrap_or_default();
-                let lines = production.lines().count();
+                let lines = production(&file_path).lines().count();
                 if lines > CEILING {
                     found.push((lines, name));
                 }
