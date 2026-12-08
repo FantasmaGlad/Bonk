@@ -12,6 +12,7 @@ on:
       - ".github/workflows/packages.yml"
       - ".github/scripts/cli-packages.sh"
       - ".github/scripts/archlinuxarm-image.sh"
+      - ".github/scripts/archriscv-image.sh"
       - ".github/arch/**"
       - ".github/targets.json"
       - ".github/pip/ziglang.txt"
