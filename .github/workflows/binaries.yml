@@ -248,9 +248,12 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           {
-            echo "Built by CI and attested (Sigstore provenance)."
+            echo "Built by CI and attested (Sigstore provenance). Check a file:"
             echo
-            echo "Check a file: gh attestation verify <file> --repo $GITHUB_REPOSITORY"
+            echo '```'
+            echo "gh attestation verify <file> --repo $GITHUB_REPOSITORY"
+            echo '```'
+            echo
             echo "Hashes: SHA256SUMS, signed by the release key (SHA256SUMS.asc, bonk-release-key.asc). SBOM: bonk.cdx.json."
           } > notes.md
           # Version and release day, as the kernel names its releases; tag and package versions stay X.Y.Z.
