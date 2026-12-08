@@ -191,3 +191,17 @@ jobs:
       - name: Build release
         if: github.event_name != 'pull_request'
         run: cargo build --workspace --release --locked
+
+  # The single required check: the matrix names change with the systems a PR touches. A skipped job counts as
+  # passed for a required check, so this job always runs and fails when any job it waits for failed or was cancelled.
+  result:
+    name: ci result
+    needs: [scope, quality, msrv, portability]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check the results of the jobs
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
