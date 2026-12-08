@@ -1,0 +1,17 @@
+use super::*;
+
+mod failures;
+mod hybrid;
+mod order;
+mod target;
+
+fn write_to_key(scenario: &Scenario, source: &TempSource) -> (u8, String, String) {
+    scenario.run(&[
+        "write",
+        "usb-a",
+        &source.arg(),
+        "--yes",
+        "--progress",
+        "none",
+    ])
+}

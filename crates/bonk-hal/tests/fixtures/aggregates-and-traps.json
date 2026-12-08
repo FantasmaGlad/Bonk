@@ -63,7 +63,7 @@
       "partitions": [{ "path": "/dev/sdk1", "fs_type": "vfat", "size_bytes": 16007561216, "mount_points": ["/media/../boot"] }]
     },
     {
-      "id": "usb-neighbour-prefix",
+      "id": "usb-neighbor-prefix",
       "path": "/dev/sdl", "model": "Key prefix", "size_bytes": 16008609792, "bus": "usb", "kind": "physical",
       "partitions": [{ "path": "/dev/sdl1", "fs_type": "vfat", "size_bytes": 16007561216, "mount_points": ["/mediafoo/key"] }]
     },
@@ -99,7 +99,7 @@
           ]
         },
         "usb-diverted-mount": { "verdict": "excluded", "reasons": [{ "reason": "mounted_outside_user_paths", "partition": "/dev/sdk1", "mount": "/media/../boot" }] },
-        "usb-neighbour-prefix": { "verdict": "excluded", "reasons": [{ "reason": "mounted_outside_user_paths", "partition": "/dev/sdl1", "mount": "/mediafoo/key" }] },
+        "usb-neighbor-prefix": { "verdict": "excluded", "reasons": [{ "reason": "mounted_outside_user_paths", "partition": "/dev/sdl1", "mount": "/mediafoo/key" }] },
         "usb-one-clean-partition-one-system": { "verdict": "excluded", "reasons": [{ "reason": "mounted_outside_user_paths", "partition": "/dev/sdm2", "mount": "/home" }] }
       }
     },

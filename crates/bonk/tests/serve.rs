@@ -4,7 +4,7 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 
 use serde_json::{Value, json};
 
-mod common;
+mod support;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -173,7 +173,7 @@ fn service_describes_its_messages_with_schemas() -> TestResult {
         let output = Command::new(env!("CARGO_BIN_EXE_bonk"))
             .args(["schema", name])
             .output()?;
-        common::assert_code(&output, 0);
+        support::assert_code(&output, 0);
         let schema: Value = serde_json::from_slice(&output.stdout)?;
         assert_eq!(schema["type"], "object", "{name}");
     }

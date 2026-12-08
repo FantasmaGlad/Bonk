@@ -1,6 +1,6 @@
-mod common;
+mod support;
 
-use common::decide;
+use support::decide;
 
 #[test]
 fn present_tool_is_used_in_ci_as_elsewhere() {

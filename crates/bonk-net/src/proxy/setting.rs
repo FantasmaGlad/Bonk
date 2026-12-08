@@ -10,7 +10,7 @@ pub enum ProxySetting {
     Variable(ProxyAddress),
     /// Saved but unused: connections go direct until it resumes.
     Paused(ProxyAddress),
-    /// The setting cannot be read or honoured: the network stays closed until it is repaired.
+    /// The setting cannot be read or honored: the network stays closed until it is repaired.
     Unusable(String),
 }
 

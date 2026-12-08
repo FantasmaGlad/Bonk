@@ -6,6 +6,7 @@ mod menu;
 mod write;
 
 impl Model {
+    /// Each `apply_*` handler receives only the messages this match routes to it.
     pub fn apply(&mut self, message: Message) -> Effects {
         match message {
             Message::Tick => {
@@ -59,7 +60,6 @@ impl Model {
         }
     }
 
-    /// [`Self::apply`] sends no other message here.
     pub(super) fn apply_view(&mut self, message: Message) -> Effects {
         match message {
             Message::ToggleInternal(on) => {

@@ -1,9 +1,10 @@
+// Each test crate uses only part of these helpers.
 #![allow(dead_code)]
 
 use std::process::Command;
 
 /// GitHub Actions and most others set `CI`.
-pub fn en_ci() -> bool {
+pub fn in_ci() -> bool {
     std::env::var_os("CI").is_some()
 }
 
@@ -29,7 +30,7 @@ pub fn decide(name: &str, present: bool, ci: bool) -> bool {
 }
 
 pub fn tool_available(name: &str) -> bool {
-    decide(name, installed(name), en_ci())
+    decide(name, installed(name), in_ci())
 }
 
 /// An installed `xvfb-run` does not prove an X server starts (machine without `Xvfb` or `xauth`).
@@ -41,7 +42,7 @@ pub fn virtual_display_available() -> bool {
         .args(["-a", "true"])
         .output()
         .is_ok_and(|s| s.status.success());
-    decide("an X server under xvfb-run", started, en_ci())
+    decide("an X server under xvfb-run", started, in_ci())
 }
 
 /// Status, stdout and stderr of a finished process, for assertion messages: a CI failure must be readable

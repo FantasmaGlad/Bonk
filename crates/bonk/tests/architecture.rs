@@ -291,10 +291,7 @@ fn no_production_file_exceeds_the_cap() {
                 && !name.ends_with("tests.rs")
                 && !file_path.components().any(|c| c.as_os_str() == "tests")
             {
-                // Windows checks out sources with CRLF line endings.
-                let text = std::fs::read_to_string(&file_path)
-                    .unwrap_or_default()
-                    .replace("\r\n", "\n");
+                let text = read(&file_path);
                 let production = text
                     .split("#[cfg(test)]\nmod tests {")
                     .next()
@@ -316,8 +313,12 @@ fn no_production_file_exceeds_the_cap() {
 fn separate_test_module_is_not_production_code() {
     let cli = crates_dir().join("bonk-cli").join("src");
     assert!(test_only(&cli.join("config").join("tests.rs")));
-    assert!(test_only(&cli.join("job_tests").join("write.rs")));
-    assert!(test_only(&cli.join("job_tests").join("vault.rs")));
+    assert!(test_only(
+        &cli.join("job_tests").join("write").join("mod.rs")
+    ));
+    assert!(test_only(
+        &cli.join("job_tests").join("vault").join("mod.rs")
+    ));
     let catalog = crates_dir()
         .join("bonk-catalog")
         .join("src")

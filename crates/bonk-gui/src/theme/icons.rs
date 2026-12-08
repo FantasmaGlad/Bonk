@@ -9,7 +9,7 @@ const SIDE: u32 = 64;
 const INCOGNITO: &[u8; (SIDE * SIDE) as usize] = include_bytes!("../../assets/incognito-64.a8");
 
 thread_local! {
-    // One texture per colour: a new handle each frame would upload it again.
+    // One texture per color: a new handle each frame would upload it again.
     static TINTED: RefCell<HashMap<[u8; 4], Handle>> = RefCell::default();
 }
 

@@ -1,9 +1,9 @@
-mod common;
+mod support;
 
 use std::path::PathBuf;
 use std::process::Command;
 
-use common::{assert_code, diagnostic};
+use support::{assert_code, diagnostic};
 
 struct Image(PathBuf);
 
@@ -36,7 +36,7 @@ mod read_back {
     use std::path::Path;
     use std::process::Command;
 
-    use super::common::{assert_code, diagnostic, tool_available};
+    use super::support::{assert_code, diagnostic, tool_available};
     use super::{Image, bonk};
 
     fn tool(name: &str, args: &[&str]) -> std::process::Output {

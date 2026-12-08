@@ -23,6 +23,7 @@ mod catalog_check;
 mod compressed;
 mod devices;
 mod download;
+mod fixture;
 mod format;
 mod inspect;
 mod internal;

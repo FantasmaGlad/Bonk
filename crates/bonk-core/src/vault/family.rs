@@ -6,13 +6,13 @@ use crate::block::BlockDevice;
 use crate::fat::Fat;
 use crate::read_at::OnDevice;
 
-/// How the vault menu recognises a live system in an ISO and starts it; served by the catalog.
+/// How the vault menu recognizes a live system in an ISO and starts it; served by the catalog.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct VaultFamily {
     /// Stable identifier, `debian_live`.
     pub id: String,
     pub name: String,
-    /// Files of the ISO, from its root: the family is recognised when one of these sets is all there.
+    /// Files of the ISO, from its root: the family is recognized when one of these sets is all there.
     pub detect: Vec<Vec<String>>,
     /// The volume label must start with it: other images share the same layout.
     #[serde(default, skip_serializing_if = "Option::is_none")]

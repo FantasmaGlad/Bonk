@@ -21,7 +21,6 @@ pub enum Reply {
     Status(u16),
     Gzip,
     Raw(Vec<u8>),
-    /// The whole body with no announced length.
     Unsized,
     /// `/image.iso` sends to `/mirror.iso`, as a mirror redirector does at each request.
     Redirect,
@@ -135,9 +134,9 @@ fn answer(mut stream: TcpStream, request: &str, body: &[u8], reply: Reply) {
     let (start, end) = requested_range(request).unzip();
     let end = end.flatten();
     let fresh = request.contains(&format!("if-range: {ETAG}"));
-    let honour = reply != Reply::IgnoreRange && (fresh || !request.contains("if-range:"));
+    let honor = reply != Reply::IgnoreRange && (fresh || !request.contains("if-range:"));
     let served = match start {
-        Some(start) if honour && start >= body.len() => {
+        Some(start) if honor && start >= body.len() => {
             let _ = write!(
                 stream,
                 "HTTP/1.1 416 R\r\ncontent-range: bytes */{}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
@@ -145,7 +144,7 @@ fn answer(mut stream: TcpStream, request: &str, body: &[u8], reply: Reply) {
             );
             return;
         }
-        Some(start) if honour => {
+        Some(start) if honor => {
             let last = end.map_or(body.len() - 1, |end| end.min(body.len() - 1));
             let _ = write!(
                 stream,

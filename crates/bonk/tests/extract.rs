@@ -6,7 +6,7 @@ use std::process::{Command, Output};
 
 use bonk_core::udf::testing::build;
 
-mod common;
+mod support;
 
 struct TempDir(PathBuf);
 
@@ -93,7 +93,7 @@ fn auto_recognizes_a_windows_iso_and_announces_extraction() {
 #[cfg(target_os = "linux")]
 #[test]
 fn auto_writes_a_valid_fat32_volume() {
-    if !common::tool_available("fsck.vfat") {
+    if !support::tool_available("fsck.vfat") {
         return;
     }
     let d = TempDir::new("auto");

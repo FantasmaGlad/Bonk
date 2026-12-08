@@ -4,7 +4,6 @@ use crate::model::{Effects, Focus, Message, Model, WriteState};
 use crate::source::ImageSource;
 
 impl Model {
-    /// [`Self::apply`] sends no other message here.
     pub(super) fn apply_menu(&mut self, message: Message) -> Effects {
         match message {
             Message::RequestImage(id) => return self.request_image(id),

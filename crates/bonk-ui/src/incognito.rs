@@ -107,7 +107,7 @@ impl Model {
         })
     }
 
-    /// Turned on only with a Tor answering now: a setting nothing could honour would hold every start.
+    /// Turned on only with a Tor answering now: a setting nothing could honor would hold every start.
     #[must_use]
     pub fn can_start_incognito(&self) -> bool {
         self.incognito_at_start || self.tor.is_some()
