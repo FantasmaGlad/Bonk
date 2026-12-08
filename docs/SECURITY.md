@@ -2,7 +2,7 @@
 
 Bonk writes to entire disks: a flaw can destroy data. [Version française](SECURITY.fr.md)
 
-Report a vulnerability privately, never in a public issue: through a [GitHub private report](https://github.com/FantasmaGlad/Bonk/security/advisories/new), or by an encrypted mail to security@bonk-os.app. Give the version, the system, the steps and the effect.
+Report a vulnerability privately, never in a public issue: through a [GitHub private report](https://github.com/FantasmaGlad/Bonk/security/advisories/new), or by an encrypted email to security@bonk-os.app. Give the version, the system, the steps and the effect.
 
 Fetch the key and check its fingerprint before encrypting:
 

@@ -14,7 +14,7 @@ pub(super) fn prefers_dark() -> Option<bool> {
     match block_on(read_color_scheme()) {
         Ok(value) => scheme_is_dark(&value),
         Err(error) => {
-            log::info!(target: "bonk::hal", error:% = error; "no colour scheme from the desktop portal");
+            log::info!(target: "bonk::hal", error:% = error; "no color scheme from the desktop portal");
             None
         }
     }
