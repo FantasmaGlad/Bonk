@@ -14,10 +14,10 @@ const USES: [(&str, &str, &str); 18] = [
     ("immutable", "Immutable systems", "Systèmes immuables"),
     ("expert", "Experts", "Experts"),
     ("server", "Servers", "Serveurs"),
-    ("homelab", "NAS and virtualisation", "NAS et virtualisation"),
+    ("homelab", "NAS and virtualization", "NAS et virtualisation"),
     ("network", "Network and firewall", "Réseau et pare-feu"),
     ("rescue", "Repair and backup", "Dépannage et sauvegarde"),
-    ("media", "Media centre", "Médiacentre"),
+    ("media", "Media center", "Médiacentre"),
     (
         "boards",
         "Raspberry Pi and ARM boards",

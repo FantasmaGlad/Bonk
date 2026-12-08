@@ -2,7 +2,7 @@
 
 Bonk écrit sur des disques entiers : une faille peut détruire des données. [English version](SECURITY.md)
 
-Signalez une faille en privé, jamais dans une issue publique : par un [signalement privé GitHub](https://github.com/FantasmaGlad/Bonk/security/advisories/new), ou par un courriel chiffré à security@bonk-os.app. Indiquez la version, le système, les étapes et l'effet.
+Signalez une faille en privé, jamais dans un ticket public : par un [signalement privé GitHub](https://github.com/FantasmaGlad/Bonk/security/advisories/new), ou par un courriel chiffré à security@bonk-os.app. Indiquez la version, le système, les étapes et l'effet.
 
 Récupérez la clé et vérifiez son empreinte avant de chiffrer :
 

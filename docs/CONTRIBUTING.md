@@ -6,7 +6,7 @@ Open an issue first for anything beyond a small fix, such as a new feature, a be
 
 Never test on a real disk you care about. Use `bonk write --simulate`, image files or a virtual machine.
 
-Safety is not negotiable. A system disk is never offered or written, and a change must not weaken the filter or the identity check made before writing.
+A system disk is never offered or written, and a change must not weaken the filter or the identity check made before writing.
 
 A new feature comes with the tests that prove it. A fixed bug keeps a test that failed before the fix. No test depends on the clock, the real network or a real disk. Say what you did not verify, such as a system, a version or a piece of hardware: a simulated run is not a real one.
 

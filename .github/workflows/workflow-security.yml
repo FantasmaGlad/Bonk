@@ -1,6 +1,6 @@
 name: workflow-security
 
-# zizmor is a required check: every pull request reports it, skipped when .github is untouched.
+# actionlint and zizmor are required checks: every pull request reports them, skipped when .github is untouched.
 on:
   pull_request:
   push:

@@ -1,5 +1,5 @@
 name: Feature request
-description: Something Bonk does not do yet.
+description: A behavior Bonk does not have.
 labels: [enhancement]
 body:
   - type: textarea

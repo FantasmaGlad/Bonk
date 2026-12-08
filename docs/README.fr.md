@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="icons/gitlab.svg" width="16" height="16" valign="middle" alt="GitLab">&nbsp;Copie de secours : <a href="https://gitlab.com/FantasmaGlad/Bonk">GitLab</a>, <a href="https://gitlab.com/FantasmaGlad/Bonk/-/releases">releases</a>
+  <img src="icons/gitlab.svg" width="16" height="16" valign="middle" alt="GitLab">&nbsp;Copie de secours : <a href="https://gitlab.com/FantasmaGlad/Bonk">GitLab</a>, <a href="https://gitlab.com/FantasmaGlad/Bonk/-/releases">versions publiées</a>
 </p>
 
 <p align="center">
@@ -42,7 +42,7 @@ Bonk avec sa fenêtre et la commande `bonk` ; sur Android, l'application. Sous m
 | <img src="icons/linux.svg" width="20" height="20" valign="middle" alt="linux">&nbsp;**Tout&nbsp;Linux** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-i686.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-aarch64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-riscv64.tar.gz) |
 | <img src="icons/windows.svg" width="20" height="20" valign="middle" alt="windows">&nbsp;**Windows** | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-i686-setup.exe) | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-x86_64-setup.exe) | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-aarch64-setup.exe) |  |
 
-Linux demande glibc&nbsp;2.17+, 2.27+ sur RISC-V ; Windows demande Windows&nbsp;10 ou plus. Les versions x86 demandent un processeur avec SSE2.
+Le `.rpm` x86 est construit pour openSUSE et le `.pkg` x86 pour Arch Linux 32. Linux demande glibc&nbsp;2.17+, 2.27+ sur RISC-V ; Windows demande Windows&nbsp;10 ou plus. Les versions x86 demandent un processeur avec SSE2.
 
 | macOS | Processeur | Fichier | Prérequis |
 | :--- | :--- | :--- | :--- |
@@ -76,7 +76,7 @@ Sans fenêtre ni bibliothèque graphique, pour les serveurs et les scripts. S'in
 
 | Plateforme | x86_64 | ARM64 | Prérequis |
 | :--- | :--- | :--- | :--- |
-| <img src="icons/android.svg" width="20" height="20" valign="middle" alt="android">&nbsp;**Termux** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-android-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-android-aarch64.tar.gz) | Termux |
+| <img src="icons/android.svg" width="20" height="20" valign="middle" alt="android">&nbsp;**Termux** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-android-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-android-aarch64.tar.gz) | Termux:API |
 
 ## Gestionnaires de paquets
 
@@ -87,9 +87,9 @@ Ajouter d'abord le dépôt signé de Bonk, comme indiqué sur [bonk-os.app/insta
 | <img src="icons/debian.svg" width="20" height="20" valign="middle" alt="debian">&nbsp;**APT** | `sudo apt install bonk` | `sudo apt install bonk-cli` |
 | <img src="icons/fedora.svg" width="20" height="20" valign="middle" alt="fedora">&nbsp;**DNF** | `sudo dnf install bonk` | `sudo dnf install --allowerasing bonk-cli` |
 | <img src="icons/opensuse.svg" width="20" height="20" valign="middle" alt="opensuse">&nbsp;**Zypper** | `sudo zypper install bonk` | `sudo zypper install bonk-cli` |
-| <img src="icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**pacman** | `sudo pacman -S bonk` | `sudo pacman -S bonk-cli` |
+| <img src="icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**pacman** | `sudo pacman -Syu bonk` | `sudo pacman -Syu bonk-cli` |
 | <img src="icons/homebrew.svg" width="20" height="20" valign="middle" alt="homebrew">&nbsp;**Homebrew** | `brew install fantasmaglad/bonk/bonk` | `brew install fantasmaglad/bonk/bonk-cli` |
-| <img src="icons/gentoo.svg" width="20" height="20" valign="middle" alt="gentoo">&nbsp;**Portage** | `sudo emerge sys-apps/bonk-bin` | `sudo emerge sys-apps/bonk-cli-bin` |
+| <img src="icons/gentoo.svg" width="20" height="20" valign="middle" alt="gentoo">&nbsp;**Portage** | `sudo emerge --autounmask sys-apps/bonk-bin` | `sudo emerge --autounmask sys-apps/bonk-cli-bin` |
 
 Scoop, avec `bonk-cli.json` pour la ligne de commande seule :
 
