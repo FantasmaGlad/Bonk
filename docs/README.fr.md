@@ -44,7 +44,7 @@ Bonk avec sa fenêtre et la commande `bonk` ; sur Android, l'application. Sous m
 
 Linux demande glibc&nbsp;2.17+, 2.27+ sur RISC-V ; Windows demande Windows&nbsp;10 ou plus. Les versions x86 demandent un processeur avec SSE2.
 
-| macOS | Processeur | Téléchargement | Prérequis |
+| macOS | Processeur | Fichier | Prérequis |
 | :--- | :--- | :--- | :--- |
 | <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Intel** | x86_64 | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-x86_64.dmg) | macOS&nbsp;12 à 26 |
 | <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Apple&nbsp;silicon** | ARM64 | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-aarch64.dmg) | macOS&nbsp;12 ou plus |
@@ -68,7 +68,7 @@ Sans fenêtre ni bibliothèque graphique, pour les serveurs et les scripts. S'in
 | <img src="icons/linux.svg" width="20" height="20" valign="middle" alt="linux">&nbsp;**Tout&nbsp;Linux** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-i686.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-aarch64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-riscv64.tar.gz) |
 | <img src="icons/windows.svg" width="20" height="20" valign="middle" alt="windows">&nbsp;**Windows** | [`.zip`](https://packages.bonk-os.app/download/bonk-cli-windows-i686.zip) | [`.zip`](https://packages.bonk-os.app/download/bonk-cli-windows-x86_64.zip) | [`.zip`](https://packages.bonk-os.app/download/bonk-cli-windows-aarch64.zip) |  |
 
-| macOS | Processeur | Téléchargement | Prérequis |
+| macOS | Processeur | Fichier | Prérequis |
 | :--- | :--- | :--- | :--- |
 | <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Intel** | x86_64 | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-macos-x86_64.tar.gz) | macOS&nbsp;12 à 26 |
 | <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Apple&nbsp;silicon** | ARM64 | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-macos-aarch64.tar.gz) | macOS&nbsp;12 ou plus |
