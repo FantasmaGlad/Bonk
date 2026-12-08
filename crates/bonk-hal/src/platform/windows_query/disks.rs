@@ -109,7 +109,7 @@ pub(super) fn read_disk(number: u32, instance: Option<String>) -> io::Result<Opt
     Ok(Some(RawDisk {
         number,
         bus_type: descriptor.BusType,
-        removable: descriptor.RemovableMedia,
+        removable: descriptor.RemovableMedia != 0,
         vendor: text_at(raw, descriptor.VendorIdOffset),
         product: text_at(raw, descriptor.ProductIdOffset),
         serial: text_at(raw, descriptor.SerialNumberOffset),
