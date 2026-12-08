@@ -37,6 +37,7 @@ jobs:
           python3 .github/scripts/manifests.py SHA256SUMS "$tag" manifests
           python3 -c 'import json; json.load(open("manifests/bonk.json"))'
           test -s manifests/bonk.rb && test -s manifests/bonk-cli.rb && test -s manifests/bonkos-bin.PKGBUILD && test -s manifests/bonkos-cli-bin.PKGBUILD
+          test -s "manifests/bonk-bin-${tag#v}.ebuild" && test -s "manifests/bonk-cli-bin-${tag#v}.ebuild"
           for f in manifests/FantasmaGlad.Bonk*.yaml; do
             head -n 1 "$f" | grep -q '^# yaml-language-server: [$]schema=https://aka[.]ms/winget-manifest[.]' || { echo "schema header missing: $f"; exit 1; }
           done

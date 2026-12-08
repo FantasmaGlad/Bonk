@@ -143,6 +143,59 @@ package() {{
 '''
 
 
+GENTOO_ARCHES = {"amd64": "amd64", "arm64": "arm64", "riscv": "riscv64", "x86": "i386"}
+
+
+def ebuild(package: str) -> str:
+    """`package`: `bonk` or `bonk-cli`; the version comes from the file name, as Portage reads it."""
+    cli = package == "bonk-cli"
+    sources = "".join(
+        f"\t{arch}? ( ${{RELEASE}}/{package}_${{PV}}-1_{deb}.deb )\n" for arch, deb in GENTOO_ARCHES.items()
+    )
+    keywords = " ".join(f"~{arch}" for arch in GENTOO_ARCHES)
+    summary = "command line only" if cli else "with a window and a command line"
+    eclasses = "optfeature unpacker" if cli else "optfeature unpacker xdg"
+    depend = "\t!sys-apps/bonk\n\t!sys-apps/bonk-bin\n" if cli else "\tsys-libs/glibc\n\t!sys-apps/bonk\n\t!sys-apps/bonk-cli-bin\n"
+    desktop = "" if cli else "\tinsinto /usr/share\n\tdoins -r usr/share/applications usr/share/icons\n"
+    refresh = "" if cli else "\txdg_pkg_postinst\n"
+    return f"""# Copyright 2026 FantasmaGlad
+# Distributed under the terms of the {LICENSE} License
+
+EAPI=8
+
+inherit {eclasses}
+
+DESCRIPTION="Write bootable images to USB drives, {summary}"
+HOMEPAGE="https://bonk-os.app"
+RELEASE="https://packages.bonk-os.app/dl/gentoo/v${{PV}}"
+SRC_URI="
+{sources}"
+S="${{WORKDIR}}"
+
+LICENSE="{LICENSE}"
+SLOT="0"
+KEYWORDS="-* {keywords}"
+IUSE="cpu_flags_x86_sse2"
+REQUIRED_USE="x86? ( cpu_flags_x86_sse2 )"
+RESTRICT="strip"
+
+RDEPEND="
+{depend}"
+
+QA_PREBUILT="usr/bin/bonk"
+
+src_install() {{
+	dobin usr/bin/bonk
+{desktop}	gunzip usr/share/man/man1/*.gz || die
+	doman usr/share/man/man1/*.1
+}}
+
+pkg_postinst() {{
+{refresh}	optfeature "writing without root" "sys-fs/udisks sys-auth/polkit"
+}}
+"""
+
+
 WINGET_SCHEMA = "1.12.0"
 
 
@@ -211,6 +264,8 @@ def main() -> None:
     (output / "bonk-cli.rb").write_text(homebrew(r, "bonk-cli"), encoding="utf-8")
     (output / "bonkos-bin.PKGBUILD").write_text(aur(r, "bonk"), encoding="utf-8")
     (output / "bonkos-cli-bin.PKGBUILD").write_text(aur(r, "bonk-cli"), encoding="utf-8")
+    for package in ("bonk", "bonk-cli"):
+        (output / f"{package}-bin-{r.version}.ebuild").write_text(ebuild(package), encoding="utf-8")
     for name, content in winget(r).items():
         (output / name).write_text(content, encoding="utf-8")
     print(f"manifests written to {output}")
