@@ -349,6 +349,8 @@ jobs:
           lipo -info "dist/$folder/bonk"
           "dist/$folder/bonk" --version
           version=$("dist/$folder/bonk" --version | cut -d' ' -f2)
+          # hdiutil answers "Resource temporarily unavailable" while the helper of the previous image is still closing.
+          patient() { "$@" || { sleep 10; "$@"; } || { sleep 30; "$@"; }; }
           disk_image() {
             local binary=$1 image=$2 app="dmg-$2/Bonk.app/Contents"
             mkdir -p "$app/MacOS" "$app/Resources"
@@ -358,13 +360,13 @@ jobs:
             plutil -lint "$app/Info.plist"
             ln -s /Applications "dmg-$image/Applications"
             hdiutil create -volname Bonk -srcfolder "dmg-$image" -ov -format UDZO "dist/$image"
-            hdiutil verify "dist/$image"
+            patient hdiutil verify "dist/$image"
           }
           disk_image "dist/$folder/bonk" "$folder.dmg"
           disk_image arm/bonk-*/bonk "bonk-$v-macos-aarch64.dmg"
           disk_image intel/bonk-*/bonk "bonk-$v-macos-x86_64.dmg"
           for image in "$folder.dmg" "bonk-$v-macos-aarch64.dmg"; do
-            point=$(hdiutil attach -nobrowse -readonly "dist/$image" | tail -n 1 | cut -f3)
+            point=$(patient hdiutil attach -nobrowse -readonly "dist/$image" | tail -n 1 | cut -f3)
             "$point/Bonk.app/Contents/MacOS/bonk" --version
             hdiutil detach "$point"
           done
