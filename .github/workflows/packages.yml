@@ -332,9 +332,8 @@ jobs:
         with:
           pattern: binary-*macos-*
           path: archives
-      - name: Assemble the universal binary
+      - name: Assemble the universal binary and the disk images
         shell: bash
-        id: universal
         run: |
           set -e
           arm=$(ls archives/binary-macos-aarch64/bonk-*-macos-aarch64.tar.gz)
@@ -350,19 +349,25 @@ jobs:
           lipo -info "dist/$folder/bonk"
           "dist/$folder/bonk" --version
           version=$("dist/$folder/bonk" --version | cut -d' ' -f2)
-          app=dmg/Bonk.app/Contents
-          mkdir -p "$app/MacOS" "$app/Resources"
-          cp "dist/$folder/bonk" "$app/MacOS/bonk"
-          cp crates/bonk/assets/bonk.icns "$app/Resources/bonk.icns"
-          sed "s/@VERSION@/$version/g" .github/macos/Info.plist > "$app/Info.plist"
-          plutil -lint "$app/Info.plist"
-          ln -s /Applications dmg/Applications
-          image="$folder.dmg"
-          hdiutil create -volname Bonk -srcfolder dmg -ov -format UDZO "dist/$image"
-          hdiutil verify "dist/$image"
-          point=$(hdiutil attach -nobrowse -readonly "dist/$image" | tail -n 1 | cut -f3)
-          "$point/Bonk.app/Contents/MacOS/bonk" --version
-          hdiutil detach "$point"
+          disk_image() {
+            local binary=$1 image=$2 app="dmg-$2/Bonk.app/Contents"
+            mkdir -p "$app/MacOS" "$app/Resources"
+            cp "$binary" "$app/MacOS/bonk"
+            cp crates/bonk/assets/bonk.icns "$app/Resources/bonk.icns"
+            sed "s/@VERSION@/$version/g" .github/macos/Info.plist > "$app/Info.plist"
+            plutil -lint "$app/Info.plist"
+            ln -s /Applications "dmg-$image/Applications"
+            hdiutil create -volname Bonk -srcfolder "dmg-$image" -ov -format UDZO "dist/$image"
+            hdiutil verify "dist/$image"
+          }
+          disk_image "dist/$folder/bonk" "$folder.dmg"
+          disk_image arm/bonk-*/bonk "bonk-$v-macos-aarch64.dmg"
+          disk_image intel/bonk-*/bonk "bonk-$v-macos-x86_64.dmg"
+          for image in "$folder.dmg" "bonk-$v-macos-aarch64.dmg"; do
+            point=$(hdiutil attach -nobrowse -readonly "dist/$image" | tail -n 1 | cut -f3)
+            "$point/Bonk.app/Contents/MacOS/bonk" --version
+            hdiutil detach "$point"
+          done
           tar -C dist -czf "dist/$folder.tar.gz" "$folder"
           rm -r "dist/$folder"
           cli="bonk-cli-$v-macos-universal"
@@ -375,20 +380,14 @@ jobs:
           "dist/$cli/bonk" --version
           tar -C dist -czf "dist/$cli.tar.gz" "$cli"
           rm -r "dist/$cli"
-          (cd dist && shasum -a 256 "$folder.tar.gz" "$image" "$cli.tar.gz" | tee "$folder.sha256")
-          {
-            echo "archive=$folder.tar.gz"
-            echo "image=$image"
-            echo "cli=$cli.tar.gz"
-          } >> "$GITHUB_OUTPUT"
+          (cd dist && shasum -a 256 "$folder.tar.gz" ./*.dmg "$cli.tar.gz" | tee "$folder.sha256")
       - name: Provenance attestation
         if: github.event_name != 'pull_request' && !github.event.repository.private
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
-            dist/${{ steps.universal.outputs.archive }}
-            dist/${{ steps.universal.outputs.image }}
-            dist/${{ steps.universal.outputs.cli }}
+            dist/*.tar.gz
+            dist/*.dmg
       - name: Keep the archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -409,15 +408,17 @@ jobs:
         with:
           name: binary-macos-universal
           path: dist
-      - name: Run the disk image and the archives
+      - name: Run the disk images and the archives
         shell: bash
         run: |
           set -e
           test "$(uname -m)" = x86_64
-          point=$(hdiutil attach -nobrowse -readonly dist/bonk-*-macos-universal.dmg | tail -n 1 | cut -f3)
-          lipo -archs "$point/Bonk.app/Contents/MacOS/bonk" | grep -qw x86_64
-          "$point/Bonk.app/Contents/MacOS/bonk" --version
-          hdiutil detach "$point"
+          for image in dist/bonk-*-macos-universal.dmg dist/bonk-*-macos-x86_64.dmg; do
+            point=$(hdiutil attach -nobrowse -readonly "$image" | tail -n 1 | cut -f3)
+            lipo -archs "$point/Bonk.app/Contents/MacOS/bonk" | grep -qw x86_64
+            "$point/Bonk.app/Contents/MacOS/bonk" --version
+            hdiutil detach "$point"
+          done
           for archive in dist/bonk-*-macos-universal.tar.gz; do
             folder=$(basename "$archive" .tar.gz)
             tar -xzf "$archive"
