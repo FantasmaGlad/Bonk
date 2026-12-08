@@ -36,7 +36,7 @@ Bonk avec sa fenêtre et la commande `bonk` ; sur Android, l'application. Sous m
 | Plateforme | x86 | x86_64 | ARM64 | RISC-V |
 | :--- | :--- | :--- | :--- | :--- |
 | <img src="icons/debian.svg" width="20" height="20" valign="middle" alt="debian">&nbsp;**Debian,&nbsp;Ubuntu** | [`.deb`](https://packages.bonk-os.app/download/bonk_i386.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk_amd64.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk_arm64.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk_riscv64.deb) |
-| <img src="icons/fedora.svg" width="20" height="20" valign="middle" alt="fedora">&nbsp;**Fedora,&nbsp;RHEL,&nbsp;SUSE** | [`.rpm`](https://packages.bonk-os.app/download/bonk.i686.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.x86_64.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.aarch64.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.riscv64.rpm) |
+| <img src="icons/fedora.svg" width="20" height="20" valign="middle" alt="fedora">&nbsp;**Fedora,&nbsp;RHEL, SUSE** | [`.rpm`](https://packages.bonk-os.app/download/bonk.i686.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.x86_64.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.aarch64.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.riscv64.rpm) |
 | <img src="icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**Arch&nbsp;Linux** | [`.pkg`](https://packages.bonk-os.app/download/bonk-pentium4.pkg.tar.zst) | [`.pkg`](https://packages.bonk-os.app/download/bonk-x86_64.pkg.tar.zst) | [`.pkg`](https://packages.bonk-os.app/download/bonk-aarch64.pkg.tar.zst) | [`.pkg`](https://packages.bonk-os.app/download/bonk-riscv64.pkg.tar.zst) |
 | <img src="icons/gentoo.svg" width="20" height="20" valign="middle" alt="gentoo">&nbsp;**Gentoo** | [`.ebuild`](https://packages.bonk-os.app/download/bonk-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-bin.ebuild) |
 | <img src="icons/linux.svg" width="20" height="20" valign="middle" alt="linux">&nbsp;**Tout&nbsp;Linux** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-i686.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-aarch64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-riscv64.tar.gz) |
@@ -46,9 +46,9 @@ Linux demande glibc&nbsp;2.17+, 2.27+ sur RISC-V ; Windows demande Windows&nbsp;
 
 | macOS | Processeur | Téléchargement | Prérequis |
 | :--- | :--- | :--- | :--- |
-| <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Intel** | x86_64 | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-x86_64.dmg) | macOS&nbsp;12&nbsp;à&nbsp;26 |
-| <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Apple&nbsp;silicon** | ARM64 | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-aarch64.dmg) | macOS&nbsp;12&nbsp;ou&nbsp;plus |
-| <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Universel** | x86_64&nbsp;et&nbsp;ARM64 | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-universal.dmg) | macOS&nbsp;12&nbsp;ou&nbsp;plus |
+| <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Intel** | x86_64 | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-x86_64.dmg) | macOS&nbsp;12 à 26 |
+| <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Apple&nbsp;silicon** | ARM64 | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-aarch64.dmg) | macOS&nbsp;12 ou plus |
+| <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Universel** | x86_64 et ARM64 | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-universal.dmg) | macOS&nbsp;12 ou plus |
 
 Sous macOS, Bonk est en 64 bits : un Mac Intel est un x86_64, il n'existe pas de version x86 32 bits. Les Mac Intel l'exécutent de macOS&nbsp;12 Monterey à macOS&nbsp;26 Tahoe, le dernier macOS qui leur est destiné ; les Mac Apple silicon à partir de macOS&nbsp;12 Monterey. Le fichier universel réunit les deux versions.
 
@@ -70,9 +70,9 @@ Sans fenêtre ni bibliothèque graphique, pour les serveurs et les scripts. S'in
 
 | macOS | Processeur | Téléchargement | Prérequis |
 | :--- | :--- | :--- | :--- |
-| <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Intel** | x86_64 | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-macos-x86_64.tar.gz) | macOS&nbsp;12&nbsp;à&nbsp;26 |
-| <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Apple&nbsp;silicon** | ARM64 | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-macos-aarch64.tar.gz) | macOS&nbsp;12&nbsp;ou&nbsp;plus |
-| <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Universel** | x86_64&nbsp;et&nbsp;ARM64 | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-macos-universal.tar.gz) | macOS&nbsp;12&nbsp;ou&nbsp;plus |
+| <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Intel** | x86_64 | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-macos-x86_64.tar.gz) | macOS&nbsp;12 à 26 |
+| <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Apple&nbsp;silicon** | ARM64 | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-macos-aarch64.tar.gz) | macOS&nbsp;12 ou plus |
+| <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**Universel** | x86_64 et ARM64 | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-macos-universal.tar.gz) | macOS&nbsp;12 ou plus |
 
 | Plateforme | x86_64 | ARM64 | Prérequis |
 | :--- | :--- | :--- | :--- |
