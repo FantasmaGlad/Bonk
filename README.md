@@ -37,15 +37,20 @@ Bonk with its window and the `bonk` command; on Android, the app. On macOS, the 
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | <img src="docs/icons/debian.svg" width="20" height="20" valign="middle" alt="debian">&nbsp;**Debian,&nbsp;Ubuntu** | [`.deb`](https://packages.bonk-os.app/download/bonk_i386.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk_amd64.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk_arm64.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk_riscv64.deb) | glibc&nbsp;2.17+ |
 | <img src="docs/icons/fedora.svg" width="20" height="20" valign="middle" alt="fedora">&nbsp;**Fedora,&nbsp;RHEL,&nbsp;SUSE** | [`.rpm`](https://packages.bonk-os.app/download/bonk.i686.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.x86_64.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.aarch64.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk.riscv64.rpm) | glibc&nbsp;2.17+ |
-| <img src="docs/icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**Arch&nbsp;Linux** | [`.pkg.tar.zst`](https://packages.bonk-os.app/download/bonk-pentium4.pkg.tar.zst) | [`.pkg.tar.zst`](https://packages.bonk-os.app/download/bonk-x86_64.pkg.tar.zst) | [`.pkg.tar.zst`](https://packages.bonk-os.app/download/bonk-aarch64.pkg.tar.zst) |  | glibc&nbsp;2.17+ |
+| <img src="docs/icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**Arch&nbsp;Linux** | [`.pkg.tar.zst`](https://packages.bonk-os.app/download/bonk-pentium4.pkg.tar.zst) | [`.pkg.tar.zst`](https://packages.bonk-os.app/download/bonk-x86_64.pkg.tar.zst) | [`.pkg.tar.zst`](https://packages.bonk-os.app/download/bonk-aarch64.pkg.tar.zst) | [`.pkg.tar.zst`](https://packages.bonk-os.app/download/bonk-riscv64.pkg.tar.zst) | glibc&nbsp;2.17+ |
 | <img src="docs/icons/gentoo.svg" width="20" height="20" valign="middle" alt="gentoo">&nbsp;**Gentoo** | [`.ebuild`](https://packages.bonk-os.app/download/bonk-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-bin.ebuild) | glibc&nbsp;2.17+ |
 | <img src="docs/icons/linux.svg" width="20" height="20" valign="middle" alt="linux">&nbsp;**Any&nbsp;Linux** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-i686.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-aarch64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-riscv64.tar.gz) | glibc&nbsp;2.17+ |
 | <img src="docs/icons/windows.svg" width="20" height="20" valign="middle" alt="windows">&nbsp;**Windows** | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-i686-setup.exe) | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-x86_64-setup.exe) | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-aarch64-setup.exe) |  | Windows&nbsp;10+ |
-| <img src="docs/icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**macOS** |  |  | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-universal.dmg) |  | macOS&nbsp;12+ |
-| <img src="docs/icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**macOS,&nbsp;Intel** |  | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-universal.dmg) |  |  | macOS&nbsp;12&nbsp;to&nbsp;26 |
-| <img src="docs/icons/android.svg" width="20" height="20" valign="middle" alt="android">&nbsp;**Android** |  | [`.apk`](https://packages.bonk-os.app/download/bonk-android-x86_64.apk) | [`.apk`](https://packages.bonk-os.app/download/bonk-android-arm64.apk) |  | Android&nbsp;8+ |
 
-Every published platform is tested and validated on real hardware. RISC-V is tested under emulation only and needs glibc&nbsp;2.27+. The x86 builds need a processor with SSE2.
+| Platform | Intel | Apple&nbsp;silicon | Universal | Requires |
+| :--- | :--- | :--- | :--- | :--- |
+| <img src="docs/icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**macOS** | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-x86_64.dmg) | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-aarch64.dmg) | [`.dmg`](https://packages.bonk-os.app/download/bonk-macos-universal.dmg) | macOS&nbsp;12+ |
+
+| Platform | x86_64 | ARM64 | Requires |
+| :--- | :--- | :--- | :--- |
+| <img src="docs/icons/android.svg" width="20" height="20" valign="middle" alt="android">&nbsp;**Android** | [`.apk`](https://packages.bonk-os.app/download/bonk-android-x86_64.apk) | [`.apk`](https://packages.bonk-os.app/download/bonk-android-arm64.apk) | Android&nbsp;8+ |
+
+Every published platform is tested and validated on real hardware. RISC-V is tested under emulation only and needs glibc&nbsp;2.27+. The x86 builds need a processor with SSE2. Intel Macs run macOS&nbsp;12 to 26.
 
 ## Command line only
 
@@ -56,9 +61,14 @@ No window and no graphics libraries, for servers and scripts. Installs without a
 | <img src="docs/icons/gentoo.svg" width="20" height="20" valign="middle" alt="gentoo">&nbsp;**Gentoo** | [`.ebuild`](https://packages.bonk-os.app/download/bonk-cli-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-cli-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-cli-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-cli-bin.ebuild) | glibc&nbsp;2.17+ |
 | <img src="docs/icons/linux.svg" width="20" height="20" valign="middle" alt="linux">&nbsp;**Any&nbsp;Linux** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-i686.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-aarch64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-riscv64.tar.gz) | glibc&nbsp;2.17+ |
 | <img src="docs/icons/windows.svg" width="20" height="20" valign="middle" alt="windows">&nbsp;**Windows** | [`.zip`](https://packages.bonk-os.app/download/bonk-cli-windows-i686.zip) | [`.zip`](https://packages.bonk-os.app/download/bonk-cli-windows-x86_64.zip) | [`.zip`](https://packages.bonk-os.app/download/bonk-cli-windows-aarch64.zip) |  | Windows&nbsp;10+ |
-| <img src="docs/icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**macOS** |  |  | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-macos-aarch64.tar.gz) |  | macOS&nbsp;12+ |
-| <img src="docs/icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**macOS,&nbsp;Intel** |  | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-macos-x86_64.tar.gz) |  |  | macOS&nbsp;12&nbsp;to&nbsp;26 |
-| <img src="docs/icons/android.svg" width="20" height="20" valign="middle" alt="android">&nbsp;**Termux** |  | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-android-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-android-aarch64.tar.gz) |  | Termux |
+
+| Platform | Intel | Apple&nbsp;silicon | Universal | Requires |
+| :--- | :--- | :--- | :--- | :--- |
+| <img src="docs/icons/apple.svg" width="20" height="20" valign="middle" alt="apple">&nbsp;**macOS** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-macos-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-macos-aarch64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-macos-universal.tar.gz) | macOS&nbsp;12+ |
+
+| Platform | x86_64 | ARM64 | Requires |
+| :--- | :--- | :--- | :--- |
+| <img src="docs/icons/android.svg" width="20" height="20" valign="middle" alt="android">&nbsp;**Termux** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-android-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-android-aarch64.tar.gz) | Termux |
 
 ## Package managers
 
