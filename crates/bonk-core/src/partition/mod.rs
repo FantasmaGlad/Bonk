@@ -195,6 +195,9 @@ fn read_gpt(dev: &dyn BlockDevice, block: u64, last_lba: u64) -> Result<Option<G
 /// Unreadable or inconsistent content becomes a finding, not an error.
 pub fn inspect(dev: &dyn BlockDevice) -> Result<Layout, BlockError> {
     let size = dev.size();
+    if size < 1024 {
+        return Ok(too_small(dev, size));
+    }
     let mut findings = Vec::new();
     let mut note = |severity, code, message: String| {
         findings.push(Finding {
@@ -203,54 +206,20 @@ pub fn inspect(dev: &dyn BlockDevice) -> Result<Layout, BlockError> {
             message,
         });
     };
-
-    if size < 1024 {
-        note(
-            Severity::Error,
-            "too_small",
-            format!("{size} bytes: too small to hold a partition table"),
-        );
-        return Ok(Layout {
-            size_bytes: size,
-            logical_block_size: dev.block_size(),
-            mbr: None,
-            gpt: None,
-            findings,
-        });
-    }
-
     let logical = logical_block_size(dev, size);
     let block = u64::from(logical);
     let mbr = parse_mbr(&read_range(dev, 0, 512)?);
     let last_lba = (size / block).saturating_sub(1);
     let gpt = read_gpt(dev, block, last_lba)?;
 
-    match (&mbr, &gpt) {
-        (None, None) => note(
-            Severity::Info,
-            "no_partition_table",
-            "neither MBR nor GPT: blank disk or a filesystem on the whole disk".to_owned(),
-        ),
-        (Some(m), None) if !m.signature_valid => note(
-            Severity::Info,
-            "no_partition_table",
-            "MBR signature missing and no GPT".to_owned(),
-        ),
-        _ => {}
-    }
+    check_presence(mbr.as_ref(), gpt.is_some(), &mut note);
     if let Some(m) = &mbr {
         check_mbr(m, block, size, gpt.is_some(), &mut note);
     }
     if let Some(g) = &gpt {
         check_gpt(g, block, last_lba, &mut note);
     }
-    if !size.is_multiple_of(block) {
-        note(
-            Severity::Warning,
-            "size_not_multiple_of_block",
-            format!("{size} bytes are not a multiple of the {logical} byte sector"),
-        );
-    }
+    check_size(size, logical, &mut note);
 
     Ok(Layout {
         size_bytes: size,
@@ -259,6 +228,43 @@ pub fn inspect(dev: &dyn BlockDevice) -> Result<Layout, BlockError> {
         gpt,
         findings,
     })
+}
+
+fn too_small(dev: &dyn BlockDevice, size: u64) -> Layout {
+    Layout {
+        size_bytes: size,
+        logical_block_size: dev.block_size(),
+        mbr: None,
+        gpt: None,
+        findings: vec![Finding {
+            severity: Severity::Error,
+            code: "too_small",
+            message: format!("{size} bytes: too small to hold a partition table"),
+        }],
+    }
+}
+
+fn check_presence(
+    mbr: Option<&Mbr>,
+    has_gpt: bool,
+    note: &mut impl FnMut(Severity, &'static str, String),
+) {
+    let message = match (mbr, has_gpt) {
+        (None, false) => "neither MBR nor GPT: blank disk or a filesystem on the whole disk",
+        (Some(m), false) if !m.signature_valid => "MBR signature missing and no GPT",
+        _ => return,
+    };
+    note(Severity::Info, "no_partition_table", message.to_owned());
+}
+
+fn check_size(size: u64, logical: u32, note: &mut impl FnMut(Severity, &'static str, String)) {
+    if !size.is_multiple_of(u64::from(logical)) {
+        note(
+            Severity::Warning,
+            "size_not_multiple_of_block",
+            format!("{size} bytes are not a multiple of the {logical} byte sector"),
+        );
+    }
 }
 
 /// Usual text form; the first three fields are little-endian.
