@@ -1,3 +1,4 @@
+mod device;
 mod mounts;
 mod replay;
 mod sources;
@@ -18,10 +19,12 @@ use sources::{
     canonical, list_dir, list_dir_optional, note_link, read_devnum, read_optional, read_required,
     read_size,
 };
-use udev::{UdevRecord, load_udev};
+use udev::load_udev;
 
+pub use device::{Device, devices};
 pub(crate) use replay::enumerate_from_reads;
 pub(crate) use sources::enumerate_recorded;
+pub use udev::UdevRecord;
 
 const GPT_ESP: &str = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
 
@@ -130,14 +133,7 @@ fn read_disk(ctx: &Context<'_>, dir: &Path, name: &str) -> Result<Option<Disk>, 
     if is_ignored(name) || read_optional(&dir.join("hidden")).as_deref() == Some("1") {
         return Ok(None);
     }
-    let real = canonical(dir)?;
-    let relative = real.strip_prefix(&ctx.canonical_sys).unwrap_or(&real);
-    note_link(dir, relative);
-    let components: Vec<&str> = relative
-        .components()
-        .filter_map(|c| c.as_os_str().to_str())
-        .collect();
-    let (kind, bus) = classify(&components, name, dir);
+    let (kind, bus) = placed(&ctx.canonical_sys, dir, name)?;
 
     let devnum = read_devnum(dir)?;
     let udev = load_udev(ctx.roots, &devnum)?;
@@ -210,6 +206,17 @@ fn is_ignored(name: &str) -> bool {
             .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit() || c == '_'))
     };
     name.starts_with("dm-") || numbered("md") || numbered("ram") || numbered("sr") || numbered("fd")
+}
+
+fn placed(canonical_sys: &Path, dir: &Path, name: &str) -> Result<(DiskKind, Bus), EnumerateError> {
+    let real = canonical(dir)?;
+    let relative = real.strip_prefix(canonical_sys).unwrap_or(&real);
+    note_link(dir, relative);
+    let components: Vec<&str> = relative
+        .components()
+        .filter_map(|c| c.as_os_str().to_str())
+        .collect();
+    Ok(classify(&components, name, dir))
 }
 
 fn classify(components: &[&str], name: &str, dir: &Path) -> (DiskKind, Bus) {

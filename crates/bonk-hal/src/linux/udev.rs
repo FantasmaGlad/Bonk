@@ -7,7 +7,7 @@ use super::LinuxRoots;
 use super::sources::{io_error, traced_read};
 
 #[derive(Debug, Default)]
-pub(super) struct UdevRecord {
+pub struct UdevRecord {
     pub(super) symlinks: Vec<String>,
     pub(super) props: BTreeMap<String, String>,
 }
@@ -34,7 +34,8 @@ pub(super) fn load_udev(roots: &LinuxRoots, devnum: &str) -> Result<UdevRecord, 
 }
 
 impl UdevRecord {
-    pub(super) fn prop(&self, key: &str) -> Option<&str> {
+    #[must_use]
+    pub fn prop(&self, key: &str) -> Option<&str> {
         self.props
             .get(key)
             .map(String::as_str)

@@ -33,65 +33,88 @@ fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
+const LAYERS: &[(&str, &[&str])] = &[
+    (
+        "bonk-core",
+        &[
+            "bonk-hal",
+            "bonk-optical",
+            "bonk-ops",
+            "bonk-cli",
+            "bonk-gui",
+            "bonk-catalog",
+            "bonk-net",
+            "libc",
+            "clap",
+            "iced",
+        ],
+    ),
+    (
+        "bonk-hal",
+        &[
+            "bonk-optical",
+            "bonk-ops",
+            "bonk-cli",
+            "bonk-gui",
+            "clap",
+            "iced",
+        ],
+    ),
+    (
+        "bonk-optical",
+        &[
+            "bonk-ops",
+            "bonk-catalog",
+            "bonk-net",
+            "bonk-cli",
+            "bonk-gui",
+            "bonk-ui",
+            "clap",
+            "iced",
+        ],
+    ),
+    (
+        "bonk-catalog",
+        &[
+            "bonk-hal", "bonk-ops", "bonk-cli", "bonk-gui", "bonk-ui", "clap", "iced",
+        ],
+    ),
+    (
+        "bonk-ops",
+        &[
+            "bonk-catalog",
+            "bonk-net",
+            "bonk-cli",
+            "bonk-gui",
+            "clap",
+            "iced",
+        ],
+    ),
+    (
+        "bonk-net",
+        &[
+            "bonk-core",
+            "bonk-hal",
+            "bonk-ops",
+            "bonk-catalog",
+            "bonk-cli",
+            "bonk-gui",
+            "bonk-ui",
+            "clap",
+            "iced",
+        ],
+    ),
+    ("bonk-cli", &["bonk-gui", "iced"]),
+    (
+        "bonk-ui",
+        &["bonk-cli", "bonk-gui", "clap", "iced", "rfd", "libc"],
+    ),
+    ("bonk-gui", &["bonk-cli", "clap", "libc"]),
+];
+
 #[test]
 fn each_crate_depends_only_on_what_its_layer_allows() {
-    for (name, forbidden) in [
-        (
-            "bonk-core",
-            &[
-                "bonk-hal",
-                "bonk-ops",
-                "bonk-cli",
-                "bonk-gui",
-                "bonk-catalog",
-                "bonk-net",
-                "libc",
-                "clap",
-                "iced",
-            ][..],
-        ),
-        (
-            "bonk-hal",
-            &["bonk-ops", "bonk-cli", "bonk-gui", "clap", "iced"][..],
-        ),
-        (
-            "bonk-catalog",
-            &[
-                "bonk-hal", "bonk-ops", "bonk-cli", "bonk-gui", "bonk-ui", "clap", "iced",
-            ][..],
-        ),
-        (
-            "bonk-ops",
-            &[
-                "bonk-catalog",
-                "bonk-net",
-                "bonk-cli",
-                "bonk-gui",
-                "clap",
-                "iced",
-            ][..],
-        ),
-        (
-            "bonk-net",
-            &[
-                "bonk-core",
-                "bonk-hal",
-                "bonk-ops",
-                "bonk-catalog",
-                "bonk-cli",
-                "bonk-gui",
-                "bonk-ui",
-                "clap",
-                "iced",
-            ][..],
-        ),
-        ("bonk-cli", &["bonk-gui", "iced"][..]),
-        (
-            "bonk-ui",
-            &["bonk-cli", "bonk-gui", "clap", "iced", "rfd", "libc"][..],
-        ),
-        ("bonk-gui", &["bonk-cli", "clap", "libc"][..]),
-    ] {
+    for &(name, forbidden) in LAYERS {
         let deps = dependencies(name);
         assert!(!deps.is_empty(), "{name}: no dependency read");
         for dep in forbidden {

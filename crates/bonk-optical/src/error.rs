@@ -1,0 +1,75 @@
+use std::error::Error;
+use std::fmt;
+use std::io;
+
+use bonk_hal::EnumerateError;
+
+use crate::disc::KINDS;
+use crate::scsi::ScsiError;
+
+#[derive(Debug)]
+pub enum OpticalError {
+    Unsupported,
+    Enumerate(EnumerateError),
+    Open {
+        path: String,
+        source: io::Error,
+    },
+    Busy(String),
+    Command {
+        command: &'static str,
+        error: ScsiError,
+    },
+    Reply(&'static str),
+    NoDisc,
+    Profile(u16),
+    NotBlank,
+    NeedsErase,
+    TooSmall {
+        needed: u64,
+        available: u64,
+    },
+    Image(io::Error),
+}
+
+impl fmt::Display for OpticalError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unsupported => f.write_str("optical drives are not read on this system yet"),
+            Self::Enumerate(e) => write!(f, "optical drives could not be listed: {e}"),
+            Self::Open { path, source } => write!(f, "{path} could not be opened: {source}"),
+            Self::Busy(path) => write!(
+                f,
+                "{path} is in use: unmount its disc or close the program using it"
+            ),
+            Self::Command { command, error } => write!(f, "{command} failed: {error}"),
+            Self::Reply(command) => write!(f, "the drive gave no usable answer to {command}"),
+            Self::NoDisc => f.write_str("the drive holds no disc"),
+            Self::Profile(profile) => match KINDS.iter().find(|kind| kind.mmc == *profile) {
+                Some(kind) => write!(f, "a {} disc cannot be burned", kind.label),
+                None => write!(
+                    f,
+                    "this kind of disc (profile {profile:04x}h) cannot be burned"
+                ),
+            },
+            Self::NotBlank => f.write_str("the disc is already written: insert a blank disc"),
+            Self::NeedsErase => f.write_str("the disc is already written: erase it first"),
+            Self::TooSmall { needed, available } => write!(
+                f,
+                "the image takes {needed} bytes and the disc holds {available}: use a larger disc or a USB key"
+            ),
+            Self::Image(e) => write!(f, "the image could not be read: {e}"),
+        }
+    }
+}
+
+impl Error for OpticalError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Enumerate(e) => Some(e),
+            Self::Open { source, .. } | Self::Image(source) => Some(source),
+            Self::Command { error, .. } => Some(error),
+            _ => None,
+        }
+    }
+}
