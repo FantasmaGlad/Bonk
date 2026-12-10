@@ -31,6 +31,7 @@ fn image(kind: ImageKind, udf: bool, truncated: bool) -> ImageReport {
         bios: kind == HybridIso,
         uefi: kind == HybridIso,
         udf,
+        el_torito: false,
         declared_bytes: Some(4096),
         truncated: Some(truncated),
     }

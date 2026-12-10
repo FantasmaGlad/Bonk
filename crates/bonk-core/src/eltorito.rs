@@ -50,6 +50,11 @@ fn entry(bytes: &[u8], platform: u8) -> Option<BootImage> {
 }
 
 #[must_use]
+pub fn announced(source: &(impl ReadAt + ?Sized)) -> bool {
+    sector(source, BOOT_RECORD).is_some_and(|record| catalog_lba(&record).is_some())
+}
+
+#[must_use]
 pub fn boot_images(source: &(impl ReadAt + ?Sized)) -> Vec<BootImage> {
     let Some(catalog) = sector(source, BOOT_RECORD)
         .and_then(|record| catalog_lba(&record))

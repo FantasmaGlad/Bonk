@@ -345,6 +345,7 @@ mod tests {
             bios: true,
             uefi: true,
             udf: false,
+            el_torito: false,
             declared_bytes: None,
             truncated: None,
         };
