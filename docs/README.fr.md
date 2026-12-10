@@ -24,6 +24,7 @@
   <a href="https://github.com/FantasmaGlad/Bonk/releases/latest"><img src="https://img.shields.io/github/v/release/FantasmaGlad/Bonk?label=Version&color=brightgreen" alt="Version"></a>
   <a href="https://github.com/FantasmaGlad/Bonk/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FFantasmaGlad%2Fbonk-packages%2Fcounters%2Freleases.json&label=T%C3%A9l%C3%A9chargements" alt="Téléchargements"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/Licence-MIT-blue.svg" alt="Licence: MIT"></a>
+  <a href="https://www.bestpractices.dev/projects/17225"><img src="https://www.bestpractices.dev/projects/17225/badge" alt="OpenSSF Best Practices"></a>
   <img src="https://img.shields.io/badge/CLI-GUI-lightgrey" alt="CLI et interface graphique">
   <img src="https://img.shields.io/badge/Rust-1.89%2B-orange?logo=rust&logoColor=white" alt="Rust 1.89+">
   <img src="https://img.shields.io/badge/Plateformes-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-success" alt="Plateformes : Linux, Windows, macOS, Android">
