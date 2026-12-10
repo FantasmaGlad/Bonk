@@ -113,6 +113,7 @@ mod tests {
         model.write = finished(Outcome::Done {
             bytes: 1,
             verified: true,
+            cache_kept: false,
             gpt_repaired: false,
             secure_boot: None,
             bios_boot: false,

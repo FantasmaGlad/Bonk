@@ -9,6 +9,7 @@ pub fn message(lang: Lang, outcome: &Outcome) -> String {
         Outcome::Done {
             bytes,
             verified,
+            cache_kept,
             gpt_repaired,
             secure_boot,
             bios_boot,
@@ -17,10 +18,13 @@ pub fn message(lang: Lang, outcome: &Outcome) -> String {
             lang.pick("WRITE FINISHED:", "ÉCRITURE TERMINÉE :"),
             format_size(*bytes, lang),
             lang.pick("written", "écrits"),
-            if *verified {
-                lang.pick(", read back and verified", ", relus et vérifiés")
-            } else {
-                ""
+            match (*verified, *cache_kept) {
+                (false, _) => "",
+                (true, false) => lang.pick(", read back and verified", ", relus et vérifiés"),
+                (true, true) => lang.pick(
+                    ", read back and verified (warning: system cache not dropped, the read-back may have read memory and not the drive)",
+                    ", relus et vérifiés (avertissement : cache du système non vidé, la relecture a pu lire la mémoire et non le disque)",
+                ),
             },
             if *gpt_repaired {
                 lang.pick(", backup GPT repaired", ", GPT de secours réparé")
@@ -158,6 +162,7 @@ mod tests {
         Outcome::Done {
             bytes: 7 << 30,
             verified: true,
+            cache_kept: false,
             gpt_repaired: false,
             secure_boot: Some(signer),
             bios_boot: false,
@@ -205,6 +210,32 @@ mod tests {
         ));
         assert!(message(Lang::Fr, &done).contains("démarre en BIOS et en UEFI"));
         assert!(!message(Lang::En, &windows(Signer::Unsigned)).contains("BIOS"));
+    }
+
+    #[test]
+    fn a_read_back_that_may_have_read_memory_says_so() {
+        let done = |cache_dropped: bool| {
+            let line = serde_json::json!({
+                "event": "result",
+                "write": {"bytes": 1},
+                "verify": {"bytes": 1, "cache_dropped": cache_dropped},
+                "gpt_repair": null,
+            })
+            .to_string();
+            match crate::event::parse_line(&line) {
+                Some(crate::event::Event::Finished(done)) => done,
+                other => panic!("{other:?}"),
+            }
+        };
+        let en = message(Lang::En, &done(false));
+        assert!(
+            en.contains("read back and verified (warning: system cache not dropped, the read-back may have read memory and not the drive)"),
+            "{en}"
+        );
+        for lang in [Lang::En, Lang::Fr] {
+            let dropped = message(lang, &done(true));
+            assert!(!dropped.contains('('), "{dropped}");
+        }
     }
 
     #[test]

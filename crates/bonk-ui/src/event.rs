@@ -21,6 +21,8 @@ pub enum Outcome {
     Done {
         bytes: u64,
         verified: bool,
+        /// The system cache could not be dropped before the read-back, which may then have read memory.
+        cache_kept: bool,
         gpt_repaired: bool,
         secure_boot: Option<bonk_core::pe::Signer>,
         bios_boot: bool,
@@ -119,6 +121,7 @@ pub fn parse_line(line: &str) -> Option<Event> {
         "result" => Some(Event::Finished(Outcome::Done {
             bytes: value["write"]["bytes"].as_u64()?,
             verified: !value["verify"].is_null(),
+            cache_kept: value["verify"]["cache_dropped"].as_bool() == Some(false),
             gpt_repaired: !value["gpt_repair"].is_null(),
             secure_boot: crate::inspect::signer_of(&value),
             bios_boot: value["extraction"]["firmware"]
