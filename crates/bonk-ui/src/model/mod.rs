@@ -177,7 +177,8 @@ pub enum WriteState {
         hash: String,
         raw: bool,
         mbr: bool,
-        opened: Instant,
+        /// The cooling-off delay counts from the image chosen for this disk, not from the panel opening.
+        chosen: Instant,
     },
     Running {
         disk_id: String,
@@ -252,6 +253,15 @@ pub enum Requested<'a> {
 }
 
 impl WriteState {
+    pub fn set_image(&mut self, new: String) {
+        if let Self::Draft { image, chosen, .. } = self {
+            if image.trim() != new.trim() {
+                *chosen = Instant::now();
+            }
+            *image = new;
+        }
+    }
+
     pub fn disk_id(&self) -> Option<&str> {
         match self {
             Self::Idle => None,

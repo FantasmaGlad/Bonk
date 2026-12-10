@@ -26,14 +26,14 @@ impl App {
             hash,
             raw,
             mbr,
-            opened,
+            chosen,
         } = &self.write
         else {
             return None;
         };
         // One erasing action on screen at a time: the vault panel replaces the write panel of its disk.
         (disk_id == &disk.id && self.vault.disk_id() != Some(disk.id.as_str()))
-            .then(|| boxed(self.draft_panel(disk, image, hash, (*raw, *mbr), *opened)))
+            .then(|| boxed(self.draft_panel(disk, image, hash, (*raw, *mbr), *chosen)))
     }
 
     /// Above the list, independent of it: the disk may be unplugged while the child still runs, and it must
@@ -58,7 +58,7 @@ impl App {
         image: &'a str,
         hash: &'a str,
         (raw, mbr): (bool, bool),
-        opened: Instant,
+        chosen: Instant,
     ) -> Element<'a, Message> {
         let lang = self.lang;
         let mut panel = column![
@@ -99,7 +99,7 @@ impl App {
             panel = panel.push(self.manual_options(image, hash, raw, mbr));
         }
         panel = panel.extend(self.vault_button(disk));
-        panel.push(self.recap(disk, image, opened)).into()
+        panel.push(self.recap(disk, image, chosen)).into()
     }
 
     fn catalog_note(&self, image: &str) -> Option<Element<'_, Message>> {
@@ -162,11 +162,11 @@ impl App {
         &'a self,
         disk: &'a Disk,
         image: &'a str,
-        opened: Instant,
+        chosen: Instant,
     ) -> Element<'a, Message> {
         let lang = self.lang;
         // One clock read per render: the countdown, the button state and its label cannot disagree.
-        let elapsed = opened.elapsed();
+        let elapsed = chosen.elapsed();
         let empty = image.trim().is_empty();
         let refused = self.refuses_address(image);
         let ready = self.write_ready(image, elapsed);

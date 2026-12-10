@@ -308,7 +308,7 @@ mod tests {
             hash: String::new(),
             raw: false,
             mbr: true,
-            opened: std::time::Instant::now(),
+            chosen: std::time::Instant::now(),
         };
         let mut model = model();
         model.write = draft();
@@ -353,7 +353,7 @@ mod tests {
             hash: String::new(),
             raw: false,
             mbr: true,
-            opened: std::time::Instant::now(),
+            chosen: std::time::Instant::now(),
         };
         assert!(model.load_menu().is_empty());
     }

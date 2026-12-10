@@ -15,8 +15,8 @@ impl Model {
         };
         self.focus = Some(focus);
         match (message, &mut self.write) {
-            (Message::ImageInput(text), WriteState::Draft { image, .. }) => {
-                *image = text;
+            (Message::ImageInput(text), draft @ WriteState::Draft { .. }) => {
+                draft.set_image(text);
                 self.requested = None;
             }
             (Message::HashInput(text), WriteState::Draft { hash, .. }) => *hash = text,

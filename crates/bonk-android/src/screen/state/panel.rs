@@ -42,12 +42,12 @@ fn draft_state(model: &Model) -> Value {
         hash,
         raw,
         mbr,
-        opened,
+        chosen,
     } = &model.write
     else {
         return Value::Null;
     };
-    let elapsed = opened.elapsed();
+    let elapsed = chosen.elapsed();
     let empty = image.trim().is_empty();
     let disk = model.disks.iter().find(|disk| &disk.id == disk_id);
     json!({

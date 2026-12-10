@@ -23,22 +23,15 @@ impl ImageSource {
 impl Model {
     /// A known hash gives the mode back to Bonk; a chosen file keeps the hash and mode the user set.
     pub fn fill_draft(&mut self, source: &ImageSource) {
-        let WriteState::Draft {
-            image,
-            hash,
-            raw,
-            mbr,
-            ..
-        } = &mut self.write
-        else {
-            return;
-        };
         let (shown, known) = match source {
             ImageSource::Catalog { url, sha256 } => (url.clone(), Some(sha256)),
             ImageSource::File(path) => (path.display().to_string(), None),
             ImageSource::Kept { path, sha256 } => (path.display().to_string(), Some(sha256)),
         };
-        *image = shown;
+        self.write.set_image(shown);
+        let WriteState::Draft { hash, raw, mbr, .. } = &mut self.write else {
+            return;
+        };
         if let Some(sha256) = known {
             sha256.clone_into(hash);
             *raw = false;
