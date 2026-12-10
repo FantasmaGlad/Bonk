@@ -8,8 +8,8 @@ use jni::errors::Error;
 use jni::objects::{JByteArray, JClass, JString};
 use jni::sys::{jboolean, jint, jlong};
 
-use super::text_of;
 use super::usb::transport;
+use super::{signed_size, text_of};
 use crate::{image, vault, writer};
 
 /// Blocks until the write ends: call off the UI thread.
@@ -108,6 +108,7 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_downloadSource<'caller>(
     _class: JClass<'caller>,
     fd: jint,
     url: JString<'caller>,
+    size_bytes: jlong,
     free: jlong,
 ) -> JString<'caller> {
     // SAFETY: the app detached `fd` before the call, so Rust is its only owner and closes it.
@@ -115,7 +116,8 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_downloadSource<'caller>(
     env.with_env(|env| -> Result<_, Error> {
         let url = text_of(env, &url)?;
         let free = u64::try_from(free).unwrap_or(0);
-        env.new_string(image::saved(image::source(file, &url, free)).to_string())
+        let result = image::source(file, &url, signed_size(size_bytes), free);
+        env.new_string(image::saved(result).to_string())
     })
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }

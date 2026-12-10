@@ -45,11 +45,23 @@ pub(crate) fn saved(result: Result<u64, Failure>) -> Value {
 
 /// Into `file`, opened by the app in its storage, through the process route; then checked against the
 /// signed hash. The app removes the file on any failure.
-pub(crate) fn download(file: File, url: &str, sha256: &str, free: u64) -> Result<u64, Failure> {
+pub(crate) fn download(
+    file: File,
+    url: &str,
+    sha256: &str,
+    signed_size: Option<u64>,
+    free: u64,
+) -> Result<u64, Failure> {
     let unreadable =
         |error: std::io::Error| Failure::new(Code::SourceUnreadable, error.to_string());
     let mut reader = file.try_clone().map_err(unreadable)?;
-    let bytes = received(file, url, free, DownloadError::of_catalog_image)?;
+    let bytes = received(
+        file,
+        url,
+        signed_size,
+        free,
+        DownloadError::of_catalog_image,
+    )?;
     reader.seek(SeekFrom::Start(0)).map_err(unreadable)?;
     let actual = hash_stream(&mut reader, Some(bytes), HASH_CHUNK, &mut report)
         .map_err(|error| Failure::new(Code::SourceUnreadable, error.to_string()))?;
@@ -63,18 +75,24 @@ pub(crate) fn download(file: File, url: &str, sha256: &str, free: u64) -> Result
 }
 
 /// Into `file` only: the write that follows checks the hash, once.
-pub(crate) fn source(file: File, url: &str, free: u64) -> Result<u64, Failure> {
-    received(file, url, free, DownloadError::to_string)
+pub(crate) fn source(
+    file: File,
+    url: &str,
+    signed_size: Option<u64>,
+    free: u64,
+) -> Result<u64, Failure> {
+    received(file, url, signed_size, free, DownloadError::to_string)
 }
 
 fn received(
     file: File,
     url: &str,
+    signed_size: Option<u64>,
     free: u64,
     describe: fn(&DownloadError) -> String,
 ) -> Result<u64, Failure> {
     let needed = Cell::new(None);
-    fetch(file, url, free, &needed).map_err(|error| match (error, needed.get()) {
+    fetch(file, url, signed_size, free, &needed).map_err(|error| match (error, needed.get()) {
         (DownloadError::Cancelled, Some(total)) => Failure::new(
             Code::DownloadFailed,
             format!("not enough free space on the phone: {total} bytes needed"),
@@ -89,6 +107,7 @@ fn received(
 fn fetch(
     file: File,
     url: &str,
+    signed_size: Option<u64>,
     free: u64,
     needed: &Cell<Option<u64>>,
 ) -> Result<u64, DownloadError> {
@@ -118,7 +137,7 @@ fn fetch(
             cancelled: &cancelled,
             pause: &pause,
             silence_limit: SILENCE_LIMIT,
-            size_limit: None,
+            size_limit: signed_size,
         },
     )
 }
@@ -175,7 +194,13 @@ mod tests {
     #[test]
     fn signed_bytes_are_kept_and_counted() -> io::Result<()> {
         let (path, file) = scratch("kept")?;
-        let result = download(file, &served("200 OK", BODY)?, &sha256_of(BODY), u64::MAX);
+        let result = download(
+            file,
+            &served("200 OK", BODY)?,
+            &sha256_of(BODY),
+            None,
+            u64::MAX,
+        );
         assert_eq!(result, Ok(BODY.len() as u64));
         assert_eq!(std::fs::read(&path)?, BODY);
         std::fs::remove_file(path)
@@ -184,7 +209,7 @@ mod tests {
     #[test]
     fn other_bytes_are_refused_with_the_hash_code() -> io::Result<()> {
         let (path, file) = scratch("other")?;
-        let failure = download(file, &served("200 OK", BODY)?, OTHER_SHA256, u64::MAX).err();
+        let failure = download(file, &served("200 OK", BODY)?, OTHER_SHA256, None, u64::MAX).err();
         assert_eq!(failure.map(|f| f.code), Some(Code::SourceHashMismatch));
         std::fs::remove_file(path)
     }
@@ -192,7 +217,7 @@ mod tests {
     #[test]
     fn an_image_larger_than_the_free_space_stops_at_once() -> io::Result<()> {
         let (path, file) = scratch("full")?;
-        let failure = download(file, &served("200 OK", BODY)?, &sha256_of(BODY), 4).err();
+        let failure = download(file, &served("200 OK", BODY)?, &sha256_of(BODY), None, 4).err();
         assert!(
             failure
                 .as_ref()
@@ -206,7 +231,7 @@ mod tests {
     #[test]
     fn a_source_is_kept_without_a_hash_check() -> io::Result<()> {
         let (path, file) = scratch("source")?;
-        let result = source(file, &served("200 OK", BODY)?, u64::MAX);
+        let result = source(file, &served("200 OK", BODY)?, None, u64::MAX);
         assert_eq!(result, Ok(BODY.len() as u64));
         assert_eq!(std::fs::read(&path)?, BODY);
         std::fs::remove_file(path)
@@ -215,13 +240,48 @@ mod tests {
     #[test]
     fn a_removed_file_says_the_catalog_will_follow() -> io::Result<()> {
         let (path, file) = scratch("gone")?;
-        let failure = download(file, &served("404 Not Found", b"")?, OTHER_SHA256, u64::MAX).err();
+        let failure = download(
+            file,
+            &served("404 Not Found", b"")?,
+            OTHER_SHA256,
+            None,
+            u64::MAX,
+        )
+        .err();
         assert!(
             failure.as_ref().is_some_and(
                 |f| f.code == Code::DownloadFailed && f.message.contains("next publication")
             ),
             "{failure:?}"
         );
+        std::fs::remove_file(path)
+    }
+
+    fn stopped_past_the_signed_size(failure: Option<Failure>) {
+        assert!(
+            failure
+                .as_ref()
+                .is_some_and(|f| f.code == Code::DownloadFailed
+                    && f.message.contains("more than the 4 bytes expected")),
+            "{failure:?}"
+        );
+    }
+
+    #[test]
+    fn a_catalog_image_stops_past_its_signed_size() -> io::Result<()> {
+        let (path, file) = scratch("signed")?;
+        let url = served("200 OK", BODY)?;
+        stopped_past_the_signed_size(
+            download(file, &url, &sha256_of(BODY), Some(4), u64::MAX).err(),
+        );
+        std::fs::remove_file(path)
+    }
+
+    #[test]
+    fn a_source_to_write_stops_past_its_signed_size() -> io::Result<()> {
+        let (path, file) = scratch("signed-source")?;
+        let url = served("200 OK", BODY)?;
+        stopped_past_the_signed_size(source(file, &url, Some(4), u64::MAX).err());
         std::fs::remove_file(path)
     }
 }

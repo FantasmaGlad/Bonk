@@ -131,5 +131,6 @@ pub(super) fn draft_of(model: &Model) -> Option<Value> {
         "raw": raw,
         "mbr": mbr,
         "hybrid": model.catalog.hybrid_of(image.trim()),
+        "size_bytes": model.catalog.signed_size(image.trim()),
     }))
 }

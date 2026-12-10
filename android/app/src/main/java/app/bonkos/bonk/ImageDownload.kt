@@ -23,7 +23,8 @@ class ImageDownload(private val context: Context, private val send: (ToRust) -> 
         val answer =
             runCatching {
                 val free = target.free()
-                Protocol.saved(Native.downloadImage(target.descriptor().detachFd(), request.url, request.sha256, free))
+                val size = request.sizeBytes ?: Native.NO_SIGNED_SIZE
+                Protocol.saved(Native.downloadImage(target.descriptor().detachFd(), request.url, request.sha256, size, free))
             }.getOrElse { Saved(error = it.message ?: it.toString(), code = "E3009") }
         if (answer.error != null) {
             target.discard()

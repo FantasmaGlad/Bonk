@@ -14,6 +14,7 @@ fn debian() -> System {
         source: ChoiceSource::Download {
             url: format!("https://d/{id}.iso"),
             sha256: "ab".repeat(32),
+            size_bytes: 3_000_000_000,
             file_name: None,
             hybrid: false,
         },

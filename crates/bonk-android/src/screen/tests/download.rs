@@ -19,6 +19,7 @@ fn on_debian_page() -> Model {
         source: ChoiceSource::Download {
             url: "https://d/debian-live.iso".to_owned(),
             sha256: SHA256.to_owned(),
+            size_bytes: 3_000_000_000,
             file_name: None,
             hybrid: false,
         },
@@ -51,7 +52,7 @@ fn start(model: &mut Model) -> Vec<Value> {
 }
 
 #[test]
-fn url_and_hash_come_from_the_signed_catalog() {
+fn url_hash_and_size_come_from_the_signed_catalog() {
     let mut model = on_debian_page();
     assert_eq!(
         start(&mut model),
@@ -59,6 +60,7 @@ fn url_and_hash_come_from_the_signed_catalog() {
             "do": "download_image",
             "url": "https://d/debian-live.iso",
             "sha256": SHA256,
+            "size_bytes": 3_000_000_000_u64,
             "name": "debian-live.iso",
         })]
     );
@@ -72,6 +74,7 @@ fn share_url_takes_the_name_given_by_the_catalog() {
         systems[0].choices[0].source = ChoiceSource::Download {
             url: "https://share.example/files/686/download".to_owned(),
             sha256: SHA256.to_owned(),
+            size_bytes: 3_000_000_000,
             file_name: Some("GLF-OS-STABLE.iso".to_owned()),
             hybrid: false,
         };

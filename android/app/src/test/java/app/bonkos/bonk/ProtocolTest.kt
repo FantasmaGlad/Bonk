@@ -184,11 +184,29 @@ class ProtocolTest {
     }
 
     @Test
+    fun aCatalogDownloadCarriesItsSignedSize() {
+        val effect = """{"do":"download_image","url":"https://d/x.iso","sha256":"ab","size_bytes":3000000000,"name":"x.iso"}"""
+        val answer = Protocol.answer("""{"effects":[$effect]}""")
+        assertEquals(listOf(DownloadImage("https://d/x.iso", "ab", "x.iso", sizeBytes = 3_000_000_000)), answer.effects)
+    }
+
+    @Test
     fun aTaskReachesTheServiceWithoutLoss() {
-        val write = Write("usb-S1-001-002", "/dev/bus/usb/001/002", "https://x/y.iso", "ab", raw = true, mbr = false)
+        val write =
+            Write(
+                "usb-S1-001-002",
+                "/dev/bus/usb/001/002",
+                "https://x/y.iso",
+                "ab",
+                raw = true,
+                mbr = false,
+                sizeBytes = 3_000_000_000,
+            )
         assertEquals(write, Protocol.decodeTask(Protocol.encodeTask(write)))
         val vault = VaultRun("add", "usb-S1-001-002", "/dev/bus/usb/001/002", iso = "/proc/self/fd/43")
         assertEquals(vault, Protocol.decodeTask(Protocol.encodeTask(vault)))
+        val download = DownloadImage("https://d/x.iso", "ab", "x.iso", sizeBytes = 3_000_000_000)
+        assertEquals(download, Protocol.decodeTask(Protocol.encodeTask(download)))
     }
 
     @Test

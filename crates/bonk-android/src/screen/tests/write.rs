@@ -94,11 +94,9 @@ fn app_failure_carries_its_code() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-#[test]
-fn hybrid_catalog_image_tells_kotlin() {
+fn nixos_catalog() -> CatalogState {
     use bonk_ui::catalog::{Choice, System};
-    let mut model = loaded();
-    model.catalog = CatalogState::Ready(vec![System {
+    CatalogState::Ready(vec![System {
         id: "nixos".to_owned(),
         name: "NixOS".to_owned(),
         uses: Vec::new(),
@@ -115,6 +113,7 @@ fn hybrid_catalog_image_tells_kotlin() {
             source: ChoiceSource::Download {
                 url: "https://n/nixos.iso".to_owned(),
                 sha256: "ab".to_owned(),
+                size_bytes: 3_000_000_000,
                 file_name: None,
                 hybrid: true,
             },
@@ -123,10 +122,32 @@ fn hybrid_catalog_image_tells_kotlin() {
             arch: "aarch64".to_owned(),
             boot: None,
         }],
-    }]);
-    let _ = model.update(Message::ImageInput("https://n/nixos.iso".to_owned()));
+    }])
+}
+
+fn draft_for(address: &str) -> Option<Value> {
+    let mut model = loaded();
+    model.catalog = nixos_catalog();
+    let _ = model.update(Message::ImageInput(address.to_owned()));
+    draft_of(&model)
+}
+
+#[test]
+fn hybrid_catalog_image_tells_kotlin() {
     assert_eq!(
-        draft_of(&model).map(|draft| draft["hybrid"].clone()),
+        draft_for("https://n/nixos.iso").map(|draft| draft["hybrid"].clone()),
         Some(json!(true))
+    );
+}
+
+#[test]
+fn only_a_catalog_address_carries_a_signed_size() {
+    assert_eq!(
+        draft_for("https://n/nixos.iso").map(|draft| draft["size_bytes"].clone()),
+        Some(json!(3_000_000_000_u64))
+    );
+    assert_eq!(
+        draft_for("https://elsewhere/nixos.iso").map(|draft| draft["size_bytes"].clone()),
+        Some(Value::Null)
     );
 }
