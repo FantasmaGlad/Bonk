@@ -39,7 +39,7 @@ jobs:
       - name: Install the reference tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-utils genisoimage gdisk exfatprogs zip xz-utils zstd
+          sudo apt-get install -y --no-install-recommends qemu-utils genisoimage gdisk exfatprogs zip xz-utils zstd wimtools
       # libFuzzer starts from nothing and keeps inputs under 4 KiB: without a real file of each format, a
       # parser whose first structure lies further in is never reached.
       - name: Seed the corpus with files made by reference tools
@@ -60,6 +60,14 @@ jobs:
           mkdir -p "$work/tree/EFI/BOOT"
           echo loader > "$work/tree/EFI/BOOT/BOOTX64.EFI"
           genisoimage -quiet -udf -o "$work/tree.iso" "$work/tree"
+          mkdir -p "$work/live/live"
+          echo kernel > "$work/live/live/vmlinuz"
+          echo initrd > "$work/live/live/initrd.img"
+          cp -r "$work/tree/EFI" "$work/live/"
+          genisoimage -quiet -R -V DEBIAN_LIVE -o "$work/rockridge.iso" "$work/live"
+          genisoimage -quiet -o "$work/plain.iso" "$work/live"
+          wimlib-imagex capture "$work/live" "$work/lzx.wim" > /dev/null
+          wimlib-imagex capture "$work/live" "$work/stored.wim" --compress=none > /dev/null
           cp "$work/disk.raw" "$work/gpt.img"
           sgdisk -n 1:34:400 "$work/gpt.img" > /dev/null
           truncate -s 2M "$work/exfat.img"
@@ -79,6 +87,10 @@ jobs:
           seed efi_loaders "$work/tree.iso"
           seed partition_inspect "$work/gpt.img"
           seed exfat_read "$work/exfat.img"
+          seed iso9660_vault "$work/rockridge.iso"
+          seed iso9660_vault "$work/plain.iso"
+          seed wim_split "$work/lzx.wim"
+          seed wim_split "$work/stored.wim"
       - name: Fuzz each target
         env:
           # A change to a parser gets a short run; the weekly one goes further.
