@@ -37,10 +37,17 @@ data class Write(
     val mbr: Boolean,
     /** A catalog image that starts only written as a hybrid: Rust adds the MBR after the ISO. */
     val hybrid: Boolean = false,
+    /** Signed by the catalog for its own addresses, `null` for any other. */
+    @SerialName("size_bytes") val sizeBytes: Long? = null,
 ) : Effect
 
 @Serializable @SerialName("download_image")
-data class DownloadImage(val url: String, val sha256: String, val name: String) : Effect
+data class DownloadImage(
+    val url: String,
+    val sha256: String,
+    val name: String,
+    @SerialName("size_bytes") val sizeBytes: Long? = null,
+) : Effect
 
 @Serializable @SerialName("open_link")
 data class OpenLink(val url: String) : Effect

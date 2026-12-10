@@ -61,6 +61,7 @@ fn debian_catalog() -> CatalogState {
                 source: ChoiceSource::Download {
                     url: "https://cdimage.debian.org/x.iso".to_owned(),
                     sha256: "ab".repeat(32),
+                    size_bytes: 3_000_000_000,
                     file_name: None,
                     hybrid: false,
                 },

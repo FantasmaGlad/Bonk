@@ -111,6 +111,7 @@ fn catalog_image_gives_its_proof_and_secure_boot_without_download() {
         source: ChoiceSource::Download {
             url: url.to_owned(),
             sha256: "ab".repeat(32),
+            size_bytes: 3_000_000_000,
             file_name: None,
             hybrid: false,
         },

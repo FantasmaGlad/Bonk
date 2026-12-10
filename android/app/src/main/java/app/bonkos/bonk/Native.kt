@@ -37,11 +37,20 @@ object Native {
     /** Blocks: kept only if the bytes match the signed hash. */
     external fun fetchIcon(directory: String, sha256: String): String
 
-    /** Blocks: downloads into `fd`, detached and owned by Rust from then on, and checks the signed hash. */
-    external fun downloadImage(fd: Int, url: String, sha256: String, free: Long): String
+    /** `sizeBytes` of an address the signed catalog does not serve: the download has no cap. */
+    const val NO_SIGNED_SIZE = -1L
 
-    /** Blocks: downloads into `fd`, detached and owned by Rust from then on; the write checks the hash. */
-    external fun downloadSource(fd: Int, url: String, free: Long): String
+    /**
+     * Blocks: downloads into `fd`, detached and owned by Rust from then on, stops past `sizeBytes` and checks the
+     * signed hash.
+     */
+    external fun downloadImage(fd: Int, url: String, sha256: String, sizeBytes: Long, free: Long): String
+
+    /**
+     * Blocks: downloads into `fd`, detached and owned by Rust from then on, stops past `sizeBytes`; the write checks
+     * the hash.
+     */
+    external fun downloadSource(fd: Int, url: String, sizeBytes: Long, free: Long): String
 
     /** Blocks: Rust refuses if `device` and `serial` are not the chosen disk's. */
     external fun write(

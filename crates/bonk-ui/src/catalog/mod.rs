@@ -86,6 +86,8 @@ pub enum ChoiceSource {
     Download {
         url: String,
         sha256: String,
+        /// Signed with the hash: a download that grows past it stops, so a server cannot fill the storage.
+        size_bytes: u64,
         /// Set only when the address does not end with the file's name.
         file_name: Option<String>,
         /// Starts only written with `--mode hybrid`.
@@ -199,6 +201,18 @@ impl CatalogState {
             matches!(choice.source, ChoiceSource::Download { hybrid: true, .. })
         })
     }
+
+    /// `None` for an address the catalog does not serve: nothing trusted gives its size.
+    #[must_use]
+    pub fn signed_size(&self, address: &str) -> Option<u64> {
+        let Self::Ready(systems) = self else {
+            return None;
+        };
+        match find_url(systems, address)?.1.source {
+            ChoiceSource::Download { size_bytes, .. } => Some(size_bytes),
+            _ => None,
+        }
+    }
 }
 
 fn label_of(image: &Image) -> String {
@@ -219,14 +233,17 @@ fn label_of(image: &Image) -> String {
 
 fn choice(image: &Image) -> Choice {
     let source = match &image.source {
-        ImageSource::Download { url, sha256, .. } if image.usb_boot || image.hybrid => {
-            ChoiceSource::Download {
-                url: url.clone(),
-                sha256: sha256.clone(),
-                file_name: image.file_name.clone(),
-                hybrid: image.hybrid,
-            }
-        }
+        ImageSource::Download {
+            url,
+            sha256,
+            size_bytes,
+        } if image.usb_boot || image.hybrid => ChoiceSource::Download {
+            url: url.clone(),
+            sha256: sha256.clone(),
+            size_bytes: *size_bytes,
+            file_name: image.file_name.clone(),
+            hybrid: image.hybrid,
+        },
         ImageSource::Download { .. } if image.vault => ChoiceSource::Vault,
         ImageSource::Download { .. } => ChoiceSource::NotForUsb,
         ImageSource::OfficialPage { .. } if !image.usb_boot => ChoiceSource::NotForUsb,

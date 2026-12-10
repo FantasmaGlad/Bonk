@@ -20,6 +20,7 @@ pub(super) fn catalog_versions() -> Vec<catalog::System> {
     let download = |url: &str, digit: &str| catalog::ChoiceSource::Download {
         url: url.to_owned(),
         sha256: digit.repeat(64),
+        size_bytes: 3_000_000_000,
         file_name: None,
         hybrid: false,
     };

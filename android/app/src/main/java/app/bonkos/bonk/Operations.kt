@@ -10,7 +10,7 @@ internal class Operations(private val context: Context, private val send: (ToRus
     private val usb = context.getSystemService(UsbManager::class.java)
 
     /** Rust downloads through the route it chose; the write that follows checks the hash. */
-    private fun download(address: String): File {
+    private fun download(address: String, sizeBytes: Long?): File {
         val target = File(context.cacheDir, "image.download")
         val free = StatFs(context.cacheDir.path).availableBytes
         val descriptor =
@@ -18,7 +18,8 @@ internal class Operations(private val context: Context, private val send: (ToRus
                 target,
                 ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE,
             )
-        val answer = Protocol.saved(Native.downloadSource(descriptor.detachFd(), address, free))
+        val size = sizeBytes ?: Native.NO_SIGNED_SIZE
+        val answer = Protocol.saved(Native.downloadSource(descriptor.detachFd(), address, size, free))
         answer.error?.let { throw BonkFailure(answer.code ?: "E3008", it) }
         return target
     }
@@ -60,7 +61,7 @@ internal class Operations(private val context: Context, private val send: (ToRus
             if (image.startsWith("http") && hash.isEmpty()) throw BonkFailure("E0001", "an address needs a SHA-256 hash")
             val source =
                 if (image.startsWith("http")) {
-                    download(image).also { downloaded = it }.path
+                    download(image, request.sizeBytes).also { downloaded = it }.path
                 } else {
                     image
                 }

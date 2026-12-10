@@ -60,8 +60,8 @@ fn outcome_line(lang: Lang, outcome: &Outcome) -> String {
     }
 }
 
-/// The image Kotlin makes room for and Rust downloads: the address and hash come from the signed catalog,
-/// never from the app.
+/// The image Kotlin makes room for and Rust downloads: the address, hash and size come from the signed
+/// catalog, never from the app.
 pub(crate) fn effect(model: &Model, args: &[String]) -> Option<Value> {
     let id = args.get(2)?;
     let choice = model
@@ -72,6 +72,7 @@ pub(crate) fn effect(model: &Model, args: &[String]) -> Option<Value> {
     let ChoiceSource::Download {
         url,
         sha256,
+        size_bytes,
         file_name,
         ..
     } = &choice.source
@@ -82,6 +83,7 @@ pub(crate) fn effect(model: &Model, args: &[String]) -> Option<Value> {
         "do": "download_image",
         "url": url,
         "sha256": sha256,
+        "size_bytes": size_bytes,
         "name": bonk_catalog::download_name(url, file_name.as_deref())?,
     }))
 }

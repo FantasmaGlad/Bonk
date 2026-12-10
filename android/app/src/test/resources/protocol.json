@@ -27,7 +27,8 @@
       "hybrid": false,
       "image": "/x.iso",
       "mbr": true,
-      "raw": false
+      "raw": false,
+      "size_bytes": null
     },
     {
       "do": "vault_pick"
