@@ -60,8 +60,6 @@ fn outcome_line(lang: Lang, outcome: &Outcome) -> String {
     }
 }
 
-/// The image Kotlin makes room for and Rust downloads: the address, hash and size come from the signed
-/// catalog, never from the app.
 pub(crate) fn effect(model: &Model, args: &[String]) -> Option<Value> {
     let id = args.get(2)?;
     let choice = model

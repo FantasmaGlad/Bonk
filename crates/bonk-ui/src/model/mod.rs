@@ -177,7 +177,6 @@ pub enum WriteState {
         hash: String,
         raw: bool,
         mbr: bool,
-        /// The cooling-off delay counts from the image chosen for this disk, not from the panel opening.
         chosen: Instant,
     },
     Running {

@@ -23,7 +23,6 @@ pub(super) fn text_of<'caller>(
     value.try_to_string(env)
 }
 
-/// The app passes a negative size for an address the signed catalog does not serve.
 pub(super) fn signed_size(size_bytes: jlong) -> Option<u64> {
     u64::try_from(size_bytes).ok()
 }

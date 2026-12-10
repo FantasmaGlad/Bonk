@@ -19,6 +19,5 @@ fuzz_target!(|data: &[u8]| {
     let Some(lookup) = data.get(start..start.saturating_add(len)) else {
         return;
     };
-    // Far under the real limit, so that inputs of a few kilobytes are split into several parts too.
     let _ = wim::split(header, lookup, size, 1 + size / 2);
 });

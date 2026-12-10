@@ -2,7 +2,6 @@
 set -euo pipefail
 
 TAG=$1
-# A called workflow signs under its own name: the workflow the tag started is the build configuration.
 BUILT_BY="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/binaries.yml@refs/tags/$TAG"
 
 test -s SHA256SUMS || { echo "SHA256SUMS lists no file" >&2; exit 1; }

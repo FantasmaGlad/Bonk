@@ -86,7 +86,6 @@ pub enum ChoiceSource {
     Download {
         url: String,
         sha256: String,
-        /// Signed with the hash: a download that grows past it stops, so a server cannot fill the storage.
         size_bytes: u64,
         /// Set only when the address does not end with the file's name.
         file_name: Option<String>,
@@ -202,7 +201,6 @@ impl CatalogState {
         })
     }
 
-    /// `None` once the hash given differs from the signed one: the address may serve a newer file.
     #[must_use]
     pub fn image_id(&self, address: &str, hash: &str) -> Option<&str> {
         let Self::Ready(systems) = self else {
@@ -216,7 +214,6 @@ impl CatalogState {
         (hash.is_empty() || hash.eq_ignore_ascii_case(sha256)).then_some(choice.id.as_str())
     }
 
-    /// `None` for an address the catalog does not serve: nothing trusted gives its size.
     #[must_use]
     pub fn signed_size(&self, address: &str) -> Option<u64> {
         let Self::Ready(systems) = self else {

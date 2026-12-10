@@ -4,7 +4,6 @@ use serde_json::{Value, json};
 
 use super::*;
 
-/// The helper served in a thread of this process, over a real pipe: it is both client and helper.
 fn replies(disk: u32, requests: &[Value]) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
     let client = std::process::id();
     let name = format!(r"\\.\pipe\bonk-helper-test-{client}-{disk}");
