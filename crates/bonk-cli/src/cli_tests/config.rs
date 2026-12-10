@@ -16,6 +16,7 @@ fn run_with_config(
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
             .collect(),
         io: job::Io::default(),
+        optical: job::Optical::default(),
         catalog: crate::catalog::Access::default(),
         notices: crate::notices::Opener::default(),
         privileged: bonk_hal::platform::current().is_privileged(),

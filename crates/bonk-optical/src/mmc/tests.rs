@@ -1,9 +1,9 @@
 use std::time::Duration;
 
-use super::sim::{COMPLETE, Sim};
-use super::{BLOCK, Burned, Mmc, Phase};
+use super::{BLOCK, Burned, Fit, Mmc, Phase};
 use crate::error::OpticalError;
 use crate::scsi::Sense;
+use crate::sim::{COMPLETE, Sim};
 
 const CD_R_BLOCKS: u32 = 359_844;
 
@@ -193,21 +193,45 @@ fn pressed_and_unknown_discs_are_named() {
         Some("this kind of disc (profile 0050h) cannot be burned")
     );
     let mut mmc = drive(Sim::blank(0, 0));
-    assert!(matches!(mmc.free_blocks(), Err(OpticalError::NoDisc)));
+    assert!(matches!(mmc.check(1), Err(OpticalError::NoDisc)));
 }
 
 #[test]
 fn free_space_of_sequential_and_in_place_discs() {
+    for (profile, capacity) in [(0x09, CD_R_BLOCKS), (0x12, 2_236_704)] {
+        let fit = drive(Sim::blank(profile, capacity)).check(1).ok();
+        assert_eq!(
+            fit.map(|fit| fit.free_blocks),
+            Some(capacity),
+            "{profile:x}"
+        );
+    }
+    let mut written = Sim::blank(0x12, 2_236_704);
+    written.data = vec![0xEE; 20 * BLOCK];
+    let fit = drive(written).check(1).ok();
+    assert_eq!(fit.map(|fit| fit.free_blocks), Some(2_236_704));
+}
+
+#[test]
+fn check_reads_the_disc_and_writes_nothing() {
+    let mut mmc = drive(Sim::blank(0x09, CD_R_BLOCKS));
     assert_eq!(
-        drive(Sim::blank(0x09, CD_R_BLOCKS)).free_blocks().ok(),
-        Some(CD_R_BLOCKS)
+        mmc.check(5000).ok(),
+        Some(Fit {
+            profile: 0x09,
+            free_blocks: CD_R_BLOCKS
+        })
     );
-    let written = Sim::blank(0x09, CD_R_BLOCKS).written(COMPLETE);
-    assert_eq!(drive(written).free_blocks().ok(), Some(0));
-    assert_eq!(
-        drive(Sim::blank(0x12, 2_236_704)).free_blocks().ok(),
-        Some(2_236_704)
-    );
+    for opcode in [0x1E, 0x2A, 0x53, 0x55, 0x5B] {
+        assert_eq!(count(&mmc.scsi, opcode), 0, "{opcode:x}");
+    }
+    let mut written = drive(Sim::blank(0x09, CD_R_BLOCKS).closed());
+    assert!(matches!(written.check(1), Err(OpticalError::NotBlank)));
+    let mut small = drive(Sim::blank(0x09, 10));
+    assert!(matches!(
+        small.check(10 * BLOCK as u64 + 1),
+        Err(OpticalError::TooSmall { .. })
+    ));
 }
 
 #[test]

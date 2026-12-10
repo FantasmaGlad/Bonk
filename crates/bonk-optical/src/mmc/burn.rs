@@ -27,6 +27,19 @@ pub struct Burned {
     pub blocks: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fit {
+    pub profile: u16,
+    pub free_blocks: u32,
+}
+
+struct Prepared {
+    method: Method,
+    disc: DiscInfo,
+    blocks: u32,
+    fit: Fit,
+}
+
 struct Opened {
     start: u32,
     track: u16,
@@ -34,15 +47,14 @@ struct Opened {
 }
 
 impl<T: Scsi> Mmc<T> {
-    pub fn burn(
-        &mut self,
-        image: &mut dyn Read,
-        bytes: u64,
-        progress: &mut dyn FnMut(Phase),
-    ) -> Result<Burned, OpticalError> {
-        progress(Phase::Preparing);
+    pub fn check(&mut self, bytes: u64) -> Result<Fit, OpticalError> {
+        self.prepare(bytes).map(|prepared| prepared.fit)
+    }
+
+    fn prepare(&mut self, bytes: u64) -> Result<Prepared, OpticalError> {
         self.wait_ready()?;
-        let method = Method::of(self.current_profile()?)?;
+        let profile = self.current_profile()?;
+        let method = Method::of(profile)?;
         let disc = self.disc_information()?;
         method.check(&disc)?;
         let room = self.room(method, &disc)?;
@@ -53,6 +65,30 @@ impl<T: Scsi> Mmc<T> {
                 needed: bytes,
                 available: u64::from(room) * BLOCK as u64,
             })?;
+        Ok(Prepared {
+            method,
+            disc,
+            blocks,
+            fit: Fit {
+                profile,
+                free_blocks: room,
+            },
+        })
+    }
+
+    pub fn burn(
+        &mut self,
+        image: &mut dyn Read,
+        bytes: u64,
+        progress: &mut dyn FnMut(Phase),
+    ) -> Result<Burned, OpticalError> {
+        progress(Phase::Preparing);
+        let Prepared {
+            method,
+            disc,
+            blocks,
+            ..
+        } = self.prepare(bytes)?;
         self.lock(true)?;
         let burned = self.burn_locked(method, &disc, image, bytes, blocks, progress);
         let unlocked = self.lock(false);

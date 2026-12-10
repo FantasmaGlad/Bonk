@@ -13,6 +13,7 @@ use crate::job::translate::guarded;
 use crate::job::translate::support_lost;
 use crate::job::types::{Deps, JobError, SCHEMA_VERSION, Target, TargetInfo, TraceIo, fail};
 use crate::job::verify::drop_cache_before_verify;
+use crate::job::write::require_yes;
 
 use super::*;
 
@@ -139,7 +140,7 @@ pub fn vault_add(
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<VaultAddDone, JobError> {
     let (name, size, kind) = vault_source(&job.source, job.name.as_deref(), &job.families)?;
-    confirmed(job.yes, "vault add")?;
+    require_yes("vault add", job.yes)?;
     let (mut device, info, plan) = open_vault(
         &job.target,
         Access::ReadWrite,
@@ -233,7 +234,7 @@ fn add_and_verify(
 /// # Errors
 /// Missing confirmation, no such ISO, or write failure.
 pub fn vault_remove(job: &VaultRemoveJob, deps: &Deps<'_>) -> Result<VaultRemoveDone, JobError> {
-    confirmed(job.yes, "vault remove")?;
+    require_yes("vault remove", job.yes)?;
     let (mut device, info, plan) = open_vault(
         &job.target,
         Access::ReadWrite,

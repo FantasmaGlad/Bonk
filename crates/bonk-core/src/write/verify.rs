@@ -162,6 +162,15 @@ pub fn hash_source_ignoring(
     hash_reader(src, size_hint, chunk, ignore, Phase::Verify, progress)
 }
 
+pub fn hash_decoded(
+    src: &mut dyn Read,
+    size_hint: Option<u64>,
+    chunk: usize,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<(u64, String), VerifyError> {
+    hash_reader(src, size_hint, chunk, &[], Phase::Source, progress)
+}
+
 fn hash_reader(
     src: &mut dyn Read,
     size_hint: Option<u64>,

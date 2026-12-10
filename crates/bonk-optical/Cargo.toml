@@ -15,3 +15,6 @@ workspace = true
 bonk-hal.workspace = true
 libc.workspace = true
 log.workspace = true
+
+[features]
+testing = []

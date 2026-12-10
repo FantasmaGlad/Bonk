@@ -1,31 +1,32 @@
 use std::time::Duration;
 
-use super::BLOCK;
-use super::info::be32;
+use crate::mmc::{BLOCK, be32};
 use crate::scsi::{Data, Scsi, ScsiError, Sense};
 
 const EMPTY: u8 = 0;
 const INCOMPLETE: u8 = 1;
-pub(super) const COMPLETE: u8 = 2;
+pub(crate) const COMPLETE: u8 = 2;
 const OVERWRITABLE: u8 = 3;
 
-pub(super) struct Sim {
-    pub(super) profile: u16,
-    pub(super) status: u8,
-    pub(super) erasable: bool,
-    pub(super) background: u8,
-    pub(super) capacity: u32,
-    pub(super) data: Vec<u8>,
-    pub(super) page: Vec<u8>,
-    pub(super) reserved: Option<u32>,
-    pub(super) closes: Vec<u8>,
-    pub(super) log: Vec<u8>,
-    pub(super) full_buffer: u32,
-    pub(super) locked: bool,
+pub struct Sim {
+    pub(crate) profile: u16,
+    pub(crate) status: u8,
+    pub(crate) erasable: bool,
+    pub(crate) background: u8,
+    pub(crate) capacity: u32,
+    pub(crate) data: Vec<u8>,
+    pub(crate) page: Vec<u8>,
+    pub(crate) reserved: Option<u32>,
+    pub(crate) closes: Vec<u8>,
+    pub(crate) log: Vec<u8>,
+    pub(crate) full_buffer: u32,
+    pub(crate) locked: bool,
+    pub(crate) corrupt: bool,
 }
 
 impl Sim {
-    pub(super) fn blank(profile: u16, capacity: u32) -> Self {
+    #[must_use]
+    pub fn blank(profile: u16, capacity: u32) -> Self {
         let mut page = vec![0u8; 52];
         page[0] = 0x05;
         page[1] = 0x32;
@@ -47,16 +48,35 @@ impl Sim {
             log: Vec::new(),
             full_buffer: 0,
             locked: false,
+            corrupt: false,
         }
     }
 
-    pub(super) fn written(mut self, status: u8) -> Self {
+    pub(crate) fn written(mut self, status: u8) -> Self {
         self.status = status;
+        self
+    }
+
+    #[must_use]
+    pub fn closed(self) -> Self {
+        self.written(COMPLETE)
+    }
+
+    #[must_use]
+    pub fn corrupting_reads(mut self) -> Self {
+        self.corrupt = true;
         self
     }
 
     fn written_blocks(&self) -> u32 {
         u32::try_from(self.data.len() / BLOCK).unwrap_or(u32::MAX)
+    }
+
+    fn configuration(&self) -> Vec<u8> {
+        let mut reply = vec![0u8; 8];
+        reply[3] = 4;
+        reply[6..8].copy_from_slice(&self.profile.to_be_bytes());
+        reply
     }
 
     fn disc_info(&self) -> Vec<u8> {
@@ -158,6 +178,9 @@ impl Sim {
         for (i, byte) in buf.iter_mut().enumerate() {
             *byte = self.data.get(start + i).copied().unwrap_or(0);
         }
+        if let Some(first) = buf.first_mut().filter(|_| self.corrupt) {
+            *first ^= 1;
+        }
         Ok(buf.len())
     }
 
@@ -198,19 +221,7 @@ impl Scsi for Sim {
                 }
                 Ok(0)
             }
-            (0x46, Data::In(buf)) => Ok(reply(
-                buf,
-                &[
-                    0,
-                    0,
-                    0,
-                    4,
-                    0,
-                    0,
-                    (self.profile >> 8) as u8,
-                    self.profile as u8,
-                ],
-            )),
+            (0x46, Data::In(buf)) => Ok(reply(buf, &self.configuration())),
             (0x51, Data::In(buf)) => Ok(reply(buf, &self.disc_info())),
             (0x52, Data::In(buf)) => Ok(reply(buf, &self.track_info())),
             (0x23, Data::In(buf)) => Ok(reply(buf, &self.format_capacities())),

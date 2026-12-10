@@ -63,20 +63,19 @@ impl SgDrive {
     }
 }
 
-impl Scsi for SgDrive {
-    fn execute(
-        &mut self,
+impl SgIoHdr {
+    fn new(
         cdb: &[u8],
         data: Data<'_>,
+        sense: &mut [u8; SENSE_LEN],
         timeout: Duration,
-    ) -> Result<usize, ScsiError> {
+    ) -> Result<Self, ScsiError> {
         let (direction, pointer, length) = match data {
             Data::None => (SG_DXFER_NONE, std::ptr::null_mut(), 0),
             Data::In(buf) => (SG_DXFER_FROM_DEV, buf.as_mut_ptr(), buf.len()),
             Data::Out(buf) => (SG_DXFER_TO_DEV, buf.as_ptr().cast_mut(), buf.len()),
         };
-        let mut sense = [0u8; SENSE_LEN];
-        let mut header = SgIoHdr {
+        Ok(Self {
             interface_id: SG_INTERFACE_ID,
             dxfer_direction: direction,
             cmd_len: u8::try_from(cdb.len()).map_err(|_| invalid("command too long"))?,
@@ -99,24 +98,40 @@ impl Scsi for SgDrive {
             resid: 0,
             duration: 0,
             info: 0,
-        };
+        })
+    }
+
+    fn outcome(&self, sense: &[u8]) -> Result<usize, ScsiError> {
+        if self.info & SG_INFO_CHECK == 0 {
+            let resid = u32::try_from(self.resid).unwrap_or(0);
+            return Ok(self.dxfer_len.saturating_sub(resid) as usize);
+        }
+        if self.status != 0 || self.sb_len_wr > 0 {
+            let written = usize::from(self.sb_len_wr).min(SENSE_LEN);
+            return Err(ScsiError::Check(Sense::parse(&sense[..written])));
+        }
+        Err(ScsiError::Io(io::Error::other(format!(
+            "host status {:#x}, driver status {:#x}",
+            self.host_status, self.driver_status
+        ))))
+    }
+}
+
+impl Scsi for SgDrive {
+    fn execute(
+        &mut self,
+        cdb: &[u8],
+        data: Data<'_>,
+        timeout: Duration,
+    ) -> Result<usize, ScsiError> {
+        let mut sense = [0u8; SENSE_LEN];
+        let mut header = SgIoHdr::new(cdb, data, &mut sense, timeout)?;
         // SAFETY: `header` is the `sg_io_hdr` SG_IO expects; the command, data and sense buffers it points to live
         // through the call with the lengths it declares, and a data-out buffer is only read by the kernel.
         if unsafe { libc::ioctl(self.file.as_raw_fd(), SG_IO as _, &raw mut header) } < 0 {
             return Err(ScsiError::Io(io::Error::last_os_error()));
         }
-        if header.info & SG_INFO_CHECK == 0 {
-            let resid = usize::try_from(header.resid).unwrap_or(0);
-            return Ok(length.saturating_sub(resid));
-        }
-        if header.status != 0 || header.sb_len_wr > 0 {
-            let written = usize::from(header.sb_len_wr).min(SENSE_LEN);
-            return Err(ScsiError::Check(Sense::parse(&sense[..written])));
-        }
-        Err(ScsiError::Io(io::Error::other(format!(
-            "host status {:#x}, driver status {:#x}",
-            header.host_status, header.driver_status
-        ))))
+        header.outcome(&sense)
     }
 }
 

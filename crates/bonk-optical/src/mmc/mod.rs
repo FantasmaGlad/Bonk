@@ -2,15 +2,13 @@ mod burn;
 mod info;
 mod method;
 #[cfg(test)]
-mod sim;
-#[cfg(test)]
 mod tests;
 
 use std::thread;
 use std::time::{Duration, Instant};
 
-pub use burn::{Burned, Phase};
-use info::be32;
+pub use burn::{Burned, Fit, Phase};
+pub(crate) use info::be32;
 pub use info::{DiscInfo, Status, TrackInfo};
 use method::Method;
 
@@ -105,13 +103,6 @@ impl<T: Scsi> Mmc<T> {
         let done = self.run("READ FORMAT CAPACITIES", &cdb, Data::In(&mut reply), QUERY)?;
         short(done, 12, "READ FORMAT CAPACITIES")?;
         Ok(be32(&reply[4..8]))
-    }
-
-    pub fn free_blocks(&mut self) -> Result<u32, OpticalError> {
-        self.wait_ready()?;
-        let method = Method::of(self.current_profile()?)?;
-        let disc = self.disc_information()?;
-        self.room(method, &disc)
     }
 
     fn room(&mut self, method: Method, disc: &DiscInfo) -> Result<u32, OpticalError> {

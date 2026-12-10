@@ -35,7 +35,7 @@ pub enum OpticalError {
 impl fmt::Display for OpticalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unsupported => f.write_str("optical drives are not read on this system yet"),
+            Self::Unsupported => f.write_str("optical drives are not read on this system"),
             Self::Enumerate(e) => write!(f, "optical drives could not be listed: {e}"),
             Self::Open { path, source } => write!(f, "{path} could not be opened: {source}"),
             Self::Busy(path) => write!(

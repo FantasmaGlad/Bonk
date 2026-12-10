@@ -298,6 +298,36 @@ fn only_the_write_gate_opens_a_disk_for_writing() {
     }
 }
 
+#[test]
+fn only_the_jobs_reach_an_optical_drive() {
+    for name in [
+        "bonk-core",
+        "bonk-hal",
+        "bonk-ops",
+        "bonk-cli",
+        "bonk-gui",
+        "bonk-ui",
+        "bonk-catalog",
+        "bonk-net",
+        "bonk-android",
+    ] {
+        let mut files = Vec::new();
+        sources(&crates_dir().join(name).join("src"), &mut files);
+        for file in files {
+            let relative = file
+                .strip_prefix(crates_dir())
+                .unwrap_or(&file)
+                .to_string_lossy()
+                .replace('\\', "/");
+            assert!(
+                relative.starts_with("bonk-ops/src/job/")
+                    || !production(&file).contains("bonk_optical"),
+                "{relative} reaches an optical drive outside bonk_ops::job"
+            );
+        }
+    }
+}
+
 /// A file over this cap, tests apart, gets split: that is where catch-all files are born.
 #[test]
 fn no_production_file_exceeds_the_cap() {

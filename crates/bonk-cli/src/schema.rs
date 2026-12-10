@@ -30,6 +30,7 @@ pub(crate) fn registry() -> Vec<Entry> {
         ("write", transfer::schema_write),
         ("write-extract", transfer::schema_write_extract),
         ("write-plan", transfer::schema_plan),
+        ("burn", transfer::schema_burn),
         ("verify", transfer::schema_verify),
         ("backup", transfer::schema_backup),
         ("repair-gpt", transfer::schema_repair),

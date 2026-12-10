@@ -33,6 +33,17 @@ pub(in crate::job) fn require_confirmation(
     ))
 }
 
+pub(in crate::job) fn require_yes(operation: &str, yes: bool) -> Result<(), JobError> {
+    if yes {
+        Ok(())
+    } else {
+        Err(fail(
+            Code::ConfirmationRequired,
+            format!("{operation} without confirmation: add --yes"),
+        ))
+    }
+}
+
 /// Without this pass, trailing data or an oversized image shows only after the key is erased.
 pub(in crate::job) fn rehearse(
     image_file: &ImageFile,
