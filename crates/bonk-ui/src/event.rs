@@ -85,11 +85,9 @@ pub fn write_args(
     options: ViewOptions,
     proxy: Option<&str>,
 ) -> Vec<String> {
-    let mut args: Vec<String> = ["write", disk_id, write.image, "--yes", "--progress", "json"]
-        .iter()
-        .map(|s| (*s).to_owned())
-        .collect();
-    args.extend(write.flags());
+    let mut args = vec!["write".to_owned(), disk_id.to_owned()];
+    args.extend(write.arguments());
+    args.extend(["--yes", "--progress", "json"].map(str::to_owned));
     if let Some(proxy) = proxy {
         args.extend(["--proxy".to_owned(), proxy.to_owned()]);
     }

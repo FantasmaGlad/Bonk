@@ -23,6 +23,9 @@ pub struct WriteView<'a> {
     pub force: bool,
     pub file_name: Option<&'a str>,
     pub hybrid: bool,
+    /// A catalog image whose signed hash is the one given: `bonk write --image` stops its download at the
+    /// signed size, which an address and a hash cannot.
+    pub catalog_id: Option<&'a str>,
 }
 
 impl Default for WriteView<'_> {
@@ -35,6 +38,7 @@ impl Default for WriteView<'_> {
             force: false,
             file_name: None,
             hybrid: false,
+            catalog_id: None,
         }
     }
 }
@@ -49,11 +53,33 @@ impl<'a> WriteView<'a> {
     }
 
     #[must_use]
-    pub fn flags(&self) -> Vec<String> {
-        let mut flags = Vec::new();
+    pub fn arguments(&self) -> Vec<String> {
+        let mut arguments = match self.catalog_id {
+            Some(id) => vec!["--image".to_owned(), id.to_owned()],
+            None => self.given_source(),
+        };
+        if self.raw {
+            arguments.push("--mode".to_owned());
+            arguments.push("raw".to_owned());
+        } else if self.hybrid {
+            arguments.push("--mode".to_owned());
+            arguments.push("hybrid".to_owned());
+        }
+        if !self.mbr {
+            arguments.push("--table".to_owned());
+            arguments.push("gpt".to_owned());
+        }
+        if self.force {
+            arguments.push("--force".to_owned());
+        }
+        arguments
+    }
+
+    fn given_source(&self) -> Vec<String> {
+        let mut source = vec![self.image.trim().to_owned()];
         let hash = self.hash.trim();
         if !hash.is_empty() {
-            flags.push(
+            source.push(
                 if bonk_catalog::is_sha256(hash) {
                     "--sha256"
                 } else {
@@ -61,27 +87,13 @@ impl<'a> WriteView<'a> {
                 }
                 .to_owned(),
             );
-            flags.push(hash.to_owned());
-        }
-        if self.raw {
-            flags.push("--mode".to_owned());
-            flags.push("raw".to_owned());
-        } else if self.hybrid {
-            flags.push("--mode".to_owned());
-            flags.push("hybrid".to_owned());
-        }
-        if !self.mbr {
-            flags.push("--table".to_owned());
-            flags.push("gpt".to_owned());
-        }
-        if self.force {
-            flags.push("--force".to_owned());
+            source.push(hash.to_owned());
         }
         if let Some(name) = self.file_name {
-            flags.push("--file-name".to_owned());
-            flags.push(name.to_owned());
+            source.push("--file-name".to_owned());
+            source.push(name.to_owned());
         }
-        flags
+        source
     }
 }
 
@@ -155,15 +167,14 @@ pub fn equivalent_commands(
     if let Some(id) = selected {
         commands.push(format!("bonk info {}{flags}", shell_quote(id)));
         if let Some(write) = write.filter(|write| !write.image.trim().is_empty()) {
-            let extra: String = write
-                .flags()
+            let arguments: String = write
+                .arguments()
                 .iter()
-                .map(|flag| format!(" {}", shell_quote(flag)))
+                .map(|argument| format!(" {}", shell_quote(argument)))
                 .collect();
             commands.push(format!(
-                "bonk write {} {}{extra} --yes{flags}",
-                shell_quote(id),
-                shell_quote(write.image.trim())
+                "bonk write {}{arguments} --yes{flags}",
+                shell_quote(id)
             ));
         }
     }
@@ -277,6 +288,7 @@ mod tests_write {
             force: false,
             file_name: None,
             hybrid: false,
+            catalog_id: None,
         };
         let commands = equivalent_commands(ViewOptions::default(), Some("usb-a"), Some(view));
         assert_eq!(
@@ -291,15 +303,37 @@ mod tests_write {
             force: false,
             file_name: None,
             hybrid: false,
+            catalog_id: None,
         };
         assert_eq!(
-            view.flags(),
+            view.arguments(),
             [
+                "x.iso",
                 "--sha256-file",
                 "https://a.org/SHA256SUMS",
                 "--table",
                 "gpt"
             ]
+        );
+    }
+
+    #[test]
+    fn a_catalog_image_goes_by_its_id_without_address_hash_or_name() {
+        let view = WriteView {
+            hash: "aa",
+            file_name: Some("GLF-OS-STABLE.iso"),
+            hybrid: true,
+            catalog_id: Some("glf-os-stable"),
+            ..WriteView::image("https://share.example/files/686/download")
+        };
+        let commands = equivalent_commands(ViewOptions::default(), Some("usb-a"), Some(view));
+        assert_eq!(
+            commands[2],
+            "bonk write usb-a --image glf-os-stable --mode hybrid --yes"
+        );
+        assert_eq!(
+            crate::event::write_args("usb-a", view, ViewOptions::default(), None)[..4],
+            ["write", "usb-a", "--image", "glf-os-stable"]
         );
     }
 

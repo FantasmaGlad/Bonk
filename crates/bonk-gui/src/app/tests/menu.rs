@@ -100,6 +100,57 @@ fn menu_opens_names_the_versions_and_one_choice_sets_everything() {
     ));
 }
 
+fn launched_write(app: &mut App) -> Vec<String> {
+    age_the_panel(app);
+    match app.start_write(false).as_slice() {
+        [Effect::StartWrite(args)] => args.clone(),
+        other => panic!("no write launched: {other:?}"),
+    }
+}
+
+#[test]
+fn a_catalog_choice_is_written_by_its_id_to_stop_at_its_signed_size() {
+    let mut app = app_with_menu();
+    let _ = app.update(Message::MenuChose(Box::new(
+        catalog_versions()[0].choices[0].clone(),
+    )));
+    let shown = app.equivalents().join("\n");
+    assert!(
+        shown.contains("bonk write usb-key --image ubuntu-26.04-desktop-x86_64 --yes"),
+        "{shown}"
+    );
+    let args = launched_write(&mut app);
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["--image", "ubuntu-26.04-desktop-x86_64"]),
+        "{args:?}"
+    );
+    assert!(
+        !args
+            .iter()
+            .any(|arg| arg.contains("u/26.iso") || arg.starts_with("--sha256")),
+        "{args:?}"
+    );
+}
+
+#[test]
+fn a_catalog_address_with_another_hash_keeps_the_hash_typed() {
+    let mut app = app_with_menu();
+    let _ = app.update(Message::MenuChose(Box::new(
+        catalog_versions()[0].choices[0].clone(),
+    )));
+    let typed = "c".repeat(64);
+    let _ = app.update(Message::HashInput(typed.clone()));
+    let args = launched_write(&mut app);
+    assert!(args.contains(&"https://u/26.iso".to_owned()), "{args:?}");
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["--sha256", typed.as_str()]),
+        "{args:?}"
+    );
+    assert!(!args.contains(&"--image".to_owned()), "{args:?}");
+}
+
 #[test]
 fn offline_the_catalog_disappears_and_a_web_url_is_refused() {
     let mut app = app_with_menu();

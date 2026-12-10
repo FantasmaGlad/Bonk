@@ -22,6 +22,28 @@ impl Model {
         Some((id, state))
     }
 
+    /// What the window shows and what it launches: one view, so the two never differ.
+    pub(crate) fn write_view<'a>(
+        &'a self,
+        image: &'a str,
+        hash: &'a str,
+        raw: bool,
+        mbr: bool,
+        force: bool,
+    ) -> WriteView<'a> {
+        let image = image.trim();
+        WriteView {
+            image,
+            hash,
+            raw,
+            mbr,
+            force,
+            file_name: self.catalog.file_name_of(image),
+            hybrid: self.catalog.hybrid_of(image),
+            catalog_id: self.catalog.image_id(image, hash),
+        }
+    }
+
     pub fn view_options(&self) -> ViewOptions {
         ViewOptions {
             show_internal: self.show_internal,
@@ -50,15 +72,7 @@ impl Model {
                 raw,
                 mbr,
                 ..
-            } => Some(WriteView {
-                image,
-                hash,
-                raw: *raw,
-                mbr: *mbr,
-                force: self.is_internal(disk_id),
-                file_name: self.catalog.file_name_of(image.trim()),
-                hybrid: self.catalog.hybrid_of(image.trim()),
-            }),
+            } => Some(self.write_view(image, hash, *raw, *mbr, self.is_internal(disk_id))),
             _ => None,
         };
         equivalent_commands(self.view_options(), self.selected.as_deref(), write)
