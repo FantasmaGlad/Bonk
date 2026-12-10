@@ -7,6 +7,8 @@ const EMPTY: u8 = 0;
 const INCOMPLETE: u8 = 1;
 pub(crate) const COMPLETE: u8 = 2;
 const OVERWRITABLE: u8 = 3;
+pub const TRAY: u8 = 0b001;
+pub const POP_UP: u8 = 0b010;
 
 pub struct Sim {
     pub(crate) profile: u16,
@@ -22,6 +24,11 @@ pub struct Sim {
     pub(crate) full_buffer: u32,
     pub(crate) locked: bool,
     pub(crate) corrupt: bool,
+    pub(crate) loading: u8,
+    pub(crate) loads: bool,
+    pub(crate) open: bool,
+    pub(crate) closing: Vec<Option<u16>>,
+    busy: Vec<Option<u16>>,
 }
 
 impl Sim {
@@ -49,6 +56,11 @@ impl Sim {
             full_buffer: 0,
             locked: false,
             corrupt: false,
+            loading: (TRAY << 5) | 0x08,
+            loads: true,
+            open: false,
+            closing: Vec::new(),
+            busy: Vec::new(),
         }
     }
 
@@ -66,6 +78,29 @@ impl Sim {
     pub fn corrupting_reads(mut self) -> Self {
         self.corrupt = true;
         self
+    }
+
+    #[must_use]
+    pub fn loading(mut self, mechanism: u8, ejects: bool) -> Self {
+        self.loading = (mechanism << 5) | if ejects { 0x08 } else { 0 };
+        self
+    }
+
+    #[must_use]
+    pub fn refusing_load(mut self) -> Self {
+        self.loads = false;
+        self
+    }
+
+    #[must_use]
+    pub fn closing_through(mut self, polls: Vec<Option<u16>>) -> Self {
+        self.closing = polls;
+        self
+    }
+
+    #[must_use]
+    pub fn is_open(&self) -> bool {
+        self.open
     }
 
     fn written_blocks(&self) -> u32 {
@@ -110,12 +145,40 @@ impl Sim {
         reply
     }
 
-    fn mode_sense(&self) -> Vec<u8> {
+    fn mode_sense(&self, cdb: &[u8]) -> Vec<u8> {
+        let page = if cdb[2] & 0x3F == 0x2A {
+            let mut capabilities = vec![0u8; 32];
+            capabilities[0] = 0x2A;
+            capabilities[1] = 30;
+            capabilities[6] = self.loading;
+            capabilities
+        } else {
+            self.page.clone()
+        };
         let mut reply = vec![0u8; 8];
-        reply[1] = u8::try_from(6 + self.page.len()).unwrap_or(u8::MAX);
-        reply.extend_from_slice(&self.page);
+        reply[1] = u8::try_from(6 + page.len()).unwrap_or(u8::MAX);
+        reply.extend_from_slice(&page);
         reply[8] |= 0x80;
         reply
+    }
+
+    fn start_stop(&mut self, flags: u8) -> Result<usize, ScsiError> {
+        match flags & 0x03 {
+            0b10 => self.open = true,
+            0b11 if self.loads => self.open = false,
+            _ => return Err(check(0x05, 0x24, 0)),
+        }
+        Ok(0)
+    }
+
+    fn test_unit_ready(&mut self) -> Result<usize, ScsiError> {
+        if self.busy.is_empty() {
+            return Ok(0);
+        }
+        Err(ScsiError::Check(Some(Sense {
+            progress: self.busy.remove(0),
+            ..sense(0x02, 0x04, 0x07)
+        })))
     }
 
     fn mode_select(&mut self, cdb: &[u8], list: &[u8]) -> Result<usize, ScsiError> {
@@ -195,6 +258,7 @@ impl Sim {
 
     fn close(&mut self, function: u8) {
         self.closes.push(function);
+        self.busy.append(&mut self.closing);
         match function {
             0b010 if self.profile == 0x1A => self.background = 3,
             0b010 | 0b101 | 0b110 if sequential(self.profile) => self.status = COMPLETE,
@@ -215,17 +279,17 @@ impl Scsi for Sim {
             return Err(check(0x02, 0x3A, 0));
         }
         match (cdb[0], data) {
-            (0x00 | 0x35, Data::None) => {
-                if cdb[0] == 0x35 {
-                    self.synchronize();
-                }
+            (0x00, Data::None) => self.test_unit_ready(),
+            (0x35, Data::None) => {
+                self.synchronize();
                 Ok(0)
             }
+            (0x1B, Data::None) => self.start_stop(cdb[4]),
             (0x46, Data::In(buf)) => Ok(reply(buf, &self.configuration())),
             (0x51, Data::In(buf)) => Ok(reply(buf, &self.disc_info())),
             (0x52, Data::In(buf)) => Ok(reply(buf, &self.track_info())),
             (0x23, Data::In(buf)) => Ok(reply(buf, &self.format_capacities())),
-            (0x5A, Data::In(buf)) => Ok(reply(buf, &self.mode_sense())),
+            (0x5A, Data::In(buf)) => Ok(reply(buf, &self.mode_sense(cdb))),
             (0x55, Data::Out(list)) => self.mode_select(cdb, list),
             (0x53, Data::None) => {
                 self.reserved = Some(be32(&cdb[5..9]));
@@ -263,10 +327,15 @@ fn reply(buf: &mut [u8], answer: &[u8]) -> usize {
     n
 }
 
-fn check(key: u8, code: u8, qualifier: u8) -> ScsiError {
-    ScsiError::Check(Some(Sense {
+fn sense(key: u8, code: u8, qualifier: u8) -> Sense {
+    Sense {
         key,
         code,
         qualifier,
-    }))
+        progress: None,
+    }
+}
+
+fn check(key: u8, code: u8, qualifier: u8) -> ScsiError {
+    ScsiError::Check(Some(sense(key, code, qualifier)))
 }

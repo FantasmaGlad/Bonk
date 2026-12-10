@@ -1,5 +1,5 @@
 use bonk_core::analysis::ImageReport;
-use bonk_optical::{BLOCK, Burned, Drive, Fit, KINDS};
+use bonk_optical::{BLOCK, Burned, Drive, Fit, KINDS, OpticalError, Reload};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -35,6 +35,31 @@ impl From<Burned> for BurnedTrack {
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum Tray {
+    Reloaded,
+    Ejected,
+    Kept,
+    Failed { error: String },
+}
+
+impl From<Result<Reload, OpticalError>> for Tray {
+    fn from(reload: Result<Reload, OpticalError>) -> Self {
+        match reload {
+            Ok(Reload::Reloaded) => Self::Reloaded,
+            Ok(Reload::Ejected) => Self::Ejected,
+            Ok(Reload::Kept) => Self::Kept,
+            Err(error) => {
+                log::warn!("the disc was not reloaded: {error}");
+                Self::Failed {
+                    error: error.to_string(),
+                }
+            }
+        }
+    }
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct BurnDone {
     pub schema_version: u32,
     pub event: &'static str,
@@ -48,6 +73,7 @@ pub struct BurnDone {
     pub sha256_checked: bool,
     pub burned: Option<BurnedTrack>,
     pub verified: bool,
+    pub tray: Option<Tray>,
 }
 
 pub(super) struct Measured {
@@ -86,6 +112,7 @@ impl BurnDone {
             sha256_checked: job.expected_sha256.is_some(),
             burned: None,
             verified: false,
+            tray: None,
         }
     }
 }

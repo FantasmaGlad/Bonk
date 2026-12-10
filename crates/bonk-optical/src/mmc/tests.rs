@@ -1,9 +1,9 @@
 use std::time::Duration;
 
-use super::{BLOCK, Burned, Fit, Mmc, Phase};
+use super::{BLOCK, Burned, Fit, Mmc, Phase, Reload};
 use crate::error::OpticalError;
 use crate::scsi::Sense;
-use crate::sim::{COMPLETE, Sim};
+use crate::sim::{COMPLETE, POP_UP, Sim, TRAY};
 
 const CD_R_BLOCKS: u32 = 359_844;
 
@@ -58,9 +58,53 @@ fn cd_r_is_burned_track_at_once_then_closed() {
                 done: 5000,
                 total: 5000
             },
-            Phase::Closing
+            Phase::Closing { progress: None }
         ]
     );
+}
+
+#[test]
+fn closing_reports_the_progress_the_drive_gives() {
+    let sim = Sim::blank(0x09, CD_R_BLOCKS).closing_through(vec![Some(0x4000), None, Some(0xC000)]);
+    let mut mmc = drive(sim);
+    let (result, phases) = burn(&mut mmc, &image(BLOCK));
+    assert!(result.is_ok());
+    let closing: Vec<Option<u16>> = phases
+        .iter()
+        .filter_map(|phase| match phase {
+            Phase::Closing { progress } => Some(*progress),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(closing, [None, Some(0x4000), None, Some(0xC000)]);
+    assert_eq!(mmc.scsi.closes, [0b001, 0b010]);
+}
+
+#[test]
+fn a_tray_is_ejected_then_loaded_back() {
+    let mut mmc = drive(Sim::blank(0x09, CD_R_BLOCKS));
+    assert_eq!(mmc.reload().ok(), Some(Reload::Reloaded));
+    assert_eq!(count(&mmc.scsi, 0x1B), 2);
+    assert!(!mmc.scsi.is_open());
+}
+
+#[test]
+fn a_tray_that_stays_out_is_reported_ejected() {
+    for sim in [
+        Sim::blank(0x09, CD_R_BLOCKS).loading(POP_UP, true),
+        Sim::blank(0x09, CD_R_BLOCKS).refusing_load(),
+    ] {
+        let mut mmc = drive(sim);
+        assert_eq!(mmc.reload().ok(), Some(Reload::Ejected));
+        assert!(mmc.scsi.is_open());
+    }
+}
+
+#[test]
+fn a_drive_without_eject_keeps_its_disc() {
+    let mut mmc = drive(Sim::blank(0x09, CD_R_BLOCKS).loading(TRAY, false));
+    assert_eq!(mmc.reload().ok(), Some(Reload::Kept));
+    assert_eq!(count(&mmc.scsi, 0x1B), 0);
 }
 
 #[test]
@@ -255,9 +299,39 @@ fn sense_in_fixed_and_descriptor_formats() {
         key: 2,
         code: 4,
         qualifier: 8,
+        progress: None,
     };
     assert_eq!(Sense::parse(&fixed), Some(expected));
     assert_eq!(Sense::parse(&[0x72, 0x02, 0x04, 0x08]), Some(expected));
     assert_eq!(Sense::parse(&fixed[..10]), None);
     assert_eq!(Sense::parse(&[]), None);
+}
+
+#[test]
+fn progress_indication_in_fixed_and_descriptor_formats() {
+    let mut fixed = [0u8; 18];
+    fixed[0] = 0x70;
+    fixed[2] = 0x02;
+    fixed[12] = 0x04;
+    fixed[13] = 0x07;
+    fixed[15] = 0x80;
+    fixed[16..18].copy_from_slice(&0x8000u16.to_be_bytes());
+    assert_eq!(Sense::parse(&fixed).and_then(|s| s.progress), Some(0x8000));
+    fixed[2] = 0x05;
+    assert_eq!(Sense::parse(&fixed).and_then(|s| s.progress), None);
+    fixed[2] = 0x02;
+    fixed[15] = 0;
+    assert_eq!(Sense::parse(&fixed).and_then(|s| s.progress), None);
+    let descriptor = [
+        0x72, 0x02, 0x04, 0x07, 0, 0, 0, 12, 0x05, 0x02, 0, 0, 0x02, 0x06, 0, 0, 0x80, 0x40, 0x00,
+        0,
+    ];
+    assert_eq!(
+        Sense::parse(&descriptor).and_then(|s| s.progress),
+        Some(0x4000)
+    );
+    assert_eq!(
+        Sense::parse(&descriptor[..12]).and_then(|s| s.progress),
+        None
+    );
 }

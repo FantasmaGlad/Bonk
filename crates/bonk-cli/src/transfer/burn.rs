@@ -2,7 +2,7 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 
 use bonk_hal::format_size;
-use bonk_ops::job::{self, BurnDone, BurnJob, Deps, Optical};
+use bonk_ops::job::{self, BurnDone, BurnJob, Deps, Optical, Tray};
 use clap::Args;
 
 use super::args::ProgressMode;
@@ -101,11 +101,29 @@ fn burn_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
     }
     writeln!(out, "  SHA-256: {}", done.sha256)?;
     match (&done.burned, done.verified) {
-        (None, _) => Ok(()),
+        (None, _) => {}
         (Some(_), true) => writeln!(
             out,
             "  Verification: passed, the disc reads back as the image"
-        ),
-        (Some(_), false) => writeln!(out, "  Verification: not requested"),
+        )?,
+        (Some(_), false) => writeln!(out, "  Verification: not requested")?,
+    }
+    match &done.tray {
+        None => Ok(()),
+        Some(tray) => writeln!(out, "  Tray: {}", tray_line(tray)),
+    }
+}
+
+fn tray_line(tray: &Tray) -> String {
+    let reinsert = "eject and reinsert the disc so the system reads what was burned";
+    match tray {
+        Tray::Reloaded => {
+            "disc ejected and loaded back, the system reads what was burned".to_owned()
+        }
+        Tray::Ejected => {
+            "open, push the disc back in so the system reads what was burned".to_owned()
+        }
+        Tray::Kept => format!("the drive does not eject on command: {reinsert}"),
+        Tray::Failed { error } => format!("{error}: {reinsert}"),
     }
 }

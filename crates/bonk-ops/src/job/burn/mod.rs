@@ -72,6 +72,7 @@ pub fn burn(
         read_back(&mut burner, burned, &done, deps, progress)?;
         done.verified = true;
     }
+    done.tray = Some(Tray::from(burner.reload()));
     Ok(done)
 }
 

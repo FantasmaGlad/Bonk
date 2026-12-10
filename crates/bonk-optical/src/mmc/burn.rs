@@ -18,7 +18,7 @@ const DATA_BLOCK_MODE_1: u8 = 8;
 pub enum Phase {
     Preparing,
     Writing { done: u64, total: u64 },
-    Closing,
+    Closing { progress: Option<u16> },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,9 +108,10 @@ impl<T: Scsi> Mmc<T> {
     ) -> Result<Burned, OpticalError> {
         let opened = self.open_track(method, disc, blocks)?;
         self.write_image(image, opened.start, bytes, progress)?;
-        progress(Phase::Closing);
-        self.synchronize_cache()?;
-        self.close_disc(method, &opened)?;
+        let mut closing = |fraction| progress(Phase::Closing { progress: fraction });
+        closing(None);
+        self.synchronize_cache(&mut closing)?;
+        self.close_disc(method, &opened, &mut closing)?;
         Ok(Burned {
             start: opened.start,
             blocks,
@@ -182,18 +183,23 @@ impl<T: Scsi> Mmc<T> {
         Ok(())
     }
 
-    fn close_disc(&mut self, method: Method, opened: &Opened) -> Result<(), OpticalError> {
+    fn close_disc(
+        &mut self,
+        method: Method,
+        opened: &Opened,
+        report: &mut dyn FnMut(Option<u16>),
+    ) -> Result<(), OpticalError> {
         match method {
             Method::TrackAtOnce => {
-                self.close(CLOSE_TRACK, opened.track)?;
-                self.close(CLOSE_SESSION, 0)
+                self.close(CLOSE_TRACK, opened.track, report)?;
+                self.close(CLOSE_SESSION, 0, report)
             }
             Method::Sequential { finalize } => {
-                self.close(CLOSE_TRACK, opened.track)?;
-                self.close(finalize, 0)
+                self.close(CLOSE_TRACK, opened.track, report)?;
+                self.close(finalize, 0, report)
             }
-            Method::PlusRw if opened.formatted_now => self.close(CLOSE_SESSION, 0),
-            Method::RestrictedOverwrite => self.close(CLOSE_SESSION, 0),
+            Method::PlusRw if opened.formatted_now => self.close(CLOSE_SESSION, 0, report),
+            Method::RestrictedOverwrite => self.close(CLOSE_SESSION, 0, report),
             Method::DiscAtOnce | Method::PlusRw | Method::InPlace => Ok(()),
         }
     }

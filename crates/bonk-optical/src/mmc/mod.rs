@@ -3,7 +3,9 @@ mod info;
 mod method;
 #[cfg(test)]
 mod tests;
+mod tray;
 
+use std::ops::Range;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -11,6 +13,7 @@ pub use burn::{Burned, Fit, Phase};
 pub(crate) use info::be32;
 pub use info::{DiscInfo, Status, TrackInfo};
 use method::Method;
+pub use tray::Reload;
 
 use crate::error::OpticalError;
 use crate::scsi::{Data, NOT_READY, Scsi, UNIT_ATTENTION};
@@ -49,6 +52,10 @@ impl<T: Scsi> Mmc<T> {
     }
 
     pub fn wait_ready(&mut self) -> Result<(), OpticalError> {
+        self.wait(&mut |_| {})
+    }
+
+    fn wait(&mut self, report: &mut dyn FnMut(Option<u16>)) -> Result<(), OpticalError> {
         let deadline = Instant::now() + BUSY_LIMIT;
         let mut attentions = 0;
         loop {
@@ -59,6 +66,7 @@ impl<T: Scsi> Mmc<T> {
             match error.sense() {
                 Some(s) if s.is(NOT_READY, ASC_NO_MEDIUM) => return Err(OpticalError::NoDisc),
                 Some(s) if s.is(NOT_READY, ASC_NOT_READY) && Instant::now() < deadline => {
+                    report(s.progress);
                     thread::sleep(self.poll);
                 }
                 Some(s) if s.key == UNIT_ATTENTION && attentions < UNIT_ATTENTIONS => {
@@ -115,20 +123,28 @@ impl<T: Scsi> Mmc<T> {
         }
     }
 
-    fn write_parameters(&mut self, set: impl FnOnce(&mut [u8])) -> Result<(), OpticalError> {
-        let mut reply = [0u8; 8 + 60];
-        let sense = [0x5A, 0x08, 0x05, 0, 0, 0, 0, 0, 68, 0];
-        let done = self.run("MODE SENSE", &sense, Data::In(&mut reply), QUERY)?;
-        let page_start = 8 + usize::from(u16::from_be_bytes([reply[6], reply[7]]));
-        let page_len = reply
-            .get(page_start + 1)
-            .map_or(0, |len| usize::from(*len) + 2);
-        let end = page_start + page_len;
-        if page_len < 16 || end > done || reply[page_start] & 0x3F != 0x05 {
+    fn mode_page(&mut self, code: u8, reply: &mut [u8]) -> Result<Range<usize>, OpticalError> {
+        let [high, low] = u16::try_from(reply.len()).unwrap_or(u16::MAX).to_be_bytes();
+        let cdb = [0x5A, 0x08, code, 0, 0, 0, 0, high, low, 0];
+        let done = self.run("MODE SENSE", &cdb, Data::In(reply), QUERY)?;
+        let start = 8 + usize::from(u16::from_be_bytes([reply[6], reply[7]]));
+        let end = reply
+            .get(start + 1)
+            .map_or(usize::MAX, |length| start + usize::from(*length) + 2);
+        if end > done.min(reply.len()) || reply[start] & 0x3F != code {
             return Err(OpticalError::Reply("MODE SENSE"));
         }
-        let mut list = vec![0u8; 8 + page_len];
-        list[8..].copy_from_slice(&reply[page_start..end]);
+        Ok(start..end)
+    }
+
+    fn write_parameters(&mut self, set: impl FnOnce(&mut [u8])) -> Result<(), OpticalError> {
+        let mut reply = [0u8; 8 + 60];
+        let page = self.mode_page(0x05, &mut reply)?;
+        if page.len() < 16 {
+            return Err(OpticalError::Reply("MODE SENSE"));
+        }
+        let mut list = vec![0u8; 8 + page.len()];
+        list[8..].copy_from_slice(&reply[page]);
         list[8] &= 0x3F;
         set(&mut list[8..]);
         let [high, low] = u16::try_from(list.len()).unwrap_or(u16::MAX).to_be_bytes();
@@ -172,21 +188,29 @@ impl<T: Scsi> Mmc<T> {
         short(done, wanted, "READ(10)")
     }
 
-    fn synchronize_cache(&mut self) -> Result<(), OpticalError> {
+    fn synchronize_cache(
+        &mut self,
+        report: &mut dyn FnMut(Option<u16>),
+    ) -> Result<(), OpticalError> {
         self.run(
             "SYNCHRONIZE CACHE",
             &[0x35, 0x02, 0, 0, 0, 0, 0, 0, 0, 0],
             Data::None,
             QUERY,
         )?;
-        self.wait_ready()
+        self.wait(report)
     }
 
-    fn close(&mut self, function: u8, track: u16) -> Result<(), OpticalError> {
+    fn close(
+        &mut self,
+        function: u8,
+        track: u16,
+        report: &mut dyn FnMut(Option<u16>),
+    ) -> Result<(), OpticalError> {
         let [high, low] = track.to_be_bytes();
         let cdb = [0x5B, 0x01, function, 0, high, low, 0, 0, 0, 0];
         self.run("CLOSE TRACK/SESSION", &cdb, Data::None, QUERY)?;
-        self.wait_ready()
+        self.wait(report)
     }
 
     fn format_plus_rw(&mut self) -> Result<(), OpticalError> {

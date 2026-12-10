@@ -64,6 +64,14 @@ fn burn_writes_and_reads_back_a_blank_disc() {
     assert_eq!(done["disc"]["kind"], "CD-R");
     assert_eq!(done["burned"]["blocks"], 3);
     assert_eq!(done["verified"], true);
+    assert_eq!(done["tray"]["state"], "reloaded");
+    let source = TempSource::new("burn-text", 5000);
+    let (code, out, _) = burn(blank, &[DRIVE_ID, &source.arg(), "--yes"]);
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("  Tray: disc ejected and loaded back, the system reads what was burned"),
+        "{out}"
+    );
 }
 
 #[test]

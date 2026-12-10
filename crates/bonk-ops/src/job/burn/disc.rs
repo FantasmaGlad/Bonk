@@ -36,17 +36,25 @@ pub(super) fn shown<'a>(
 ) -> impl FnMut(Phase) + 'a {
     let started = Instant::now();
     move |phase| {
-        let (phase, done) = match phase {
-            Phase::Preparing => (engine::Phase::Write, 0),
-            Phase::Writing { done, .. } => (engine::Phase::Write, done),
-            Phase::Closing => (engine::Phase::Flush, total),
-        };
         let elapsed = started.elapsed();
+        let (phase, done, rate) = match phase {
+            Phase::Preparing => (engine::Phase::Write, 0, 0.0),
+            Phase::Writing { done, .. } => (
+                engine::Phase::Write,
+                done,
+                done as f64 / elapsed.as_secs_f64().max(0.001),
+            ),
+            Phase::Closing { progress } => (
+                engine::Phase::Close,
+                progress.map_or(total, |fraction| (total * u64::from(fraction)) >> 16),
+                0.0,
+            ),
+        };
         progress(&Progress {
             phase,
             bytes_done: done,
             bytes_total: Some(total),
-            bytes_per_second: done as f64 / elapsed.as_secs_f64().max(0.001),
+            bytes_per_second: rate,
             elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
         });
     }

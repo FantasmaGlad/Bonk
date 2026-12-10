@@ -13,33 +13,54 @@ pub struct Sense {
     pub key: u8,
     pub code: u8,
     pub qualifier: u8,
+    pub progress: Option<u16>,
 }
 
+pub const NO_SENSE: u8 = 0x00;
 pub const NOT_READY: u8 = 0x02;
 pub const UNIT_ATTENTION: u8 = 0x06;
+const SKSV: u8 = 0x80;
+const KEY_SPECIFIC_DESCRIPTOR: u8 = 0x02;
 
 impl Sense {
     #[must_use]
     pub fn parse(raw: &[u8]) -> Option<Self> {
-        match raw.first().map(|code| code & 0x7F) {
-            Some(0x70 | 0x71) if raw.len() >= 14 => Some(Self {
-                key: raw[2] & 0x0F,
-                code: raw[12],
-                qualifier: raw[13],
-            }),
-            Some(0x72 | 0x73) if raw.len() >= 4 => Some(Self {
-                key: raw[1] & 0x0F,
-                code: raw[2],
-                qualifier: raw[3],
-            }),
-            _ => None,
-        }
+        let (key, code, qualifier, specific) = match raw.first().map(|code| code & 0x7F) {
+            Some(0x70 | 0x71) if raw.len() >= 14 => {
+                (raw[2] & 0x0F, raw[12], raw[13], raw.get(15..18))
+            }
+            Some(0x72 | 0x73) if raw.len() >= 4 => {
+                (raw[1] & 0x0F, raw[2], raw[3], key_specific_descriptor(raw))
+            }
+            _ => return None,
+        };
+        let progress = specific
+            .filter(|bytes| bytes[0] & SKSV != 0 && matches!(key, NO_SENSE | NOT_READY))
+            .map(|bytes| u16::from_be_bytes([bytes[1], bytes[2]]));
+        Some(Self {
+            key,
+            code,
+            qualifier,
+            progress,
+        })
     }
 
     #[must_use]
     pub const fn is(&self, key: u8, code: u8) -> bool {
         self.key == key && self.code == code
     }
+}
+
+fn key_specific_descriptor(raw: &[u8]) -> Option<&[u8]> {
+    let end = 8 + usize::from(*raw.get(7)?);
+    let mut rest = raw.get(8..end.min(raw.len()))?;
+    while let [kind, length, ..] = *rest {
+        if kind == KEY_SPECIFIC_DESCRIPTOR {
+            return rest.get(4..7);
+        }
+        rest = rest.get(2 + usize::from(length)..)?;
+    }
+    None
 }
 
 #[derive(Debug)]

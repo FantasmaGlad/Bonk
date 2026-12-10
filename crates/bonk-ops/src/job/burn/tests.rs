@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use bonk_core::write::Phase;
 use bonk_hal::{Bus, Disk, EnumerateError};
-use bonk_optical::sim::Sim;
+use bonk_optical::sim::{POP_UP, Sim};
 use bonk_optical::{BLOCK, Data, Mmc, Scsi, ScsiError};
 
 use super::*;
@@ -129,9 +129,11 @@ fn a_blank_cd_r_is_burned_then_read_back() {
     assert_eq!(done.image_bytes, 5000);
     assert_eq!(done.burned.map(|b| (b.start_block, b.blocks)), Some((0, 3)));
     assert!(done.verified);
+    assert!(matches!(done.tray, Some(Tray::Reloaded)));
+    assert!(!bench.sim.lock().unwrap().is_open());
     assert_eq!(
         phases,
-        [Phase::Source, Phase::Write, Phase::Flush, Phase::Verify]
+        [Phase::Source, Phase::Write, Phase::Close, Phase::Verify]
     );
     let again = bench.run(&bench.job()).0;
     assert_eq!(code(again), Some(Code::DiscRefused));
@@ -151,7 +153,33 @@ fn a_dry_run_reads_the_disc_and_burns_nothing() {
     assert!(plan.burned.is_none());
     assert_eq!(plan.disc.free_bytes, u64::from(CD_R_BLOCKS) * BLOCK as u64);
     assert_eq!(phases, [Phase::Source]);
+    assert!(plan.tray.is_none());
     assert!(bench.run(&bench.job()).0.is_ok());
+}
+
+#[test]
+fn closing_progress_is_shown_as_a_share_of_the_image() {
+    let mut seen = Vec::new();
+    let mut record = |p: &Progress| {
+        seen.push((p.phase, p.bytes_done));
+        Control::Continue
+    };
+    let mut report = disc::shown(1000, &mut record);
+    report(bonk_optical::Phase::Closing { progress: None });
+    report(bonk_optical::Phase::Closing {
+        progress: Some(0x8000),
+    });
+    drop(report);
+    assert_eq!(seen, [(Phase::Close, 1000), (Phase::Close, 500)]);
+}
+
+#[test]
+fn a_tray_the_drive_cannot_pull_back_is_left_out() {
+    let sim = Sim::blank(CD_R, CD_R_BLOCKS).loading(POP_UP, true);
+    let bench = Bench::new(sim, "pop-up", &image(BLOCK));
+    let done = bench.run(&bench.job()).0.unwrap();
+    assert!(matches!(done.tray, Some(Tray::Ejected)));
+    assert!(bench.sim.lock().unwrap().is_open());
 }
 
 #[test]
