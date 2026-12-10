@@ -8,6 +8,7 @@ const BAR_WIDTH: usize = 20;
 pub(crate) struct Meter {
     step: u32,
     last: Option<Progress>,
+    since_ms: u64,
     drawn: usize,
 }
 
@@ -20,11 +21,13 @@ impl Meter {
             Some(before) if before.phase != p.phase => {
                 let finished = self.redraw(&before, route);
                 self.step += 1;
+                self.since_ms = p.elapsed_ms;
                 self.drawn = 0;
                 Some(format!("{finished}\n{}", self.redraw(p, route)))
             }
             None => {
                 self.step = 1;
+                self.since_ms = p.elapsed_ms;
                 Some(self.redraw(p, route))
             }
             Some(_) if due => Some(self.redraw(p, route)),
@@ -33,7 +36,8 @@ impl Meter {
     }
 
     fn redraw(&mut self, p: &Progress, route: &str) -> String {
-        let text = describe(self.step, p, route);
+        let seconds = p.elapsed_ms.saturating_sub(self.since_ms) / 1000;
+        let text = describe(self.step, p, seconds, route);
         let width = text.chars().count();
         let padding = " ".repeat(self.drawn.saturating_sub(width));
         self.drawn = width;
@@ -54,27 +58,59 @@ pub(crate) fn phase_name(phase: Phase) -> &'static str {
     }
 }
 
-fn describe(step: u32, p: &Progress, route: &str) -> String {
+fn describe(step: u32, p: &Progress, seconds: u64, route: &str) -> String {
     let via = if p.phase == Phase::Download {
         format!(" via {route}")
     } else {
         String::new()
     };
     let head = format!("step {step}, {}{via}", phase_name(p.phase));
+    if matches!(p.phase, Phase::Authorize | Phase::Flush | Phase::Close) {
+        return waiting(head, p, seconds);
+    }
     let done = format_size(p.bytes_done, Lang::En);
     let rate = format_size(p.bytes_per_second as u64, Lang::En);
     match p.bytes_total.filter(|total| *total > 0) {
         Some(total) => {
             let ratio = (p.bytes_done as f64 / total as f64).clamp(0.0, 1.0);
+            let tail = if p.bytes_done >= total {
+                elapsed(seconds, ", ")
+            } else {
+                time_left(p, total)
+            };
             format!(
-                "{head}  [{}] {:>3}%  {done} / {}  {rate}/s{}",
+                "{head}  [{}] {:>3}%  {done} / {}  {rate}/s{tail}",
                 bar(ratio),
                 (ratio * 100.0) as u32,
                 format_size(total, Lang::En),
-                time_left(p, total)
             )
         }
-        None => format!("{head}  {done}  {rate}/s"),
+        None => format!("{head}  {done}  {rate}/s{}", elapsed(seconds, ", ")),
+    }
+}
+
+fn waiting(head: String, p: &Progress, seconds: u64) -> String {
+    let percent = p
+        .bytes_total
+        .filter(|total| p.bytes_done < *total)
+        .map(|total| format!("  {:>3}%", p.bytes_done * 100 / total))
+        .unwrap_or_default();
+    format!("{head}{percent}{}", elapsed(seconds, "  "))
+}
+
+fn elapsed(seconds: u64, separator: &str) -> String {
+    if seconds == 0 {
+        String::new()
+    } else {
+        format!("{separator}{}", duration(seconds))
+    }
+}
+
+fn duration(seconds: u64) -> String {
+    if seconds < 60 {
+        format!("{seconds} s")
+    } else {
+        format!("{} min {:02} s", seconds / 60, seconds % 60)
     }
 }
 
@@ -88,11 +124,7 @@ fn time_left(p: &Progress, total: u64) -> String {
         return String::new();
     }
     let seconds = ((total - p.bytes_done) as f64 / p.bytes_per_second).ceil() as u64;
-    if seconds < 60 {
-        format!(", {seconds} s left")
-    } else {
-        format!(", {} min {:02} s left", seconds / 60, seconds % 60)
-    }
+    format!(", {} left", duration(seconds))
 }
 
 #[cfg(test)]
@@ -107,6 +139,55 @@ mod tests {
             bytes_per_second: rate,
             elapsed_ms: 0,
         }
+    }
+
+    fn later(p: Progress, elapsed_ms: u64) -> Progress {
+        Progress { elapsed_ms, ..p }
+    }
+
+    #[test]
+    fn a_wait_shows_the_time_spent_in_its_step() {
+        let mut meter = Meter::default();
+        meter.update(
+            &later(at(Phase::Write, 100, Some(100), 1.0), 9_000),
+            true,
+            "direct",
+        );
+        let started = meter
+            .update(
+                &later(at(Phase::Close, 100, Some(100), 0.0), 9_500),
+                false,
+                "direct",
+            )
+            .unwrap_or_default();
+        assert!(
+            started.ends_with("\rstep 2, closing the disc"),
+            "{started:?}"
+        );
+        let later_on = meter.update(
+            &later(at(Phase::Close, 25, Some(100), 0.0), 74_600),
+            true,
+            "direct",
+        );
+        assert_eq!(
+            later_on.as_deref(),
+            Some("\rstep 2, closing the disc   25%  1 min 05 s")
+        );
+    }
+
+    #[test]
+    fn a_finished_step_keeps_its_duration() {
+        let mut meter = Meter::default();
+        meter.update(&at(Phase::Write, 0, Some(100), 0.0), true, "direct");
+        let done = meter.update(
+            &later(at(Phase::Write, 100, Some(100), 5.0), 20_000),
+            true,
+            "direct",
+        );
+        assert_eq!(
+            done.as_deref(),
+            Some("\rstep 1, write  [====================] 100%  100 B / 100 B  5 B/s, 20 s")
+        );
     }
 
     #[test]
