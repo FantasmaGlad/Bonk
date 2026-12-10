@@ -21,7 +21,6 @@ pub enum Outcome {
     Done {
         bytes: u64,
         verified: bool,
-        /// The system cache could not be dropped before the read-back, which may then have read memory.
         cache_kept: bool,
         gpt_repaired: bool,
         secure_boot: Option<bonk_core::pe::Signer>,
