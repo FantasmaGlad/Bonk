@@ -60,6 +60,20 @@ fn every_equivalent_command_is_accepted_by_the_cli() -> Result<(), String> {
     Ok(())
 }
 
+fn accepted_with(view: WriteView<'_>, expected_args: &[&str]) -> Result<(), String> {
+    let commands = equivalent_commands(ViewOptions::default(), Some("ata-a"), Some(view));
+    let words = bonk_cli::check_command_line(&commands[2])
+        .map_err(|e| format!("{:?} refused: {e}", commands[2]))?;
+    for expected in expected_args {
+        assert!(
+            words.iter().any(|m| m == expected),
+            "{expected} missing from {:?}",
+            commands[2]
+        );
+    }
+    Ok(())
+}
+
 #[test]
 fn window_write_options_are_accepted_by_the_cli() -> Result<(), String> {
     let hex = "a".repeat(64);
@@ -112,18 +126,42 @@ fn window_write_options_are_accepted_by_the_cli() -> Result<(), String> {
         ),
     ];
     for (view, expected_args) in cases {
-        let commands = equivalent_commands(ViewOptions::default(), Some("ata-a"), Some(view));
-        let words = bonk_cli::check_command_line(&commands[2])
-            .map_err(|e| format!("{:?} refused: {e}", commands[2]))?;
-        for expected in expected_args {
-            assert!(
-                words.iter().any(|m| m == expected),
-                "{expected} missing from {:?}",
-                commands[2]
-            );
-        }
+        accepted_with(view, expected_args)?;
     }
     Ok(())
+}
+
+#[test]
+fn window_catalog_writes_are_accepted_by_the_cli() -> Result<(), String> {
+    let hex = "a".repeat(64);
+    accepted_with(
+        WriteView {
+            hash: &hex,
+            file_name: Some("GLF-OS-STABLE.iso"),
+            hybrid: true,
+            catalog_id: Some("glf-os-stable"),
+            ..WriteView::image("https://share.example/files/686/download")
+        },
+        &["--image", "glf-os-stable", "--mode", "hybrid"],
+    )?;
+    accepted_with(
+        WriteView {
+            raw: true,
+            mbr: false,
+            force: true,
+            catalog_id: Some("ubuntu-26.04-desktop-x86_64"),
+            ..WriteView::image("https://u/26.iso")
+        },
+        &[
+            "--image",
+            "ubuntu-26.04-desktop-x86_64",
+            "--mode",
+            "raw",
+            "--table",
+            "gpt",
+            "--force",
+        ],
+    )
 }
 
 #[test]

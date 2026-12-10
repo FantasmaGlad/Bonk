@@ -3,7 +3,6 @@ use std::time::{Duration, Instant};
 use bonk_core::format::table::TableKind;
 use bonk_core::write::Phase;
 
-use crate::command::WriteView;
 use crate::event::{Event, write_args};
 use crate::model::{Effect, Effects, Focus, Message, Model, WRITE_DELAY, WriteState};
 
@@ -129,15 +128,7 @@ impl Model {
         }
         let args = write_args(
             disk_id,
-            WriteView {
-                image: image.trim(),
-                hash,
-                raw: *raw,
-                mbr: *mbr,
-                force: internal_confirmed,
-                file_name: self.catalog.file_name_of(image.trim()),
-                hybrid: self.catalog.hybrid_of(image.trim()),
-            },
+            self.write_view(image, hash, *raw, *mbr, internal_confirmed),
             self.view_options(),
             self.proxy(),
         );

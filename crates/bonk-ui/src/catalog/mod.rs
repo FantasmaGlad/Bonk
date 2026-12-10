@@ -202,6 +202,20 @@ impl CatalogState {
         })
     }
 
+    /// `None` once the hash given differs from the signed one: the address may serve a newer file.
+    #[must_use]
+    pub fn image_id(&self, address: &str, hash: &str) -> Option<&str> {
+        let Self::Ready(systems) = self else {
+            return None;
+        };
+        let (_, choice) = find_url(systems, address)?;
+        let ChoiceSource::Download { sha256, .. } = &choice.source else {
+            return None;
+        };
+        let hash = hash.trim();
+        (hash.is_empty() || hash.eq_ignore_ascii_case(sha256)).then_some(choice.id.as_str())
+    }
+
     /// `None` for an address the catalog does not serve: nothing trusted gives its size.
     #[must_use]
     pub fn signed_size(&self, address: &str) -> Option<u64> {
@@ -572,8 +586,27 @@ mod tests {
             file_name: catalog.file_name_of(shared),
             ..crate::command::WriteView::image(shared)
         }
-        .flags();
+        .arguments();
         assert!(flags.ends_with(&["--file-name".to_owned(), "GLF-OS-STABLE.iso".to_owned()]));
+    }
+
+    #[test]
+    fn only_a_drive_download_with_its_signed_hash_goes_by_its_id() {
+        let catalog = CatalogState::Ready(parse(&report()));
+        assert_eq!(catalog.image_id("https://u/26.iso", ""), Some("i0"));
+        assert_eq!(catalog.image_id("https://u/26.iso", " AA "), Some("i0"));
+        assert_eq!(
+            catalog.image_id("https://u/26.iso", "bb"),
+            None,
+            "a hash typed over the signed one"
+        );
+        assert_eq!(
+            catalog.image_id("https://u/cd.iso", ""),
+            None,
+            "not for a drive"
+        );
+        assert_eq!(catalog.image_id("https://elsewhere/26.iso", ""), None);
+        assert_eq!(CatalogState::Loading.image_id("https://u/26.iso", ""), None);
     }
 
     #[test]
@@ -591,13 +624,13 @@ mod tests {
         };
         assert!(
             view(false)
-                .flags()
+                .arguments()
                 .windows(2)
                 .any(|w| w == ["--mode", "hybrid"])
         );
         assert!(
             view(true)
-                .flags()
+                .arguments()
                 .windows(2)
                 .any(|w| w == ["--mode", "raw"]),
             "raw wins"
