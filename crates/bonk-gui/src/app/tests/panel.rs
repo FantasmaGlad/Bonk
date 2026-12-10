@@ -242,8 +242,6 @@ fn panel_shows_the_summary_and_the_countdown() {
     assert!(shows(&app, "Disque effacé : Test key, 16,0 Go"));
     assert!(shows(&app, "Image : aucune choisie pour l'instant"));
     assert!(!shows(&app, "1 partition(s)"));
-    // Frozen clock: a choice time in the future gives zero elapsed time, however slow the rendering (a slow
-    // runner already passed 3 s before the first check).
     let mut frozen = app_with_panel();
     let _ = frozen.update(Message::ImageInput("/tmp/x.img".to_owned()));
     freeze_the_countdown(&mut frozen);

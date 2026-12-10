@@ -5,7 +5,6 @@ SCRIPT=$(realpath "$(dirname "$0")/attested.sh")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin"
-# Stands in for gh: answers for the file that `gh attestation verify` names, from the configurations recorded.
 cat > "$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 cat "$ATTESTATIONS/$3" 2>/dev/null || { echo "$3: no attestation" >&2; exit 1; }
@@ -15,7 +14,6 @@ export PATH="$work/bin:$PATH" GITHUB_SERVER_URL=https://github.com GITHUB_REPOSI
 BINARIES="https://github.com/owner/bonk/.github/workflows/binaries.yml@refs/tags/v1.0.0"
 failures=0
 
-# Each case: its name, whether the signature may follow, then file=recorded configurations.
 check() {
   local name=$1 expected=$2 release
   shift 2

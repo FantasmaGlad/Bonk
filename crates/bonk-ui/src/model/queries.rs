@@ -22,7 +22,6 @@ impl Model {
         Some((id, state))
     }
 
-    /// What the window shows and what it launches: one view, so the two never differ.
     pub(crate) fn write_view<'a>(
         &'a self,
         image: &'a str,

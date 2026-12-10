@@ -23,8 +23,6 @@ pub struct WriteView<'a> {
     pub force: bool,
     pub file_name: Option<&'a str>,
     pub hybrid: bool,
-    /// A catalog image whose signed hash is the one given: `bonk write --image` stops its download at the
-    /// signed size, which an address and a hash cannot.
     pub catalog_id: Option<&'a str>,
 }
 
