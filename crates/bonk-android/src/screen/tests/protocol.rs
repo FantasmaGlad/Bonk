@@ -95,10 +95,10 @@ fn write_samples(model: &mut Model) -> Vec<Value> {
         "socks5h://127.0.0.1:9050".to_owned(),
     )));
     let _ = model.update(Message::ToggleTor(true));
-    if let WriteState::Draft { opened, .. } = &mut model.write {
-        *opened = Instant::now()
+    if let WriteState::Draft { chosen, .. } = &mut model.write {
+        *chosen = Instant::now()
             .checked_sub(Duration::from_secs(4))
-            .unwrap_or(*opened);
+            .unwrap_or(*chosen);
     }
     let mut samples = vec![state(model)];
     let _ = model.update(Message::StartWrite);

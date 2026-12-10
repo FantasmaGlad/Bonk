@@ -13,18 +13,18 @@ pub fn seconds_left(elapsed: Duration) -> u64 {
 
 #[must_use]
 pub fn write_button(lang: Lang, elapsed: Duration, image_empty: bool) -> String {
-    if elapsed < WRITE_DELAY {
-        let remaining = seconds_left(elapsed);
-        match lang {
-            Lang::En => format!("Write and erase this disk (in {remaining} s)"),
-            Lang::Fr => format!("Écrire et effacer ce disque (dans {remaining} s)"),
-        }
-    } else if image_empty {
+    if image_empty {
         lang.pick(
             "Write and erase this disk (choose an image)",
             "Écrire et effacer ce disque (choisir une image)",
         )
         .to_owned()
+    } else if elapsed < WRITE_DELAY {
+        let remaining = seconds_left(elapsed);
+        match lang {
+            Lang::En => format!("Write and erase this disk (in {remaining} s)"),
+            Lang::Fr => format!("Écrire et effacer ce disque (dans {remaining} s)"),
+        }
     } else {
         lang.pick("Write and erase this disk", "Écrire et effacer ce disque")
             .to_owned()

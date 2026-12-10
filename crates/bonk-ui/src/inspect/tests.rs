@@ -18,7 +18,7 @@ fn drafting(image: &str, raw: bool, lang: Lang) -> Model {
         hash: String::new(),
         raw,
         mbr: false,
-        opened: Instant::now(),
+        chosen: Instant::now(),
     };
     model
 }

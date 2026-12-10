@@ -10,10 +10,10 @@ fn button_waits_for_the_image_and_the_three_seconds() {
         false,
         "cooling-off delay"
     );
-    if let WriteState::Draft { opened, .. } = &mut model.write {
-        *opened = Instant::now()
+    if let WriteState::Draft { chosen, .. } = &mut model.write {
+        *chosen = Instant::now()
             .checked_sub(Duration::from_secs(4))
-            .unwrap_or(*opened);
+            .unwrap_or(*chosen);
     }
     assert_eq!(state(&model)["panel"]["enabled"], true);
 }
@@ -22,10 +22,10 @@ fn button_waits_for_the_image_and_the_three_seconds() {
 fn start_asks_kotlin_to_write_with_the_draft() {
     let mut model = loaded();
     let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
-    if let WriteState::Draft { opened, .. } = &mut model.write {
-        *opened = Instant::now()
+    if let WriteState::Draft { chosen, .. } = &mut model.write {
+        *chosen = Instant::now()
             .checked_sub(Duration::from_secs(4))
-            .unwrap_or(*opened);
+            .unwrap_or(*chosen);
     }
     let draft = draft_of(&model);
     let effects = model.update(Message::StartWrite);
@@ -40,10 +40,10 @@ fn start_asks_kotlin_to_write_with_the_draft() {
 fn a_running_vault_action_holds_the_write_back() {
     let mut model = loaded();
     let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
-    if let WriteState::Draft { opened, .. } = &mut model.write {
-        *opened = Instant::now()
+    if let WriteState::Draft { chosen, .. } = &mut model.write {
+        *chosen = Instant::now()
             .checked_sub(Duration::from_secs(4))
-            .unwrap_or(*opened);
+            .unwrap_or(*chosen);
     }
     model.vault = VaultState::Busy {
         disk_id: "usb-other".to_owned(),
@@ -64,10 +64,10 @@ fn offline_an_address_never_enables_the_button() {
     let mut model = loaded();
     model.offline = true;
     let _ = model.update(Message::ImageInput("https://example.org/a.iso".to_owned()));
-    if let WriteState::Draft { opened, .. } = &mut model.write {
-        *opened = Instant::now()
+    if let WriteState::Draft { chosen, .. } = &mut model.write {
+        *chosen = Instant::now()
             .checked_sub(Duration::from_secs(4))
-            .unwrap_or(*opened);
+            .unwrap_or(*chosen);
     }
     assert_eq!(state(&model)["panel"]["enabled"], false);
 }
@@ -76,10 +76,10 @@ fn offline_an_address_never_enables_the_button() {
 fn app_failure_carries_its_code() -> Result<(), Box<dyn std::error::Error>> {
     let mut model = loaded();
     let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
-    if let WriteState::Draft { opened, .. } = &mut model.write {
-        *opened = Instant::now()
+    if let WriteState::Draft { chosen, .. } = &mut model.write {
+        *chosen = Instant::now()
             .checked_sub(Duration::from_secs(4))
-            .unwrap_or(*opened);
+            .unwrap_or(*chosen);
     }
     let _ = model.update(Message::StartWrite);
     let _ = model.update(Message::Write(Event::Started(0)));

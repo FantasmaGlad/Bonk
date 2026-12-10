@@ -285,7 +285,7 @@ fn captures_writing(dir: &std::path::Path) -> Capture {
         dir,
         "window-writing-narrow",
     )?;
-    age_the_panel(&mut writing);
+    age_the_choice(&mut writing);
     writing.focus = Some(Focus::Action);
     capture(&writing, 760.0, dir, "window-writing")?;
     writing.program = Some(PathBuf::from("/does/not/exist"));

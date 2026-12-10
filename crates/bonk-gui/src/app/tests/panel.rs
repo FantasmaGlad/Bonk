@@ -1,14 +1,14 @@
 use super::*;
 
-pub(super) fn age_the_panel(app: &mut App) {
-    if let WriteState::Draft { opened, .. } = &mut app.write {
-        *opened = Instant::now() - Duration::from_secs(5);
+pub(super) fn age_the_choice(app: &mut App) {
+    if let WriteState::Draft { chosen, .. } = &mut app.write {
+        *chosen = Instant::now() - Duration::from_secs(5);
     }
 }
 
 pub(super) fn freeze_the_countdown(app: &mut App) {
-    if let WriteState::Draft { opened, .. } = &mut app.write {
-        *opened = Instant::now() + Duration::from_secs(60);
+    if let WriteState::Draft { chosen, .. } = &mut app.write {
+        *chosen = Instant::now() + Duration::from_secs(60);
     }
 }
 
@@ -47,27 +47,55 @@ fn write_panel_opens_only_on_an_offered_disk() {
 #[test]
 fn write_requires_an_image_and_three_seconds() {
     let mut app = app_with_panel();
-    freeze_the_countdown(&mut app);
     let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
+    freeze_the_countdown(&mut app);
     let _ = app.update(Message::StartWrite);
     assert!(
         matches!(app.write, WriteState::Draft { .. }),
         "the cooling-off delay has not passed"
     );
-    age_the_panel(&mut app);
+    age_the_choice(&mut app);
     let _ = app.update(Message::ImageInput("   ".to_owned()));
     let _ = app.update(Message::StartWrite);
     assert!(matches!(app.write, WriteState::Draft { .. }));
     let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
+    age_the_choice(&mut app);
     let _ = app.update(Message::StartWrite);
     assert!(matches!(&app.write, WriteState::Running { disk_id, .. } if disk_id == "usb-key"));
+}
+
+#[test]
+fn the_countdown_starts_when_the_image_is_chosen() {
+    let mut app = app_with_panel();
+    assert!(shows(
+        &app,
+        "Écrire et effacer ce disque (choisir une image)"
+    ));
+    age_the_choice(&mut app);
+    let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
+    assert!(shows(&app, "Écrire et effacer ce disque (dans 3 s)"));
+    let _ = app.update(Message::StartWrite);
+    assert!(
+        matches!(app.write, WriteState::Draft { .. }),
+        "the panel was open long before the image"
+    );
+}
+
+#[test]
+fn another_image_starts_the_countdown_again() {
+    let mut app = app_with_panel();
+    let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
+    age_the_choice(&mut app);
+    let _ = app.update(Message::ImageInput("/tmp/y.img".to_owned()));
+    let _ = app.update(Message::StartWrite);
+    assert!(matches!(app.write, WriteState::Draft { .. }));
 }
 
 #[test]
 fn disk_that_became_forbidden_is_not_written() {
     let mut app = app_with_panel();
     let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
-    age_the_panel(&mut app);
+    age_the_choice(&mut app);
     let _ = app.update(Message::Loaded(Ok(vec![])));
     let _ = app.update(Message::StartWrite);
     assert!(matches!(app.write, WriteState::Idle));
@@ -91,7 +119,7 @@ pub(super) fn app_on_internal_disk() -> App {
     )])));
     let _ = app.update(Message::Select("sata-x".to_owned()));
     let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
-    age_the_panel(&mut app);
+    age_the_choice(&mut app);
     app
 }
 
@@ -131,7 +159,7 @@ fn confirmation_request_warns_and_offers_both_choices() {
 fn removable_disk_asks_for_no_extra_confirmation() {
     let mut app = app_with_panel();
     let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
-    age_the_panel(&mut app);
+    age_the_choice(&mut app);
     let _ = app.update(Message::StartWrite);
     assert!(!app.confirming_internal);
     assert!(matches!(app.write, WriteState::Running { .. }));
@@ -141,7 +169,7 @@ fn removable_disk_asks_for_no_extra_confirmation() {
 fn progress_then_result() {
     let mut app = app_with_panel();
     let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));
-    age_the_panel(&mut app);
+    age_the_choice(&mut app);
     let _ = app.update(Message::StartWrite);
     let _ = app.update(Message::Write(transfer::Event::Started(4242)));
     let _ = app.update(Message::Write(transfer::Event::Progress {
@@ -214,18 +242,20 @@ fn panel_shows_the_summary_and_the_countdown() {
     assert!(shows(&app, "Disque effacé : Test key, 16,0 Go"));
     assert!(shows(&app, "Image : aucune choisie pour l'instant"));
     assert!(!shows(&app, "1 partition(s)"));
-    // Frozen clock: an opening time in the future gives zero elapsed time, however slow the rendering (a slow
+    // Frozen clock: a choice time in the future gives zero elapsed time, however slow the rendering (a slow
     // runner already passed 3 s before the first check).
     let mut frozen = app_with_panel();
+    let _ = frozen.update(Message::ImageInput("/tmp/x.img".to_owned()));
     freeze_the_countdown(&mut frozen);
     assert!(shows(&frozen, "Écrire et effacer ce disque (dans 3 s)"));
     let mut aged = app_with_panel();
-    age_the_panel(&mut aged);
+    age_the_choice(&mut aged);
     assert!(shows(
         &aged,
         "Écrire et effacer ce disque (choisir une image)"
     ));
     let _ = aged.update(Message::ImageInput("/tmp/x.img".to_owned()));
+    age_the_choice(&mut aged);
     assert!(shows(&aged, "Écrire et effacer ce disque"));
 }
 
@@ -318,7 +348,7 @@ fn keyboard_walks_the_panel_and_the_action_honors_the_delay() {
     app.focus = Some(Focus::Action);
     nav(&mut app, Nav::Activate);
     assert!(matches!(app.write, WriteState::Draft { .. }));
-    age_the_panel(&mut app);
+    age_the_choice(&mut app);
     nav(&mut app, Nav::Activate);
     assert!(matches!(app.write, WriteState::Running { .. }));
     let mut other = app_with_panel();

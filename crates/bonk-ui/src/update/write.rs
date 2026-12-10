@@ -58,7 +58,7 @@ impl Model {
                     hash: String::new(),
                     raw: false,
                     mbr: TableKind::WINDOWS_DEFAULT == TableKind::Mbr,
-                    opened: Instant::now(),
+                    chosen: Instant::now(),
                 };
                 self.fill_requested();
                 if let Some(kept) = self.library.chosen.take() {
@@ -114,12 +114,12 @@ impl Model {
             hash,
             raw,
             mbr,
-            opened,
+            chosen,
         } = &self.write
         else {
             return Vec::new();
         };
-        if !self.write_ready(image, opened.elapsed()) || !self.offered(disk_id) {
+        if !self.write_ready(image, chosen.elapsed()) || !self.offered(disk_id) {
             return Vec::new();
         }
         if self.is_internal(disk_id) && !internal_confirmed {
