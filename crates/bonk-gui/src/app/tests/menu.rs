@@ -101,7 +101,7 @@ fn menu_opens_names_the_versions_and_one_choice_sets_everything() {
 }
 
 fn launched_write(app: &mut App) -> Vec<String> {
-    age_the_panel(app);
+    age_the_choice(app);
     match app.start_write(false).as_slice() {
         [Effect::StartWrite(args)] => args.clone(),
         other => panic!("no write launched: {other:?}"),
@@ -131,6 +131,16 @@ fn a_catalog_choice_is_written_by_its_id_to_stop_at_its_signed_size() {
             .any(|arg| arg.contains("u/26.iso") || arg.starts_with("--sha256")),
         "{args:?}"
     );
+}
+
+#[test]
+fn a_catalog_choice_starts_the_countdown() {
+    let mut app = app_with_menu();
+    age_the_choice(&mut app);
+    let _ = app.update(Message::MenuChose(Box::new(
+        catalog_versions()[0].choices[0].clone(),
+    )));
+    assert!(app.start_write(false).is_empty());
 }
 
 #[test]

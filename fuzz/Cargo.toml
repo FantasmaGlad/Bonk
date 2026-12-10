@@ -105,3 +105,10 @@ path = "fuzz_targets/vhdx_source.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "iso9660_vault"
+path = "fuzz_targets/iso9660_vault.rs"
+test = false
+doc = false
+bench = false

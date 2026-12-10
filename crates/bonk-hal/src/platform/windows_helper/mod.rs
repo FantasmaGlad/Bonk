@@ -4,6 +4,8 @@ use crate::image::Access;
 
 mod client;
 mod server;
+#[cfg(test)]
+mod tests;
 
 pub(in crate::platform) use client::*;
 pub(in crate::platform) use server::*;

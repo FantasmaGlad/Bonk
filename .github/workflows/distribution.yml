@@ -87,13 +87,7 @@ jobs:
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir release
           cd release
           sha256sum --check --strict SHA256SUMS
-          # A called workflow signs under its own name: the workflow the tag started is the build configuration.
-          built_by="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/binaries.yml@refs/tags/$TAG"
-          while read -r _ f; do
-            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" --signer-repo "$GITHUB_REPOSITORY" \
-              --source-ref "refs/tags/$TAG" --format json \
-              --jq '.[].verificationResult.signature.certificate.buildConfigURI' | grep -xF "$built_by" > /dev/null
-          done < SHA256SUMS
+          "$GITHUB_WORKSPACE/.github/scripts/attested.sh" "$TAG"
           find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name '*.asc' -printf '%f\n' | grep -vxF -f <(awk '{print $2}' SHA256SUMS) \
             | sort | xargs sha256sum -- > SHA256SUMS-distribution
           cat SHA256SUMS-distribution
