@@ -42,11 +42,26 @@ fn result_stays_until_closed() {
 }
 
 #[test]
+fn a_read_back_that_may_have_read_memory_is_shown() {
+    let mut app = writing_in_progress();
+    let line = r#"{"event":"result","write":{"bytes":4000000},"verify":{"bytes":4000000,"cache_dropped":false},"gpt_repair":null}"#;
+    let Some(event) = transfer::parse_line(line) else {
+        panic!("{line}");
+    };
+    let _ = app.update(Message::Write(event));
+    assert!(shows(
+        &app,
+        "ÉCRITURE TERMINÉE : 4,0 Mo écrits, relus et vérifiés (avertissement : cache du système non vidé, la relecture a pu lire la mémoire et non le disque)."
+    ));
+}
+
+#[test]
 fn closing_the_result_does_not_reopen_the_panel() {
     let mut app = writing_in_progress();
     let _ = app.update(Message::Write(transfer::Event::Finished(Outcome::Done {
         bytes: 2,
         verified: true,
+        cache_kept: false,
         gpt_repaired: false,
         secure_boot: None,
         bios_boot: false,

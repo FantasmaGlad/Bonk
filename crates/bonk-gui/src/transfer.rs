@@ -163,6 +163,7 @@ mod tests {
             Some(Event::Finished(Outcome::Done {
                 bytes: 4_194_304,
                 verified: true,
+                cache_kept: false,
                 gpt_repaired: false,
                 secure_boot: None,
                 bios_boot: false,
@@ -238,6 +239,7 @@ mod tests {
             Some(&Event::Finished(Outcome::Done {
                 bytes: 20,
                 verified: true,
+                cache_kept: false,
                 gpt_repaired: true,
                 secure_boot: None,
                 bios_boot: false,

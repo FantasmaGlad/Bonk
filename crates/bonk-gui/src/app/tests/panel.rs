@@ -195,6 +195,7 @@ fn progress_then_result() {
     let _ = app.update(Message::Write(transfer::Event::Finished(Outcome::Done {
         bytes: 4_000_000,
         verified: true,
+        cache_kept: false,
         gpt_repaired: true,
         secure_boot: None,
         bios_boot: false,
