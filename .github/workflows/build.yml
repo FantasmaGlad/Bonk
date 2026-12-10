@@ -60,8 +60,10 @@ jobs:
           GLIBC: ${{ matrix.glibc }}
           DEPLOYMENT: ${{ matrix.deployment }}
           OPTIONS: ${{ matrix.options }}
+          TARGET_RUSTFLAGS: ${{ matrix.rustflags }}
         run: |
           if [ -n "$DEPLOYMENT" ]; then export MACOSX_DEPLOYMENT_TARGET="$DEPLOYMENT"; fi
+          if [ -n "$TARGET_RUSTFLAGS" ]; then export RUSTFLAGS="$TARGET_RUSTFLAGS"; fi
           suffix=${GLIBC:+.$GLIBC}
           # API level 26, the APK's minSdk.
           if [ "$TOOL" = ndk ]; then
@@ -85,6 +87,16 @@ jobs:
           max=$(objdump -T "target/$TARGET/release/bonk" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -n 1)
           echo "highest glibc required: $max, floor $GLIBC"
           test "$(printf '%s\n%s\n' "$max" "$GLIBC" | sort -V | tail -n 1)" = "$GLIBC"
+      - name: Check that the Linux executable is PIE, with full RELRO and a non-executable stack
+        if: matrix.tool == 'zigbuild'
+        env:
+          LC_ALL: C
+        run: |
+          file="target/$TARGET/release/bonk"
+          readelf -hW "$file" | grep -E 'Type:[[:space:]]+DYN'
+          readelf -lW "$file" | grep -F GNU_RELRO
+          readelf -dW "$file" | grep -F BIND_NOW
+          readelf -lW "$file" | awk '/GNU_STACK/ { found = 1; if ($(NF - 1) ~ /E/) bad = 1 } END { exit bad || !found }'
       # The published file carries its name and version: without resources Windows shows nothing.
       - name: Check the executable's information
         if: runner.os == 'Windows'
@@ -103,6 +115,17 @@ jobs:
           $dlls = & $dumpbin /nologo /dependents "target\$env:TARGET\release\bonk.exe"
           $dlls | Select-String '\.dll' | ForEach-Object { $_.Line.Trim() }
           if ($dlls -match 'vcruntime|msvcp') { exit 1 }
+      - name: Check that the Windows executable has ASLR, DEP and Control Flow Guard
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -find 'VC\Tools\MSVC\**\dumpbin.exe' | Select-Object -First 1
+          $headers = & $dumpbin /nologo /headers "target\$env:TARGET\release\bonk.exe"
+          $headers | Select-String 'Dynamic base|NX compatible|Guard' | ForEach-Object { $_.Line.Trim() }
+          foreach ($flag in 'Dynamic base', 'NX compatible', 'Control Flow Guard') {
+            if (-not ($headers -match $flag)) { Write-Output "missing: $flag"; exit 1 }
+          }
       - name: Check the Android executable
         if: matrix.tool == 'ndk'
         run: readelf -l "target/$TARGET/release/bonk" | grep -F '/system/bin/linker64'
