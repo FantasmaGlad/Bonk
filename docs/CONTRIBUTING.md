@@ -1,8 +1,8 @@
 # Contributing to Bonk
 
-Bonk erases disks: a mistake here costs someone their data. Issues and pull requests may be written in English or French.
+Bonk erases disks: a mistake here costs someone their data. Issues and pull requests are written in English.
 
-Open an issue first for anything beyond a small fix, such as a new feature, a behavior change or a new dependency. Who decides, and how, is on the [governance page](https://docs.bonk-os.app/docs/governance.html). A pull request carries one logical change, and a fix does not carry a refactoring. Code specific to an operating system stays in `bonk-hal`.
+Open an issue first for anything beyond a small fix, such as a new feature, a behavior change or a new dependency. Who decides, and how, is on the [governance page](https://docs.bonk-os.app/docs/governance.html). A pull request carries one logical change, and a fix does not carry a refactoring. Code specific to an operating system stays in `bonk-hal`; the transport of an optical drive stays in `bonk-optical`.
 
 Never test on a real disk you care about. Use `bonk write --simulate`, image files or a virtual machine.
 
