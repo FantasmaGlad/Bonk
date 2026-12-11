@@ -197,6 +197,19 @@ fn verify_detects_a_different_byte() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
+fn a_decoded_image_is_measured_as_its_source() -> Result<(), Box<dyn std::error::Error>> {
+    let image = data(3000);
+    let mut phases = Vec::new();
+    let (len, digest) = hash_decoded(&mut Cursor::new(image.clone()), None, 700, &mut |p| {
+        phases.push(p.phase);
+        Control::Continue
+    })?;
+    assert_eq!((len, digest), (3000, sha(&image)));
+    assert!(!phases.is_empty() && phases.iter().all(|phase| *phase == Phase::Source));
+    Ok(())
+}
+
+#[test]
 fn hash_source_and_compare_without_writing() -> Result<(), Box<dyn std::error::Error>> {
     let image = data(3000);
     let (len, digest) = hash_source_ignoring(

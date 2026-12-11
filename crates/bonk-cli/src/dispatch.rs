@@ -112,6 +112,7 @@ where
         },
         Some(Command::Disk { action }) => run_disk(action, &view, env, deps, quiet, out, err),
         Some(Command::Write(args)) => transfer::run_write(&args, notices, deps, quiet, out, err),
+        Some(Command::Burn(args)) => transfer::run_burn(&args, &env.optical, deps, quiet, out, err),
         Some(Command::Verify(args)) => {
             transfer::run_verify(&args, &view, notices, deps, quiet, out, err)
         }

@@ -15,6 +15,7 @@ publish = false
 sys-locale = "0.3"
 bonk-core = { path = "crates/bonk-core" }
 bonk-hal = { path = "crates/bonk-hal" }
+bonk-optical = { path = "crates/bonk-optical" }
 bonk-catalog = { path = "crates/bonk-catalog" }
 bonk-net = { path = "crates/bonk-net" }
 bonk-ops = { path = "crates/bonk-ops" }

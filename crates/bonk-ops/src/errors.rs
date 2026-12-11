@@ -20,6 +20,7 @@ pub enum Code {
     UnmountFailed,
     ConfirmationRequired,
     InternalConfirmationRequired,
+    DiscRefused,
     SourceUnreadable,
     SourceFormatUnsupported,
     SourceTooLarge,
@@ -171,6 +172,20 @@ pub const CATALOG: &[Entry] = &[
         title_fr: "Confirmation requise pour un disque interne",
         causes: &["a write to an internal disk without `--force`: `--yes` is not enough"],
         remedy: "Check the target with `bonk info <disk>`: all its data will be lost. Run again with `--force` to confirm.",
+    },
+    Entry {
+        code: Code::DiscRefused,
+        id: "E2006",
+        exit: EXIT_TARGET_REFUSED,
+        title: "The disc cannot be burned",
+        title_fr: "Le disque ne peut pas être gravé",
+        causes: &[
+            "no disc in the drive",
+            "a pressed disc, or a kind of disc Bonk does not burn",
+            "the disc is already written",
+            "the drive failed a command while its disc was read, before any write",
+        ],
+        remedy: "Insert a blank disc of a kind the drive records, then run again.",
     },
     Entry {
         code: Code::SourceUnreadable,

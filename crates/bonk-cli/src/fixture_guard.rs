@@ -36,6 +36,7 @@ pub(crate) fn fixture_conflict(command: &Option<Command>) -> Option<&'static str
         Command::Format(a) if a.touches_real_disk() => Some(DISK),
         Command::Vault { action } if action.touches_real_disk() => Some(DISK),
         Command::ElevatedHelper { .. } => Some(DISK),
+        Command::Burn(_) => Some("bonk burn opens the real drives: incompatible with --fixture"),
         Command::Debug {
             action: debug::DebugAction::Sources(_),
         } => Some("debug sources reads the real system: incompatible with --fixture"),

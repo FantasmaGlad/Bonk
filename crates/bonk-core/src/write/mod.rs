@@ -24,6 +24,7 @@ pub enum Phase {
     Write,
     /// Flushing buffers to the drive.
     Flush,
+    Close,
     /// Read-back and comparison.
     Verify,
     /// Reading a drive into an image file.

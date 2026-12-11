@@ -1,0 +1,118 @@
+use bonk_core::analysis::ImageReport;
+use bonk_optical::{BLOCK, Burned, Drive, Fit, KINDS, OpticalError, Reload};
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use super::BurnJob;
+use crate::job::types::{SCHEMA_VERSION, SourceInfo};
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct DriveInfo {
+    pub id: String,
+    pub path: String,
+    pub model: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct DiscReport {
+    pub kind: String,
+    pub free_bytes: u64,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, JsonSchema)]
+pub struct BurnedTrack {
+    pub start_block: u32,
+    pub blocks: u32,
+}
+
+impl From<Burned> for BurnedTrack {
+    fn from(burned: Burned) -> Self {
+        Self {
+            start_block: burned.start,
+            blocks: burned.blocks,
+        }
+    }
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum Tray {
+    Reloaded,
+    Ejected,
+    Kept,
+    Failed { error: String },
+}
+
+impl From<Result<Reload, OpticalError>> for Tray {
+    fn from(reload: Result<Reload, OpticalError>) -> Self {
+        match reload {
+            Ok(Reload::Reloaded) => Self::Reloaded,
+            Ok(Reload::Ejected) => Self::Ejected,
+            Ok(Reload::Kept) => Self::Kept,
+            Err(error) => {
+                log::warn!("the disc was not reloaded: {error}");
+                Self::Failed {
+                    error: error.to_string(),
+                }
+            }
+        }
+    }
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct BurnDone {
+    pub schema_version: u32,
+    pub event: &'static str,
+    pub dry_run: bool,
+    pub drive: DriveInfo,
+    pub disc: DiscReport,
+    pub source: SourceInfo,
+    pub image: ImageReport,
+    pub image_bytes: u64,
+    pub sha256: String,
+    pub sha256_checked: bool,
+    pub burned: Option<BurnedTrack>,
+    pub verified: bool,
+    pub tray: Option<Tray>,
+}
+
+pub(super) struct Measured {
+    pub(super) source: SourceInfo,
+    pub(super) image: ImageReport,
+    pub(super) bytes: u64,
+    pub(super) sha256: String,
+}
+
+impl BurnDone {
+    pub(super) fn new(job: &BurnJob, drive: &Drive, fit: Fit, measured: Measured) -> Self {
+        let kind = KINDS
+            .iter()
+            .find(|kind| kind.mmc == fit.profile)
+            .map_or_else(
+                || format!("profile {:04x}h", fit.profile),
+                |kind| kind.label.to_owned(),
+            );
+        Self {
+            schema_version: SCHEMA_VERSION,
+            event: if job.dry_run { "plan" } else { "result" },
+            dry_run: job.dry_run,
+            drive: DriveInfo {
+                id: drive.id.clone(),
+                path: drive.path.clone(),
+                model: drive.model.clone(),
+            },
+            disc: DiscReport {
+                kind,
+                free_bytes: u64::from(fit.free_blocks) * BLOCK as u64,
+            },
+            source: measured.source,
+            image: measured.image,
+            image_bytes: measured.bytes,
+            sha256: measured.sha256,
+            sha256_checked: job.expected_sha256.is_some(),
+            burned: None,
+            verified: false,
+            tray: None,
+        }
+    }
+}

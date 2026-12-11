@@ -1,0 +1,110 @@
+use bonk_ops::job::Optical;
+use bonk_optical::sim::Sim;
+use bonk_optical::{Drive, Mmc, Scsi};
+
+use super::*;
+
+const DRIVE_ID: &str = "usb-Test_Burner_0001-0:0";
+const CD_R: u16 = 0x09;
+const CD_R_BLOCKS: u32 = 359_844;
+
+fn burner(disc: fn() -> Sim) -> Optical {
+    Optical {
+        drives: Box::new(|| {
+            Ok(vec![Drive {
+                id: DRIVE_ID.to_owned(),
+                path: "/dev/sr9".to_owned(),
+                model: "Test Burner".to_owned(),
+                bus: Bus::Usb,
+                records: Vec::new(),
+                disc: None,
+                mount_points: Vec::new(),
+            }])
+        }),
+        open: Box::new(move |_| {
+            let transport: Box<dyn Scsi + Send> = Box::new(disc());
+            Ok(Mmc::new(transport))
+        }),
+    }
+}
+
+fn blank() -> Sim {
+    Sim::blank(CD_R, CD_R_BLOCKS)
+}
+
+fn burn(disc: fn() -> Sim, args: &[&str]) -> (u8, String, String) {
+    let env = Env {
+        optical: burner(disc),
+        ..Env::default()
+    };
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let code = execute(
+        ["bonk", "burn"].into_iter().chain(args.iter().copied()),
+        &env,
+        &mut out,
+        &mut err,
+        |_| Ok(()),
+        || Ok(Vec::new()),
+        |_| Ok(()),
+    );
+    (
+        code,
+        String::from_utf8_lossy(&out).into_owned(),
+        String::from_utf8_lossy(&err).into_owned(),
+    )
+}
+
+#[test]
+fn burn_writes_and_reads_back_a_blank_disc() {
+    let source = TempSource::new("burn", 5000);
+    let (code, out, err) = burn(blank, &[DRIVE_ID, &source.arg(), "--yes", "--json"]);
+    assert_eq!((code, err.as_str()), (0, ""));
+    let done: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(done["event"], "result");
+    assert_eq!(done["disc"]["kind"], "CD-R");
+    assert_eq!(done["burned"]["blocks"], 3);
+    assert_eq!(done["verified"], true);
+    assert_eq!(done["tray"]["state"], "reloaded");
+    let source = TempSource::new("burn-text", 5000);
+    let (code, out, _) = burn(blank, &[DRIVE_ID, &source.arg(), "--yes"]);
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("  Tray: disc ejected and loaded back, the system reads what was burned"),
+        "{out}"
+    );
+}
+
+#[test]
+fn burn_dry_run_describes_without_burning() {
+    let source = TempSource::new("burn-plan", 4096);
+    let (code, out, err) = burn(blank, &[DRIVE_ID, &source.arg(), "--dry-run"]);
+    assert_eq!((code, err.as_str()), (0, ""));
+    assert!(out.starts_with("Plan (nothing is burned):"), "{out}");
+    assert!(out.contains("  Disc: CD-R, "), "{out}");
+    assert!(out.contains(DRIVE_ID), "{out}");
+}
+
+#[test]
+fn burn_refuses_without_yes_and_on_a_written_disc() {
+    let source = TempSource::new("burn-refused", 4096);
+    let (code, _, err) = burn(blank, &[DRIVE_ID, &source.arg()]);
+    assert_eq!(code, EXIT_USAGE);
+    assert!(err.trim_end().ends_with("[E2004]"), "{err}");
+    let (code, _, err) = burn(
+        || blank().closed(),
+        &[DRIVE_ID, &source.arg(), "--yes", "--progress", "none"],
+    );
+    assert_eq!(code, EXIT_TARGET_REFUSED);
+    assert!(err.trim_end().ends_with("[E2006]"), "{err}");
+}
+
+#[test]
+fn burn_reports_a_disc_that_reads_back_wrong() {
+    let source = TempSource::new("burn-corrupt", 4096);
+    let (code, _, err) = burn(
+        || blank().corrupting_reads(),
+        &[DRIVE_ID, &source.arg(), "--yes", "--progress", "none"],
+    );
+    assert_eq!(code, EXIT_VERIFY_FAILED);
+    assert!(err.trim_end().ends_with("[E4002]"), "{err}");
+}

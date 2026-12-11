@@ -50,14 +50,3 @@ fn detected(device: &dyn BlockDevice) -> Result<VaultPlan, JobError> {
         )
     })
 }
-
-fn confirmed(yes: bool, what: &str) -> Result<(), JobError> {
-    if yes {
-        Ok(())
-    } else {
-        Err(fail(
-            Code::ConfirmationRequired,
-            format!("{what} without confirmation: add --yes"),
-        ))
-    }
-}

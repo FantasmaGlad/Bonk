@@ -154,10 +154,14 @@ pub(super) fn image_line(report: &ImageReport) -> String {
         ImageKind::PlainIso => "ISO without disk boot",
         ImageKind::Unknown => "not recognized",
     };
-    let boot: Vec<&str> = [(report.bios, "BIOS"), (report.uefi, "UEFI")]
-        .into_iter()
-        .filter_map(|(present, name)| present.then_some(name))
-        .collect();
+    let boot: Vec<&str> = [
+        (report.bios, "BIOS"),
+        (report.uefi, "UEFI"),
+        (report.el_torito, "El Torito"),
+    ]
+    .into_iter()
+    .filter_map(|(present, name)| present.then_some(name))
+    .collect();
     if boot.is_empty() {
         kind.to_owned()
     } else {

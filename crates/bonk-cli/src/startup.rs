@@ -18,6 +18,7 @@ pub(crate) struct Env {
     pub(crate) config_path: Option<PathBuf>,
     pub(crate) vars: Vec<(String, String)>,
     pub(crate) io: job::Io,
+    pub(crate) optical: job::Optical,
     pub(crate) catalog: catalog::Access,
     pub(crate) notices: crate::notices::Opener,
     pub(crate) privileged: bool,
@@ -36,6 +37,7 @@ impl Env {
                 .filter(|(name, _)| name.starts_with("BONK_"))
                 .collect(),
             io: job::Io::default(),
+            optical: job::Optical::default(),
             catalog: catalog::Access::default(),
             notices: crate::notices::Opener::default(),
             privileged: bonk_hal::platform::current().is_privileged(),

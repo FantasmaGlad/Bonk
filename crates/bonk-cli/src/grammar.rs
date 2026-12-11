@@ -2,7 +2,7 @@ use crate::config::ConfigAction;
 use crate::errors::ExplainArgs;
 use crate::logging::LogArgs;
 use crate::schema::SchemaArgs;
-use crate::transfer::{BackupArgs, RepairArgs, VerifyArgs, WriteArgs};
+use crate::transfer::{BackupArgs, BurnArgs, RepairArgs, VerifyArgs, WriteArgs};
 use std::io::Write;
 
 use clap::{CommandFactory, Parser, Subcommand};
@@ -92,6 +92,8 @@ pub(crate) enum Command {
     Info(info::InfoArgs),
     /// Write an image to a disk, then verify it (`--simulate`: to an image file)
     Write(WriteArgs),
+    #[command(about = "Burn an image to a blank CD, DVD or BD, then read it back")]
+    Burn(BurnArgs),
     /// Compare a disk to an image, writing nothing
     Verify(VerifyArgs),
     /// Repair the GPT of a disk or an image

@@ -432,6 +432,7 @@ dependencies = [
  "bonk-hal",
  "bonk-net",
  "bonk-ops",
+ "bonk-optical",
  "clap",
  "clap_complete",
  "clap_mangen",
@@ -508,10 +509,20 @@ version = "0.1.13"
 dependencies = [
  "bonk-core",
  "bonk-hal",
+ "bonk-optical",
  "log",
  "schemars",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "bonk-optical"
+version = "0.1.13"
+dependencies = [
+ "bonk-hal",
+ "libc",
+ "log",
 ]
 
 [[package]]

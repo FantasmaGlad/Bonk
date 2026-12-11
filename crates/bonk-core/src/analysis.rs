@@ -2,6 +2,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::block::{DEFAULT_BLOCK_SIZE, MemoryDevice};
+use crate::eltorito;
 use crate::iso9660::{self, PRIMARY_DESCRIPTOR, is_descriptor};
 use crate::partition::{ESP_GUID_TEXT, Layout, MBR_ESP, MBR_PROTECTIVE, inspect};
 
@@ -39,6 +40,7 @@ pub struct ImageReport {
     pub uefi: bool,
     /// Presence of UDF descriptors, typical of Windows installation ISOs.
     pub udf: bool,
+    pub el_torito: bool,
     /// Size the image structure declares, if it declares one.
     pub declared_bytes: Option<u64>,
     /// The image is shorter than it declares (`None`: real size unknown, compressed image).
@@ -167,6 +169,7 @@ pub fn analyze(head: &[u8], real_len: Option<u64>) -> ImageReport {
         bios,
         uefi,
         udf: iso.as_ref().is_some_and(|i| i.udf),
+        el_torito: iso.is_some() && eltorito::announced(head),
         declared_bytes,
         truncated: real_len.map(|len| declared_bytes.is_some_and(|needed| len < needed)),
     }
@@ -229,6 +232,20 @@ mod tests {
         let report = analyze(&image, Some(HEAD_LEN as u64));
         assert_eq!(report.kind, ImageKind::PlainIso);
         assert!(report.udf);
+    }
+
+    #[test]
+    fn el_torito_boot_record_is_reported() {
+        let mut image = blank();
+        with_iso(&mut image, 512);
+        assert!(!analyze(&image, None).el_torito);
+        let record = &mut image[ISO_DESCRIPTORS + ISO_SECTOR..ISO_DESCRIPTORS + 2 * ISO_SECTOR];
+        record[1..6].copy_from_slice(b"CD001");
+        record[6] = 1;
+        record[7..30].copy_from_slice(b"EL TORITO SPECIFICATION");
+        let report = analyze(&image, None);
+        assert_eq!(report.kind, ImageKind::PlainIso);
+        assert!(report.el_torito);
     }
 
     #[test]

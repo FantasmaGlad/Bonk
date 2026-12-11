@@ -1,5 +1,6 @@
 mod advance;
 mod backup;
+mod burn;
 mod extract;
 mod format;
 mod inspect;
@@ -13,6 +14,10 @@ mod verify;
 mod write;
 
 pub use backup::{BackupDone, BackupJob, backup};
+pub use burn::{
+    BurnDone, BurnJob, BurnedTrack, DiscReport, DriveInfo, DrivesFn, OpenDriveFn, Optical, Tray,
+    burn,
+};
 pub use extract::{ExtractDone, ExtractReport, ExtractVerify, Extraction, Firmware};
 pub use format::{FormatJob, default_filesystem, format};
 pub use inspect::{ImageInspection, inspect, inspect_image};

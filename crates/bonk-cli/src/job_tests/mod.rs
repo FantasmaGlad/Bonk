@@ -18,6 +18,7 @@ use bonk_ops::job::Io;
 
 mod archive;
 mod backup;
+mod burn;
 mod cache;
 mod catalog_check;
 mod compressed;

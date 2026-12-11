@@ -1,0 +1,129 @@
+use std::io::{self, Write};
+use std::path::PathBuf;
+
+use bonk_hal::format_size;
+use bonk_ops::job::{self, BurnDone, BurnJob, Deps, Optical, Tray};
+use clap::Args;
+
+use super::args::ProgressMode;
+use super::output::*;
+
+#[derive(Debug, Args)]
+pub(crate) struct BurnArgs {
+    #[arg(help = "Stable identifier of the optical drive")]
+    pub(crate) drive: String,
+
+    #[arg(help = "Image to burn")]
+    pub(crate) source: PathBuf,
+
+    #[arg(long, help = "Confirm the burn")]
+    pub(crate) yes: bool,
+
+    #[arg(long, help = "Describe the burn without writing")]
+    pub(crate) dry_run: bool,
+
+    #[arg(
+        long,
+        value_name = "HEX",
+        help = "Published SHA-256 of the file, checked first"
+    )]
+    pub(crate) sha256: Option<String>,
+
+    #[arg(long, help = "Do not read the disc back")]
+    pub(crate) no_verify: bool,
+
+    #[arg(long, value_enum, default_value_t = ProgressMode::Auto, help = "Progress: auto, json or none")]
+    pub(crate) progress: ProgressMode,
+
+    #[arg(long, help = "Result as JSON")]
+    pub(crate) json: bool,
+}
+
+pub(crate) fn run_burn(
+    args: &BurnArgs,
+    optical: &Optical,
+    deps: &Deps<'_>,
+    quiet: bool,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
+    bonk_hal::interrupt::install();
+    let job = BurnJob {
+        drive: args.drive.clone(),
+        source: args.source.clone(),
+        expected_sha256: args.sha256.clone(),
+        verify: !args.no_verify,
+        dry_run: args.dry_run,
+        yes: args.yes,
+    };
+    let result = {
+        let mut shown = sink(progress_mode(args.progress, quiet), &mut *out, &mut *err);
+        job::burn(&job, optical, deps, &mut shown)
+    };
+    end_progress_line(args.progress, err);
+    print_outcome(result, args.progress, args.json, out, err, burn_lines)
+}
+
+pub(crate) fn schema_burn() -> serde_json::Value {
+    serde_json::to_value(schemars::schema_for!(BurnDone)).unwrap_or_default()
+}
+
+fn burn_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
+    match &done.burned {
+        None => writeln!(out, "Plan (nothing is burned):")?,
+        Some(track) => writeln!(
+            out,
+            "Burn finished: {} blocks from block {}",
+            track.blocks, track.start_block
+        )?,
+    }
+    writeln!(
+        out,
+        "  Drive: {} ({}, {})",
+        done.drive.id, done.drive.path, done.drive.model
+    )?;
+    writeln!(
+        out,
+        "  Disc: {}, {} free",
+        done.disc.kind,
+        format_size(done.disc.free_bytes, bonk_hal::Lang::En)
+    )?;
+    writeln!(
+        out,
+        "  Source: {} ({}, {})",
+        done.source.path,
+        done.source.format,
+        format_size(done.image_bytes, bonk_hal::Lang::En)
+    )?;
+    writeln!(out, "  Image: {}", image_line(&done.image))?;
+    if done.sha256_checked {
+        writeln!(out, "  File hash: matches")?;
+    }
+    writeln!(out, "  SHA-256: {}", done.sha256)?;
+    match (&done.burned, done.verified) {
+        (None, _) => {}
+        (Some(_), true) => writeln!(
+            out,
+            "  Verification: passed, the disc reads back as the image"
+        )?,
+        (Some(_), false) => writeln!(out, "  Verification: not requested")?,
+    }
+    match &done.tray {
+        None => Ok(()),
+        Some(tray) => writeln!(out, "  Tray: {}", tray_line(tray)),
+    }
+}
+
+fn tray_line(tray: &Tray) -> String {
+    let reinsert = "eject and reinsert the disc so the system reads what was burned";
+    match tray {
+        Tray::Reloaded => {
+            "disc ejected and loaded back, the system reads what was burned".to_owned()
+        }
+        Tray::Ejected => {
+            "open, push the disc back in so the system reads what was burned".to_owned()
+        }
+        Tray::Kept => format!("the drive does not eject on command: {reinsert}"),
+        Tray::Failed { error } => format!("{error}: {reinsert}"),
+    }
+}
