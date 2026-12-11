@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <b>Écrit des images amorçables sur clé USB. Un seul binaire, ligne de commande et fenêtre, aucune télémétrie.</b>
+  <b>Écrit des images amorçables sur clé USB, et les grave sur CD, DVD et BD sous Linux. Un seul binaire, ligne de commande et fenêtre, aucune télémétrie.</b>
 </p>
 
 <p align="center">

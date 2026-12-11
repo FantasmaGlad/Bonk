@@ -26,7 +26,7 @@ fn help_succeeds_and_starts_with_the_tool_description() -> TestResult {
     let text = String::from_utf8(output.stdout)?;
     assert_eq!(
         text.lines().next(),
-        Some("Create bootable media (USB drives and external disks)")
+        Some("Create bootable media (USB drives, external disks, and CD, DVD or BD on Linux)")
     );
     Ok(())
 }
