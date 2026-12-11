@@ -150,9 +150,11 @@ jobs:
         run: |
           all='["ubuntu-24.04-arm","windows-latest","windows-11-arm","macos-latest","macos-15-intel"]'
           if [ "$EVENT" != pull_request ]; then
-            echo "rust=true" >> "$GITHUB_OUTPUT"
-            echo "systems=$all" >> "$GITHUB_OUTPUT"
-            echo "freebsd=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "rust=true"
+              echo "systems=$all"
+              echo "freebsd=true"
+            } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
