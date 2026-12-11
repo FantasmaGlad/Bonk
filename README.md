@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <b>Write bootable images to USB drives. One binary, command line and window, zero telemetry.</b>
+  <b>Write bootable images to USB drives, and burn them to CD, DVD and BD on Linux. One binary, command line and window, zero telemetry.</b>
 </p>
 
 <p align="center">

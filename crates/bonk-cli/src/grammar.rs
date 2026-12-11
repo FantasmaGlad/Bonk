@@ -20,7 +20,7 @@ use crate::{
 #[command(
     name = "bonk",
     version,
-    about = "Create bootable media (USB drives and external disks)",
+    about = "Create bootable media (USB drives, external disks, and CD, DVD or BD on Linux)",
     long_about = None,
     // Read by `parse` before parsing: no field holds it.
     arg(
