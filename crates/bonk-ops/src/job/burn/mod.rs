@@ -24,11 +24,21 @@ pub struct Optical {
     pub open: OpenDriveFn,
 }
 
-impl Default for Optical {
-    fn default() -> Self {
+impl Optical {
+    #[must_use]
+    pub fn system() -> Self {
         Self {
             drives: Box::new(bonk_optical::drives),
             open: Box::new(bonk_optical::open),
+        }
+    }
+}
+
+impl Default for Optical {
+    fn default() -> Self {
+        Self {
+            drives: Box::new(|| Ok(Vec::new())),
+            open: Box::new(|_| Err(OpticalError::Unsupported)),
         }
     }
 }
@@ -74,6 +84,14 @@ pub fn burn(
     }
     done.tray = Some(Tray::from(burner.reload()));
     Ok(done)
+}
+
+pub fn optical_drives(optical: &Optical) -> Result<Vec<DriveInfo>, JobError> {
+    match (optical.drives)() {
+        Ok(drives) => Ok(drives.iter().map(DriveInfo::from).collect()),
+        Err(OpticalError::Unsupported) => Ok(Vec::new()),
+        Err(error) => Err(refused(error, Code::EnumerationFailed)),
+    }
 }
 
 fn find(id: &str, optical: &Optical) -> Result<Drive, JobError> {

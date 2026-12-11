@@ -130,17 +130,22 @@ impl TransferParams {
     }
 
     pub(super) fn target(&self) -> Result<Target, Failure> {
-        if self.target.is_empty() {
-            return Err(failure(Code::ProtocolError, "parameter 'target' required"));
-        }
+        let target = self.drive()?;
         Ok(if self.simulate {
             Target::Image {
-                path: PathBuf::from(&self.target),
+                path: PathBuf::from(target),
                 size: self.size,
             }
         } else {
-            Target::Disk(self.target.clone())
+            Target::Disk(target)
         })
+    }
+
+    pub(super) fn drive(&self) -> Result<String, Failure> {
+        if self.target.is_empty() {
+            return Err(failure(Code::ProtocolError, "parameter 'target' required"));
+        }
+        Ok(self.target.clone())
     }
 
     pub(super) fn trace(&self) -> Result<Option<TraceIo>, Failure> {

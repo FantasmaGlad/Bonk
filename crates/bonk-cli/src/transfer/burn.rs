@@ -2,11 +2,13 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 
 use bonk_hal::format_size;
+use bonk_hal::notify::Step;
 use bonk_ops::job::{self, BurnDone, BurnJob, Deps, Optical, Tray};
 use clap::Args;
 
 use super::args::ProgressMode;
 use super::output::*;
+use crate::notices::Opener;
 
 #[derive(Debug, Args)]
 pub(crate) struct BurnArgs {
@@ -35,6 +37,12 @@ pub(crate) struct BurnArgs {
     #[arg(long, value_enum, default_value_t = ProgressMode::Auto, help = "Progress: auto, json or none")]
     pub(crate) progress: ProgressMode,
 
+    #[arg(
+        long,
+        help = "Show each step and the end in the system's notifications (Linux, Windows)"
+    )]
+    pub(crate) notify: bool,
+
     #[arg(long, help = "Result as JSON")]
     pub(crate) json: bool,
 }
@@ -42,6 +50,7 @@ pub(crate) struct BurnArgs {
 pub(crate) fn run_burn(
     args: &BurnArgs,
     optical: &Optical,
+    notices: &Opener,
     deps: &Deps<'_>,
     quiet: bool,
     out: &mut dyn Write,
@@ -58,7 +67,15 @@ pub(crate) fn run_burn(
     };
     let result = {
         let mut shown = sink(progress_mode(args.progress, quiet), &mut *out, &mut *err);
-        job::burn(&job, optical, deps, &mut shown)
+        notices.open(args.notify).watch(
+            &mut shown,
+            |progress| job::burn(&job, optical, deps, progress),
+            |done| {
+                done.burned.map(|_| Step::Burned {
+                    verified: done.verified,
+                })
+            },
+        )
     };
     end_progress_line(args.progress, err);
     print_outcome(result, args.progress, args.json, out, err, burn_lines)

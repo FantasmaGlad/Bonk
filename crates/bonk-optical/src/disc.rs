@@ -6,6 +6,20 @@ pub enum Family {
     BluRay,
 }
 
+impl Family {
+    pub const ALL: [Self; 4] = [Self::Cd, Self::Dvd, Self::DvdDualLayer, Self::BluRay];
+
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Cd => "CD",
+            Self::Dvd => "DVD",
+            Self::DvdDualLayer => "DVD DL",
+            Self::BluRay => "BD",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Recording {
     Pressed,
@@ -132,12 +146,18 @@ pub enum DiscState {
 impl DiscState {
     #[must_use]
     pub fn from_udev(value: &str) -> Option<Self> {
-        match value {
-            "blank" => Some(Self::Blank),
-            "appendable" => Some(Self::Appendable),
-            "complete" => Some(Self::Complete),
-            "other" => Some(Self::Other),
-            _ => None,
+        [Self::Blank, Self::Appendable, Self::Complete, Self::Other]
+            .into_iter()
+            .find(|state| state.name() == value)
+    }
+
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Blank => "blank",
+            Self::Appendable => "appendable",
+            Self::Complete => "complete",
+            Self::Other => "other",
         }
     }
 }

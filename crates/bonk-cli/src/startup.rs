@@ -37,7 +37,7 @@ impl Env {
                 .filter(|(name, _)| name.starts_with("BONK_"))
                 .collect(),
             io: job::Io::default(),
-            optical: job::Optical::default(),
+            optical: job::Optical::system(),
             catalog: catalog::Access::default(),
             notices: crate::notices::Opener::default(),
             privileged: bonk_hal::platform::current().is_privileged(),

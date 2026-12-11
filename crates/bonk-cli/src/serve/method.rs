@@ -45,6 +45,7 @@ methods! {
     DiskVerify => "disk.verify", "bonk disk verify: compares without writing (long operation)";
     DiskRepairGpt => "disk.repair_gpt", "bonk disk repair-gpt (long operation)";
     DiskFormat => "disk.format", "bonk format: table and filesystem (long operation)";
+    DiscBurn => "disc.burn", "bonk burn: burns an image to a blank disc, reads it back (long operation)";
     Capabilities => "capabilities", "bonk capabilities: what this host allows";
     CatalogList => "catalog.list", "bonk catalog list: images of the signed catalog";
     VaultList => "vault.list", "bonk vault list: ISO images on a vault";
