@@ -48,7 +48,7 @@ jobs:
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # Without linking, ring's C is unused: `true` stands in for the compiler.
-      - name: Cross lint (Windows, macOS, Android; compile only)
+      - name: Cross lint (Windows, macOS, Android, FreeBSD; compile only)
         env:
           CC_x86_64_pc_windows_gnu: "true"
           AR_x86_64_pc_windows_gnu: "true"
@@ -60,13 +60,23 @@ jobs:
           AR_aarch64_linux_android: "true"
           CC_riscv64gc_unknown_linux_gnu: "true"
           AR_riscv64gc_unknown_linux_gnu: "true"
+          CC_x86_64_unknown_freebsd: "true"
+          AR_x86_64_unknown_freebsd: "true"
+          CC_i686_unknown_freebsd: "true"
+          AR_i686_unknown_freebsd: "true"
+          CC_aarch64_unknown_freebsd: "true"
+          AR_aarch64_unknown_freebsd: "true"
         run: |
           rustup target add x86_64-pc-windows-gnu i686-pc-windows-gnu x86_64-apple-darwin aarch64-linux-android riscv64gc-unknown-linux-gnu
+          rustup target add x86_64-unknown-freebsd i686-unknown-freebsd aarch64-unknown-freebsd
           cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-gnu -- -D warnings
           cargo clippy --workspace --all-targets --locked --target i686-pc-windows-gnu -- -D warnings
           cargo clippy --workspace --all-targets --locked --target x86_64-apple-darwin -- -D warnings
           cargo clippy --workspace --all-targets --locked --target riscv64gc-unknown-linux-gnu -- -D warnings
           cargo clippy -p bonk-core -p bonk-ops -p bonk-cli -p bonk-android -p bonk-ui --all-targets --locked --target aarch64-linux-android -- -D warnings
+          cargo clippy --workspace --all-targets --locked --target x86_64-unknown-freebsd -- -D warnings
+          cargo clippy --workspace --all-targets --locked --target i686-unknown-freebsd -- -D warnings
+          cargo clippy --workspace --all-targets --locked --target aarch64-unknown-freebsd -- -D warnings
       - name: Tests
         run: cargo test --workspace --locked
       # Off in published builds: checked here so it does not rot.
@@ -127,6 +137,7 @@ jobs:
     outputs:
       rust: ${{ steps.scope.outputs.rust }}
       systems: ${{ steps.scope.outputs.systems }}
+      freebsd: ${{ steps.scope.outputs.freebsd }}
     steps:
       - name: Choose
         shell: bash
@@ -141,10 +152,11 @@ jobs:
           if [ "$EVENT" != pull_request ]; then
             echo "rust=true" >> "$GITHUB_OUTPUT"
             echo "systems=$all" >> "$GITHUB_OUTPUT"
+            echo "freebsd=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
-          rust='^(crates/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|\.cargo/config\.toml$|\.github/workflows/ci\.yml$|\.github/linux-packages\.txt$|\.github/scripts/virtual-disk-test\.)'
+          rust='^(crates/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|\.cargo/config\.toml$|\.github/workflows/ci\.yml$|\.github/linux-packages\.txt$|\.github/scripts/virtual-disk-test\.|\.github/scripts/freebsd-|\.github/pip/ziglang\.txt$)'
           if grep -qE "$rust" <<< "$files"; then echo "rust=true"; else echo "rust=false"; fi >> "$GITHUB_OUTPUT"
           pattern='^(crates/bonk-hal/|crates/bonk-ops/|crates/bonk/|Cargo\.lock$|rust-toolchain\.toml$|\.cargo/config\.toml$|\.github/scripts/virtual-disk-test\.|\.github/workflows/ci\.yml$)'
           if grep -qE "$pattern" <<< "$files"; then
@@ -152,6 +164,8 @@ jobs:
           else
             echo 'systems=[]' >> "$GITHUB_OUTPUT"
           fi
+          freebsd='^(crates/|Cargo\.lock$|rust-toolchain\.toml$|\.cargo/config\.toml$|\.github/scripts/freebsd-|\.github/pip/ziglang\.txt$|\.github/workflows/ci\.yml$)'
+          if grep -qE "$freebsd" <<< "$files"; then echo "freebsd=true"; else echo "freebsd=false"; fi >> "$GITHUB_OUTPUT"
 
   portability:
     name: portability (${{ matrix.os }})
@@ -192,11 +206,70 @@ jobs:
         if: github.event_name != 'pull_request'
         run: cargo build --workspace --release --locked
 
+  freebsd:
+    name: FreeBSD (virtual machine)
+    needs: [quality, scope]
+    if: needs.scope.outputs.freebsd == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      IMAGE_URL: https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/FreeBSD-15.1-RELEASE-amd64-ufs.qcow2.xz
+      IMAGE_SHA256: 25ad16e9d0c037f40a43c6f3c474b5c1ba62eaf9204dbd7f034fdbffe2c3dae5
+      I386_IMAGE_URL: https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/i386/Latest/FreeBSD-14.4-RELEASE-i386-ufs.qcow2.xz
+      I386_IMAGE_SHA256: fc58258a8f49689a59b9e3f954e7fbcc0391ba797bfc25aebb7704581ad7e638
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the repository's Rust toolchain
+        run: |
+          rustup toolchain install
+          rustup target add x86_64-unknown-freebsd i686-unknown-freebsd
+      - name: Restore the build cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: freebsd
+      - name: Install zig and cargo-zigbuild
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install --quiet --require-hashes -r .github/pip/ziglang.txt
+          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
+          cargo install --locked --version 0.24.0 cargo-zigbuild
+      - name: Install QEMU and open KVM to the runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Download the FreeBSD virtual machine images
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/freebsd.qcow2.xz" "$IMAGE_URL"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/freebsd-i386.qcow2.xz" "$I386_IMAGE_URL"
+          echo "$IMAGE_SHA256  $RUNNER_TEMP/freebsd.qcow2.xz" | sha256sum -c -
+          echo "$I386_IMAGE_SHA256  $RUNNER_TEMP/freebsd-i386.qcow2.xz" | sha256sum -c -
+          xz -d "$RUNNER_TEMP/freebsd.qcow2.xz" "$RUNNER_TEMP/freebsd-i386.qcow2.xz"
+      - name: Cross build the tests
+        run: cargo zigbuild --workspace --tests --locked --target x86_64-unknown-freebsd --message-format=json > "$RUNNER_TEMP/tests.json"
+      - name: Tests in FreeBSD
+        run: |
+          python3 .github/scripts/freebsd-tests.py "$RUNNER_TEMP/tests.json" "$RUNNER_TEMP/tests.tar"
+          python3 .github/scripts/freebsd-vm.py --image "$RUNNER_TEMP/freebsd.qcow2" --payload "$RUNNER_TEMP/tests.tar" --script /bonk-tests/run.sh
+      - name: Write a USB key in FreeBSD, then boot it
+        run: .github/scripts/freebsd-write-test.sh target/x86_64-unknown-freebsd/debug/bonk "$RUNNER_TEMP/freebsd.qcow2" "$RUNNER_TEMP/write"
+      - name: Write a USB key in FreeBSD i386, then boot it
+        run: |
+          cargo zigbuild -p bonk --locked --target i686-unknown-freebsd
+          .github/scripts/freebsd-write-test.sh target/i686-unknown-freebsd/debug/bonk "$RUNNER_TEMP/freebsd-i386.qcow2" "$RUNNER_TEMP/write-i386" i386
+
   # The single required check: the matrix names change with the systems a PR touches. A skipped job counts as
   # passed for a required check, so this job always runs and fails when any job it waits for failed or was cancelled.
   result:
     name: ci result
-    needs: [scope, quality, msrv, portability]
+    needs: [scope, quality, msrv, portability, freebsd]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
