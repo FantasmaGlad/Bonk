@@ -11,7 +11,7 @@ pub enum Access {
 }
 
 /// `access(2)` does not touch the disk.
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "freebsd"))]
 pub(crate) fn has_access(path: &Path, access: Access) -> bool {
     use std::os::unix::ffi::OsStrExt;
 

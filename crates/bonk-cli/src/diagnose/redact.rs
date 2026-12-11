@@ -91,6 +91,12 @@ pub(super) fn sanitize_reads(reads: &[SourceRead]) -> Vec<SourceRead> {
             if read.path == bonk_hal::macos_facts::SOURCE {
                 read.content = read.content.as_deref().map(bonk_hal::macos_facts::sanitize);
             }
+            if read.path == bonk_hal::freebsd_facts::SOURCE {
+                read.content = read
+                    .content
+                    .as_deref()
+                    .map(bonk_hal::freebsd_facts::sanitize);
+            }
             if read.kind == "file" && read.path.contains(bonk_hal::UDEV_DATA) {
                 read.content = read.content.as_deref().map(sanitize_udev);
             }
