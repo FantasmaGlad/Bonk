@@ -55,9 +55,20 @@ pub fn repairs(image: &ImageReport) -> bool {
     !matches!(image.kind, ImageKind::HybridIso | ImageKind::PlainIso)
 }
 
+const PRIMARY_LOST: [&str; 2] = ["gpt_primary_missing", "gpt_primary_header_crc"];
+
 #[must_use]
 pub fn needs_repair(layout: &Layout) -> bool {
     layout.gpt.is_some() && layout.findings.iter().any(|f| REPAIRABLE.contains(&f.code))
+}
+
+#[must_use]
+pub fn needs_repair_after_write(layout: &Layout) -> bool {
+    needs_repair(layout)
+        && !layout
+            .findings
+            .iter()
+            .any(|f| PRIMARY_LOST.contains(&f.code))
 }
 
 #[derive(Debug)]
@@ -391,6 +402,20 @@ mod tests {
         assert_eq!(gpt.entries[1].name, "root");
         let mbr = after.mbr.as_ref().ok_or("MBR")?;
         assert_eq!(mbr.entries[0].sectors, 8191);
+        Ok(())
+    }
+
+    #[test]
+    fn written_image_without_a_primary_gpt_is_not_repaired()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut bytes = image();
+        bytes[512..1024].fill(0);
+        let dev = MemoryDevice::from_bytes(bytes, 512)?;
+        let layout = inspect(&dev)?;
+        assert!(needs_repair(&layout), "{:?}", codes(&layout));
+        assert!(!needs_repair_after_write(&layout));
+        let grown = inspect(&grown(&image(), 8192)?)?;
+        assert!(needs_repair_after_write(&grown), "{:?}", codes(&grown));
         Ok(())
     }
 
