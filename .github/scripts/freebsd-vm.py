@@ -8,10 +8,11 @@ import threading
 import time
 
 MACHINES = {
-    "x86_64": ("qemu-system-x86_64", "8192"),
-    "i386": ("qemu-system-i386", "3072"),
+    "x86_64": ("qemu-system-x86_64", "8192", "host"),
+    "i386": ("qemu-system-i386", "3072", "Nehalem"),
 }
 EXIT = re.compile(r"BONK-EXIT=(\d+)")
+PANIC = re.compile(r"^panic: .*$", re.MULTILINE)
 
 
 class Console:
@@ -32,6 +33,8 @@ class Console:
         deadline = time.monotonic() + limit
         while time.monotonic() < deadline:
             with self.lock:
+                if panic := PANIC.search(self.text):
+                    raise SystemExit(f"the kernel panicked: {panic[0]}")
                 found = re.search(pattern, self.text)
                 if found:
                     self.text = self.text[found.end():]
@@ -49,7 +52,7 @@ class Console:
 
 
 def command(arguments):
-    machine, memory = MACHINES[arguments.arch]
+    machine, memory, cpu = MACHINES[arguments.arch]
     line = [
         machine, "-machine", "q35",
         "-m", arguments.memory or memory, "-smp", "4", "-snapshot",
@@ -58,7 +61,7 @@ def command(arguments):
         "-drive", f"file={arguments.payload},if=virtio,format=raw,readonly=on",
     ]
     if os.access("/dev/kvm", os.W_OK):
-        line += ["-enable-kvm", "-cpu", "host"]
+        line += ["-enable-kvm", "-cpu", cpu]
     if arguments.usb:
         line += ["-device", "usb-ehci,id=ehci"]
     for index, disk in enumerate(arguments.usb):
