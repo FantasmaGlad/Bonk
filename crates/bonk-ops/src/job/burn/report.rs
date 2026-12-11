@@ -1,6 +1,8 @@
 use bonk_core::analysis::ImageReport;
 use bonk_hal::Bus;
-use bonk_optical::{BLOCK, Burned, DiscState, Drive, Family, Fit, KINDS, OpticalError, Reload};
+use bonk_optical::{
+    BLOCK, Burned, DiscState, Drive, Family, Fit, KINDS, OpticalError, Recording, Reload,
+};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -51,6 +53,7 @@ impl From<&Drive> for DriveInfo {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct DiscReport {
     pub kind: String,
+    pub write_once: bool,
     pub free_bytes: u64,
 }
 
@@ -106,6 +109,8 @@ pub struct BurnDone {
     pub image_bytes: u64,
     pub sha256: String,
     pub sha256_checked: bool,
+    pub unmounted: Vec<String>,
+    pub sleep_blocked: bool,
     pub burned: Option<BurnedTrack>,
     pub verified: bool,
     pub tray: Option<Tray>,
@@ -120,13 +125,11 @@ pub(super) struct Measured {
 
 impl BurnDone {
     pub(super) fn new(job: &BurnJob, drive: &Drive, fit: Fit, measured: Measured) -> Self {
-        let kind = KINDS
-            .iter()
-            .find(|kind| kind.mmc == fit.profile)
-            .map_or_else(
-                || format!("profile {:04x}h", fit.profile),
-                |kind| kind.label.to_owned(),
-            );
+        let known = KINDS.iter().find(|kind| kind.mmc == fit.profile);
+        let kind = known.map_or_else(
+            || format!("profile {:04x}h", fit.profile),
+            |kind| kind.label.to_owned(),
+        );
         Self {
             schema_version: SCHEMA_VERSION,
             event: if job.dry_run { "plan" } else { "result" },
@@ -134,6 +137,7 @@ impl BurnDone {
             drive: DriveInfo::from(drive),
             disc: DiscReport {
                 kind,
+                write_once: known.is_some_and(|kind| kind.recording == Recording::Once),
                 free_bytes: u64::from(fit.free_blocks) * BLOCK as u64,
             },
             source: measured.source,
@@ -141,6 +145,8 @@ impl BurnDone {
             image_bytes: measured.bytes,
             sha256: measured.sha256,
             sha256_checked: job.expected_sha256.is_some(),
+            unmounted: Vec::new(),
+            sleep_blocked: false,
             burned: None,
             verified: false,
             tray: None,

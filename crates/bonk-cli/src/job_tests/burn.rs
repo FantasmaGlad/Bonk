@@ -1,3 +1,4 @@
+use bonk_hal::awake::Awake;
 use bonk_ops::job::Optical;
 use bonk_optical::sim::Sim;
 use bonk_optical::{Disc, DiscState, Drive, KINDS, Mmc, OpticalError, Scsi};
@@ -29,10 +30,11 @@ fn drive() -> Drive {
 pub(crate) fn burner(disc: fn() -> Sim) -> Optical {
     Optical {
         drives: Box::new(|| Ok(vec![drive()])),
-        open: Box::new(move |_| {
+        open: Box::new(move |_, _| {
             let transport: Box<dyn Scsi + Send> = Box::new(disc());
             Ok(Mmc::new(transport))
         }),
+        awake: Box::new(|_| Awake::none()),
     }
 }
 
@@ -96,6 +98,10 @@ fn burn_dry_run_describes_without_burning() {
     assert_eq!((code, err.as_str()), (0, ""));
     assert!(out.starts_with("Plan (nothing is burned):"), "{out}");
     assert!(out.contains("  Disc: CD-R, "), "{out}");
+    assert!(
+        out.contains("  Warning: an interrupted burn leaves this CD-R unusable"),
+        "{out}"
+    );
     assert!(out.contains(DRIVE_ID), "{out}");
 }
 
@@ -111,6 +117,10 @@ fn burn_refuses_without_yes_and_on_a_written_disc() {
     );
     assert_eq!(code, EXIT_TARGET_REFUSED);
     assert!(err.trim_end().ends_with("[E2006]"), "{err}");
+    assert!(
+        err.contains("the disc is already written: insert a blank CD"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -171,7 +181,7 @@ fn a_host_without_readable_drives_lists_its_disks_alone() {
         let env = Env {
             optical: Optical {
                 drives: Box::new(move || Err(failure())),
-                open: Box::new(|_| Err(OpticalError::Unsupported)),
+                ..Optical::default()
             },
             ..Env::default()
         };

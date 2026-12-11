@@ -1,13 +1,13 @@
 #![allow(clippy::unwrap_used)]
 
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bonk_core::write::Phase;
-use bonk_hal::{Bus, Disk, EnumerateError};
+use bonk_hal::{Bus, Disk, EnumerateError, OpenTargetError};
 use bonk_optical::sim::{POP_UP, Sim};
 use bonk_optical::{BLOCK, Data, Mmc, Scsi, ScsiError};
 
@@ -33,7 +33,9 @@ impl Scsi for Shared {
 
 struct Bench {
     sim: Arc<Mutex<Sim>>,
-    opened: Rc<Cell<u32>>,
+    opened: Rc<RefCell<Vec<Access>>>,
+    awake: Rc<RefCell<Vec<String>>>,
+    mounts: Vec<String>,
     image: PathBuf,
 }
 
@@ -49,19 +51,36 @@ impl Bench {
         std::fs::write(&path, image).unwrap();
         Self {
             sim: Arc::new(Mutex::new(sim)),
-            opened: Rc::new(Cell::new(0)),
+            opened: Rc::new(RefCell::new(Vec::new())),
+            awake: Rc::new(RefCell::new(Vec::new())),
+            mounts: Vec::new(),
             image: path,
         }
     }
 
+    fn mounted(mut self, mounts: &[&str]) -> Self {
+        self.mounts = mounts.iter().map(|mount| (*mount).to_owned()).collect();
+        self
+    }
+
     fn optical(&self) -> Optical {
         let (sim, opened) = (Arc::clone(&self.sim), Rc::clone(&self.opened));
+        let (awake, mounts) = (Rc::clone(&self.awake), self.mounts.clone());
         Optical {
-            drives: Box::new(|| Ok(vec![drive()])),
-            open: Box::new(move |_| {
-                opened.set(opened.get() + 1);
+            drives: Box::new(move || {
+                Ok(vec![Drive {
+                    mount_points: mounts.clone(),
+                    ..drive()
+                }])
+            }),
+            open: Box::new(move |_, access| {
+                opened.borrow_mut().push(access);
                 let transport: Box<dyn Scsi + Send> = Box::new(Shared(Arc::clone(&sim)));
                 Ok(Mmc::new(transport))
+            }),
+            awake: Box::new(move |why| {
+                awake.borrow_mut().push(why.to_owned());
+                Awake::held(Box::new(()))
             }),
         }
     }
@@ -74,6 +93,7 @@ impl Bench {
             verify: true,
             dry_run: false,
             yes: true,
+            elevation: Elevation::Never,
         }
     }
 
@@ -233,7 +253,7 @@ fn nothing_opens_the_drive_without_yes_or_with_a_wrong_hash() {
         code(bench.run_with(&bench.job(), &cancelled).0),
         Some(Code::Cancelled)
     );
-    assert_eq!(bench.opened.get(), 0);
+    assert!(bench.opened.borrow().is_empty());
 }
 
 #[test]
@@ -246,4 +266,108 @@ fn an_unknown_drive_names_the_detected_ones() {
     let error = bench.run(&job).0.err().unwrap();
     assert_eq!(error.code, Code::DiskNotFound);
     assert!(error.message.contains(DRIVE_ID), "{}", error.message);
+}
+
+fn unmounting(seen: Rc<RefCell<Vec<Vec<String>>>>) -> Io {
+    Io {
+        unmount: Box::new(move |disk, _| {
+            let mounts = bonk_hal::mount_points(disk);
+            seen.borrow_mut().push(mounts.clone());
+            Ok(mounts)
+        }),
+        ..Io::default()
+    }
+}
+
+#[test]
+fn a_plan_reads_the_drive_without_unmounting_or_blocking_sleep() {
+    let sim = Sim::blank(CD_R, CD_R_BLOCKS);
+    let bench = Bench::new(sim, "plan-mounted", &image(BLOCK)).mounted(&["/media/u/DISC"]);
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let job = BurnJob {
+        dry_run: true,
+        yes: false,
+        ..bench.job()
+    };
+    let plan = bench
+        .run_with(&job, &unmounting(Rc::clone(&seen)))
+        .0
+        .unwrap();
+    assert!(plan.disc.write_once);
+    assert!(plan.unmounted.is_empty());
+    assert_eq!(*bench.opened.borrow(), [Access::ReadOnly]);
+    assert!(seen.borrow().is_empty());
+    assert!(bench.awake.borrow().is_empty());
+}
+
+#[test]
+fn a_burn_unmounts_the_disc_and_blocks_sleep_while_it_runs() {
+    let sim = Sim::blank(CD_R, CD_R_BLOCKS);
+    let bench = Bench::new(sim, "mounted", &image(BLOCK)).mounted(&["/media/u/DISC"]);
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let done = bench
+        .run_with(&bench.job(), &unmounting(Rc::clone(&seen)))
+        .0
+        .unwrap();
+    assert_eq!(done.unmounted, ["/media/u/DISC"]);
+    assert_eq!(*seen.borrow(), [["/media/u/DISC"]]);
+    assert_eq!(
+        *bench.opened.borrow(),
+        [Access::ReadOnly, Access::ReadWrite]
+    );
+    assert_eq!(*bench.awake.borrow(), ["Burning a disc"]);
+    assert!(done.sleep_blocked);
+}
+
+#[test]
+fn a_disc_mounted_by_the_system_is_left_mounted() {
+    let sim = Sim::blank(CD_R, CD_R_BLOCKS);
+    let bench = Bench::new(sim, "system-mount", &image(BLOCK)).mounted(&["/run/live/medium"]);
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let error = bench
+        .run_with(&bench.job(), &unmounting(Rc::clone(&seen)))
+        .0
+        .err()
+        .unwrap();
+    assert_eq!(error.code, Code::TargetRefused);
+    assert!(
+        error.message.contains("/run/live/medium"),
+        "{}",
+        error.message
+    );
+    assert!(seen.borrow().is_empty());
+    assert_eq!(*bench.opened.borrow(), [Access::ReadOnly]);
+}
+
+#[test]
+fn a_disc_that_stays_mounted_is_not_burned() {
+    let bench = Bench::new(Sim::blank(CD_R, CD_R_BLOCKS), "busy", &image(BLOCK))
+        .mounted(&["/media/u/DISC"]);
+    let busy = Io {
+        unmount: Box::new(|_, _| Err(OpenTargetError::Unmount("target is busy".to_owned()))),
+        ..Io::default()
+    };
+    assert_eq!(
+        code(bench.run_with(&bench.job(), &busy).0),
+        Some(Code::UnmountFailed)
+    );
+    assert_eq!(*bench.opened.borrow(), [Access::ReadOnly]);
+}
+
+#[test]
+fn a_burn_waiting_for_its_confirmation_says_a_write_once_disc_is_lost_if_interrupted() {
+    let bench = Bench::new(Sim::blank(CD_R, CD_R_BLOCKS), "warned", &image(BLOCK));
+    let job = BurnJob {
+        yes: false,
+        ..bench.job()
+    };
+    let error = bench.run(&job).0.err().unwrap();
+    assert_eq!(error.code, Code::ConfirmationRequired);
+    assert!(
+        error
+            .message
+            .ends_with("; an interrupted burn leaves a write-once disc unusable"),
+        "{}",
+        error.message
+    );
 }

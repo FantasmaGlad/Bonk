@@ -93,6 +93,7 @@ pub(super) fn prepare(kind: Kind, params: &Value, cfg: &Config) -> Result<Task, 
             BurnJob {
                 drive: p.drive()?,
                 source: p.source()?,
+                elevation: p.elevation()?,
                 expected_sha256: p.sha256,
                 verify: !p.no_verify,
                 dry_run: p.dry_run,

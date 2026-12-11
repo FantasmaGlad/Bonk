@@ -18,6 +18,16 @@ impl Family {
             Self::BluRay => "BD",
         }
     }
+
+    #[must_use]
+    pub fn largest_blocks(self) -> u32 {
+        match self {
+            Self::Cd => 360_000,
+            Self::Dvd => 2_295_104,
+            Self::DvdDualLayer => 4_173_824,
+            Self::BluRay => 24_438_784,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

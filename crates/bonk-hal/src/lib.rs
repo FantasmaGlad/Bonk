@@ -1,4 +1,5 @@
 pub mod appearance;
+pub mod awake;
 pub mod browser;
 pub mod console;
 pub mod describe;
@@ -36,6 +37,6 @@ pub use node::BlockNode;
 pub use platform::{Elevation, OpenedDisk, Platform};
 pub use safety::{
     Eligibility, Exclusion, FilterOptions, HiddenReason, RuleTrace, Warning, evaluate,
-    evaluate_traced,
+    evaluate_traced, is_user_mount,
 };
 pub use target::{OpenTargetError, TargetIdentity, mount_points, reverify};
