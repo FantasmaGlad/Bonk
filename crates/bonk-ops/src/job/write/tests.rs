@@ -64,6 +64,37 @@ fn repaired_gpt_is_read_back() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
+fn image_without_gpt_leaves_the_previous_backup_alone() -> Result<(), Box<dyn std::error::Error>> {
+    let mut device = MemoryDevice::new(16 << 20, 512)?;
+    write_table(
+        &mut device,
+        TableKind::Gpt,
+        Filesystem::Fat32,
+        None,
+        &Ids::from_seed(b"previous"),
+        false,
+    )?;
+    let mut image = MemoryDevice::new(8 << 20, 512)?;
+    write_table(
+        &mut image,
+        TableKind::Mbr,
+        Filesystem::Fat32,
+        None,
+        &Ids::from_seed(b"mbr"),
+        false,
+    )?;
+    device.write_at(0, image.as_bytes())?;
+    let written = device.as_bytes().to_vec();
+    assert!(
+        repair_if_needed(&mut device)
+            .map_err(|e| e.message)?
+            .is_none()
+    );
+    assert!(device.as_bytes() == written.as_slice());
+    Ok(())
+}
+
+#[test]
 fn repair_the_media_does_not_keep_is_a_failure() -> Result<(), Box<dyn std::error::Error>> {
     let mut device = LosesTheEnd {
         inner: image_on_a_larger_device()?,

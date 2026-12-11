@@ -2,7 +2,7 @@ use std::path::Path;
 
 use bonk_core::BlockDevice;
 use bonk_core::codec::{Format, Source};
-use bonk_core::repair::{RepairReport, needs_repair, repair_gpt, repairs};
+use bonk_core::repair::{RepairReport, needs_repair_after_write, repair_gpt, repairs};
 use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Phase, Progress};
 
 use crate::errors::Code;
@@ -166,7 +166,7 @@ pub(in crate::job) fn repair_if_needed(
     device: &mut dyn BlockDevice,
 ) -> Result<Option<RepairReport>, JobError> {
     let layout = inspected(device)?;
-    if !needs_repair(&layout) {
+    if !needs_repair_after_write(&layout) {
         return Ok(None);
     }
     let report = repair_gpt(device).map_err(|e| fail(Code::GptRepairFailed, e))?;
