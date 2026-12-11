@@ -25,7 +25,7 @@
   <a href="https://github.com/FantasmaGlad/Bonk/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FFantasmaGlad%2Fbonk-packages%2Fcounters%2Freleases.json&label=T%C3%A9l%C3%A9chargements" alt="Téléchargements"></a>
   <a href="https://www.bestpractices.dev/projects/17225"><img src="https://www.bestpractices.dev/projects/17225/badge" alt="OpenSSF Best Practices"></a>
   <img src="https://img.shields.io/badge/CLI-GUI-lightgrey" alt="CLI et interface graphique">
-  <img src="https://img.shields.io/badge/Plateformes-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-success" alt="Plateformes : Linux, Windows, macOS, Android">
+  <img src="https://img.shields.io/badge/Plateformes-Linux%20%7C%20FreeBSD%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-success" alt="Plateformes : Linux, FreeBSD, Windows, macOS, Android">
 </p>
 
 ## Télécharger
@@ -39,9 +39,10 @@ Bonk avec sa fenêtre et la commande `bonk` ; sur Android, l'application. Sous m
 | <img src="icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**Arch&nbsp;Linux** | [`.pkg`](https://packages.bonk-os.app/download/bonk-pentium4.pkg.tar.zst) | [`.pkg`](https://packages.bonk-os.app/download/bonk-x86_64.pkg.tar.zst) | [`.pkg`](https://packages.bonk-os.app/download/bonk-aarch64.pkg.tar.zst) | [`.pkg`](https://packages.bonk-os.app/download/bonk-riscv64.pkg.tar.zst) |
 | <img src="icons/gentoo.svg" width="20" height="20" valign="middle" alt="gentoo">&nbsp;**Gentoo** | [`.ebuild`](https://packages.bonk-os.app/download/bonk-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-bin.ebuild) |
 | <img src="icons/linux.svg" width="20" height="20" valign="middle" alt="linux">&nbsp;**Tout&nbsp;Linux** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-i686.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-aarch64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-linux-riscv64.tar.gz) |
+| <img src="icons/freebsd.png" width="20" height="20" valign="middle" alt="freebsd">&nbsp;**FreeBSD** | [`.pkg`](https://packages.bonk-os.app/download/bonk-freebsd-i686.pkg) | [`.pkg`](https://packages.bonk-os.app/download/bonk-freebsd-x86_64.pkg) | [`.pkg`](https://packages.bonk-os.app/download/bonk-freebsd-aarch64.pkg) | [`.pkg`](https://packages.bonk-os.app/download/bonk-freebsd-riscv64.pkg) |
 | <img src="icons/windows.svg" width="20" height="20" valign="middle" alt="windows">&nbsp;**Windows** | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-i686-setup.exe) | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-x86_64-setup.exe) | [`.exe`](https://packages.bonk-os.app/download/bonk-windows-aarch64-setup.exe) |  |
 
-Le `.rpm` x86 est construit pour openSUSE et le `.pkg` x86 pour Arch Linux 32. Linux demande glibc&nbsp;2.17+, 2.27+ sur RISC-V ; Windows demande Windows&nbsp;10 ou plus. Les versions x86 demandent un processeur avec SSE2.
+Le `.rpm` x86 est construit pour openSUSE et le `.pkg` x86 pour Arch Linux 32. Linux demande glibc&nbsp;2.17+, 2.27+ sur RISC-V ; FreeBSD demande FreeBSD&nbsp;14 ou plus ; Windows demande Windows&nbsp;10 ou plus. Les versions x86 demandent un processeur avec SSE2.
 
 | macOS | Processeur | Fichier | Prérequis |
 | :--- | :--- | :--- | :--- |
@@ -55,7 +56,7 @@ Sous macOS, Bonk est en 64 bits : un Mac Intel est un x86_64, il n'existe pas de
 | :--- | :--- | :--- | :--- |
 | <img src="icons/android.svg" width="20" height="20" valign="middle" alt="android">&nbsp;**Android** | [`.apk`](https://packages.bonk-os.app/download/bonk-android-x86_64.apk) | [`.apk`](https://packages.bonk-os.app/download/bonk-android-arm64.apk) | Android&nbsp;8+ |
 
-Chaque plateforme publiée est essayée et validée sur du matériel réel. RISC-V est essayé sous émulation seulement.
+Chaque plateforme publiée est essayée et validée sur du matériel réel. RISC-V est essayé sous émulation seulement, FreeBSD en machine virtuelle seulement.
 
 ## Ligne de commande seule
 
@@ -65,6 +66,7 @@ Sans fenêtre ni bibliothèque graphique, pour les serveurs et les scripts. S'in
 | :--- | :--- | :--- | :--- | :--- |
 | <img src="icons/gentoo.svg" width="20" height="20" valign="middle" alt="gentoo">&nbsp;**Gentoo** | [`.ebuild`](https://packages.bonk-os.app/download/bonk-cli-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-cli-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-cli-bin.ebuild) | [`.ebuild`](https://packages.bonk-os.app/download/bonk-cli-bin.ebuild) |
 | <img src="icons/linux.svg" width="20" height="20" valign="middle" alt="linux">&nbsp;**Tout&nbsp;Linux** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-i686.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-aarch64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-riscv64.tar.gz) |
+| <img src="icons/freebsd.png" width="20" height="20" valign="middle" alt="freebsd">&nbsp;**FreeBSD** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-freebsd-i686.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-freebsd-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-freebsd-aarch64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-freebsd-riscv64.tar.gz) |
 | <img src="icons/windows.svg" width="20" height="20" valign="middle" alt="windows">&nbsp;**Windows** | [`.zip`](https://packages.bonk-os.app/download/bonk-cli-windows-i686.zip) | [`.zip`](https://packages.bonk-os.app/download/bonk-cli-windows-x86_64.zip) | [`.zip`](https://packages.bonk-os.app/download/bonk-cli-windows-aarch64.zip) |  |
 
 | macOS | Processeur | Fichier | Prérequis |
@@ -79,7 +81,7 @@ Sans fenêtre ni bibliothèque graphique, pour les serveurs et les scripts. S'in
 
 ## Gestionnaires de paquets
 
-Ajouter d'abord le dépôt signé de Bonk, comme indiqué sur [bonk-os.app/install](https://bonk-os.app/install/) ; sous Gentoo, le dépôt [bonk-overlay](https://github.com/FantasmaGlad/bonk-overlay).
+Ajouter d'abord le dépôt signé de Bonk, comme indiqué sur [bonk-os.app/install](https://bonk-os.app/install/) ; sous Gentoo, le dépôt [bonk-overlay](https://github.com/FantasmaGlad/bonk-overlay). Sous FreeBSD, `pkg` se lance en root.
 
 | Gestionnaire | Bonk | Ligne de commande seule |
 | :--- | :--- | :--- |
@@ -87,6 +89,7 @@ Ajouter d'abord le dépôt signé de Bonk, comme indiqué sur [bonk-os.app/insta
 | <img src="icons/fedora.svg" width="20" height="20" valign="middle" alt="fedora">&nbsp;**DNF** | `sudo dnf install bonk` | `sudo dnf install --allowerasing bonk-cli` |
 | <img src="icons/opensuse.svg" width="20" height="20" valign="middle" alt="opensuse">&nbsp;**Zypper** | `sudo zypper install bonk` | `sudo zypper install bonk-cli` |
 | <img src="icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**pacman** | `sudo pacman -Syu bonk` | `sudo pacman -Syu bonk-cli` |
+| <img src="icons/freebsd.png" width="20" height="20" valign="middle" alt="freebsd">&nbsp;**pkg** | `pkg install bonk` | `pkg install bonk-cli` |
 | <img src="icons/homebrew.svg" width="20" height="20" valign="middle" alt="homebrew">&nbsp;**Homebrew** | `brew install fantasmaglad/bonk/bonk` | `brew install fantasmaglad/bonk/bonk-cli` |
 | <img src="icons/gentoo.svg" width="20" height="20" valign="middle" alt="gentoo">&nbsp;**Portage** | `sudo emerge --autounmask sys-apps/bonk-bin` | `sudo emerge --autounmask sys-apps/bonk-cli-bin` |
 
@@ -96,7 +99,7 @@ Scoop, avec `bonk-cli.json` pour la ligne de commande seule :
 scoop install https://packages.bonk-os.app/scoop/bonk.json
 ```
 
-Avec APT, DNF (`--allowerasing`), Zypper et pacman, installer `bonk-cli` remplace `bonk` (Zypper et pacman demandent d'abord) ; avec Homebrew, Scoop et Portage, retirer `bonk` d'abord. Pour revenir, retirer `bonk-cli`, puis installer `bonk`.
+Avec APT, DNF (`--allowerasing`), Zypper, pacman et pkg, installer `bonk-cli` remplace `bonk` (Zypper et pacman demandent d'abord) ; avec Homebrew, Scoop et Portage, retirer `bonk` d'abord. Pour revenir, retirer `bonk-cli`, puis installer `bonk`.
 
 ## Installer
 
@@ -106,6 +109,14 @@ La ligne de commande seule, dans `~/.local/bin`, ajoutée au `PATH` du shell ; s
 
 ```bash
 curl -fsSL https://packages.bonk-os.app/install.sh | sh
+```
+
+### <img src="icons/freebsd.png" width="20" height="20" valign="middle" alt="FreeBSD"> FreeBSD
+
+En root : le script ajoute le dépôt `pkg` signé de Bonk, puis installe Bonk ; `pkg upgrade` le tient à jour.
+
+```sh
+fetch -o - https://packages.bonk-os.app/install.sh | sh
 ```
 
 ### <img src="icons/windows.svg" width="20" height="20" valign="middle" alt="Windows"> Windows
