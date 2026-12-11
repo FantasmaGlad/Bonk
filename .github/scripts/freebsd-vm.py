@@ -56,7 +56,8 @@ def command(arguments):
     line = [
         machine, "-machine", "q35",
         "-m", arguments.memory or memory, "-smp", "4", "-snapshot",
-        "-nographic", "-monitor", "none", "-nic", "none",
+        "-nographic", "-monitor", "none",
+        "-nic", "user,model=virtio-net-pci" if arguments.network else "none",
         "-drive", f"file={arguments.image},if=virtio",
         "-drive", f"file={arguments.payload},if=virtio,format=raw,readonly=on",
     ]
@@ -102,6 +103,7 @@ def main():
     parser.add_argument("--payload", required=True, help="tar archive, unpacked at / in the machine")
     parser.add_argument("--script", required=True, help="path of the script inside the payload")
     parser.add_argument("--usb", action="append", default=[], help="raw disk attached as a USB key")
+    parser.add_argument("--network", action="store_true", help="give the machine a NAT network")
     parser.add_argument("--memory", help="MiB; 8192 for x86_64, 3072 for i386 by default")
     parser.add_argument("--boot-limit", type=int, default=600)
     parser.add_argument("--run-limit", type=int, default=3600)

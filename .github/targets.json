@@ -20,10 +20,10 @@
   { "name": "windows-i686", "cli": true, "os": "windows-2025", "target": "i686-pc-windows-msvc", "tool": "build", "smoke": true, "exe": ".exe" },
   { "name": "macos-aarch64", "cli": true, "os": "macos-latest", "target": "aarch64-apple-darwin", "tool": "build", "smoke": true, "deployment": "12.0" },
   { "name": "macos-x86_64", "cli": true, "os": "macos-15-intel", "target": "x86_64-apple-darwin", "tool": "build", "smoke": true, "deployment": "12.0" },
-  { "name": "freebsd-x86_64", "cli": true, "os": "ubuntu-24.04", "target": "x86_64-unknown-freebsd", "tool": "zigbuild", "smoke": false },
-  { "name": "freebsd-aarch64", "cli": true, "os": "ubuntu-24.04", "target": "aarch64-unknown-freebsd", "tool": "zigbuild", "smoke": false },
-  { "name": "freebsd-i686", "cli": true, "os": "ubuntu-24.04", "target": "i686-unknown-freebsd", "tool": "zigbuild", "smoke": false },
-  { "name": "freebsd-riscv64", "cli": true, "os": "ubuntu-24.04", "target": "riscv64gc-unknown-freebsd", "tool": "build-std", "smoke": false },
+  { "name": "freebsd-x86_64", "cli": true, "os": "ubuntu-24.04", "target": "x86_64-unknown-freebsd", "tool": "zigbuild", "smoke": false, "pkg": "amd64", "vm": "x86_64" },
+  { "name": "freebsd-aarch64", "cli": true, "os": "ubuntu-24.04", "target": "aarch64-unknown-freebsd", "tool": "zigbuild", "smoke": false, "pkg": "aarch64" },
+  { "name": "freebsd-i686", "cli": true, "os": "ubuntu-24.04", "target": "i686-unknown-freebsd", "tool": "zigbuild", "smoke": false, "pkg": "i386", "vm": "i386" },
+  { "name": "freebsd-riscv64", "cli": true, "os": "ubuntu-24.04", "target": "riscv64gc-unknown-freebsd", "tool": "build-std", "smoke": false, "pkg": "riscv64" },
   { "name": "android-aarch64", "standalone": true, "os": "ubuntu-24.04", "target": "aarch64-linux-android", "tool": "ndk", "options": "--no-default-features", "smoke": false },
   { "name": "android-x86_64", "standalone": true, "os": "ubuntu-24.04", "target": "x86_64-linux-android", "tool": "ndk", "options": "--no-default-features", "smoke": false }
 ]

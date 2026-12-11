@@ -215,10 +215,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      IMAGE_URL: https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/FreeBSD-15.1-RELEASE-amd64-ufs.qcow2.xz
-      IMAGE_SHA256: 25ad16e9d0c037f40a43c6f3c474b5c1ba62eaf9204dbd7f034fdbffe2c3dae5
-      I386_IMAGE_URL: https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/i386/Latest/FreeBSD-14.4-RELEASE-i386-ufs.qcow2.xz
-      I386_IMAGE_SHA256: fc58258a8f49689a59b9e3f954e7fbcc0391ba797bfc25aebb7704581ad7e638
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
@@ -249,11 +245,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Download the FreeBSD virtual machine images
         run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/freebsd.qcow2.xz" "$IMAGE_URL"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/freebsd-i386.qcow2.xz" "$I386_IMAGE_URL"
-          echo "$IMAGE_SHA256  $RUNNER_TEMP/freebsd.qcow2.xz" | sha256sum -c -
-          echo "$I386_IMAGE_SHA256  $RUNNER_TEMP/freebsd-i386.qcow2.xz" | sha256sum -c -
-          xz -d "$RUNNER_TEMP/freebsd.qcow2.xz" "$RUNNER_TEMP/freebsd-i386.qcow2.xz"
+          .github/scripts/freebsd-image.sh x86_64 "$RUNNER_TEMP/freebsd.qcow2"
+          .github/scripts/freebsd-image.sh i386 "$RUNNER_TEMP/freebsd-i386.qcow2"
       - name: Cross build the tests
         run: cargo zigbuild --workspace --tests --locked --target x86_64-unknown-freebsd --message-format=json > "$RUNNER_TEMP/tests.json"
       - name: Tests in FreeBSD

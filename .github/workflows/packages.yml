@@ -11,6 +11,10 @@ on:
         description: Matrix of the Linux targets packaged for pacman with a window, from .github/targets.json.
         type: string
         required: true
+      freebsd:
+        description: Matrix of the FreeBSD targets packaged for pkg, from .github/targets.json.
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -312,6 +316,89 @@ jobs:
             bonk --version
             bonk explain E2001 > /dev/null
           '
+
+  freebsd:
+    needs: manual
+    name: ${{ matrix.name }} (pkg)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.freebsd) }}
+    env:
+      NAME: ${{ matrix.name }}
+      ABI: ${{ matrix.pkg }}
+      VM: ${{ matrix.vm }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the build with a window
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: binary-${{ matrix.name }}
+          path: archives
+      - name: Download the command line build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: binary-cli-${{ matrix.name }}
+          path: archives
+      - name: Download the manual pages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: manual-pages
+          path: man
+      - name: Build pkg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config m4 libsqlite3-dev libbsd-dev \
+            libarchive-dev libssl-dev liblzma-dev liblua5.2-dev liblzo2-dev libattr1-dev libacl1-dev zlib1g-dev libbz2-dev
+          .github/scripts/pkg-tool.sh "$RUNNER_TEMP/pkg"
+          echo "PKG=$RUNNER_TEMP/pkg/sbin/pkg" >> "$GITHUB_ENV"
+      - name: Build the packages
+        run: |
+          for archive in archives/bonk-*.tar.gz; do .github/scripts/freebsd-package.sh "$archive" "$ABI" man dist; done
+          for package in dist/*.pkg; do
+            test "$("$PKG" query -F "$package" %q)" = "FreeBSD:*:$ABI"
+            "$PKG" query -F "$package" %Fp | grep -qx /usr/local/share/man/man1/bonk-write.1.gz
+          done
+          window=$(ls dist/bonk-[0-9]*.pkg)
+          "$PKG" query -F "$window" %Fp | grep -qx /usr/local/share/applications/bonk.desktop
+          "$PKG" query -F "$window" %Fp | grep -qx /usr/local/share/applications/bonk-link.desktop
+          "$PKG" query -F "$window" %Fp | grep -qx /usr/local/share/icons/hicolor/scalable/apps/bonk.svg
+          cd dist
+          sha256sum -- *.pkg | tee "packages-$NAME.sha256"
+      - name: Install QEMU and open KVM to the runner
+        if: matrix.vm
+        run: |
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install both packages in FreeBSD
+        if: matrix.vm
+        run: |
+          .github/scripts/freebsd-image.sh "$VM" "$RUNNER_TEMP/freebsd.qcow2"
+          .github/scripts/freebsd-package-test.sh dist "$RUNNER_TEMP/freebsd.qcow2" "$RUNNER_TEMP/test" "$VM"
+      - name: Provenance attestation
+        if: github.event_name != 'pull_request' && !github.event.repository.private
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*.pkg
+      - name: Keep the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: ${{ github.ref_type == 'tag' && 7 || 3 }}
 
   macos-universal:
     name: macos-universal

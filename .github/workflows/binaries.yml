@@ -11,6 +11,10 @@ on:
       - ".github/workflows/build.yml"
       - ".github/workflows/packages.yml"
       - ".github/scripts/cli-packages.sh"
+      - ".github/scripts/freebsd-image.sh"
+      - ".github/scripts/freebsd-package*"
+      - ".github/scripts/freebsd-vm.py"
+      - ".github/scripts/pkg-tool.sh"
       - ".github/scripts/archlinuxarm-image.sh"
       - ".github/scripts/archriscv-image.sh"
       - ".github/arch/**"
@@ -63,6 +67,7 @@ jobs:
       compatibility: ${{ steps.matrices.outputs.compatibility }}
       packages: ${{ steps.matrices.outputs.packages }}
       arch: ${{ steps.matrices.outputs.arch }}
+      freebsd: ${{ steps.matrices.outputs.freebsd }}
     steps:
       - name: Check out the target table
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,10 +80,11 @@ jobs:
         run: |
           table=.github/targets.json
           {
-            echo "build=$(jq -c '[.[] | del(.compatibility, .platform, .packages, .deb, .rpm, .pacman)]' "$table")"
+            echo "build=$(jq -c '[.[] | del(.compatibility, .platform, .packages, .deb, .rpm, .pacman, .pkg, .vm)]' "$table")"
             echo "compatibility=$(jq -c '[.[] as $t | ($t.compatibility // [])[] | {image: ., name: $t.name, os: $t.os, platform: ($t.platform // "")}]' "$table")"
             echo "packages=$(jq -c '[.[] | select(.packages) | {name, os, target}]' "$table")"
             echo "arch=$(jq -c '[.[] | select(.packages and .pacman) | {name, pacman}]' "$table")"
+            echo "freebsd=$(jq -c '[.[] | select(.pkg) | {name, pkg, vm: (.vm // "")}]' "$table")"
           } >> "$GITHUB_OUTPUT"
 
   build:
@@ -135,6 +141,7 @@ jobs:
     with:
       linux: ${{ needs.targets.outputs.packages }}
       arch: ${{ needs.targets.outputs.arch }}
+      freebsd: ${{ needs.targets.outputs.freebsd }}
     permissions:
       contents: read
       id-token: write
@@ -240,7 +247,7 @@ jobs:
         working-directory: dist
         run: |
           for f in *.sha256; do sha256sum --check "$f"; done
-          sha256sum -- *.tar.gz *.zip *.exe *.dmg *.deb *.rpm *.pkg.tar.zst *.apk *.json > SHA256SUMS
+          sha256sum -- *.tar.gz *.zip *.exe *.dmg *.deb *.rpm *.pkg.tar.zst *.pkg *.apk *.json > SHA256SUMS
           cat SHA256SUMS
       - name: Create the draft release
         env:
@@ -261,4 +268,4 @@ jobs:
           # Version and release day, as the kernel names its releases; tag and package versions stay X.Y.Z.
           title="Bonk ${TAG#v} ($(date -u +%F))"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$title" --notes-file notes.md \
-            dist/*.tar.gz dist/*.zip dist/*.exe dist/*.dmg dist/*.deb dist/*.rpm dist/*.pkg.tar.zst dist/*.apk dist/bonk.cdx.json dist/SHA256SUMS
+            dist/*.tar.gz dist/*.zip dist/*.exe dist/*.dmg dist/*.deb dist/*.rpm dist/*.pkg.tar.zst dist/*.pkg dist/*.apk dist/bonk.cdx.json dist/SHA256SUMS
