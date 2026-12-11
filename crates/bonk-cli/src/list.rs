@@ -3,6 +3,7 @@ use std::io::{self, Write};
 use bonk_hal::{
     Disk, Eligibility, EnumerateError, FilterOptions, bus_label, evaluate, format_size, state_label,
 };
+use bonk_ops::job::{self, DriveInfo, InsertedDisc, Optical};
 use clap::Args;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -49,6 +50,7 @@ impl ListArgs {
 struct Report<'a> {
     schema_version: u32,
     disks: Vec<Entry<'a>>,
+    optical_drives: &'a [DriveInfo],
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -77,11 +79,20 @@ pub(crate) fn report_value(
     options: FilterOptions,
     all: bool,
     disks: &[Disk],
+    drives: &[DriveInfo],
 ) -> Result<serde_json::Value, serde_json::Error> {
     let entries = selected(disks, options, all);
     serde_json::to_value(Report {
         schema_version: JSON_SCHEMA_VERSION,
         disks: entries,
+        optical_drives: drives,
+    })
+}
+
+pub(crate) fn optical_drives(optical: &Optical) -> Vec<DriveInfo> {
+    job::optical_drives(optical).unwrap_or_else(|error| {
+        log::warn!(target: "bonk::cli", code = error.code.id(); "{}", error.message);
+        Vec::new()
     })
 }
 
@@ -89,6 +100,7 @@ pub(crate) fn run(
     args: &ListArgs,
     defaults: &ViewDefaults,
     disks: &[Disk],
+    drives: &[DriveInfo],
     out: &mut dyn Write,
 ) -> io::Result<()> {
     let options = defaults.widen(FilterOptions {
@@ -102,15 +114,17 @@ pub(crate) fn run(
         let report = Report {
             schema_version: JSON_SCHEMA_VERSION,
             disks: entries,
+            optical_drives: drives,
         };
         serde_json::to_writer_pretty(&mut *out, &report).map_err(io::Error::from)?;
         writeln!(out)
     } else {
-        write_table(&entries, all, out)
+        write_disks(&entries, all, out)?;
+        write_drives(drives, out)
     }
 }
 
-fn write_table(entries: &[Entry<'_>], all: bool, out: &mut dyn Write) -> io::Result<()> {
+fn write_disks(entries: &[Entry<'_>], all: bool, out: &mut dyn Write) -> io::Result<()> {
     if entries.is_empty() {
         writeln!(out, "No disk offered.")?;
         if !all {
@@ -118,7 +132,6 @@ fn write_table(entries: &[Entry<'_>], all: bool, out: &mut dyn Write) -> io::Res
         }
         return Ok(());
     }
-
     let header = ["ID", "PATH", "MODEL", "SIZE", "BUS", "STATE"];
     let rows: Vec<[String; 6]> = entries
         .iter()
@@ -133,15 +146,52 @@ fn write_table(entries: &[Entry<'_>], all: bool, out: &mut dyn Write) -> io::Res
             ]
         })
         .collect();
+    write_grid(out, header, &rows)
+}
 
+fn write_drives(drives: &[DriveInfo], out: &mut dyn Write) -> io::Result<()> {
+    if drives.is_empty() {
+        return Ok(());
+    }
+    writeln!(out)?;
+    writeln!(out, "Optical drives:")?;
+    let header = ["ID", "PATH", "MODEL", "BUS", "BURNS", "DISC"];
+    let rows: Vec<[String; 6]> = drives
+        .iter()
+        .map(|drive| {
+            [
+                drive.id.clone(),
+                drive.path.clone(),
+                drive.model.clone(),
+                bus_label(drive.bus, bonk_hal::Lang::En).to_owned(),
+                drive.families.join(", "),
+                disc_label(drive.disc.as_ref()),
+            ]
+        })
+        .collect();
+    write_grid(out, header, &rows)
+}
+
+fn disc_label(disc: Option<&InsertedDisc>) -> String {
+    let Some(disc) = disc else {
+        return "none".to_owned();
+    };
+    let kind = disc.kind.unwrap_or("unknown disc");
+    match disc.state {
+        Some(state) => format!("{state} {kind}"),
+        None => kind.to_owned(),
+    }
+}
+
+fn write_grid(out: &mut dyn Write, header: [&str; 6], rows: &[[String; 6]]) -> io::Result<()> {
     let mut widths = header.map(|h| h.chars().count());
-    for row in &rows {
+    for row in rows {
         for (width, cell) in widths.iter_mut().zip(row) {
             *width = (*width).max(cell.chars().count());
         }
     }
     write_row(out, &header.map(str::to_owned), &widths)?;
-    for row in &rows {
+    for row in rows {
         write_row(out, row, &widths)?;
     }
     Ok(())
@@ -175,6 +225,7 @@ where
 pub(crate) fn run_list<O: Write, E: Write, F>(
     args: &ListArgs,
     view: &ViewDefaults,
+    optical: &Optical,
     out: &mut O,
     err: &mut E,
     enumerate: F,
@@ -187,7 +238,7 @@ where
         Ok(disks) => disks,
         Err(code) => return code,
     };
-    match run(args, view, &disks, out) {
+    match run(args, view, &disks, &optical_drives(optical), out) {
         Ok(()) => 0,
         Err(error) => report(err, Code::OutputFailed, error),
     }

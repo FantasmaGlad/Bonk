@@ -9,13 +9,13 @@ use serde_json::{Value, json};
 use crate::errors::Code;
 use crate::fetch;
 use bonk_ops::job::{
-    self, Deps, FormatJob, RepairJob, VaultAddJob, VaultInitJob, VaultListJob, VaultRemoveJob,
-    VaultUpdateJob, VerifyJob, WriteJob,
+    self, BurnJob, Deps, FormatJob, RepairJob, VaultAddJob, VaultInitJob, VaultListJob,
+    VaultRemoveJob, VaultUpdateJob, VerifyJob, WriteJob,
 };
 
 use super::params::TransferParams;
 use super::protocol::{Failure, Out, Request, failure, parse};
-use super::{Config, State};
+use super::{Config, OpticalFactory, State};
 
 mod disk;
 mod vault;
@@ -51,6 +51,7 @@ pub(super) enum VaultKind {
 pub(super) enum Kind {
     Disk(DiskKind),
     Vault(VaultKind),
+    Burn,
 }
 
 pub(super) fn to_json(report: impl Serialize) -> Result<Value, job::JobError> {
@@ -80,6 +81,7 @@ pub(super) enum Task {
     VaultAdd(VaultAddJob),
     VaultRemove(VaultRemoveJob),
     VaultUpdate(Box<VaultUpdateJob>),
+    Burn(BurnJob, OpticalFactory),
 }
 
 pub(super) fn prepare(kind: Kind, params: &Value, cfg: &Config) -> Result<Task, Failure> {
@@ -87,6 +89,18 @@ pub(super) fn prepare(kind: Kind, params: &Value, cfg: &Config) -> Result<Task, 
     match kind {
         Kind::Disk(kind) => prepare_disk(kind, p, cfg),
         Kind::Vault(kind) => prepare_vault(kind, &p, cfg),
+        Kind::Burn => Ok(Task::Burn(
+            BurnJob {
+                drive: p.drive()?,
+                source: p.source()?,
+                elevation: p.elevation()?,
+                expected_sha256: p.sha256,
+                verify: !p.no_verify,
+                dry_run: p.dry_run,
+                yes: p.yes,
+            },
+            Arc::clone(&cfg.optical),
+        )),
     }
 }
 
@@ -166,6 +180,7 @@ impl Task {
             Self::VaultAdd(j) => job::vault_add(&j, deps, progress).and_then(to_json),
             Self::VaultRemove(j) => job::vault_remove(&j, deps).and_then(to_json),
             Self::VaultUpdate(j) => job::vault_update(&j, deps).and_then(to_json),
+            Self::Burn(j, optical) => job::burn(&j, &optical(), deps, progress).and_then(to_json),
         }
     }
 }

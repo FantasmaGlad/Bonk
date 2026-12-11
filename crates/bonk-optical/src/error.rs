@@ -2,7 +2,7 @@ use std::error::Error;
 use std::fmt;
 use std::io;
 
-use bonk_hal::EnumerateError;
+use bonk_hal::{EnumerateError, Lang, format_size};
 
 use crate::disc::KINDS;
 use crate::scsi::ScsiError;
@@ -52,11 +52,13 @@ impl fmt::Display for OpticalError {
                     "this kind of disc (profile {profile:04x}h) cannot be burned"
                 ),
             },
-            Self::NotBlank => f.write_str("the disc is already written: insert a blank disc"),
-            Self::NeedsErase => f.write_str("the disc is already written: erase it first"),
+            Self::NotBlank => f.write_str("the disc is already written"),
+            Self::NeedsErase => f.write_str("the rewritable disc already holds data"),
             Self::TooSmall { needed, available } => write!(
                 f,
-                "the image takes {needed} bytes and the disc holds {available}: use a larger disc or a USB key"
+                "the image takes {} and the disc holds {}",
+                format_size(*needed, Lang::En),
+                format_size(*available, Lang::En)
             ),
             Self::Image(e) => write!(f, "the image could not be read: {e}"),
         }

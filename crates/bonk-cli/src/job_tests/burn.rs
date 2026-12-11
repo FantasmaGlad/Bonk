@@ -1,46 +1,63 @@
+use bonk_hal::awake::Awake;
 use bonk_ops::job::Optical;
 use bonk_optical::sim::Sim;
-use bonk_optical::{Drive, Mmc, Scsi};
+use bonk_optical::{Disc, DiscState, Drive, KINDS, Mmc, OpticalError, Scsi};
+use serde_json::json;
 
+use super::notices::Shown;
 use super::*;
 
-const DRIVE_ID: &str = "usb-Test_Burner_0001-0:0";
+pub(crate) const DRIVE_ID: &str = "usb-Test_Burner_0001-0:0";
 const CD_R: u16 = 0x09;
 const CD_R_BLOCKS: u32 = 359_844;
 
-fn burner(disc: fn() -> Sim) -> Optical {
-    Optical {
-        drives: Box::new(|| {
-            Ok(vec![Drive {
-                id: DRIVE_ID.to_owned(),
-                path: "/dev/sr9".to_owned(),
-                model: "Test Burner".to_owned(),
-                bus: Bus::Usb,
-                records: Vec::new(),
-                disc: None,
-                mount_points: Vec::new(),
-            }])
+fn drive() -> Drive {
+    let kind = |mmc: u16| KINDS.iter().find(|kind| kind.mmc == mmc);
+    Drive {
+        id: DRIVE_ID.to_owned(),
+        path: "/dev/sr9".to_owned(),
+        model: "Test Burner".to_owned(),
+        bus: Bus::Usb,
+        records: [CD_R, 0x0A].into_iter().filter_map(kind).collect(),
+        disc: Some(Disc {
+            kind: kind(CD_R),
+            state: Some(DiscState::Blank),
         }),
-        open: Box::new(move |_| {
-            let transport: Box<dyn Scsi + Send> = Box::new(disc());
-            Ok(Mmc::new(transport))
-        }),
+        mount_points: Vec::new(),
     }
 }
 
-fn blank() -> Sim {
+pub(crate) fn burner(disc: fn() -> Sim) -> Optical {
+    Optical {
+        drives: Box::new(|| Ok(vec![drive()])),
+        open: Box::new(move |_, _| {
+            let transport: Box<dyn Scsi + Send> = Box::new(disc());
+            Ok(Mmc::new(transport))
+        }),
+        awake: Box::new(|_| Awake::none()),
+    }
+}
+
+pub(crate) fn blank() -> Sim {
     Sim::blank(CD_R, CD_R_BLOCKS)
 }
 
 fn burn(disc: fn() -> Sim, args: &[&str]) -> (u8, String, String) {
-    let env = Env {
-        optical: burner(disc),
-        ..Env::default()
-    };
+    let args: Vec<&str> = ["burn"].into_iter().chain(args.iter().copied()).collect();
+    bonk(
+        &Env {
+            optical: burner(disc),
+            ..Env::default()
+        },
+        &args,
+    )
+}
+
+fn bonk(env: &Env, args: &[&str]) -> (u8, String, String) {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = execute(
-        ["bonk", "burn"].into_iter().chain(args.iter().copied()),
-        &env,
+        ["bonk"].into_iter().chain(args.iter().copied()),
+        env,
         &mut out,
         &mut err,
         |_| Ok(()),
@@ -81,6 +98,10 @@ fn burn_dry_run_describes_without_burning() {
     assert_eq!((code, err.as_str()), (0, ""));
     assert!(out.starts_with("Plan (nothing is burned):"), "{out}");
     assert!(out.contains("  Disc: CD-R, "), "{out}");
+    assert!(
+        out.contains("  Warning: an interrupted burn leaves this CD-R unusable"),
+        "{out}"
+    );
     assert!(out.contains(DRIVE_ID), "{out}");
 }
 
@@ -96,6 +117,10 @@ fn burn_refuses_without_yes_and_on_a_written_disc() {
     );
     assert_eq!(code, EXIT_TARGET_REFUSED);
     assert!(err.trim_end().ends_with("[E2006]"), "{err}");
+    assert!(
+        err.contains("the disc is already written: insert a blank CD"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -107,4 +132,87 @@ fn burn_reports_a_disc_that_reads_back_wrong() {
     );
     assert_eq!(code, EXIT_VERIFY_FAILED);
     assert!(err.trim_end().ends_with("[E4002]"), "{err}");
+}
+
+#[test]
+fn list_shows_the_optical_drives_after_the_disks() {
+    let env = Env {
+        optical: burner(blank),
+        ..Env::default()
+    };
+    let (code, out, err) = bonk(&env, &["list"]);
+    assert_eq!((code, err.as_str()), (0, ""));
+    let lines: Vec<&str> = out.lines().collect();
+    let header = lines.iter().position(|line| line.contains("BURNS"));
+    let header = header.unwrap_or_else(|| panic!("{out}"));
+    assert_eq!(lines[..header].first(), Some(&"No disk offered."), "{out}");
+    assert_eq!(lines[header - 1], "Optical drives:", "{out}");
+    let row: Vec<&str> = lines[header + 1]
+        .split("  ")
+        .map(str::trim)
+        .filter(|cell| !cell.is_empty())
+        .collect();
+    let expected = [
+        DRIVE_ID,
+        "/dev/sr9",
+        "Test Burner",
+        "usb",
+        "CD",
+        "blank CD-R",
+    ];
+    assert_eq!(row, expected, "{out}");
+    let (code, out, _) = bonk(&env, &["list", "--json"]);
+    assert_eq!(code, 0);
+    let listed: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let drive = &listed["optical_drives"][0];
+    assert_eq!(drive["id"], DRIVE_ID);
+    assert_eq!(drive["families"], json!(["CD"]));
+    assert_eq!(drive["records"], json!(["CD-R", "CD-RW"]));
+    assert_eq!(drive["disc"], json!({"kind": "CD-R", "state": "blank"}));
+}
+
+#[test]
+fn a_host_without_readable_drives_lists_its_disks_alone() {
+    let failures: [fn() -> OpticalError; 2] = [
+        || OpticalError::Unsupported,
+        || OpticalError::Busy("/dev/sr0".to_owned()),
+    ];
+    for failure in failures {
+        let env = Env {
+            optical: Optical {
+                drives: Box::new(move || Err(failure())),
+                ..Optical::default()
+            },
+            ..Env::default()
+        };
+        let (code, out, err) = bonk(&env, &["list", "--json"]);
+        assert_eq!((code, err.as_str()), (0, ""));
+        let listed: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(listed["optical_drives"], json!([]));
+    }
+}
+
+#[test]
+fn burn_names_its_end_in_a_notification_when_asked() {
+    let source = TempSource::new("burn-notify", 4096);
+    let shown = Shown::default();
+    let env = Env {
+        optical: burner(blank),
+        notices: shown.opener(),
+        ..Env::default()
+    };
+    let args = ["burn", DRIVE_ID, &source.arg(), "--yes", "--notify"];
+    let (code, _, err) = bonk(&env, &args);
+    assert_eq!((code, err.as_str()), (0, ""));
+    let end = Some(("Disc ready".to_owned(), "Burned and read back.".to_owned()));
+    assert_eq!(shown.last(), end);
+    let silent = Shown::default();
+    let env = Env {
+        optical: burner(blank),
+        notices: silent.opener(),
+        ..Env::default()
+    };
+    let (code, _, _) = bonk(&env, &["burn", DRIVE_ID, &source.arg(), "--dry-run"]);
+    assert_eq!(code, 0);
+    assert_eq!(silent.last(), None);
 }

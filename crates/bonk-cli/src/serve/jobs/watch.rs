@@ -32,14 +32,19 @@ pub(in crate::serve) fn start_watch(
         allow_virtual: p.allow_virtual,
     });
     let all = p.all || cfg.view.show_all;
-    let (enumerate_fn, out) = (Arc::clone(&cfg.enumerate), out.clone());
+    let (enumerate_fn, optical_fn) = (Arc::clone(&cfg.enumerate), Arc::clone(&cfg.optical));
+    let out = out.clone();
     let stop = Arc::new(AtomicBool::new(false));
     let flag = Arc::clone(&stop);
     let thread = std::thread::spawn(move || {
+        let optical = optical_fn();
         let mut last: Option<Value> = None;
         while !flag.load(Ordering::SeqCst) {
             let current = match enumerate_fn() {
-                Ok(disks) => list::report_value(options, all, &disks).unwrap_or_default(),
+                Ok(disks) => {
+                    let drives = list::optical_drives(&optical);
+                    list::report_value(options, all, &disks, &drives).unwrap_or_default()
+                }
                 Err(e) => {
                     json!({"error": {"code": Code::of_enumeration(&e).id(), "message": e.to_string()}})
                 }

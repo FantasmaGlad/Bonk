@@ -2,11 +2,13 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 
 use bonk_hal::format_size;
+use bonk_hal::notify::Step;
 use bonk_ops::job::{self, BurnDone, BurnJob, Deps, Optical, Tray};
 use clap::Args;
 
-use super::args::ProgressMode;
+use super::args::{ElevateArg, ProgressMode};
 use super::output::*;
+use crate::notices::Opener;
 
 #[derive(Debug, Args)]
 pub(crate) struct BurnArgs {
@@ -32,8 +34,22 @@ pub(crate) struct BurnArgs {
     #[arg(long, help = "Do not read the disc back")]
     pub(crate) no_verify: bool,
 
+    #[arg(
+        long,
+        value_enum,
+        default_value_t = ElevateArg::Auto,
+        help = "Missing rights to unmount the disc: auto (ask the system) or never"
+    )]
+    pub(crate) elevate: ElevateArg,
+
     #[arg(long, value_enum, default_value_t = ProgressMode::Auto, help = "Progress: auto, json or none")]
     pub(crate) progress: ProgressMode,
+
+    #[arg(
+        long,
+        help = "Show each step and the end in the system's notifications (Linux, Windows)"
+    )]
+    pub(crate) notify: bool,
 
     #[arg(long, help = "Result as JSON")]
     pub(crate) json: bool,
@@ -42,6 +58,7 @@ pub(crate) struct BurnArgs {
 pub(crate) fn run_burn(
     args: &BurnArgs,
     optical: &Optical,
+    notices: &Opener,
     deps: &Deps<'_>,
     quiet: bool,
     out: &mut dyn Write,
@@ -55,10 +72,19 @@ pub(crate) fn run_burn(
         verify: !args.no_verify,
         dry_run: args.dry_run,
         yes: args.yes,
+        elevation: args.elevate.into(),
     };
     let result = {
         let mut shown = sink(progress_mode(args.progress, quiet), &mut *out, &mut *err);
-        job::burn(&job, optical, deps, &mut shown)
+        notices.open(args.notify).watch(
+            &mut shown,
+            |progress| job::burn(&job, optical, deps, progress),
+            |done| {
+                done.burned.map(|_| Step::Burned {
+                    verified: done.verified,
+                })
+            },
+        )
     };
     end_progress_line(args.progress, err);
     print_outcome(result, args.progress, args.json, out, err, burn_lines)
@@ -77,17 +103,7 @@ fn burn_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
             track.blocks, track.start_block
         )?,
     }
-    writeln!(
-        out,
-        "  Drive: {} ({}, {})",
-        done.drive.id, done.drive.path, done.drive.model
-    )?;
-    writeln!(
-        out,
-        "  Disc: {}, {} free",
-        done.disc.kind,
-        format_size(done.disc.free_bytes, bonk_hal::Lang::En)
-    )?;
+    disc_lines(done, out)?;
     writeln!(
         out,
         "  Source: {} ({}, {})",
@@ -112,6 +128,31 @@ fn burn_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
         None => Ok(()),
         Some(tray) => writeln!(out, "  Tray: {}", tray_line(tray)),
     }
+}
+
+fn disc_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
+    writeln!(
+        out,
+        "  Drive: {} ({}, {})",
+        done.drive.id, done.drive.path, done.drive.model
+    )?;
+    writeln!(
+        out,
+        "  Disc: {}, {} free",
+        done.disc.kind,
+        format_size(done.disc.free_bytes, bonk_hal::Lang::En)
+    )?;
+    if done.burned.is_none() && done.disc.write_once {
+        writeln!(
+            out,
+            "  Warning: an interrupted burn leaves this {} unusable",
+            done.disc.kind
+        )?;
+    }
+    if !done.unmounted.is_empty() {
+        writeln!(out, "  Unmounted: {}", done.unmounted.join(", "))?;
+    }
+    Ok(())
 }
 
 fn tray_line(tray: &Tray) -> String {

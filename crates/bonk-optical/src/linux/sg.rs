@@ -4,6 +4,8 @@ use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
 use std::time::Duration;
 
+use bonk_hal::Access;
+
 use crate::error::OpticalError;
 use crate::scsi::{Data, Scsi, ScsiError, Sense};
 
@@ -46,11 +48,13 @@ pub(crate) struct SgDrive {
 }
 
 impl SgDrive {
-    pub(crate) fn open(path: &str) -> Result<Self, OpticalError> {
+    pub(crate) fn open(path: &str, access: Access) -> Result<Self, OpticalError> {
+        let exclusive = access == Access::ReadWrite;
+        let flags = if exclusive { libc::O_EXCL } else { 0 };
         OpenOptions::new()
             .read(true)
-            .write(true)
-            .custom_flags(libc::O_NONBLOCK | libc::O_EXCL)
+            .write(exclusive)
+            .custom_flags(libc::O_NONBLOCK | flags)
             .open(path)
             .map(|file| Self { file })
             .map_err(|source| match source.raw_os_error() {

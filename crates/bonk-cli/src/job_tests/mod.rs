@@ -18,7 +18,7 @@ use bonk_ops::job::Io;
 
 mod archive;
 mod backup;
-mod burn;
+pub(crate) mod burn;
 mod cache;
 mod catalog_check;
 mod compressed;
@@ -28,7 +28,7 @@ mod fixture;
 mod format;
 mod inspect;
 mod internal;
-mod notices;
+pub(crate) mod notices;
 pub(crate) mod vault;
 mod vault_families;
 mod verify;

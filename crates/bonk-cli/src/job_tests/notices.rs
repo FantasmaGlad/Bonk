@@ -7,7 +7,7 @@ use super::*;
 use crate::notices::Opener;
 
 #[derive(Clone, Default)]
-pub(super) struct Shown(Arc<Mutex<Vec<Notice>>>);
+pub(crate) struct Shown(Arc<Mutex<Vec<Notice>>>);
 
 struct Recorder(Shown);
 
@@ -18,7 +18,7 @@ impl Notifier for Recorder {
 }
 
 impl Shown {
-    pub(super) fn opener(&self) -> Opener {
+    pub(crate) fn opener(&self) -> Opener {
         let shown = self.clone();
         Opener::new(move || {
             let shown = shown.clone();
@@ -26,7 +26,7 @@ impl Shown {
         })
     }
 
-    fn last(&self) -> Option<(String, String)> {
+    pub(crate) fn last(&self) -> Option<(String, String)> {
         let shown = self.0.lock().expect("notices");
         shown
             .last()

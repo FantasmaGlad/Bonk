@@ -1,0 +1,169 @@
+use bonk_hal::{Access, Disk, DiskKind, Elevation, Partition, is_user_mount};
+use bonk_optical::{BLOCK, Burner, Drive, Family, Fit, OpticalError};
+
+use super::Optical;
+use super::disc::refused;
+use crate::errors::Code;
+use crate::job::target::map_open_target;
+use crate::job::types::{Deps, JobError, fail};
+
+pub(super) fn check(drive: &Drive, bytes: u64, optical: &Optical) -> Result<Fit, JobError> {
+    let mut burner =
+        (optical.open)(drive, Access::ReadOnly).map_err(|e| refused_disc(e, drive, bytes))?;
+    burner
+        .check(bytes)
+        .map_err(|e| refused_disc(e, drive, bytes))
+}
+
+pub(super) fn open_to_burn(
+    drive: &Drive,
+    elevation: Elevation,
+    optical: &Optical,
+    deps: &Deps<'_>,
+) -> Result<(Burner, Vec<String>), JobError> {
+    let unmounted = if drive.mount_points.is_empty() {
+        Vec::new()
+    } else {
+        unmount(drive, elevation, deps)?
+    };
+    let burner =
+        (optical.open)(drive, Access::ReadWrite).map_err(|e| refused(e, Code::DiscRefused))?;
+    Ok((burner, unmounted))
+}
+
+fn unmount(drive: &Drive, elevation: Elevation, deps: &Deps<'_>) -> Result<Vec<String>, JobError> {
+    if let Some(system) = drive
+        .mount_points
+        .iter()
+        .find(|mount| !is_user_mount(mount, drive.bus))
+    {
+        return Err(fail(
+            Code::TargetRefused,
+            format!(
+                "the disc is mounted on {system}, a system mount point: Bonk does not unmount it"
+            ),
+        ));
+    }
+    (deps.io.unmount)(&volume(drive), elevation).map_err(map_open_target)
+}
+
+fn volume(drive: &Drive) -> Disk {
+    Disk {
+        id: drive.id.clone(),
+        path: drive.path.clone(),
+        model: drive.model.clone(),
+        serial: None,
+        size_bytes: 0,
+        bus: drive.bus,
+        kind: DiskKind::Physical,
+        removable_flag: true,
+        logical_block_size: None,
+        location: None,
+        fs_type: None,
+        holders: Vec::new(),
+        partitions: vec![Partition {
+            path: drive.path.clone(),
+            label: None,
+            fs_type: None,
+            size_bytes: 0,
+            mount_points: drive.mount_points.clone(),
+            holders: Vec::new(),
+            is_system_volume: false,
+            is_active_esp: false,
+        }],
+    }
+}
+
+fn refused_disc(error: OpticalError, drive: &Drive, bytes: u64) -> JobError {
+    let advice = matches!(
+        error,
+        OpticalError::NotBlank | OpticalError::NeedsErase | OpticalError::TooSmall { .. }
+    )
+    .then(|| alternative(drive, bytes));
+    let mut refusal = refused(error, Code::DiscRefused);
+    if let Some(advice) = advice {
+        refusal.message = format!("{}: {advice}", refusal.message);
+    }
+    refusal
+}
+
+fn alternative(drive: &Drive, bytes: u64) -> String {
+    let burns = |family: &Family| {
+        drive.records.is_empty() || drive.records.iter().any(|kind| kind.family == *family)
+    };
+    let holding: Vec<&str> = Family::ALL
+        .into_iter()
+        .filter(|family| {
+            burns(family) && u64::from(family.largest_blocks()) * BLOCK as u64 >= bytes
+        })
+        .map(Family::label)
+        .collect();
+    match holding.split_last() {
+        None => "no disc this drive burns holds the image".to_owned(),
+        Some((last, [])) => format!("insert a blank {last}"),
+        Some((last, rest)) => format!("insert a blank {} or {last}", rest.join(", ")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bonk_hal::Bus;
+    use bonk_optical::KINDS;
+
+    use super::*;
+
+    fn recording(profiles: &[u16]) -> Drive {
+        Drive {
+            id: "usb-Test_Burner_0001-0:0".to_owned(),
+            path: "/dev/sr9".to_owned(),
+            model: "Test Burner".to_owned(),
+            bus: Bus::Usb,
+            records: KINDS
+                .iter()
+                .filter(|kind| profiles.contains(&kind.mmc))
+                .collect(),
+            disc: None,
+            mount_points: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn the_alternative_names_the_discs_the_drive_burns_that_hold_the_image() {
+        let cd_dvd = recording(&[0x09, 0x0A, 0x11, 0x1B, 0x2B]);
+        let gigabyte = 1 << 30;
+        assert_eq!(
+            alternative(&cd_dvd, 1 << 20),
+            "insert a blank CD, DVD or DVD DL"
+        );
+        assert_eq!(
+            alternative(&cd_dvd, gigabyte),
+            "insert a blank DVD or DVD DL"
+        );
+        assert_eq!(alternative(&cd_dvd, 6 * gigabyte), "insert a blank DVD DL");
+        assert_eq!(
+            alternative(&cd_dvd, 20 * gigabyte),
+            "no disc this drive burns holds the image"
+        );
+        assert_eq!(
+            alternative(&recording(&[0x09, 0x41]), 20 * gigabyte),
+            "insert a blank BD"
+        );
+        assert_eq!(
+            alternative(&recording(&[]), 20 * gigabyte),
+            "insert a blank BD"
+        );
+    }
+
+    #[test]
+    fn a_refused_disc_carries_its_alternative() {
+        let cd = recording(&[0x09]);
+        let refusal = refused_disc(OpticalError::NotBlank, &cd, 1 << 20);
+        assert_eq!(refusal.code, Code::DiscRefused);
+        assert_eq!(
+            refusal.message,
+            "the disc is already written: insert a blank CD"
+        );
+        let refusal = refused_disc(OpticalError::NoDisc, &cd, 1 << 20);
+        assert_eq!(refusal.message, "the drive holds no disc");
+    }
+}

@@ -39,9 +39,12 @@ pub(crate) type EnumerateFn = Arc<dyn Fn() -> Result<Vec<Disk>, EnumerateError> 
 
 pub(crate) type IoFactory = Arc<dyn Fn(Arc<AtomicBool>) -> Io + Send + Sync>;
 
+pub(crate) type OpticalFactory = Arc<dyn Fn() -> job::Optical + Send + Sync>;
+
 pub(crate) struct Config {
     pub(crate) enumerate: EnumerateFn,
     pub(crate) make_io: IoFactory,
+    pub(crate) optical: OpticalFactory,
     pub(crate) config_path: Option<PathBuf>,
     pub(crate) vars: Vec<(String, String)>,
     pub(crate) view: ViewDefaults,
@@ -106,6 +109,7 @@ fn handle(line: &str, cfg: &Config, out: &Out, state: &mut State) {
         Method::DiskFormat => {
             start_or_fail(Kind::Disk(DiskKind::Format), &request, cfg, out, state)
         }
+        Method::DiscBurn => start_or_fail(Kind::Burn, &request, cfg, out, state),
         Method::VaultList => start_or_fail(Kind::Vault(VaultKind::List), &request, cfg, out, state),
         Method::VaultInit => start_or_fail(Kind::Vault(VaultKind::Init), &request, cfg, out, state),
         Method::VaultAdd => start_or_fail(Kind::Vault(VaultKind::Add), &request, cfg, out, state),
@@ -188,6 +192,7 @@ pub(crate) fn run_serve(env: &Env, view: ViewDefaults) -> u8 {
     let cfg = Config {
         enumerate: Arc::new(enumerate_disks),
         make_io: Arc::new(|cancel| job::Io::with_cancel(Some(cancel))),
+        optical: Arc::new(job::Optical::system),
         config_path: env.config_path.clone(),
         vars: env.vars.clone(),
         view,

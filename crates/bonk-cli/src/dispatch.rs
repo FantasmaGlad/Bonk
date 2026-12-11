@@ -112,7 +112,9 @@ where
         },
         Some(Command::Disk { action }) => run_disk(action, &view, env, deps, quiet, out, err),
         Some(Command::Write(args)) => transfer::run_write(&args, notices, deps, quiet, out, err),
-        Some(Command::Burn(args)) => transfer::run_burn(&args, &env.optical, deps, quiet, out, err),
+        Some(Command::Burn(args)) => {
+            transfer::run_burn(&args, &env.optical, notices, deps, quiet, out, err)
+        }
         Some(Command::Verify(args)) => {
             transfer::run_verify(&args, &view, notices, deps, quiet, out, err)
         }
@@ -124,7 +126,9 @@ where
         Some(Command::Format(args)) => format::run_format(&args, deps, out, err),
         Some(Command::Vault { action }) => vault::run(&action, &view, env, deps, quiet, out, err),
         Some(Command::Capabilities(args)) => capabilities::run_capabilities(&args, deps, out, err),
-        Some(Command::List(args)) => list::run_list(&args, &view, out, err, enumerate),
+        Some(Command::List(args)) => {
+            list::run_list(&args, &view, &env.optical, out, err, enumerate)
+        }
         Some(Command::Info(args)) => {
             info::run_info(&args, &view, &env.catalog, out, err, enumerate)
         }
@@ -164,7 +168,7 @@ fn run_disk<O: Write, E: Write>(
 ) -> u8 {
     let (enumerate, notices) = (deps.enumerate, &env.notices);
     match action {
-        DiskAction::List(args) => list::run_list(&args, view, out, err, enumerate),
+        DiskAction::List(args) => list::run_list(&args, view, &env.optical, out, err, enumerate),
         DiskAction::Info(args) => info::run_info(&args, view, &env.catalog, out, err, enumerate),
         DiskAction::Write(args) => transfer::run_write(&args, notices, deps, quiet, out, err),
         DiskAction::Verify(args) => {

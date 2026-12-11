@@ -66,6 +66,14 @@ fn success(step: &Step, lang: Lang) -> (&'static str, String) {
             lang.pick("Drive ready", "Clé prête"),
             fixed("Written, not verified.", "Écrite, sans relecture."),
         ),
+        Step::Burned { verified: true } => (
+            lang.pick("Disc ready", "Disque prêt"),
+            fixed("Burned and read back.", "Gravé et relu."),
+        ),
+        Step::Burned { verified: false } => (
+            lang.pick("Disc ready", "Disque prêt"),
+            fixed("Burned, not read back.", "Gravé, sans relecture."),
+        ),
         Step::Downloaded { path } => (
             lang.pick("Image downloaded", "Image téléchargée"),
             path.clone(),
@@ -155,6 +163,7 @@ mod tests {
     fn end_failure_and_cancel_are_last() {
         for step in [
             Step::Written { verified: true },
+            Step::Burned { verified: true },
             Step::Downloaded {
                 path: "Download/a.iso".to_owned(),
             },

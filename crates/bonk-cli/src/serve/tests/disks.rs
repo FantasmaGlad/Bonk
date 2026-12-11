@@ -13,8 +13,10 @@ fn disk_list_same_content_as_the_cli() {
     let all = &response(&out, 2)["result"];
     assert_eq!(all["disks"].as_array().unwrap().len(), 2);
     assert_eq!(all["disks"][1]["eligibility"]["verdict"], "excluded");
-    let expected =
-        list::report_value(FilterOptions::default(), true, &[usb("usb-a"), system()]).unwrap();
+    assert_eq!(all["optical_drives"][0]["id"], DRIVE_ID);
+    let drives = list::optical_drives(&burner(blank));
+    let disks = [usb("usb-a"), system()];
+    let expected = list::report_value(FilterOptions::default(), true, &disks, &drives).unwrap();
     assert_eq!(*all, expected);
 }
 

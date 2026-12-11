@@ -42,6 +42,7 @@ pub(super) fn quick(method: Method, params: &Value, cfg: &Config) -> Result<Valu
         | Method::DiskVerify
         | Method::DiskRepairGpt
         | Method::DiskFormat
+        | Method::DiscBurn
         | Method::VaultList
         | Method::VaultInit
         | Method::VaultAdd
@@ -93,7 +94,14 @@ fn disk_list(params: &Value, cfg: &Config) -> Result<Value, Failure> {
         show_internal: p.show_internal,
         allow_virtual: p.allow_virtual,
     });
-    list::report_value(options, p.all || cfg.view.show_all, &enumerate(cfg)?).map_err(json_error)
+    let drives = list::optical_drives(&(cfg.optical)());
+    list::report_value(
+        options,
+        p.all || cfg.view.show_all,
+        &enumerate(cfg)?,
+        &drives,
+    )
+    .map_err(json_error)
 }
 
 fn asked_options(p: &TargetParams) -> FilterOptions {

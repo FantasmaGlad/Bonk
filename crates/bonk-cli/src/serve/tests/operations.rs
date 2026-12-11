@@ -259,3 +259,48 @@ fn panicking_operation_gives_an_error_output() {
     assert_eq!(shut_down(&mut calm, true), EXIT_CANCELLED);
     assert_eq!(shut_down(&mut State::default(), false), 0);
 }
+
+#[test]
+fn disc_burn_follows_the_burn_then_reports_the_disc() {
+    let source = TempImage::new("disc", 5000);
+    let path = source.0.display().to_string();
+    let burn = format!(
+        r#"{{"id":1,"method":"disc.burn","params":{{"target":{DRIVE_ID:?},"source":{path:?},"yes":true}}}}"#
+    );
+    let out = session_until(&[&burn], &fake(false, fixed()).cfg, r#""id":1"#);
+    let result = &response(&out, 1)["result"];
+    assert_eq!(result["event"], "result", "{out:?}");
+    assert_eq!(result["drive"]["id"], DRIVE_ID);
+    assert_eq!(result["burned"]["blocks"], 3);
+    assert_eq!(result["verified"], true);
+    let phases: Vec<&Value> = out
+        .iter()
+        .filter(|m| m["event"] == "progress" && m["request_id"] == 1)
+        .map(|m| &m["phase"])
+        .collect();
+    for phase in ["source", "write", "close", "verify"] {
+        assert!(phases.contains(&&json!(phase)), "{phase} {out:?}");
+    }
+}
+
+#[test]
+fn disc_burn_keeps_the_safeguards_of_bonk_burn() {
+    let source = TempImage::new("disc-refused", 5000);
+    let path = source.0.display().to_string();
+    let request = |id: u64, params: &str| {
+        format!(r#"{{"id":{id},"method":"disc.burn","params":{{"source":{path:?},{params}}}}}"#)
+    };
+    let f = fake(false, fixed());
+    for (id, params, code) in [
+        (1, format!("\"target\":{DRIVE_ID:?}"), "E2004"),
+        (2, "\"yes\":true".to_owned(), "E6001"),
+        (3, "\"target\":\"usb-a\",\"yes\":true".to_owned(), "E1003"),
+    ] {
+        let out = session(&[&request(id, &params)], &f.cfg, Duration::ZERO);
+        assert_eq!(response(&out, id)["error"]["code"], code, "{id}");
+    }
+    let plan = request(4, &format!("\"target\":{DRIVE_ID:?},\"dry_run\":true"));
+    let out = session_until(&[&plan], &f.cfg, r#""id":4"#);
+    assert_eq!(response(&out, 4)["result"]["event"], "plan", "{out:?}");
+    assert_eq!(response(&out, 4)["result"]["burned"], Value::Null);
+}

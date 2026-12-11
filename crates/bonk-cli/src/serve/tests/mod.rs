@@ -9,6 +9,7 @@ use bonk_core::{BlockDevice, BlockError, MemoryDevice};
 use bonk_hal::{Bus, DiskKind, FilterOptions, OpenedDisk, Partition};
 
 use super::*;
+use crate::job_tests::burn::{DRIVE_ID, blank, burner};
 use crate::list;
 
 mod disks;
@@ -101,6 +102,7 @@ fn fake(slow: bool, enumerate: EnumerateFn) -> Fake {
         device,
         cfg: Config {
             enumerate,
+            optical: Arc::new(|| burner(blank)),
             make_io: Arc::new(move |cancel| {
                 let (dev, listed) = (dev.clone(), Arc::clone(&listed));
                 Io {

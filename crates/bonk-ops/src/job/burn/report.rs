@@ -1,5 +1,8 @@
 use bonk_core::analysis::ImageReport;
-use bonk_optical::{BLOCK, Burned, Drive, Fit, KINDS, OpticalError, Reload};
+use bonk_hal::Bus;
+use bonk_optical::{
+    BLOCK, Burned, DiscState, Drive, Family, Fit, KINDS, OpticalError, Recording, Reload,
+};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -11,11 +14,46 @@ pub struct DriveInfo {
     pub id: String,
     pub path: String,
     pub model: String,
+    pub bus: Bus,
+    pub families: Vec<&'static str>,
+    pub records: Vec<&'static str>,
+    pub disc: Option<InsertedDisc>,
+    pub mount_points: Vec<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct InsertedDisc {
+    pub kind: Option<&'static str>,
+    pub state: Option<&'static str>,
+}
+
+impl From<&Drive> for DriveInfo {
+    fn from(drive: &Drive) -> Self {
+        let families = Family::ALL
+            .into_iter()
+            .filter(|family| drive.records.iter().any(|kind| kind.family == *family))
+            .map(Family::label)
+            .collect();
+        Self {
+            id: drive.id.clone(),
+            path: drive.path.clone(),
+            model: drive.model.clone(),
+            bus: drive.bus,
+            families,
+            records: drive.records.iter().map(|kind| kind.label).collect(),
+            disc: drive.disc.as_ref().map(|disc| InsertedDisc {
+                kind: disc.kind.map(|kind| kind.label),
+                state: disc.state.map(DiscState::name),
+            }),
+            mount_points: drive.mount_points.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct DiscReport {
     pub kind: String,
+    pub write_once: bool,
     pub free_bytes: u64,
 }
 
@@ -71,6 +109,8 @@ pub struct BurnDone {
     pub image_bytes: u64,
     pub sha256: String,
     pub sha256_checked: bool,
+    pub unmounted: Vec<String>,
+    pub sleep_blocked: bool,
     pub burned: Option<BurnedTrack>,
     pub verified: bool,
     pub tray: Option<Tray>,
@@ -85,24 +125,19 @@ pub(super) struct Measured {
 
 impl BurnDone {
     pub(super) fn new(job: &BurnJob, drive: &Drive, fit: Fit, measured: Measured) -> Self {
-        let kind = KINDS
-            .iter()
-            .find(|kind| kind.mmc == fit.profile)
-            .map_or_else(
-                || format!("profile {:04x}h", fit.profile),
-                |kind| kind.label.to_owned(),
-            );
+        let known = KINDS.iter().find(|kind| kind.mmc == fit.profile);
+        let kind = known.map_or_else(
+            || format!("profile {:04x}h", fit.profile),
+            |kind| kind.label.to_owned(),
+        );
         Self {
             schema_version: SCHEMA_VERSION,
             event: if job.dry_run { "plan" } else { "result" },
             dry_run: job.dry_run,
-            drive: DriveInfo {
-                id: drive.id.clone(),
-                path: drive.path.clone(),
-                model: drive.model.clone(),
-            },
+            drive: DriveInfo::from(drive),
             disc: DiscReport {
                 kind,
+                write_once: known.is_some_and(|kind| kind.recording == Recording::Once),
                 free_bytes: u64::from(fit.free_blocks) * BLOCK as u64,
             },
             source: measured.source,
@@ -110,6 +145,8 @@ impl BurnDone {
             image_bytes: measured.bytes,
             sha256: measured.sha256,
             sha256_checked: job.expected_sha256.is_some(),
+            unmounted: Vec::new(),
+            sleep_blocked: false,
             burned: None,
             verified: false,
             tray: None,

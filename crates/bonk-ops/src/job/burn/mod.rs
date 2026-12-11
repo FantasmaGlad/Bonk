@@ -1,3 +1,4 @@
+mod access;
 mod disc;
 mod report;
 #[cfg(test)]
@@ -6,6 +7,8 @@ mod tests;
 use std::path::{Path, PathBuf};
 
 use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Progress, VerifyError};
+use bonk_hal::awake::{self, Awake};
+use bonk_hal::{Access, Elevation};
 use bonk_optical::{Burned, Burner, Drive, OpticalError};
 
 use super::source::ImageFile;
@@ -16,19 +19,35 @@ use crate::errors::Code;
 use disc::{DiscReader, refused, shown};
 pub use report::*;
 
+const WRITE_ONCE_LOST: &str = "an interrupted burn leaves a write-once disc unusable";
+
 pub type DrivesFn = Box<dyn Fn() -> Result<Vec<Drive>, OpticalError>>;
-pub type OpenDriveFn = Box<dyn Fn(&Drive) -> Result<Burner, OpticalError>>;
+pub type OpenDriveFn = Box<dyn Fn(&Drive, Access) -> Result<Burner, OpticalError>>;
+pub type AwakeFn = Box<dyn Fn(&str) -> Awake>;
 
 pub struct Optical {
     pub drives: DrivesFn,
     pub open: OpenDriveFn,
+    pub awake: AwakeFn,
+}
+
+impl Optical {
+    #[must_use]
+    pub fn system() -> Self {
+        Self {
+            drives: Box::new(bonk_optical::drives),
+            open: Box::new(bonk_optical::open),
+            awake: Box::new(awake::keep_awake),
+        }
+    }
 }
 
 impl Default for Optical {
     fn default() -> Self {
         Self {
-            drives: Box::new(bonk_optical::drives),
-            open: Box::new(bonk_optical::open),
+            drives: Box::new(|| Ok(Vec::new())),
+            open: Box::new(|_, _| Err(OpticalError::Unsupported)),
+            awake: Box::new(|_| Awake::none()),
         }
     }
 }
@@ -41,6 +60,7 @@ pub struct BurnJob {
     pub verify: bool,
     pub dry_run: bool,
     pub yes: bool,
+    pub elevation: Elevation,
 }
 
 pub fn burn(
@@ -51,21 +71,27 @@ pub fn burn(
 ) -> Result<BurnDone, JobError> {
     let drive = find(&job.drive, optical)?;
     if !job.dry_run {
-        require_yes("burn", job.yes)?;
+        require_yes("burn", job.yes).map_err(|refusal| {
+            fail(
+                refusal.code,
+                format!("{}; {WRITE_ONCE_LOST}", refusal.message),
+            )
+        })?;
     }
     let image = ImageFile::open(&job.source)?;
     if let Some(expected) = &job.expected_sha256 {
         check_sha256(&image, &job.source, expected, deps, progress)?;
     }
     let measured = measure(&image, &job.source, deps, progress)?;
-    let mut burner = (optical.open)(&drive).map_err(|e| refused(e, Code::DiscRefused))?;
-    let fit = burner
-        .check(measured.bytes)
-        .map_err(|e| refused(e, Code::DiscRefused))?;
+    let fit = access::check(&drive, measured.bytes, optical)?;
     let mut done = BurnDone::new(job, &drive, fit, measured);
     if job.dry_run {
         return Ok(done);
     }
+    let (mut burner, unmounted) = access::open_to_burn(&drive, job.elevation, optical, deps)?;
+    done.unmounted = unmounted;
+    let awake = (optical.awake)("Burning a disc");
+    done.sleep_blocked = awake.is_held();
     let burned = write_disc(&mut burner, &image, done.image_bytes, progress)?;
     done.burned = Some(BurnedTrack::from(burned));
     if job.verify {
@@ -74,6 +100,14 @@ pub fn burn(
     }
     done.tray = Some(Tray::from(burner.reload()));
     Ok(done)
+}
+
+pub fn optical_drives(optical: &Optical) -> Result<Vec<DriveInfo>, JobError> {
+    match (optical.drives)() {
+        Ok(drives) => Ok(drives.iter().map(DriveInfo::from).collect()),
+        Err(OpticalError::Unsupported) => Ok(Vec::new()),
+        Err(error) => Err(refused(error, Code::EnumerationFailed)),
+    }
 }
 
 fn find(id: &str, optical: &Optical) -> Result<Drive, JobError> {

@@ -355,7 +355,7 @@ fn is_one_of(signature: &str, list: &[&str]) -> bool {
 
 /// Under `/media`, `/run/media` or `/Volumes`, or the root of a drive letter on a removable bus. A letter on
 /// an internal bus is a system mount: a letter alone does not tell data from system.
-fn is_user_mount(mount: &str, bus: Bus) -> bool {
+pub fn is_user_mount(mount: &str, bus: Bus) -> bool {
     // A real mount point is canonical; `..` can only be an escape attempt or corrupt data: refuse both.
     if mount.split(['/', '\\']).any(|part| part == "..") {
         return false;

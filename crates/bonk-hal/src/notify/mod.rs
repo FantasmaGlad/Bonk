@@ -32,6 +32,9 @@ pub enum Step {
     Written {
         verified: bool,
     },
+    Burned {
+        verified: bool,
+    },
     Downloaded {
         path: String,
     },
