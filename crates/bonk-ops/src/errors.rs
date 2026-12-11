@@ -91,8 +91,8 @@ pub const CATALOG: &[Entry] = &[
         title: "Disk detection is not available on this system",
         title_fr: "Détection des disques indisponible sur ce système",
         causes: &["enumeration does not exist on this system in this version"],
-        remedy: "Use a Linux, Windows or macOS host, or replay a capture with `--fixture`; on Android, run Bonk \
-                 through termux-usb.",
+        remedy: "Use a Linux, FreeBSD, Windows or macOS host, or replay a capture with `--fixture`; on Android, \
+                 run Bonk through termux-usb.",
     },
     Entry {
         code: Code::DiskNotFound,

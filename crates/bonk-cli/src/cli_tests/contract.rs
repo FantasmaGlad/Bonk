@@ -71,6 +71,16 @@ fn explain_gives_the_meaning_of_a_code_and_refuses_an_unknown_one() {
 }
 
 #[test]
+fn explain_names_freebsd_among_the_hosts_that_detect_disks() {
+    let (code, out, _) = run_cli(&["explain", "E1002"], vec![]);
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("Use a Linux, FreeBSD, Windows or macOS host"),
+        "{out}"
+    );
+}
+
+#[test]
 fn schema_lists_and_describes() -> Result<(), serde_json::Error> {
     let (code, out, _) = run_cli(&["schema"], vec![]);
     assert_eq!(code, 0);
