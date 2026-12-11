@@ -272,8 +272,8 @@ fn capture_replays_and_sanitizing_keeps_the_verdicts() -> Result<(), EnumerateEr
     let replayed = from_capture(&[read(content.clone())]).unwrap_or_else(|| panic!("no facts"))?;
     assert_eq!(replayed, normalize(&facts()?)?);
     let sanitized = sanitize(&content);
-    for secret in ["KEYDATA", "1-0000:00:02.0-1", "gpt/rootfs", "\"secret\""] {
-        assert!(!sanitized.contains(secret), "{secret} left in the capture");
+    for detail in ["KEYDATA", "1-0000:00:02.0-1", "gpt/rootfs", "\"secret\""] {
+        assert!(!sanitized.contains(detail), "{detail} left in the capture");
     }
     let masked = from_capture(&[read(sanitized)]).unwrap_or_else(|| panic!("no facts"))?;
     let verdicts = |disks: &[Disk]| {
