@@ -91,7 +91,7 @@ fn list_json_succeeds_or_fails_cleanly() -> TestResult {
     Ok(())
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "freebsd"))]
 #[test]
 fn runner_system_disk_is_forbidden() -> TestResult {
     let output = bonk().args(["list", "--all", "--json"]).output()?;
@@ -119,7 +119,12 @@ fn runner_system_disk_is_forbidden() -> TestResult {
     Ok(())
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "freebsd",
+    windows
+)))]
 #[test]
 fn list_outside_linux_fails_with_a_clear_message() -> TestResult {
     let output = bonk().arg("list").output()?;

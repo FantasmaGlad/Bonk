@@ -7,7 +7,7 @@ use bonk_core::format::Filesystem;
 
 use super::{
     Capability, Elevation, Missing, OpenedDisk, Platform, described_while_held, udisks,
-    writing_capabilities,
+    unmount_with, writing_capabilities,
 };
 use crate::disk::{Disk, Partition};
 use crate::enumerate::{EnumerateError, SourceRead};
@@ -190,31 +190,6 @@ fn still_mounted(partition: &Partition, table: io::Result<String>) -> bool {
             true
         }
     }
-}
-
-fn unmount_with(
-    mounts: &[String],
-    run: &dyn Fn(&str) -> io::Result<std::process::Output>,
-) -> Result<Vec<String>, OpenTargetError> {
-    let mut done = Vec::new();
-    for mount in mounts {
-        log::debug!(target: "bonk_hal::target", mount = mount.as_str(); "unmounting");
-        match run(mount) {
-            Ok(output) if output.status.success() => done.push(mount.clone()),
-            Ok(output) => {
-                return Err(OpenTargetError::Unmount(format!(
-                    "could not unmount {mount}: {}",
-                    String::from_utf8_lossy(&output.stderr).trim()
-                )));
-            }
-            Err(err) => {
-                return Err(OpenTargetError::Unmount(format!(
-                    "could not unmount {mount}: {err}"
-                )));
-            }
-        }
-    }
-    Ok(done)
 }
 
 #[cfg(test)]

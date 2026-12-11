@@ -1,3 +1,7 @@
+#[cfg(target_os = "freebsd")]
+mod freebsd;
+#[cfg(target_os = "freebsd")]
+mod freebsd_disk;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
@@ -34,13 +38,18 @@ fn proc_kernel_release() -> Option<String> {
         .map(|text| text.trim().to_owned())
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "freebsd"))]
 fn is_root() -> bool {
     // SAFETY: `geteuid` has no argument and cannot fail.
     unsafe { libc::geteuid() == 0 }
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "freebsd",
+    windows
+))]
 fn denied_without_elevation(path: impl std::fmt::Display) -> BlockError {
     BlockError::Io(std::io::Error::new(
         std::io::ErrorKind::PermissionDenied,
@@ -117,7 +126,38 @@ pub struct OpenedDisk {
     pub disk: Disk,
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+fn unmount_with(
+    mounts: &[String],
+    run: &dyn Fn(&str) -> std::io::Result<std::process::Output>,
+) -> Result<Vec<String>, OpenTargetError> {
+    let mut done = Vec::new();
+    for mount in mounts {
+        log::debug!(target: "bonk_hal::target", mount = mount.as_str(); "unmounting");
+        match run(mount) {
+            Ok(output) if output.status.success() => done.push(mount.clone()),
+            Ok(output) => {
+                return Err(OpenTargetError::Unmount(format!(
+                    "could not unmount {mount}: {}",
+                    String::from_utf8_lossy(&output.stderr).trim()
+                )));
+            }
+            Err(err) => {
+                return Err(OpenTargetError::Unmount(format!(
+                    "could not unmount {mount}: {err}"
+                )));
+            }
+        }
+    }
+    Ok(done)
+}
+
+#[cfg(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "freebsd",
+    windows
+))]
 fn described_while_held(
     device: Box<dyn BlockDevice>,
     path: &Path,
@@ -219,7 +259,8 @@ pub fn run_elevated_helper(client: u32, pipe: &str, disk: u32) -> Result<(), Str
     windows,
     target_os = "macos",
     target_os = "linux",
-    target_os = "android"
+    target_os = "android",
+    target_os = "freebsd"
 ))]
 fn writing_capabilities(
     elevate: Capability,
@@ -242,7 +283,7 @@ fn writing_capabilities(
     all
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "freebsd"))]
 fn native_capabilities(elevate: Capability) -> Vec<Capability> {
     writing_capabilities(elevate, |_, name| {
         Capability::no(
@@ -272,7 +313,16 @@ pub fn current() -> &'static dyn Platform {
     {
         &macos::Macos
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+    #[cfg(target_os = "freebsd")]
+    {
+        &freebsd::Freebsd
+    }
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "freebsd",
+        windows
+    )))]
     {
         &Unsupported
     }

@@ -5,6 +5,7 @@ pub mod console;
 pub mod describe;
 pub mod disk;
 pub mod enumerate;
+pub mod freebsd_facts;
 pub mod image;
 pub mod interrupt;
 pub mod lang;
