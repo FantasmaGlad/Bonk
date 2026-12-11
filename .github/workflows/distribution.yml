@@ -5,6 +5,7 @@ on:
     types: [published]
   pull_request:
     paths:
+      - ".github/scripts/attested.sh"
       - ".github/scripts/manifests.py"
       - ".github/workflows/distribution.yml"
   workflow_dispatch:
@@ -64,12 +65,92 @@ jobs:
       - name: Attach to the release
         run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber manifests/*
 
+  hashes:
+    name: release hashes
+    needs: manifests
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download and check the release
+        run: |
+          tag=${TAG:-$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)}
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir release
+          cd release
+          sha256sum --check --strict SHA256SUMS
+          "$GITHUB_WORKSPACE/.github/scripts/attested.sh" "$tag"
+          find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name '*.asc' -printf '%f\n' | grep -vxF -f <(awk '{print $2}' SHA256SUMS) \
+            | sort | xargs sha256sum -- > SHA256SUMS-distribution
+          cat SHA256SUMS-distribution
+          mkdir "$RUNNER_TEMP/hashes"
+          cp SHA256SUMS SHA256SUMS-distribution "$GITHUB_WORKSPACE/docs/security/bonk-release-key.asc" "$RUNNER_TEMP/hashes/"
+      - name: Keep the hashes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hashes
+          path: ${{ runner.temp }}/hashes
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    name: sign the hashes
+    needs: hashes
+    if: ${{ !cancelled() && !failure() }}
+    # The release signing key lives in this environment, deployable from v*.*.* tags and main only.
+    environment: ${{ github.event_name != 'pull_request' && 'release' || '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fetch the hashes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hashes
+          path: hashes
+      # A throwaway keyring: the private key lives only for this step. The published public key is the
+      # versioned one, certified by an offline key; the secret only signs.
+      - name: Sign the hashes
+        env:
+          KEY: ${{ github.event_name != 'pull_request' && secrets.BONK_RELEASE_GPG_KEY || '' }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          if [ "$EVENT" = pull_request ]; then
+            gpg --batch --quiet --passphrase '' --quick-generate-key "Test <test@invalid>" ed25519 sign 1d
+          else
+            gpg --batch --quiet --import <<< "$KEY"
+          fi
+          fingerprint=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr/ {print $10; exit}')
+          for f in SHA256SUMS SHA256SUMS-distribution; do
+            gpg --batch --yes --local-user "$fingerprint" --digest-algo SHA512 --armor --detach-sign "hashes/$f"
+            gpg --batch --verify "hashes/$f.asc" "hashes/$f"
+          done
+          published=$(gpg --batch --with-colons --show-keys hashes/bonk-release-key.asc | awk -F: '/^fpr/ {print $10; exit}')
+          [ "$EVENT" = pull_request ] || test "$published" = "$fingerprint"
+          rm -rf "$GNUPGHOME"
+      - name: Keep the signatures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signatures
+          path: |
+            hashes/SHA256SUMS-distribution
+            hashes/SHA256SUMS-distribution.asc
+            hashes/SHA256SUMS.asc
+          if-no-files-found: error
+          retention-days: 1
+
   gitlab:
     name: signed GitLab release
     if: github.event_name != 'pull_request'
-    needs: manifests
-    # The release signing key lives in this environment, deployable from v*.*.* tags and main only.
-    environment: release
+    needs: sign
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -82,33 +163,25 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Download and check the release
+      - name: Download the release
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir release
+      - name: Fetch the signatures
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signatures
+          path: signatures
+      - name: Check the release against the signed hashes
+        id: check
         run: |
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir release
-          cd release
-          sha256sum --check --strict SHA256SUMS
-          "$GITHUB_WORKSPACE/.github/scripts/attested.sh" "$TAG"
-          find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name '*.asc' -printf '%f\n' | grep -vxF -f <(awk '{print $2}' SHA256SUMS) \
-            | sort | xargs sha256sum -- > SHA256SUMS-distribution
-          cat SHA256SUMS-distribution
-      # A throwaway keyring: the private key lives only for this step. The published public key is the
-      # versioned one, certified by an offline key; the secret only signs.
-      - name: Sign the hashes
-        id: sign
-        env:
-          KEY: ${{ secrets.BONK_RELEASE_GPG_KEY }}
-        run: |
+          cp signatures/* docs/security/bonk-release-key.asc release/
           GNUPGHOME=$(mktemp -d)
           export GNUPGHOME
-          gpg --batch --quiet --import <<< "$KEY"
-          fingerprint=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr/ {print $10; exit}')
+          gpg --batch --quiet --import release/bonk-release-key.asc
+          fingerprint=$(gpg --batch --with-colons --list-keys | awk -F: '/^fpr/ {print $10; exit}')
           for f in SHA256SUMS SHA256SUMS-distribution; do
-            gpg --batch --yes --local-user "$fingerprint" --digest-algo SHA512 --armor --detach-sign "release/$f"
             gpg --batch --verify "release/$f.asc" "release/$f"
+            (cd release && sha256sum --check --strict "$f")
           done
-          published=$(gpg --batch --with-colons --show-keys docs/security/bonk-release-key.asc | awk -F: '/^fpr/ {print $10; exit}')
-          test "$published" = "$fingerprint"
-          cp docs/security/bonk-release-key.asc release/bonk-release-key.asc
           rm -rf "$GNUPGHOME"
           echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
       # The install scripts check SHA256SUMS against this signature, on GitHub as on GitLab.
@@ -117,7 +190,7 @@ jobs:
       - name: Publish on GitLab
         env:
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
-          FINGERPRINT: ${{ steps.sign.outputs.fingerprint }}
+          FINGERPRINT: ${{ steps.check.outputs.fingerprint }}
         run: |
           NOTES=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
           TITLE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json name --jq .name)
