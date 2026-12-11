@@ -60,7 +60,7 @@ Chaque plateforme publiée est essayée et validée sur du matériel réel. RISC
 
 ## Ligne de commande seule
 
-Sans fenêtre ni bibliothèque graphique, pour les serveurs et les scripts. S'installe sans droits d'administrateur ; écrire sur une clé demande l'autorisation du système.
+Sans fenêtre ni bibliothèque graphique, pour les serveurs et les scripts. S'installe sans droits d'administrateur ; écrire sur une clé demande l'autorisation du système. Sous FreeBSD, l'écriture se lance en root, par doas ou sudo.
 
 | Plateforme | x86 | x86_64 | ARM64 | RISC-V |
 | :--- | :--- | :--- | :--- | :--- |
@@ -105,7 +105,7 @@ Avec APT, DNF (`--allowerasing`), Zypper, pacman et pkg, installer `bonk-cli` re
 
 ### <img src="icons/linux.svg" width="20" height="20" valign="middle" alt="Linux"> <img src="icons/apple.svg" width="20" height="20" valign="middle" alt="macOS"> <img src="icons/android.svg" width="20" height="20" valign="middle" alt="Android"> Linux, macOS et Termux
 
-La ligne de commande seule, dans `~/.local/bin`, ajoutée au `PATH` du shell ; sa signature et son empreinte sont contrôlées contre la version publiée. Dans Termux, sous Android sans root, le script ajoute plutôt le dépôt de Bonk à `pkg` et `pkg upgrade` le tient à jour ; il demande l'application Termux:API de la même source que Termux (F-Droid ou GitHub).
+La ligne de commande seule, dans `~/.local/bin`, ajoutée au `PATH` du shell ; son empreinte, puis sa signature ou sa provenance de construction (gpg, gh ou cosign), sont contrôlées contre la version publiée. Dans Termux, sous Android sans root, le script ajoute plutôt le dépôt de Bonk à `pkg` et `pkg upgrade` le tient à jour ; il demande l'application Termux:API de la même source que Termux (F-Droid ou GitHub).
 
 ```bash
 curl -fsSL https://packages.bonk-os.app/install.sh | sh
