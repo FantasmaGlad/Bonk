@@ -33,6 +33,7 @@ jobs:
         include: ${{ fromJSON(inputs.targets) }}
     env:
       TARGET: ${{ matrix.target }}
+      TOOL: ${{ matrix.tool }}
       NAME: ${{ matrix.name }}
       EXE: ${{ matrix.exe }}
       STANDALONE: ${{ matrix.standalone }}
@@ -44,11 +45,11 @@ jobs:
       - name: Install the repository's Rust toolchain and the target
         run: |
           rustup toolchain install
-          rustup target add "$TARGET"
+          if [ "$TOOL" = build-std ]; then rustup component add rust-src; else rustup target add "$TARGET"; fi
         shell: bash
       # No cache: a poisoned cache has no place in a release.
       - name: Install zig and cargo-zigbuild
-        if: matrix.tool == 'zigbuild'
+        if: matrix.tool == 'zigbuild' || matrix.tool == 'build-std'
         run: |
           python3 -m venv "$RUNNER_TEMP/zig"
           "$RUNNER_TEMP/zig/bin/pip" install --quiet --require-hashes -r .github/pip/ziglang.txt
@@ -56,27 +57,13 @@ jobs:
           cargo install --locked --version 0.24.0 cargo-zigbuild
       - name: Build
         env:
-          TOOL: ${{ matrix.tool }}
           GLIBC: ${{ matrix.glibc }}
           DEPLOYMENT: ${{ matrix.deployment }}
           OPTIONS: ${{ matrix.options }}
           TARGET_RUSTFLAGS: ${{ matrix.rustflags }}
         run: |
-          if [ -n "$DEPLOYMENT" ]; then export MACOSX_DEPLOYMENT_TARGET="$DEPLOYMENT"; fi
-          if [ -n "$TARGET_RUSTFLAGS" ]; then export RUSTFLAGS="$TARGET_RUSTFLAGS"; fi
-          suffix=${GLIBC:+.$GLIBC}
-          # API level 26, the APK's minSdk.
-          if [ "$TOOL" = ndk ]; then
-            ndk=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
-            bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
-            variable=$(echo "$TARGET" | tr '[:lower:]-' '[:upper:]_')
-            export "CARGO_TARGET_${variable}_LINKER=$bin/${TARGET}26-clang"
-            export "CC_${TARGET//-/_}=$bin/${TARGET}26-clang"
-            export "AR_${TARGET//-/_}=$bin/llvm-ar"
-            TOOL=build
-          fi
           # shellcheck disable=SC2086
-          cargo "$TOOL" --release --locked -p bonk $OPTIONS --target "$TARGET$suffix"
+          .github/scripts/cargo-target.sh --release --locked -p bonk $OPTIONS
         shell: bash
       # A glibc symbol newer than the floor would break the binary on older distributions.
       - name: Check the minimum glibc version
@@ -87,8 +74,8 @@ jobs:
           max=$(objdump -T "target/$TARGET/release/bonk" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -n 1)
           echo "highest glibc required: $max, floor $GLIBC"
           test "$(printf '%s\n%s\n' "$max" "$GLIBC" | sort -V | tail -n 1)" = "$GLIBC"
-      - name: Check that the Linux executable is PIE, with full RELRO and a non-executable stack
-        if: matrix.tool == 'zigbuild'
+      - name: Check that the ELF executable is PIE, with full RELRO and a non-executable stack
+        if: matrix.tool == 'zigbuild' || matrix.tool == 'build-std'
         env:
           LC_ALL: C
         run: |
@@ -236,10 +223,10 @@ jobs:
           FOLDER: ${{ steps.name.outputs.folder }}
           ARCHIVE: ${{ steps.name.outputs.archive }}
           DEPLOYMENT: ${{ matrix.deployment }}
+          SMOKE: ${{ matrix.smoke }}
         run: |
-          if [ -n "$DEPLOYMENT" ]; then export MACOSX_DEPLOYMENT_TARGET="$DEPLOYMENT"; fi
-          cargo build --release --locked -p bonk --no-default-features --target "$TARGET"
-          "target/$TARGET/release/bonk$EXE" --version
+          .github/scripts/cargo-target.sh --release --locked -p bonk --no-default-features
+          if [ "$SMOKE" = true ]; then "target/$TARGET/release/bonk$EXE" --version; fi
           folder="${FOLDER/#bonk-/bonk-cli-}"
           archive="${ARCHIVE/#bonk-/bonk-cli-}"
           mkdir -p "cli/$folder"
