@@ -73,6 +73,14 @@ def command(arguments):
     return line
 
 
+def retyped(line, started, console, tries=3):
+    for _ in range(tries):
+        console.send(line)
+        if console.wait(rf"({started})|unknown command", 60)[1]:
+            return
+    raise SystemExit(f"the loader did not take {line!r} in {tries} tries")
+
+
 def boot(console, limit):
     console.wait(r"Autoboot in \d+ seconds", limit)
     console.send("3")
@@ -81,7 +89,7 @@ def boot(console, limit):
     time.sleep(1)
     console.send("")
     console.wait(r"OK ", 30)
-    console.send("boot")
+    retyped("boot", r"Loading kernel", console)
     console.wait(r"login: ", limit)
     console.send("root")
     console.wait(r"root@[^\n]*[#:] ", 120)
