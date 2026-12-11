@@ -159,7 +159,7 @@ def ebuild(package: str) -> str:
     desktop = "" if cli else "\tinsinto /usr/share\n\tdoins -r usr/share/applications usr/share/icons\n"
     refresh = "" if cli else "\txdg_pkg_postinst\n"
     return f"""# Copyright 2026 FantasmaGlad
-# Distributed under the terms of the {LICENSE} License
+# Distributed under the terms of the Bonk View-Only License
 
 EAPI=8
 
