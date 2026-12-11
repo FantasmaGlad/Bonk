@@ -31,4 +31,4 @@ case "$tool" in
     tool=build
     ;;
 esac
-cargo "$tool" "$@" "${extra[@]}" --target "$target${GLIBC:+.$GLIBC}"
+cargo "$tool" "$@" ${extra[@]+"${extra[@]}"} --target "$target${GLIBC:+.$GLIBC}"
