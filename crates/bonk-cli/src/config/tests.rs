@@ -42,13 +42,15 @@ fn environment_variables() {
 #[test]
 fn value_normalization() -> Result<(), String> {
     let bool_key = find_key("view.show_all").ok_or("key")?;
-    for yes in ["true", "TRUE", "1", "oui", " yes "] {
+    for yes in ["true", "TRUE", "1", "on", " yes "] {
         assert_eq!(normalize(bool_key, yes)?, "true");
     }
-    for no in ["false", "0", "non", "off"] {
+    for no in ["false", "0", "no", "off"] {
         assert_eq!(normalize(bool_key, no)?, "false");
     }
-    assert!(normalize(bool_key, "maybe").is_err());
+    for unknown in ["maybe", "oui", "non"] {
+        assert!(normalize(bool_key, unknown).is_err(), "{unknown}");
+    }
     let lang = find_key("lang").ok_or("key")?;
     assert_eq!(normalize(lang, "FR")?, "fr");
     assert_eq!(normalize(lang, "en")?, "en");
@@ -64,7 +66,7 @@ fn priority_variable_file_default() {
     stored
         .values
         .insert("view.show_internal".into(), "true".into());
-    let vars = vec![("BONK_VIEW_SHOW_INTERNAL".to_owned(), "non".to_owned())];
+    let vars = vec![("BONK_VIEW_SHOW_INTERNAL".to_owned(), "no".to_owned())];
     let eff = effective(&stored, &vars);
     let get = |k: &str| eff.iter().find(|e| e.key == k).cloned();
     let all = get("view.show_all");
@@ -141,7 +143,7 @@ fn set_get_list_reset_end_to_end() -> Result<(), String> {
     );
     assert!(!path.exists());
 
-    set("view.show_all", "oui", path)?;
+    set("view.show_all", "yes", path)?;
     assert!(path.exists());
     assert_eq!(get("view.show_all", path, &[])?, "true\n");
     let saved = list(path, &[])?;
