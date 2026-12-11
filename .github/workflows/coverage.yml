@@ -52,3 +52,5 @@ jobs:
               (("lines", "functions", "regions") as $kind
                 | "| \($kind) | \(.[$kind].covered) of \(.[$kind].count) | \(.[$kind].percent * 100 | round / 100) % |")' \
             coverage.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Refuse a line coverage below 80 %
+        run: jq -e '.data[0].totals.lines.percent >= 80' coverage.json
