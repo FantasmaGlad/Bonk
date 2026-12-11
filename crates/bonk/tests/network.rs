@@ -149,12 +149,17 @@ fn a_proxy_read_from_standard_input_is_stored_and_never_shown() -> Outcome {
     );
     let stored = std::fs::read_to_string(dir.join("config.json"))?;
     assert!(
-        stored.contains("socks5h://u:hunter2@127.0.0.1:9050"),
+        stored.contains("socks5h://127.0.0.1:9050") && !stored.contains("hunter2"),
         "{stored}"
+    );
+    let credentials = dir.join("proxy-credentials");
+    assert_eq!(
+        std::fs::read_to_string(&credentials)?.trim_end(),
+        "socks5h://u:hunter2@127.0.0.1:9050"
     );
     let cleared = config_set_from_stdin(&dir, b"\n")?;
     assert!(cleared.status.success());
-    assert!(!std::fs::read_to_string(dir.join("config.json"))?.contains("hunter2"));
+    assert!(!credentials.exists());
     std::fs::remove_dir_all(&dir)?;
     Ok(())
 }

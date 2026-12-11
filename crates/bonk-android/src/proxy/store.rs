@@ -8,7 +8,6 @@ use crate::screen::lock;
 
 static FILE: Mutex<Option<PathBuf>> = Mutex::new(None);
 
-/// In the app's private storage, which its backups leave out: the file may hold a proxy password.
 pub(super) fn open(files: &Path) -> ProxySetting {
     let path = files.join("config.json");
     let stored = config_file::load(&path);
@@ -86,12 +85,16 @@ mod tests {
         assert_eq!(open(&dir), ProxySetting::None);
         let socks = "socks5h://u:secret@127.0.0.1:9050";
         save(Some(&Secret::from(socks)))?;
+        let text = |name: &str| std::fs::read_to_string(dir.join(name)).map_err(|e| e.to_string());
+        assert!(!text("config.json")?.contains("secret"));
+        assert_eq!(text("proxy-credentials")?.trim_end(), socks);
         pause(true)?;
         assert!(matches!(open(&dir), ProxySetting::Paused(_)));
         save(Some(&Secret::from(socks)))?;
         assert!(matches!(open(&dir), ProxySetting::Saved(_)));
         save(None)?;
         assert_eq!(open(&dir), ProxySetting::None);
+        assert!(!dir.join("proxy-credentials").exists());
         let by_hand =
             |text: &str| std::fs::write(dir.join("config.json"), text).map_err(|e| e.to_string());
         by_hand(r#"{"values":{"proxy":"socks5h://h:9050","network.proxy_paused":"yes"}}"#)?;

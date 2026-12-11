@@ -172,14 +172,18 @@ fn proxy_password_stays_in_a_private_file() -> Result<(), Box<dyn std::error::Er
             r.out
         );
     }
-    assert!(std::fs::read_to_string(&file)?.contains(proxy));
+    let credentials = file.with_file_name("proxy-credentials");
+    assert!(!std::fs::read_to_string(&file)?.contains("secret"));
+    assert_eq!(std::fs::read_to_string(&credentials)?.trim_end(), proxy);
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(
-            std::fs::metadata(&file)?.permissions().mode() & 0o777,
-            0o600
-        );
+        for private in [&file, &credentials] {
+            assert_eq!(
+                std::fs::metadata(private)?.permissions().mode() & 0o777,
+                0o600
+            );
+        }
     }
     let refused = run_with_config(
         &["config", "set", "proxy", "socks5://me:secret@h:1"],
