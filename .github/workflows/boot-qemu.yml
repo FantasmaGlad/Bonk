@@ -58,6 +58,7 @@ jobs:
       - name: Download QEMU, SeaBIOS and OVMF
         timeout-minutes: 15
         run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends --download-only qemu-system-x86 ovmf
           mkdir packages
@@ -123,6 +124,7 @@ jobs:
         env:
           PACKAGES: ${{ runner.temp }}/qemu-packages
         run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo cp "$PACKAGES"/*.deb /var/cache/apt/archives/
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
@@ -300,6 +302,7 @@ jobs:
         env:
           PACKAGES: ${{ runner.temp }}/qemu-packages
         run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo cp "$PACKAGES"/*.deb /var/cache/apt/archives/
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
@@ -370,6 +373,7 @@ jobs:
         env:
           PACKAGES: ${{ runner.temp }}/qemu-packages
         run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo cp "$PACKAGES"/*.deb /var/cache/apt/archives/
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf

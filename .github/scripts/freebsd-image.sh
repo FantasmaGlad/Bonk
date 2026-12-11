@@ -16,6 +16,6 @@ case "$1" in
     echo "no FreeBSD image for $1" >&2
     exit 2 ;;
 esac
-curl -fsSL --retry 3 -o "$2.xz" "$url"
+curl -fsSL --retry 3 --speed-limit 102400 --speed-time 60 -o "$2.xz" "$url"
 echo "$sha256  $2.xz" | sha256sum -c -
 xz -d -f "$2.xz"
