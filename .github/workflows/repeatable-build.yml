@@ -1,0 +1,75 @@
+name: repeatable build
+
+on:
+  schedule:
+    - cron: "41 6 * * 1"
+  pull_request:
+    paths:
+      - ".github/workflows/repeatable-build.yml"
+      - ".github/pip/ziglang.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_RETRY: "10"
+  RUST_BACKTRACE: "1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  repeat:
+    name: two builds, one hash (linux-x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the release target
+        id: target
+        run: |
+          row=$(jq -c '.[] | select(.name == "linux-x86_64")' .github/targets.json)
+          {
+            echo "triple=$(jq -r .target <<< "$row")"
+            echo "glibc=$(jq -r .glibc <<< "$row")"
+          } >> "$GITHUB_OUTPUT"
+      - name: Install the repository's Rust toolchain, zig and cargo-zigbuild
+        env:
+          TARGET: ${{ steps.target.outputs.triple }}
+        run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install --quiet --require-hashes -r .github/pip/ziglang.txt
+          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
+          cargo install --locked --version 0.24.0 cargo-zigbuild
+      - name: Build twice from a clean tree and compare
+        env:
+          TARGET: ${{ steps.target.outputs.triple }}
+          GLIBC: ${{ steps.target.outputs.glibc }}
+        run: |
+          build() {
+            cargo clean
+            cargo zigbuild --release --locked -p bonk --target "$TARGET.$GLIBC"
+            sha256sum "target/$TARGET/release/bonk" | cut -d ' ' -f 1
+          }
+          first=$(build)
+          second=$(build)
+          {
+            echo "| Build | SHA-256 |"
+            echo "| :--- | :--- |"
+            echo "| first | $first |"
+            echo "| second | $second |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$first" = "$second"

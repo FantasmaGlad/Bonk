@@ -1,0 +1,56 @@
+name: coverage
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  pull_request:
+    paths: [".github/workflows/coverage.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_RETRY: "10"
+  RUST_BACKTRACE: "1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  coverage:
+    name: line coverage (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the repository's Rust toolchain and cargo-llvm-cov
+        run: |
+          rustup toolchain install
+          rustup component add llvm-tools-preview
+          cargo install --locked --version 0.9.2 cargo-llvm-cov
+      - name: System packages
+        run: |
+          sudo apt-get update
+          grep -vE '^[[:space:]]*(#|$)' .github/linux-packages.txt | xargs sudo apt-get install -y --no-install-recommends
+      - name: Run the tests under coverage
+        run: cargo llvm-cov --workspace --locked --json --summary-only --output-path coverage.json
+      - name: Publish the rates
+        run: |
+          jq -r '.data[0].totals
+            | "| Measure | Covered | Rate |", "| :--- | ---: | ---: |",
+              (("lines", "functions", "regions") as $kind
+                | "| \($kind) | \(.[$kind].covered) of \(.[$kind].count) | \(.[$kind].percent * 100 | round / 100) % |")' \
+            coverage.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Refuse a line coverage below 80 %
+        run: jq -e '.data[0].totals.lines.percent >= 80' coverage.json
