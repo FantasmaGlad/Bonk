@@ -60,7 +60,7 @@ Every published platform is tested and validated on real hardware. RISC-V is tes
 
 ## Command line only
 
-No window and no graphics libraries, for servers and scripts. Installs without administrator rights; writing to a drive asks the system for authorization.
+No window and no graphics libraries, for servers and scripts. Installs without administrator rights; writing to a drive asks the system for authorization. On FreeBSD, writing runs as root, through doas or sudo.
 
 | Platform | x86 | x86_64 | ARM64 | RISC-V |
 | :--- | :--- | :--- | :--- | :--- |
@@ -105,7 +105,7 @@ With APT, DNF (`--allowerasing`), Zypper, pacman and pkg, installing `bonk-cli` 
 
 ### <img src="docs/icons/linux.svg" width="20" height="20" valign="middle" alt="Linux"> <img src="docs/icons/apple.svg" width="20" height="20" valign="middle" alt="macOS"> <img src="docs/icons/android.svg" width="20" height="20" valign="middle" alt="Android"> Linux, macOS and Termux
 
-The command line only, in `~/.local/bin`, added to the shell's `PATH`; its signature and checksum are checked against the release. In Termux, on Android without root, the script adds Bonk's repository to `pkg` instead and `pkg upgrade` keeps it current; it needs the Termux:API app from the same source as Termux (F-Droid or GitHub).
+The command line only, in `~/.local/bin`, added to the shell's `PATH`; its checksum, and its signature or build provenance (gpg, gh or cosign), are checked against the release. In Termux, on Android without root, the script adds Bonk's repository to `pkg` instead and `pkg upgrade` keeps it current; it needs the Termux:API app from the same source as Termux (F-Droid or GitHub).
 
 ```bash
 curl -fsSL https://packages.bonk-os.app/install.sh | sh
