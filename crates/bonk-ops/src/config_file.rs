@@ -1,12 +1,13 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 pub const PROXY: &str = "proxy";
 pub const PROXY_PAUSED: &str = "network.proxy_paused";
+const PROXY_CREDENTIALS: &str = "proxy-credentials";
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stored {
@@ -25,12 +26,37 @@ pub enum UpdateError {
 /// # Errors
 /// The file exists but cannot be read or parsed; a missing file is the default.
 pub fn load(path: &Path) -> Result<Stored, String> {
+    let Some(text) = read(path)? else {
+        return Ok(Stored::default());
+    };
+    let mut stored: Stored = serde_json::from_str(&text)
+        .map_err(|e| format!("{}: unreadable configuration file: {e}", path.display()))?;
+    let credentials = read(&credentials_path(path))?;
+    if let Some(with_login) = credentials.as_deref().map(str::trim)
+        && let Some(address) = stored.values.get_mut(PROXY)
+        && without_login(with_login).as_deref() == Some(address.trim())
+    {
+        with_login.clone_into(address);
+    }
+    Ok(stored)
+}
+
+fn read(path: &Path) -> Result<Option<String>, String> {
     match fs::read_to_string(path) {
-        Ok(text) => serde_json::from_str(&text)
-            .map_err(|e| format!("{}: unreadable configuration file: {e}", path.display())),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Stored::default()),
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(format!("{}: could not read: {e}", path.display())),
     }
+}
+
+fn credentials_path(path: &Path) -> PathBuf {
+    path.with_file_name(PROXY_CREDENTIALS)
+}
+
+fn without_login(address: &str) -> Option<String> {
+    let (scheme, rest) = address.split_once("://")?;
+    let (_, endpoint) = rest.rsplit_once('@')?;
+    Some(format!("{scheme}://{endpoint}"))
 }
 
 /// # Errors
@@ -45,12 +71,25 @@ pub fn lock(path: &Path) -> io::Result<fs::File> {
     bonk_hal::private_file::lock_exclusive(&lock).map_err(fail)
 }
 
-/// In one step (temporary file, then rename): a cut never leaves a half-written file. Private to its owner: it
-/// may hold a proxy password.
-///
 /// # Errors
 /// The folder, the temporary file or the rename fails.
 pub fn save(path: &Path, stored: &Stored) -> io::Result<()> {
+    let mut values = stored.values.clone();
+    let with_login = values.get_mut(PROXY).and_then(|address| {
+        let bare = without_login(address)?;
+        Some(std::mem::replace(address, bare))
+    });
+    let credentials = credentials_path(path);
+    match with_login {
+        Some(with_login) => write_private(&credentials, &with_login)?,
+        None => remove(&credentials)?,
+    }
+    let body =
+        serde_json::to_string_pretty(&Stored { version: 1, values }).map_err(io::Error::other)?;
+    write_private(path, &body)
+}
+
+fn write_private(path: &Path, text: &str) -> io::Result<()> {
     let fail = |e: io::Error| {
         io::Error::new(
             e.kind(),
@@ -60,20 +99,24 @@ pub fn save(path: &Path, stored: &Stored) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(fail)?;
     }
-    let tmp = path.with_extension("json.tmp");
-    match fs::remove_file(&tmp) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(fail(e)),
-        _ => {}
-    }
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".tmp");
+    let tmp = path.with_file_name(name);
+    remove(&tmp)?;
     let mut file = bonk_hal::private_file::create_private(&tmp).map_err(fail)?;
-    let body = serde_json::to_string_pretty(&Stored {
-        version: 1,
-        values: stored.values.clone(),
-    })
-    .map_err(io::Error::other)?;
-    writeln!(file, "{body}").map_err(fail)?;
+    writeln!(file, "{text}").map_err(fail)?;
     file.sync_all().map_err(fail)?;
     fs::rename(&tmp, path).map_err(fail)
+}
+
+fn remove(path: &Path) -> io::Result<()> {
+    match fs::remove_file(path) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(io::Error::new(
+            e.kind(),
+            format!("{}: could not remove: {e}", path.display()),
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// Read, change and write under one exclusive lock: two writers never lose each other's change.
@@ -173,6 +216,66 @@ mod tests {
         assert_eq!(stored.values.len(), 2);
         assert_eq!(stored.values[PROXY], "socks5h://127.0.0.1:9050");
         Ok(())
+    }
+
+    #[test]
+    fn a_proxy_login_is_kept_apart_and_follows_its_address() -> Result<(), String> {
+        let dir = std::env::temp_dir().join(format!("bonk-ops-login-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let path = dir.join("config.json");
+        let credentials = dir.join("proxy-credentials");
+        let text = |path: &Path| fs::read_to_string(path).map_err(|e| e.to_string());
+        let by_hand = |text: &str| fs::write(&path, text).map_err(|e| e.to_string());
+        let proxy = |stored: Stored| stored.values.get(PROXY).cloned();
+        let change = |change: fn(&mut Stored)| update(&path, change).map_err(|e| format!("{e:?}"));
+        let with_login = "socks5h://u:secret@127.0.0.1:9050";
+
+        change(|stored| {
+            let proxy = "socks5h://u:secret@127.0.0.1:9050".to_owned();
+            stored.values.insert(PROXY.to_owned(), proxy);
+        })?;
+        assert!(text(&path)?.contains(r#""proxy": "socks5h://127.0.0.1:9050""#));
+        assert!(!text(&path)?.contains("secret"));
+        assert_eq!(text(&credentials)?, format!("{with_login}\n"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = |path: &Path| fs::metadata(path).map(|data| data.permissions().mode());
+            assert_eq!(
+                mode(&credentials).map_err(|e| e.to_string())? & 0o777,
+                0o600
+            );
+        }
+        assert_eq!(proxy(load(&path)?).as_deref(), Some(with_login));
+
+        by_hand(r#"{"values":{"proxy":"socks5h://127.0.0.1:9150"}}"#)?;
+        assert_eq!(
+            proxy(load(&path)?).as_deref(),
+            Some("socks5h://127.0.0.1:9150")
+        );
+
+        by_hand(r#"{"values":{"proxy":"http://old:secret@h:1"}}"#)?;
+        assert_eq!(
+            proxy(load(&path)?).as_deref(),
+            Some("http://old:secret@h:1")
+        );
+        change(|stored| {
+            stored
+                .values
+                .insert(PROXY_PAUSED.to_owned(), "true".to_owned());
+        })?;
+        assert!(!text(&path)?.contains("secret"));
+        assert_eq!(text(&credentials)?, "http://old:secret@h:1\n");
+        assert_eq!(
+            proxy(load(&path)?).as_deref(),
+            Some("http://old:secret@h:1")
+        );
+
+        change(|stored| {
+            stored.values.remove(PROXY);
+        })?;
+        assert!(!credentials.exists());
+        fs::remove_dir_all(&dir).map_err(|e| e.to_string())
     }
 
     #[test]
