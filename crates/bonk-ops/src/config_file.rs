@@ -138,8 +138,8 @@ pub fn variable_name(key: &str) -> String {
 #[must_use]
 pub fn flag(text: &str) -> Option<bool> {
     match text.trim().to_lowercase().as_str() {
-        "true" | "1" | "oui" | "yes" | "on" => Some(true),
-        "false" | "0" | "non" | "no" | "off" => Some(false),
+        "true" | "1" | "yes" | "on" => Some(true),
+        "false" | "0" | "no" | "off" => Some(false),
         _ => None,
     }
 }
