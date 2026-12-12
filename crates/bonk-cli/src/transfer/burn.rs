@@ -1,13 +1,16 @@
 use std::io::{self, Write};
 use std::path::PathBuf;
 
+use bonk_core::write::{Control, Progress};
 use bonk_hal::format_size;
 use bonk_hal::notify::Step;
-use bonk_ops::job::{self, BurnDone, BurnJob, Deps, Optical, Tray};
+use bonk_ops::errors::Code;
+use bonk_ops::job::{self, BurnDone, BurnJob, Deps, JobError, Optical, Tray};
 use clap::Args;
 
 use super::args::{ElevateArg, ProgressMode};
 use super::output::*;
+use crate::catalog;
 use crate::notices::Opener;
 
 #[derive(Debug, Args)]
@@ -15,8 +18,36 @@ pub(crate) struct BurnArgs {
     #[arg(help = "Stable identifier of the optical drive")]
     pub(crate) drive: String,
 
-    #[arg(help = "Image to burn")]
-    pub(crate) source: PathBuf,
+    #[arg(
+        required_unless_present = "image",
+        conflicts_with = "image",
+        help = "Image to burn"
+    )]
+    pub(crate) source: Option<PathBuf>,
+
+    #[arg(
+        long,
+        value_name = "ID",
+        conflicts_with = "sha256",
+        help = "Image of the signed catalog (`bonk catalog list`): downloaded into the cache, checked, then burned"
+    )]
+    pub(crate) image: Option<String>,
+
+    #[arg(
+        long,
+        value_name = "URL",
+        requires = "image",
+        help = "Catalog address (`BONK_CATALOG_URL`); its signature is checked wherever it comes from"
+    )]
+    pub(crate) catalog_url: Option<String>,
+
+    #[arg(
+        long,
+        value_name = "DIR",
+        requires = "image",
+        help = "Download directory; by default the user's cache directory"
+    )]
+    pub(crate) cache_dir: Option<PathBuf>,
 
     #[arg(long, help = "Confirm the burn")]
     pub(crate) yes: bool,
@@ -68,21 +99,11 @@ pub(crate) fn run_burn(
     err: &mut dyn Write,
 ) -> u8 {
     bonk_hal::interrupt::install();
-    let job = BurnJob {
-        drive: args.drive.clone(),
-        source: args.source.clone(),
-        expected_sha256: args.sha256.clone(),
-        verify: !args.no_verify,
-        erase: args.erase,
-        dry_run: args.dry_run,
-        yes: args.yes,
-        elevation: args.elevate.into(),
-    };
     let result = {
         let mut shown = sink(progress_mode(args.progress, quiet), &mut *out, &mut *err);
         notices.open(args.notify).watch(
             &mut shown,
-            |progress| job::burn(&job, optical, deps, progress),
+            |progress| burn(args, optical, deps, progress),
             |done| {
                 done.burned.map(|_| Step::Burned {
                     verified: done.verified,
@@ -92,6 +113,52 @@ pub(crate) fn run_burn(
     };
     end_progress_line(args.progress, err);
     print_outcome(result, args.progress, args.json, out, err, burn_lines)
+}
+
+fn burn(
+    args: &BurnArgs,
+    optical: &Optical,
+    deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<BurnDone, JobError> {
+    let job = BurnJob {
+        drive: args.drive.clone(),
+        source: source(args, optical, deps, progress)?,
+        expected_sha256: args.sha256.clone(),
+        verify: !args.no_verify,
+        erase: args.erase,
+        dry_run: args.dry_run,
+        yes: args.yes,
+        elevation: args.elevate.into(),
+    };
+    job::burn(&job, optical, deps, progress)
+}
+
+fn source(
+    args: &BurnArgs,
+    optical: &Optical,
+    deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<PathBuf, JobError> {
+    let Some(id) = &args.image else {
+        return Ok(args.source.clone().unwrap_or_default());
+    };
+    if !args.yes && !args.dry_run {
+        return Err(JobError {
+            code: Code::ConfirmationRequired,
+            message: "nothing downloaded or burned without --yes".to_owned(),
+        });
+    }
+    let cache_dir = args.cache_dir.as_deref();
+    let found = catalog::image_source(
+        id,
+        args.catalog_url.as_deref(),
+        cache_dir,
+        catalog::Destination::Disc,
+    )?;
+    job::disc_takes(&args.drive, found.size_bytes, args.erase, optical)?;
+    catalog::download::fetch_found(id, found, cache_dir, deps, progress)
+        .map(|kept| PathBuf::from(kept.path))
 }
 
 pub(crate) fn schema_burn() -> serde_json::Value {

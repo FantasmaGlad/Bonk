@@ -290,35 +290,80 @@ mod tests {
 
     #[test]
     fn each_use_accepts_what_boots_it() {
-        use Destination::{Cache, Drive, Vault};
+        use Destination::{Cache, Disc, Drive, Vault};
+        let burn = "from a disc (bonk burn <drive> --image u22)";
+        let vault_or_burn =
+            format!("from a Bonk vault (bonk vault add <disk> --image u22) or {burn}");
         let cases = [
             (true, false, Drive, None),
-            (false, false, Drive, Some("CD only")),
             (
                 false,
-                true,
+                false,
                 Drive,
-                Some("bonk vault add <disk> --image u22"),
+                Some(format!(
+                    "u22 1 does not boot written to a USB drive, but boots {burn}"
+                )),
             ),
+            (false, true, Drive, Some(vault_or_burn)),
             (false, true, Vault, None),
-            (false, false, Vault, Some("CD only")),
+            (
+                false,
+                false,
+                Vault,
+                Some(format!(
+                    "u22 1 does not boot from a Bonk vault, but boots {burn}"
+                )),
+            ),
             (true, false, Vault, None),
+            (true, false, Disc, None),
+            (false, false, Disc, None),
             (false, false, Cache, None),
         ];
         for (usb, vault, destination, refusal) in cases {
             let mut catalog = catalog();
+            catalog.images[1].name = "u22".to_owned();
             catalog.images[1].usb_boot = usb;
             catalog.images[1].vault = vault;
-            catalog.images[1].note = Some("CD only".to_owned());
             let found = resolve_image(&catalog, "u22", destination).map_err(|e| e.message);
             match refusal {
                 None => assert!(found.is_ok(), "{usb} {vault} {destination:?}: {found:?}"),
                 Some(text) => assert!(
-                    found.as_ref().is_err_and(|m| m.contains(text)),
+                    found.as_ref().is_err_and(|m| m.ends_with(&text)),
                     "{usb} {vault} {destination:?}: {found:?}"
                 ),
             }
         }
+    }
+
+    #[test]
+    fn a_raw_image_is_refused_for_a_disc_and_names_its_other_routes() {
+        let raw = ImageSource::Download {
+            url: "https://h/x.img.xz".to_owned(),
+            sha256: "a".repeat(64),
+            size_bytes: 9,
+        };
+        let mut catalog = catalog();
+        catalog.images[1].source = raw;
+        let refused = |catalog: &Catalog, destination| {
+            resolve_image(catalog, "u22", destination)
+                .err()
+                .map(|e| (e.code, e.message))
+        };
+        assert_eq!(
+            refused(&catalog, Destination::Disc),
+            Some((
+                Code::InvalidArgument,
+                "ubuntu 1 is not a disc image, but boots written to a drive (bonk write <disk> --image u22)"
+                    .to_owned()
+            ))
+        );
+        catalog.images[1].usb_boot = false;
+        catalog.images[1].media = Some("sd".to_owned());
+        catalog.images[1].note = Some("board only".to_owned());
+        assert_eq!(
+            refused(&catalog, Destination::Drive).map(|(_, message)| message),
+            Some("ubuntu 1 does not boot written to a USB drive: board only".to_owned())
+        );
     }
 
     #[test]

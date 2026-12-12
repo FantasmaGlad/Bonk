@@ -116,13 +116,22 @@ pub(crate) fn fetch_checked(
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<Downloaded, JobError> {
-    let cache_dir = request.cache_dir;
     let source = super::image_source(
         request.id,
         request.catalog_url,
-        cache_dir,
+        request.cache_dir,
         request.destination,
     )?;
+    fetch_found(request.id, source, request.cache_dir, deps, progress)
+}
+
+pub(crate) fn fetch_found(
+    id: &str,
+    source: super::CatalogSource,
+    cache_dir: Option<&Path>,
+    deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<Downloaded, JobError> {
     let url = source.url.to_string_lossy();
     let sha256 = source.sha256;
     let named = crate::fetch::Named {
@@ -134,7 +143,7 @@ pub(crate) fn fetch_checked(
         crate::fetch::kept_or_fetched(named, cache_dir, &sha256, deps, progress)?;
     let bytes = check(&dest, &sha256, progress)?;
     Ok(Downloaded {
-        id: request.id.to_owned(),
+        id: id.to_owned(),
         path: dest.display().to_string(),
         sha256,
         bytes,
