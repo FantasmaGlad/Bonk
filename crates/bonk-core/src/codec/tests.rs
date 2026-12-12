@@ -23,6 +23,10 @@ fn formats_recognized_by_their_first_bytes() {
     assert_eq!(Format::detect(&[0x1F, 0x8B, 8]), Format::Gzip);
     assert_eq!(Format::detect(b"BZh91AY"), Format::Bzip2);
     assert_eq!(Format::detect(b"PK\x03\x04"), Format::Zip);
+    assert_eq!(
+        Format::detect(&[b'7', b'z', 0xBC, 0xAF, 0x27, 0x1C, 0]),
+        Format::SevenZip
+    );
     assert_eq!(Format::detect(b"\xEB\x63\x90MSDOS"), Format::Raw);
     assert_eq!(Format::detect(&[]), Format::Raw);
     assert_eq!(Format::detect(&[0x1F]), Format::Raw);
@@ -121,6 +125,16 @@ fn a_zip_stream_is_refused_with_a_useful_message() {
     let error = open(Cursor::new(b"PK\x03\x04rest".to_vec()), None).err();
     assert!(matches!(error, Some(CodecError::Unsupported(Format::Zip))));
     assert!(error.is_some_and(|e| e.to_string().contains("decompress the image")));
+}
+
+#[test]
+fn a_7z_archive_is_left_to_its_positional_reader() {
+    let archive = include_bytes!("sevenzip/fixtures/lzma2.7z");
+    let error = open(Cursor::new(archive.to_vec()), None).err();
+    assert!(matches!(
+        error,
+        Some(CodecError::Unsupported(Format::SevenZip))
+    ));
 }
 
 #[test]

@@ -1,20 +1,12 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::read_at::ReadAt;
+use crate::codec::testing::Bytes;
 
 const MIB: usize = 1 << 20;
 const TABLE_AT: usize = 2 * MIB;
 const METADATA_AT: usize = 3 * MIB;
 const ITEMS_AT: usize = 64 << 10;
-
-struct Bytes(Vec<u8>);
-
-impl ReadAt for Bytes {
-    fn read_exact_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
-        self.0.read_exact_at(offset, buf)
-    }
-}
 
 fn seal(record: &mut [u8]) {
     record[4..8].fill(0);

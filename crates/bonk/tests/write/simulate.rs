@@ -115,6 +115,48 @@ fn compressed_formats_made_by_system_tools() -> TestResult {
 }
 
 #[test]
+fn image_named_in_a_solid_7z_archive() -> TestResult {
+    let dir = TempDir::new("sevenzip")?;
+    let (archive, target) = (dir.file("images.7z"), dir.file("out.img"));
+    fs::write(
+        &archive,
+        include_bytes!("../../../bonk-core/src/codec/sevenzip/fixtures/solid.7z"),
+    )?;
+    let (a, t) = (file_path(&archive), file_path(&target));
+    let mut args = vec![
+        "write",
+        "--simulate",
+        &t,
+        &a,
+        "--mode",
+        "raw",
+        "--size",
+        "1048576",
+        "--yes",
+        "--progress",
+        "none",
+        "--json",
+    ];
+    let refused = bonk(&args)?;
+    let err = text(&refused.stderr);
+    assert!(
+        err.contains("several files, name the image among") && err.trim_end().ends_with("[E3002]"),
+        "{err}"
+    );
+    args.extend(["--entry", "second.img"]);
+    let output = bonk(&args)?;
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout)?;
+    assert_eq!(json["source"]["format"], "7z");
+    assert_eq!(json["write"]["bytes"], 30_000);
+    let expected: Vec<u8> = (0..30_000)
+        .map(|i| ((i / 64 % 7) * 3 + i % 3 + 1) as u8)
+        .collect();
+    assert_eq!(&fs::read(&target)?[..expected.len()], expected.as_slice());
+    Ok(())
+}
+
+#[test]
 fn dry_run_writes_nothing_and_confirmed_write_writes_everything() -> TestResult {
     let dir = TempDir::new("plan")?;
     let (source, target) = (dir.file("src.img"), dir.file("out.img"));

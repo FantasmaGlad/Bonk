@@ -80,6 +80,9 @@ jobs:
           seed vmdk_source "$work/disk.vmdk"
           seed vmdk_source "$work/stream.vmdk"
           seed zip_source "$work/disk.zip"
+          for archive in crates/bonk-core/src/codec/sevenzip/fixtures/*.7z; do
+            seed sevenzip_source "$archive"
+          done
           for packed in disk.qcow2 disk.vhd disk.vmdk disk.zip disk.raw.gz disk.raw.xz disk.raw.zst disk.raw.bz2; do
             seed codec_open "$work/$packed"
           done

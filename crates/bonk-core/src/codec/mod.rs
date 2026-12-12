@@ -11,7 +11,7 @@ const XZ: [u8; 6] = [0xFD, b'7', b'z', b'X', b'Z', 0x00];
 const ZSTD: [u8; 4] = [0x28, 0xB5, 0x2F, 0xFD];
 const BZIP2: [u8; 3] = *b"BZh";
 /// xz presets use at most a 64 MiB dictionary; the header alone must not make the decoder allocate gigabytes.
-const XZ_MEMORY_KIB: u32 = 256 * 1024;
+const DICTIONARY_MEMORY_KIB: u32 = 256 * 1024;
 const ZIP: [u8; 4] = [b'P', b'K', 0x03, 0x04];
 
 /// Format of an image, from its first bytes.
@@ -34,6 +34,8 @@ pub enum Format {
     Vmdk,
     /// Read by position, through its block table: see [`vhdx::source`].
     Vhdx,
+    #[serde(rename = "7z")]
+    SevenZip,
 }
 
 impl Format {
@@ -55,6 +57,8 @@ impl Format {
             Self::Vmdk
         } else if head.starts_with(vhdx::MAGIC) {
             Self::Vhdx
+        } else if head.starts_with(sevenzip::MAGIC) {
+            Self::SevenZip
         } else {
             Self::Raw
         }
@@ -73,6 +77,7 @@ impl Format {
             Self::Qcow2 => "qcow2",
             Self::Vmdk => "vmdk",
             Self::Vhdx => "vhdx",
+            Self::SevenZip => "7z",
         }
     }
 }
@@ -97,7 +102,7 @@ impl fmt::Display for CodecError {
             Self::Unsupported(format) => write!(
                 f,
                 "format {format} not supported: decompress the image with a system tool, \
-                 or provide it as .img, .iso, .gz, .xz, .zst, .bz2, .zip, .vhd, .vhdx, .qcow2 or .vmdk"
+                 or provide it as .img, .iso, .gz, .xz, .zst, .bz2, .zip, .7z, .vhd, .vhdx, .qcow2 or .vmdk"
             ),
             Self::Archive(message) => f.write_str(message),
             Self::Io(err) => write!(f, "image unreadable: {err}"),
@@ -223,13 +228,18 @@ pub fn open(
             Box::new(lzma_rust2::XzReader::new_mem_limit(
                 buffered,
                 true,
-                XZ_MEMORY_KIB,
+                DICTIONARY_MEMORY_KIB,
             )),
             None,
         ),
         Format::Zstd => (Box::new(ZstdFrames::new(buffered)?), None),
         Format::Bzip2 => (Box::new(bzip2::Bzip2Reader::new(buffered)?), None),
-        Format::Zip | Format::Vhd | Format::Qcow2 | Format::Vmdk | Format::Vhdx => {
+        Format::Zip
+        | Format::SevenZip
+        | Format::Vhd
+        | Format::Qcow2
+        | Format::Vmdk
+        | Format::Vhdx => {
             return Err(CodecError::Unsupported(format));
         }
     };
@@ -240,8 +250,10 @@ pub fn open(
     })
 }
 
+mod archive;
 mod bzip2;
 pub mod qcow2;
+pub mod sevenzip;
 pub mod vhd;
 pub mod vhdx;
 pub mod vmdk;

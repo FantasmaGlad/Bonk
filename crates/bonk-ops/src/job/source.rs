@@ -102,6 +102,9 @@ impl ImageFile {
             Err(CodecError::Unsupported(Format::Zip)) => {
                 codec::zip::source(positional(), self.len, self.entry.as_deref())
             }
+            Err(CodecError::Unsupported(Format::SevenZip)) => {
+                codec::sevenzip::source(positional(), self.len, self.entry.as_deref())
+            }
             Err(CodecError::Unsupported(Format::Qcow2)) => {
                 codec::qcow2::source(positional(), self.len)
             }
@@ -125,7 +128,7 @@ impl ImageFile {
         if let Some(name) = self
             .entry
             .as_deref()
-            .filter(|_| source.format != Format::Zip)
+            .filter(|_| !matches!(source.format, Format::Zip | Format::SevenZip))
         {
             return Err(fail(
                 Code::InvalidArgument,
