@@ -19,11 +19,33 @@ fn image(bytes: usize) -> Vec<u8> {
 }
 
 fn burn(mmc: &mut Mmc<Sim>, image: &[u8]) -> (Result<Burned, OpticalError>, Vec<Phase>) {
+    burn_with(mmc, image, false)
+}
+
+fn erase_then_burn(mmc: &mut Mmc<Sim>, image: &[u8]) -> (Result<Burned, OpticalError>, Vec<Phase>) {
+    burn_with(mmc, image, true)
+}
+
+fn burn_with(
+    mmc: &mut Mmc<Sim>,
+    image: &[u8],
+    erase: bool,
+) -> (Result<Burned, OpticalError>, Vec<Phase>) {
     let mut phases = Vec::new();
-    let result = mmc.burn(&mut &image[..], image.len() as u64, &mut |phase| {
+    let result = mmc.burn(&mut &image[..], image.len() as u64, erase, &mut |phase| {
         phases.push(phase)
     });
     (result, phases)
+}
+
+fn holding_data(profile: u16, capacity: u32) -> Sim {
+    let mut sim = Sim::blank(profile, capacity).closed();
+    sim.data = vec![0xEE; 20 * BLOCK];
+    sim
+}
+
+fn first(sim: &Sim, opcode: u8) -> Option<usize> {
+    sim.log.iter().position(|op| *op == opcode)
 }
 
 fn count(sim: &Sim, opcode: u8) -> usize {
@@ -220,7 +242,7 @@ fn a_short_image_fails_and_unlocks_the_tray() {
     let mut mmc = drive(Sim::blank(0x09, CD_R_BLOCKS));
     let data = image(BLOCK);
     let mut progress = |_| {};
-    let result = mmc.burn(&mut &data[..], 3 * BLOCK as u64, &mut progress);
+    let result = mmc.burn(&mut &data[..], 3 * BLOCK as u64, false, &mut progress);
     assert!(matches!(result, Err(OpticalError::Image(_))));
     assert!(!mmc.scsi.locked);
 }
@@ -237,13 +259,13 @@ fn pressed_and_unknown_discs_are_named() {
         Some("this kind of disc (profile 0050h) cannot be burned")
     );
     let mut mmc = drive(Sim::blank(0, 0));
-    assert!(matches!(mmc.check(1), Err(OpticalError::NoDisc)));
+    assert!(matches!(mmc.check(1, false), Err(OpticalError::NoDisc)));
 }
 
 #[test]
 fn free_space_of_sequential_and_in_place_discs() {
     for (profile, capacity) in [(0x09, CD_R_BLOCKS), (0x12, 2_236_704)] {
-        let fit = drive(Sim::blank(profile, capacity)).check(1).ok();
+        let fit = drive(Sim::blank(profile, capacity)).check(1, false).ok();
         assert_eq!(
             fit.map(|fit| fit.free_blocks),
             Some(capacity),
@@ -252,7 +274,7 @@ fn free_space_of_sequential_and_in_place_discs() {
     }
     let mut written = Sim::blank(0x12, 2_236_704);
     written.data = vec![0xEE; 20 * BLOCK];
-    let fit = drive(written).check(1).ok();
+    let fit = drive(written).check(1, false).ok();
     assert_eq!(fit.map(|fit| fit.free_blocks), Some(2_236_704));
 }
 
@@ -260,22 +282,177 @@ fn free_space_of_sequential_and_in_place_discs() {
 fn check_reads_the_disc_and_writes_nothing() {
     let mut mmc = drive(Sim::blank(0x09, CD_R_BLOCKS));
     assert_eq!(
-        mmc.check(5000).ok(),
+        mmc.check(5000, false).ok(),
         Some(Fit {
             profile: 0x09,
-            free_blocks: CD_R_BLOCKS
+            free_blocks: CD_R_BLOCKS,
+            erases: false
         })
     );
     for opcode in [0x1E, 0x2A, 0x53, 0x55, 0x5B] {
         assert_eq!(count(&mmc.scsi, opcode), 0, "{opcode:x}");
     }
     let mut written = drive(Sim::blank(0x09, CD_R_BLOCKS).closed());
-    assert!(matches!(written.check(1), Err(OpticalError::NotBlank)));
+    assert!(matches!(
+        written.check(1, false),
+        Err(OpticalError::NotBlank)
+    ));
     let mut small = drive(Sim::blank(0x09, 10));
     assert!(matches!(
-        small.check(10 * BLOCK as u64 + 1),
+        small.check(10 * BLOCK as u64 + 1, false),
         Err(OpticalError::TooSmall { .. })
     ));
+}
+
+#[test]
+fn a_written_cd_rw_is_erased_under_lock_then_burned() {
+    let sim = holding_data(0x0A, CD_R_BLOCKS).erasing_through(vec![Some(0x2000), Some(0xE000)]);
+    let mut mmc = drive(sim);
+    let data = image(5000);
+    let (result, phases) = erase_then_burn(&mut mmc, &data);
+    assert_eq!(
+        result.ok(),
+        Some(Burned {
+            start: 0,
+            blocks: 3
+        })
+    );
+    let sim = &mmc.scsi;
+    assert_eq!(sim.data.len(), 3 * BLOCK);
+    assert_eq!(&sim.data[..5000], &data[..]);
+    assert_eq!(count(sim, 0xA1), 1);
+    assert!(first(sim, 0x1E) < first(sim, 0xA1));
+    assert!(first(sim, 0xA1) < first(sim, 0x2A));
+    assert_eq!(sim.status, COMPLETE);
+    assert!(!sim.locked);
+    assert_eq!(
+        phases[..5],
+        [
+            Phase::Preparing,
+            Phase::Erasing { progress: None },
+            Phase::Erasing {
+                progress: Some(0x2000)
+            },
+            Phase::Erasing {
+                progress: Some(0xE000)
+            },
+            Phase::Writing {
+                done: 5000,
+                total: 5000
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_written_dvd_rw_is_erased_then_burned_disc_at_once() {
+    let mut mmc = drive(holding_data(0x14, 2_298_496));
+    let data = image(40 * BLOCK);
+    let (result, _) = erase_then_burn(&mut mmc, &data);
+    assert!(result.is_ok());
+    let sim = &mmc.scsi;
+    assert_eq!(sim.data, data);
+    assert_eq!(count(sim, 0xA1), 1);
+    assert_eq!(sim.reserved, Some(40));
+    assert_eq!(sim.page[2] & 0x0F, 2);
+}
+
+#[test]
+fn erase_blanks_only_a_rewritable_disc_that_holds_data() {
+    let mut blank = drive(Sim::blank(0x0A, CD_R_BLOCKS));
+    assert!(erase_then_burn(&mut blank, &image(BLOCK)).0.is_ok());
+    assert_eq!(count(&blank.scsi, 0xA1), 0);
+
+    let mut in_place = Sim::blank(0x1A, 2_295_104);
+    in_place.data = vec![0xEE; 20 * BLOCK];
+    let mut in_place = drive(in_place);
+    assert!(erase_then_burn(&mut in_place, &image(BLOCK)).0.is_ok());
+    assert_eq!(count(&in_place.scsi, 0xA1), 0);
+
+    let mut write_once = drive(Sim::blank(0x09, CD_R_BLOCKS).closed());
+    assert!(matches!(
+        erase_then_burn(&mut write_once, &image(BLOCK)).0,
+        Err(OpticalError::NotBlank)
+    ));
+    assert_eq!(count(&write_once.scsi, 0xA1), 0);
+}
+
+#[test]
+fn check_reads_the_room_an_erasure_frees_and_blanks_nothing() {
+    for (profile, capacity) in [(0x0A, CD_R_BLOCKS), (0x14, 2_298_496)] {
+        let mut mmc = drive(holding_data(profile, capacity));
+        assert_eq!(
+            mmc.check(5000, true).ok(),
+            Some(Fit {
+                profile,
+                free_blocks: capacity,
+                erases: true
+            }),
+            "{profile:x}"
+        );
+        assert!(matches!(
+            mmc.check(5000, false),
+            Err(OpticalError::NeedsErase)
+        ));
+        assert_eq!(count(&mmc.scsi, 0xA1), 0, "{profile:x}");
+        assert_eq!(mmc.scsi.data.len(), 20 * BLOCK, "{profile:x}");
+    }
+}
+
+#[test]
+fn an_image_larger_than_the_erased_disc_is_refused_before_the_erasure() {
+    for profile in [0x0A, 0x14] {
+        let mut mmc = drive(holding_data(profile, 10));
+        let result = erase_then_burn(&mut mmc, &image(10 * BLOCK + 1)).0;
+        assert!(
+            matches!(result, Err(OpticalError::TooSmall { available, .. }) if available == 10 * BLOCK as u64),
+            "{profile:x}"
+        );
+        assert_eq!(count(&mmc.scsi, 0xA1), 0, "{profile:x}");
+        assert_eq!(count(&mmc.scsi, 0x1E), 0, "{profile:x}");
+    }
+}
+
+#[test]
+fn the_room_measured_after_the_erasure_decides() {
+    let mut sim = holding_data(0x0A, 10);
+    sim.atip_excess = 5;
+    let mut mmc = drive(sim);
+    let fit = mmc.check(12 * BLOCK as u64, true).ok();
+    assert_eq!(fit.map(|fit| fit.free_blocks), Some(15));
+    let result = erase_then_burn(&mut mmc, &image(12 * BLOCK)).0;
+    assert!(matches!(
+        result,
+        Err(OpticalError::TooSmall { available, .. }) if available == 10 * BLOCK as u64
+    ));
+    assert_eq!(count(&mmc.scsi, 0xA1), 1);
+    assert_eq!(count(&mmc.scsi, 0x2A), 0);
+    assert!(!mmc.scsi.locked);
+}
+
+#[test]
+fn a_drive_that_names_no_room_or_refuses_to_blank_fails_the_burn() {
+    let mut unformattable = holding_data(0x14, 1000);
+    unformattable.profile = 0x11;
+    let mut mmc = drive(unformattable);
+    assert!(matches!(
+        mmc.check(BLOCK as u64, true),
+        Err(OpticalError::Reply("READ FORMAT CAPACITIES"))
+    ));
+
+    let mut refusing = holding_data(0x0A, 1000);
+    refusing.profile = 0x09;
+    let mut mmc = drive(refusing);
+    let result = erase_then_burn(&mut mmc, &image(BLOCK)).0;
+    assert!(matches!(
+        result,
+        Err(OpticalError::Command {
+            command: "BLANK",
+            ..
+        })
+    ));
+    assert_eq!(mmc.scsi.data.len(), 20 * BLOCK);
+    assert!(!mmc.scsi.locked);
 }
 
 #[test]

@@ -54,6 +54,7 @@ impl From<&Drive> for DriveInfo {
 pub struct DiscReport {
     pub kind: String,
     pub write_once: bool,
+    pub erase: bool,
     pub free_bytes: u64,
 }
 
@@ -138,6 +139,7 @@ impl BurnDone {
             disc: DiscReport {
                 kind,
                 write_once: known.is_some_and(|kind| kind.recording == Recording::Once),
+                erase: fit.erases,
                 free_bytes: u64::from(fit.free_blocks) * BLOCK as u64,
             },
             source: measured.source,

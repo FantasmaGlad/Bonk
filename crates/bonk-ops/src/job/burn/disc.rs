@@ -32,28 +32,31 @@ pub(super) fn refused(error: OpticalError, fallback: Code) -> JobError {
 
 pub(super) fn shown<'a>(
     total: u64,
+    erase: bool,
     progress: &'a mut dyn FnMut(&Progress) -> Control,
 ) -> impl FnMut(Phase) + 'a {
     let started = Instant::now();
     move |phase| {
         let elapsed = started.elapsed();
-        let (phase, done, rate) = match phase {
-            Phase::Preparing => (engine::Phase::Write, 0, 0.0),
+        let share = |fraction: Option<u16>| match fraction {
+            Some(fraction) => ((total * u64::from(fraction)) >> 16, Some(total)),
+            None => (0, None),
+        };
+        let (phase, (done, of), rate) = match phase {
+            Phase::Preparing if erase => (engine::Phase::Erase, share(None), 0.0),
+            Phase::Preparing => (engine::Phase::Write, (0, Some(total)), 0.0),
+            Phase::Erasing { progress } => (engine::Phase::Erase, share(progress), 0.0),
             Phase::Writing { done, .. } => (
                 engine::Phase::Write,
-                done,
+                (done, Some(total)),
                 done as f64 / elapsed.as_secs_f64().max(0.001),
             ),
-            Phase::Closing { progress } => (
-                engine::Phase::Close,
-                progress.map_or(total, |fraction| (total * u64::from(fraction)) >> 16),
-                0.0,
-            ),
+            Phase::Closing { progress } => (engine::Phase::Close, share(progress), 0.0),
         };
         progress(&Progress {
             phase,
             bytes_done: done,
-            bytes_total: Some(total),
+            bytes_total: of,
             bytes_per_second: rate,
             elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
         });

@@ -113,6 +113,7 @@ pub fn step_label(lang: Lang, phase: Phase) -> &'static str {
             "Waiting for the system's authorization",
             "En attente de l'autorisation du système",
         ),
+        Phase::Erase => lang.pick("Erasing the disc", "Effacement du disque"),
         Phase::Write => lang.pick("Writing", "Écriture"),
         Phase::Flush => lang.pick("Flushing buffers", "Vidage des tampons"),
         Phase::Close => lang.pick("Closing the disc", "Fermeture du disque"),

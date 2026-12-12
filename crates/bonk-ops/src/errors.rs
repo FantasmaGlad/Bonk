@@ -183,9 +183,10 @@ pub const CATALOG: &[Entry] = &[
             "no disc in the drive",
             "a pressed disc, or a kind of disc Bonk does not burn",
             "the disc is already written",
+            "a rewritable disc holds data and `--erase` is not given",
             "the drive failed a command while its disc was read, before any write",
         ],
-        remedy: "Insert a blank disc of a kind the drive records, then run again.",
+        remedy: "Insert a blank disc of a kind the drive records, or add `--erase` for a rewritable disc that holds data, then run again.",
     },
     Entry {
         code: Code::SourceUnreadable,

@@ -7,11 +7,18 @@ use crate::errors::Code;
 use crate::job::target::map_open_target;
 use crate::job::types::{Deps, JobError, fail};
 
-pub(super) fn check(drive: &Drive, bytes: u64, optical: &Optical) -> Result<Fit, JobError> {
+const ERASE: &str = "add --erase to erase it before the burn";
+
+pub(super) fn check(
+    drive: &Drive,
+    bytes: u64,
+    erase: bool,
+    optical: &Optical,
+) -> Result<Fit, JobError> {
     let mut burner =
         (optical.open)(drive, Access::ReadOnly).map_err(|e| refused_disc(e, drive, bytes))?;
     burner
-        .check(bytes)
+        .check(bytes, erase)
         .map_err(|e| refused_disc(e, drive, bytes))
 }
 
@@ -75,11 +82,11 @@ fn volume(drive: &Drive) -> Disk {
 }
 
 fn refused_disc(error: OpticalError, drive: &Drive, bytes: u64) -> JobError {
-    let advice = matches!(
-        error,
-        OpticalError::NotBlank | OpticalError::NeedsErase | OpticalError::TooSmall { .. }
-    )
-    .then(|| alternative(drive, bytes));
+    let advice = match error {
+        OpticalError::NeedsErase => Some(ERASE.to_owned()),
+        OpticalError::NotBlank | OpticalError::TooSmall { .. } => Some(alternative(drive, bytes)),
+        _ => None,
+    };
     let mut refusal = refused(error, Code::DiscRefused);
     if let Some(advice) = advice {
         refusal.message = format!("{}: {advice}", refusal.message);
@@ -162,6 +169,11 @@ mod tests {
         assert_eq!(
             refusal.message,
             "the disc is already written: insert a blank CD"
+        );
+        let refusal = refused_disc(OpticalError::NeedsErase, &cd, 1 << 20);
+        assert_eq!(
+            refusal.message,
+            "the rewritable disc already holds data: add --erase to erase it before the burn"
         );
         let refusal = refused_disc(OpticalError::NoDisc, &cd, 1 << 20);
         assert_eq!(refusal.message, "the drive holds no disc");

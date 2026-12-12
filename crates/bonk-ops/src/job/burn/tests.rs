@@ -15,6 +15,7 @@ use super::*;
 use crate::job::types::Io;
 
 const CD_R: u16 = 0x09;
+const CD_RW: u16 = 0x0A;
 const CD_R_BLOCKS: u32 = 359_844;
 const DRIVE_ID: &str = "usb-Test_Burner_0001-0:0";
 
@@ -91,6 +92,7 @@ impl Bench {
             source: self.image.clone(),
             expected_sha256: None,
             verify: true,
+            erase: false,
             dry_run: false,
             yes: true,
             elevation: Elevation::Never,
@@ -177,20 +179,114 @@ fn a_dry_run_reads_the_disc_and_burns_nothing() {
     assert!(bench.run(&bench.job()).0.is_ok());
 }
 
-#[test]
-fn closing_progress_is_shown_as_a_share_of_the_image() {
+fn shown_as(erase: bool, phases: &[bonk_optical::Phase]) -> Vec<(Phase, u64, Option<u64>)> {
     let mut seen = Vec::new();
     let mut record = |p: &Progress| {
-        seen.push((p.phase, p.bytes_done));
+        seen.push((p.phase, p.bytes_done, p.bytes_total));
         Control::Continue
     };
-    let mut report = disc::shown(1000, &mut record);
-    report(bonk_optical::Phase::Closing { progress: None });
-    report(bonk_optical::Phase::Closing {
-        progress: Some(0x8000),
-    });
+    let mut report = disc::shown(1000, erase, &mut record);
+    for phase in phases {
+        report(*phase);
+    }
     drop(report);
-    assert_eq!(seen, [(Phase::Close, 1000), (Phase::Close, 500)]);
+    seen
+}
+
+#[test]
+fn a_wait_shows_the_share_the_drive_gives_and_no_total_without_one() {
+    use bonk_optical::Phase::{Closing, Erasing, Preparing};
+    let half = Some(0x8000);
+    assert_eq!(
+        shown_as(
+            false,
+            &[
+                Preparing,
+                Closing { progress: None },
+                Closing { progress: half }
+            ]
+        ),
+        [
+            (Phase::Write, 0, Some(1000)),
+            (Phase::Close, 0, None),
+            (Phase::Close, 500, Some(1000))
+        ]
+    );
+    assert_eq!(
+        shown_as(
+            true,
+            &[
+                Preparing,
+                Erasing { progress: None },
+                Erasing { progress: half }
+            ]
+        ),
+        [
+            (Phase::Erase, 0, None),
+            (Phase::Erase, 0, None),
+            (Phase::Erase, 500, Some(1000))
+        ]
+    );
+}
+
+#[test]
+fn a_rewritable_disc_holding_data_is_burned_only_with_erase() {
+    let sim = Sim::blank(CD_RW, CD_R_BLOCKS).closed();
+    let bench = Bench::new(sim, "rewritable", &image(5000));
+    let error = bench.run(&bench.job()).0.err().unwrap();
+    assert_eq!(error.code, Code::DiscRefused);
+    assert!(
+        error
+            .message
+            .ends_with("add --erase to erase it before the burn")
+    );
+    assert_eq!(*bench.opened.borrow(), [Access::ReadOnly]);
+
+    let erasing = BurnJob {
+        erase: true,
+        ..bench.job()
+    };
+    let plan = BurnJob {
+        dry_run: true,
+        yes: false,
+        ..erasing.clone()
+    };
+    let planned = bench.run(&plan).0.unwrap();
+    assert!(planned.disc.erase);
+    assert!(!planned.disc.write_once);
+    assert_eq!(
+        planned.disc.free_bytes,
+        u64::from(CD_R_BLOCKS) * BLOCK as u64
+    );
+    assert_eq!(code(bench.run(&bench.job()).0), Some(Code::DiscRefused));
+
+    let (result, phases) = bench.run(&erasing);
+    let done = result.unwrap();
+    assert!(done.disc.erase);
+    assert_eq!(done.burned.map(|b| (b.start_block, b.blocks)), Some((0, 3)));
+    assert!(done.verified);
+    assert_eq!(
+        phases,
+        [
+            Phase::Source,
+            Phase::Erase,
+            Phase::Write,
+            Phase::Close,
+            Phase::Verify
+        ]
+    );
+}
+
+#[test]
+fn erase_leaves_a_blank_disc_as_it_is() {
+    let bench = Bench::new(Sim::blank(CD_R, CD_R_BLOCKS), "erase-blank", &image(BLOCK));
+    let job = BurnJob {
+        erase: true,
+        ..bench.job()
+    };
+    let (result, phases) = bench.run(&job);
+    assert!(!result.unwrap().disc.erase);
+    assert!(!phases.contains(&Phase::Erase));
 }
 
 #[test]

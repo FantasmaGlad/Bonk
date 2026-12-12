@@ -124,6 +124,44 @@ fn burn_refuses_without_yes_and_on_a_written_disc() {
 }
 
 #[test]
+fn burn_erases_a_rewritable_disc_that_holds_data_when_asked() {
+    let rewritable = || Sim::blank(0x0A, CD_R_BLOCKS).closed();
+    let source = TempSource::new("burn-erase", 5000);
+    let quiet = ["--yes", "--progress", "none"];
+    let (code, _, err) = burn(
+        rewritable,
+        &[&[DRIVE_ID, &source.arg()], &quiet[..]].concat(),
+    );
+    assert_eq!(code, EXIT_TARGET_REFUSED);
+    assert!(
+        err.contains("the rewritable disc already holds data: add --erase to erase it before the burn [E2006]"),
+        "{err}"
+    );
+    let (code, out, _) = burn(
+        rewritable,
+        &[DRIVE_ID, &source.arg(), "--erase", "--dry-run"],
+    );
+    assert_eq!(code, 0);
+    assert!(out.contains(" free once erased\n"), "{out}");
+    assert!(
+        out.contains("  Warning: the data on this CD-RW is erased before the burn"),
+        "{out}"
+    );
+    let (code, out, _) = burn(rewritable, &[DRIVE_ID, &source.arg(), "--erase", "--yes"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("  Erased: the data the CD-RW held"), "{out}");
+    assert!(out.contains("  Verification: passed"), "{out}");
+    let args = [DRIVE_ID, &source.arg(), "--erase", "--yes", "--json"];
+    let (code, out, _) = burn(rewritable, &args);
+    assert_eq!(code, 0);
+    let done: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(done["disc"]["erase"], true);
+    assert_eq!(done["burned"]["blocks"], 3);
+    let (_, out, _) = burn(blank, &[DRIVE_ID, &source.arg(), "--erase", "--dry-run"]);
+    assert!(!out.contains("erased"), "{out}");
+}
+
+#[test]
 fn burn_reports_a_disc_that_reads_back_wrong() {
     let source = TempSource::new("burn-corrupt", 4096);
     let (code, _, err) = burn(

@@ -50,6 +50,7 @@ pub(crate) fn phase_name(phase: Phase) -> &'static str {
         Phase::Download => "download",
         Phase::Authorize => "system authorization",
         Phase::Source => "hash check",
+        Phase::Erase => "erasing the disc",
         Phase::Write => "write",
         Phase::Flush => "flushing buffers",
         Phase::Close => "closing the disc",
@@ -65,7 +66,10 @@ fn describe(step: u32, p: &Progress, seconds: u64, route: &str) -> String {
         String::new()
     };
     let head = format!("step {step}, {}{via}", phase_name(p.phase));
-    if matches!(p.phase, Phase::Authorize | Phase::Flush | Phase::Close) {
+    if matches!(
+        p.phase,
+        Phase::Authorize | Phase::Erase | Phase::Flush | Phase::Close
+    ) {
         return waiting(head, p, seconds);
     }
     let done = format_size(p.bytes_done, Lang::En);
@@ -172,6 +176,28 @@ mod tests {
         assert_eq!(
             later_on.as_deref(),
             Some("\rstep 2, closing the disc   25%  1 min 05 s")
+        );
+    }
+
+    #[test]
+    fn a_wait_without_a_known_share_shows_no_percentage() {
+        let mut meter = Meter::default();
+        meter.update(&at(Phase::Source, 100, Some(100), 1.0), true, "direct");
+        let started = meter
+            .update(&later(at(Phase::Erase, 0, None, 0.0), 500), false, "direct")
+            .unwrap_or_default();
+        assert!(
+            started.ends_with("\rstep 2, erasing the disc"),
+            "{started:?}"
+        );
+        let later_on = meter.update(
+            &later(at(Phase::Erase, 0, None, 0.0), 20_600),
+            true,
+            "direct",
+        );
+        assert_eq!(
+            later_on.as_deref(),
+            Some("\rstep 2, erasing the disc  20 s")
         );
     }
 

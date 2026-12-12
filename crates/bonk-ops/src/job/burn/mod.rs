@@ -58,6 +58,7 @@ pub struct BurnJob {
     pub source: PathBuf,
     pub expected_sha256: Option<String>,
     pub verify: bool,
+    pub erase: bool,
     pub dry_run: bool,
     pub yes: bool,
     pub elevation: Elevation,
@@ -83,7 +84,7 @@ pub fn burn(
         check_sha256(&image, &job.source, expected, deps, progress)?;
     }
     let measured = measure(&image, &job.source, deps, progress)?;
-    let fit = access::check(&drive, measured.bytes, optical)?;
+    let fit = access::check(&drive, measured.bytes, job.erase, optical)?;
     let mut done = BurnDone::new(job, &drive, fit, measured);
     if job.dry_run {
         return Ok(done);
@@ -92,7 +93,7 @@ pub fn burn(
     done.unmounted = unmounted;
     let awake = (optical.awake)("Burning a disc");
     done.sleep_blocked = awake.is_held();
-    let burned = write_disc(&mut burner, &image, done.image_bytes, progress)?;
+    let burned = write_disc(&mut burner, &image, &done, progress)?;
     done.burned = Some(BurnedTrack::from(burned));
     if job.verify {
         read_back(&mut burner, burned, &done, deps, progress)?;
@@ -154,13 +155,14 @@ fn measure(
 fn write_disc(
     burner: &mut Burner,
     image: &ImageFile,
-    bytes: u64,
+    done: &BurnDone,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<Burned, JobError> {
     let (mut source, _) = image.decoded()?;
-    let mut report = shown(bytes, progress);
+    let (bytes, erase) = (done.image_bytes, done.disc.erase);
+    let mut report = shown(bytes, erase, progress);
     burner
-        .burn(&mut source.reader, bytes, &mut report)
+        .burn(&mut source.reader, bytes, erase, &mut report)
         .map_err(|e| refused(e, Code::WriteFailed))
 }
 
