@@ -1,7 +1,6 @@
 use bonk_hal::Lang;
 use bonk_ui::catalog::{
-    CatalogState, ChoiceSource, System, all_arches, all_bases, all_categories, all_systems,
-    arch_label, official_page_note,
+    CatalogState, System, all_arches, all_bases, all_categories, all_systems, arch_label,
 };
 use bonk_ui::model::{Model, WriteState};
 use serde_json::{Value, json};
@@ -69,18 +68,25 @@ fn rows(model: &Model, systems: &[System]) -> Vec<Value> {
         return Vec::new();
     }
     model
-        .menu_filter
-        .rows(systems)
+        .menu_rows(systems)
         .into_iter()
-        .map(|(_, choice, index)| row(model.lang, choice, index))
+        .map(|(_, choice, index)| {
+            let note = index
+                .is_none()
+                .then(|| model.choice_note(choice))
+                .flatten()
+                .or_else(|| choice.note.clone());
+            row(model.lang, choice, note, index)
+        })
         .collect()
 }
 
-fn row(lang: Lang, choice: &bonk_ui::catalog::Choice, index: Option<usize>) -> Value {
-    let note = match &choice.source {
-        ChoiceSource::OfficialPage(page) => Some(official_page_note(page, lang)),
-        _ => choice.note.clone(),
-    };
+fn row(
+    lang: Lang,
+    choice: &bonk_ui::catalog::Choice,
+    note: Option<String>,
+    index: Option<usize>,
+) -> Value {
     json!({
         "title": format!("{} {}", choice.name, choice.title(lang)),
         "note": note,

@@ -144,7 +144,7 @@ impl Model {
         let CatalogState::Ready(systems) = &self.catalog else {
             return Vec::new();
         };
-        let count = self.menu_filter.writable(systems).len();
+        let count = self.menu_choices(systems).len();
         if count == 0 {
             return Vec::new();
         }
@@ -168,6 +168,7 @@ impl Model {
             Some(Focus::System(name)) => Message::Browse(BrowseMessage::OpenSystem(name)),
             Some(Focus::CloseSystem) => Message::Browse(BrowseMessage::CloseSystem),
             Some(Focus::Variant(id)) => Message::Browse(BrowseMessage::Write(id)),
+            Some(Focus::Anyway(id)) => Message::Browse(BrowseMessage::WriteAnyway(id)),
             Some(Focus::Download(id)) => Message::Browse(BrowseMessage::Download(id)),
             Some(Focus::DownloadAction) => Message::Browse(self.download_activation()),
             Some(Focus::CatalogSearch) => return Vec::new(),
@@ -234,7 +235,7 @@ impl Model {
     fn menu_activation(&self) -> Option<Message> {
         match (&self.catalog, self.menu_open) {
             (CatalogState::Ready(systems), true) => {
-                let writable = self.menu_filter.writable(systems);
+                let writable = self.menu_choices(systems);
                 let choice = (*writable.get(self.menu_index)?).clone();
                 Some(Message::MenuChose(Box::new(choice)))
             }

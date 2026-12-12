@@ -1,3 +1,4 @@
+use bonk_catalog::search::Support;
 use bonk_hal::Lang;
 
 use crate::catalog::System;
@@ -11,7 +12,10 @@ pub enum FilterKind {
     Base,
     Desktop,
     Media,
+    Support,
 }
+
+const TARGET: &str = "target";
 
 impl FilterKind {
     pub const ALL: [Self; 4] = [Self::Uses, Self::Base, Self::Desktop, Self::Media];
@@ -23,6 +27,7 @@ impl FilterKind {
             Self::Base => "base",
             Self::Desktop => "desktop",
             Self::Media => "media",
+            Self::Support => "support",
         }
     }
 
@@ -33,6 +38,7 @@ impl FilterKind {
             Self::Base => BrowseMessage::Base(id),
             Self::Desktop => BrowseMessage::Desktop(id),
             Self::Media => BrowseMessage::Media(id),
+            Self::Support => BrowseMessage::Whole(id.is_none()),
         }
     }
 
@@ -42,6 +48,7 @@ impl FilterKind {
             Self::Base => lang.pick("All bases", "Toutes les bases"),
             Self::Desktop => lang.pick("All desktops", "Tous les bureaux"),
             Self::Media => lang.pick("All media", "Tous les supports"),
+            Self::Support => lang.pick("Whole list", "Toute la liste"),
         }
     }
 }
@@ -78,6 +85,30 @@ pub fn filter_lists(
     systems: &[System],
     terms: &Terms,
     filter: &BrowseFilter,
+    support: Option<Support>,
+    lang: Lang,
+) -> Vec<FilterList> {
+    let mut lists = Vec::from(kind_lists(systems, terms, filter, lang));
+    lists.extend(support.map(|support| FilterList {
+        kind: FilterKind::Support,
+        all: FilterKind::Support.all(lang),
+        entries: vec![(TARGET.to_owned(), target_label(support, lang).to_owned())],
+        chosen: (!filter.whole).then(|| TARGET.to_owned()),
+    }));
+    lists
+}
+
+fn target_label(support: Support, lang: Lang) -> &'static str {
+    match support {
+        Support::Drive => lang.pick("For the chosen disk", "Pour le disque choisi"),
+        Support::Disc { .. } => lang.pick("For the chosen burner", "Pour le graveur choisi"),
+    }
+}
+
+fn kind_lists(
+    systems: &[System],
+    terms: &Terms,
+    filter: &BrowseFilter,
     lang: Lang,
 ) -> [FilterList; 4] {
     let offered = options(systems, terms);
@@ -87,13 +118,13 @@ pub fn filter_lists(
             FilterKind::Uses => (&offered.uses, &filter.uses),
             FilterKind::Base => (&offered.bases, &filter.base),
             FilterKind::Desktop => (&offered.desktops, &filter.desktop),
-            FilterKind::Media => (&offered.media, &filter.media),
+            FilterKind::Media | FilterKind::Support => (&offered.media, &filter.media),
         };
         let label = |id: &str| match kind {
             FilterKind::Uses => uses.label(id, lang),
             FilterKind::Base => bases.label(id, lang),
             FilterKind::Desktop => desktop_label(id, lang),
-            FilterKind::Media => media_label(id, lang),
+            FilterKind::Media | FilterKind::Support => media_label(id, lang),
         };
         FilterList {
             kind,

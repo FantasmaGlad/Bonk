@@ -161,6 +161,14 @@ fn window_catalog_writes_are_accepted_by_the_cli() -> Result<(), String> {
             "gpt",
             "--force",
         ],
+    )?;
+    accepted_with(
+        WriteView {
+            catalog_id: Some("raspberry-pi-os-arm64"),
+            anyway: true,
+            ..WriteView::image("https://r/pi.img.xz")
+        },
+        &["--image", "raspberry-pi-os-arm64", "--anyway"],
     )
 }
 
@@ -227,6 +235,7 @@ fn window_burns_are_accepted_by_the_cli() -> Result<(), String> {
         hash,
         catalog_id: None,
         erase,
+        anyway: false,
     };
     let views = [
         file(IMAGES[1], "", false),
@@ -234,6 +243,11 @@ fn window_burns_are_accepted_by_the_cli() -> Result<(), String> {
         BurnView {
             catalog_id: Some("debian-13-netinst-x86_64"),
             ..file("https://d/debian.iso", &hex, true)
+        },
+        BurnView {
+            catalog_id: Some("raspberry-pi-os-arm64"),
+            anyway: true,
+            ..file("https://r/pi.img.xz", &hex, false)
         },
     ];
     for drive in ["usb-HL-DT-ST_DVDRAM_GP57", "drive with space"] {
@@ -247,6 +261,7 @@ fn window_burns_are_accepted_by_the_cli() -> Result<(), String> {
                 .map_err(|e| format!("{command:?} refused: {e}"))?;
             assert_eq!(words[1..3], ["burn", drive], "{command:?}");
             assert_eq!(words.iter().any(|word| word == "--erase"), view.erase);
+            assert_eq!(words.iter().any(|word| word == "--anyway"), view.anyway);
             assert!(words.iter().any(|word| word == "--yes"));
         }
     }

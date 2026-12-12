@@ -166,6 +166,13 @@ pub(crate) struct WriteArgs {
     #[arg(long, value_name = "URL", requires = "image")]
     pub(super) catalog_url: Option<String>,
 
+    #[arg(
+        long,
+        requires = "image",
+        help = "Write a catalog image even where it does not start from a drive: its bytes are written as they are"
+    )]
+    pub(super) anyway: bool,
+
     /// Confirm the write: without --yes or --force, Bonk does nothing (it never asks a question)
     #[arg(long)]
     pub(super) yes: bool,

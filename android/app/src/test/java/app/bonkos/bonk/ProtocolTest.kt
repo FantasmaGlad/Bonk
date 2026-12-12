@@ -143,7 +143,7 @@ class ProtocolTest {
         assertEquals("Catalogue", idle.catalogButton)
         val grid = checkNotNull(checkNotNull(catalogGrid.browse).grid)
         assertEquals(listOf("Debian"), grid.cards.map { it.name })
-        assertEquals(listOf("uses", "base", "desktop", "media"), grid.filters.map { it.kind })
+        assertEquals(listOf("uses", "base", "desktop", "media", "support"), grid.filters.map { it.kind })
         val page = checkNotNull(checkNotNull(catalogSystem.browse).system)
         assertEquals(listOf("debian-13-netinst-x86_64", null), page.variants.map { it.id })
         assertEquals(null, idle.panel)

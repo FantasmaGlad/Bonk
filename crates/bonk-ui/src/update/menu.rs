@@ -93,8 +93,9 @@ impl Model {
     }
 
     pub(super) fn on_menu_chosen(&mut self, choice: catalog::Choice) -> Effects {
-        if let (WriteState::Draft { .. }, ChoiceSource::Download { url, sha256, .. }) =
-            (&self.write, choice.source)
+        let fits = choice.goes_to(self.support());
+        if let (WriteState::Draft { .. }, ChoiceSource::Download { url, sha256, .. }, true) =
+            (&self.write, choice.source, fits)
         {
             self.fill_draft(&ImageSource::Catalog { url, sha256 });
             self.requested = None;

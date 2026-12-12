@@ -1,8 +1,7 @@
 pub(crate) mod download;
 
-use bonk_hal::Lang;
-use bonk_ui::browse::{BrowseMessage, filter_lists, variant_facts, writable_count};
-use bonk_ui::catalog::{CatalogState, Choice, System, affiliation_note, source_note};
+use bonk_ui::browse::{BrowseMessage, variant_facts};
+use bonk_ui::catalog::{CatalogState, Choice, System, affiliation_note};
 use bonk_ui::model::{Message, Model};
 use bonk_ui::settings::Screen;
 use serde_json::{Value, json};
@@ -47,7 +46,7 @@ fn grid(model: &Model, systems: &[System]) -> Value {
         .map(|system| {
             json!({
                 "name": system.name,
-                "count": writable_count(system, lang),
+                "count": model.image_count(system),
                 "icon": system.icon,
             })
         })
@@ -62,7 +61,8 @@ fn grid(model: &Model, systems: &[System]) -> Value {
 }
 
 fn filters(model: &Model, systems: &[System]) -> Vec<Value> {
-    filter_lists(systems, &model.terms, &model.browse.filter, model.lang)
+    model
+        .filter_lists(systems)
         .iter()
         .map(|filter| {
             json!({
@@ -80,8 +80,8 @@ fn system_page(model: &Model, system: &System) -> Value {
     let variants: Vec<Value> = system
         .choices
         .iter()
-        .filter(|choice| model.browse.filter.keeps_choice(system, choice))
-        .map(|choice| variant(choice, lang))
+        .filter(|choice| model.keeps_choice(system, choice))
+        .map(|choice| variant(model, choice))
         .collect();
     json!({
         "name": system.name,
@@ -96,9 +96,8 @@ fn system_page(model: &Model, system: &System) -> Value {
     })
 }
 
-/// `id` only when Bonk can download and write it; otherwise `note` says why not.
-fn variant(choice: &Choice, lang: Lang) -> Value {
-    let note = source_note(&choice.source, lang);
+fn variant(model: &Model, choice: &Choice) -> Value {
+    let (lang, note) = (model.lang, model.choice_note(choice));
     let id = note.is_none().then_some(choice.id.as_str());
     json!({
         "title": format!("{} {}", choice.name, choice.title(lang)),
@@ -132,7 +131,8 @@ fn filter_message(model: &Model, kind: &str, label: Option<String>) -> Option<Br
     let CatalogState::Ready(systems) = &model.catalog else {
         return None;
     };
-    let filter = filter_lists(systems, &model.terms, &model.browse.filter, model.lang)
+    let filter = model
+        .filter_lists(systems)
         .into_iter()
         .find(|filter| filter.kind.name() == kind)?;
     Some(
@@ -156,15 +156,20 @@ mod tests {
             label: "13".to_owned(),
             end_of_life: false,
             note: None,
-            source: ChoiceSource::NotForUsb,
+            source: ChoiceSource::OfficialPage("https://www.debian.org/".to_owned()),
             desktop: Some("kde".to_owned()),
             media: "usb".to_owned(),
             arch: "x86_64".to_owned(),
             boot: None,
-            routes: bonk_catalog::search::Routes::default(),
+            routes: bonk_catalog::search::Routes {
+                drive: true,
+                vault: true,
+                disc: true,
+                size_bytes: None,
+            },
         };
         Model {
-            lang: Lang::Fr,
+            lang: bonk_hal::Lang::Fr,
             catalog: CatalogState::Ready(vec![System {
                 id: String::new(),
                 name: "Debian".to_owned(),

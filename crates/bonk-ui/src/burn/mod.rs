@@ -70,11 +70,13 @@ impl Model {
 
     pub(crate) fn burn_view<'a>(&'a self, image: &'a str, hash: &'a str) -> BurnView<'a> {
         let image = image.trim();
+        let catalog_id = self.catalog.image_id(image, hash);
         BurnView {
             image,
             hash,
-            catalog_id: self.catalog.image_id(image, hash),
+            catalog_id,
             erase: self.burn.erase,
+            anyway: self.anyway_for(catalog_id),
         }
     }
 

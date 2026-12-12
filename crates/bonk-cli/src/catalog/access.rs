@@ -127,11 +127,11 @@ pub(crate) struct CatalogSource {
     pub(crate) hybrid: bool,
 }
 
-pub(crate) fn mode_for(requested: WriteMode, hybrid: bool) -> WriteMode {
-    if hybrid && requested == WriteMode::Auto {
-        WriteMode::Hybrid
-    } else {
-        requested
+pub(crate) fn mode_for(requested: WriteMode, hybrid: bool, anyway: bool) -> WriteMode {
+    match requested {
+        WriteMode::Auto if anyway => WriteMode::Raw,
+        WriteMode::Auto if hybrid => WriteMode::Hybrid,
+        _ => requested,
     }
 }
 
@@ -141,6 +141,18 @@ pub(crate) enum Destination {
     Vault,
     Disc,
     Cache,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Route {
+    pub(crate) to: Destination,
+    pub(crate) anyway: bool,
+}
+
+impl From<Destination> for Route {
+    fn from(to: Destination) -> Self {
+        Self { to, anyway: false }
+    }
 }
 
 fn refusal(image: &Image, destination: Destination) -> Option<String> {
@@ -205,8 +217,9 @@ pub(crate) fn support_for(
 pub(crate) fn resolve_image(
     catalog: &Catalog,
     id: &str,
-    destination: Destination,
+    route: impl Into<Route>,
 ) -> Result<CatalogSource, JobError> {
+    let route = route.into();
     let image = catalog
         .images
         .iter()
@@ -215,11 +228,14 @@ pub(crate) fn resolve_image(
             code: Code::InvalidArgument,
             message: format!("unknown image: '{id}' (images: bonk catalog list)"),
         })?;
-    if let Some(message) = refusal(image, destination) {
-        return Err(JobError {
-            code: Code::InvalidArgument,
-            message,
-        });
+    if let Some(message) = refusal(image, route.to) {
+        if !route.anyway {
+            return Err(JobError {
+                code: Code::InvalidArgument,
+                message,
+            });
+        }
+        log::warn!(target: "bonk::catalog", "{message}; --anyway: its bytes are copied as they are and may not start");
     }
     match &image.source {
         ImageSource::Download {
@@ -247,8 +263,8 @@ pub(crate) fn image_source(
     id: &str,
     url: Option<&str>,
     cache_dir: Option<&Path>,
-    destination: Destination,
+    route: impl Into<Route>,
 ) -> Result<CatalogSource, JobError> {
     let (loaded, _) = load(url, cache_dir)?;
-    resolve_image(&loaded.catalog, id, destination)
+    resolve_image(&loaded.catalog, id, route)
 }

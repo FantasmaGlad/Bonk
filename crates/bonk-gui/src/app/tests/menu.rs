@@ -13,7 +13,12 @@ fn choice(id: &str, label: &str, source: catalog::ChoiceSource) -> catalog::Choi
         media: "usb".to_owned(),
         arch: "x86_64".to_owned(),
         boot: None,
-        routes: bonk_catalog::search::Routes::default(),
+        routes: bonk_catalog::search::Routes {
+            drive: true,
+            vault: true,
+            disc: true,
+            size_bytes: None,
+        },
     }
 }
 

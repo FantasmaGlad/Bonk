@@ -309,6 +309,52 @@ fn the_room_of_a_drive_is_its_disc_or_the_largest_disc_it_records() {
 }
 
 #[test]
+fn a_listed_drive_holds_the_capacity_of_its_disc_or_of_the_largest_it_records() {
+    let kinds = |codes: &[u16]| {
+        bonk_optical::KINDS
+            .iter()
+            .filter(|kind| codes.contains(&kind.mmc))
+            .collect::<Vec<_>>()
+    };
+    let bytes = |family: bonk_optical::Family| u64::from(family.largest_blocks()) * BLOCK as u64;
+    let inserted = |code: u16| {
+        Some(bonk_optical::Disc {
+            kind: kinds(&[code]).first().copied(),
+            state: None,
+        })
+    };
+    let listed = |drive: Drive| {
+        let optical = Optical {
+            drives: Box::new(move || Ok(vec![drive.clone()])),
+            ..Optical::default()
+        };
+        optical_drives(&optical).unwrap()[0].capacity_bytes
+    };
+    let burner = Drive {
+        records: kinds(&[0x09, 0x11, 0x15]),
+        ..drive()
+    };
+    assert_eq!(
+        listed(burner.clone()),
+        Some(bytes(bonk_optical::Family::DvdDualLayer))
+    );
+    let with_a_cd = Drive {
+        disc: inserted(CD_RW),
+        ..burner.clone()
+    };
+    assert_eq!(listed(with_a_cd), Some(bytes(bonk_optical::Family::Cd)));
+    let with_a_pressed_dvd = Drive {
+        disc: inserted(0x10),
+        ..burner
+    };
+    assert_eq!(
+        listed(with_a_pressed_dvd),
+        Some(bytes(bonk_optical::Family::DvdDualLayer))
+    );
+    assert_eq!(listed(drive()), None);
+}
+
+#[test]
 fn a_disc_is_asked_whether_it_takes_an_image_before_the_image_exists() {
     let blank = Bench::new(Sim::blank(CD_R, 10), "takes", &[]);
     let fits = 10 * BLOCK as u64;

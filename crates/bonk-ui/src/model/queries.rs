@@ -1,3 +1,4 @@
+use bonk_catalog::search::Support;
 use bonk_hal::{Disk, Eligibility, FilterOptions, Lang, evaluate};
 
 use crate::command::{ViewOptions, WriteView, equivalent_commands};
@@ -6,15 +7,13 @@ use super::*;
 
 impl Model {
     pub fn requested(&self) -> Option<(&str, Requested<'_>)> {
-        use crate::catalog::{CatalogState, ChoiceSource, find_id};
+        use crate::catalog::{CatalogState, find_id};
         let id = self.requested.as_deref()?;
         let state = match &self.catalog {
             CatalogState::NotLoaded | CatalogState::Loading => Requested::Waiting,
             CatalogState::Failed(_) => Requested::CatalogFailed,
             CatalogState::Ready(systems) => match find_id(systems, id) {
-                Some((_, choice)) if matches!(choice.source, ChoiceSource::Download { .. }) => {
-                    Requested::Ready(choice)
-                }
+                Some((_, choice)) if self.admits(choice) => Requested::Ready(choice),
                 Some((_, choice)) => Requested::NotWritable(choice),
                 None => Requested::Unknown,
             },
@@ -31,6 +30,7 @@ impl Model {
         force: bool,
     ) -> WriteView<'a> {
         let image = image.trim();
+        let catalog_id = self.catalog.image_id(image, hash);
         WriteView {
             image,
             hash,
@@ -39,7 +39,8 @@ impl Model {
             force,
             file_name: self.catalog.file_name_of(image),
             hybrid: self.catalog.hybrid_of(image),
-            catalog_id: self.catalog.image_id(image, hash),
+            catalog_id,
+            anyway: self.anyway_for(catalog_id),
         }
     }
 
@@ -100,6 +101,17 @@ impl Model {
         self.entries()
             .iter()
             .any(|(disk, verdict)| disk.id == id && verdict.is_writable())
+    }
+
+    #[must_use]
+    pub fn support(&self) -> Option<Support> {
+        let id = self.selected.as_deref()?;
+        if let Some(drive) = self.drive(id) {
+            return self.burns(id).then_some(Support::Disc {
+                free_bytes: drive.capacity_bytes,
+            });
+        }
+        self.offered(id).then_some(Support::Drive)
     }
 
     pub fn is_target(&self, id: &str) -> bool {

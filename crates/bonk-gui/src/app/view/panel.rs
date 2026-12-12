@@ -94,13 +94,7 @@ impl App {
             ));
         }
         if let (CatalogState::Ready(systems), true) = (&self.catalog, self.menu_open) {
-            parts.push(menu_list(
-                systems,
-                &self.menu_filter,
-                &self.terms,
-                self.menu_index,
-                lang,
-            ));
+            parts.push(menu_list(&self.model, systems, self.menu_index));
         }
         parts.extend(self.catalog_note(image));
         parts.push(self.advanced_button());
@@ -109,6 +103,15 @@ impl App {
 
     fn catalog_note(&self, image: &str) -> Option<Element<'_, Message>> {
         let lang = self.lang;
+        if let Some(warning) = self.anyway_warning() {
+            return Some(
+                container(text(warning).size(13))
+                    .padding([8, 12])
+                    .width(iced::Fill)
+                    .style(theme::warning_banner)
+                    .into(),
+            );
+        }
         match &self.catalog {
             CatalogState::Failed(error) => Some(
                 text(format!(

@@ -5,7 +5,7 @@ mod system;
 use iced::widget::{Row, button, column, row, scrollable, text, text_input};
 use iced::{Element, Fill, Length};
 
-use bonk_ui::browse::{BrowseMessage, writable_count};
+use bonk_ui::browse::BrowseMessage;
 use bonk_ui::catalog::{CatalogState, System};
 
 use crate::app::view::menu::sized_logo;
@@ -86,7 +86,7 @@ impl App {
     }
 
     fn system_card<'a>(&'a self, system: &'a System) -> Element<'a, Message> {
-        let count = writable_count(system, self.lang);
+        let count = self.image_count(system);
         let content = column![
             sized_logo(system.icon.as_ref(), CARD_LOGO),
             text(system.name.as_str()).size(15),

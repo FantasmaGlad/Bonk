@@ -1,14 +1,14 @@
 use iced::Element;
 use iced::widget::{Row, pick_list};
 
-use bonk_ui::browse::{FilterList, filter_lists};
+use bonk_ui::browse::FilterList;
 use bonk_ui::catalog::System;
 
 use super::super::super::{App, Message};
 
 impl App {
     pub(super) fn catalog_filters<'a>(&'a self, systems: &'a [System]) -> Element<'a, Message> {
-        let lists = filter_lists(systems, &self.terms, &self.browse.filter, self.lang);
+        let lists = self.filter_lists(systems);
         Row::with_children(lists.into_iter().map(list))
             .spacing(8)
             .into()
