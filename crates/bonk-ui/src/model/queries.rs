@@ -56,12 +56,19 @@ impl Model {
 
     /// Without the image, whose path may say who the user is.
     pub fn logged_equivalents(&self) -> String {
-        equivalent_commands(self.view_options(), self.selected.as_deref(), None).join(" ; ")
+        let disk = self
+            .selected
+            .as_deref()
+            .filter(|id| self.drive(id).is_none());
+        equivalent_commands(self.view_options(), disk, None).join(" ; ")
     }
 
     pub fn equivalents(&self) -> Vec<String> {
         if let Some(vault) = self.vault_equivalent() {
             return vec![vault];
+        }
+        if let Some(burn) = self.burn_equivalents() {
+            return burn;
         }
         let write = match &self.write {
             WriteState::Draft {
@@ -93,6 +100,19 @@ impl Model {
         self.entries()
             .iter()
             .any(|(disk, verdict)| disk.id == id && verdict.is_writable())
+    }
+
+    pub fn is_target(&self, id: &str) -> bool {
+        self.offered(id) || self.burns(id)
+    }
+
+    pub(crate) fn drop_lost_selection(&mut self) {
+        let lost = self.selected.as_deref().is_some_and(|id| {
+            !self.disks.iter().any(|disk| disk.id == id) && self.drive(id).is_none()
+        });
+        if lost {
+            self.selected = None;
+        }
     }
 
     pub fn is_internal(&self, id: &str) -> bool {

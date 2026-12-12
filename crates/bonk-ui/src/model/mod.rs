@@ -32,7 +32,6 @@ pub enum Effect {
         key: &'static str,
         value: &'static str,
     },
-    /// `bonk write` arguments; an interface without a command line ignores them.
     StartWrite(Vec<String>),
     CancelWrite(u32),
     ScrollList(f32),
@@ -106,6 +105,7 @@ pub enum Message {
     CloseInternal,
     Write(Event),
     Vault(crate::vault::VaultMessage),
+    Burn(crate::burn::BurnMessage),
     Settings(crate::settings::SettingsMessage),
     Library(crate::library::LibraryMessage),
     Proxy(crate::proxy::ProxyMessage),
@@ -161,6 +161,7 @@ pub enum Focus {
     Tor,
     Raw,
     Mbr,
+    Erase,
     Action,
     Copy,
 }
@@ -234,6 +235,7 @@ pub struct Model {
     pub requested: Option<String>,
     pub inspection: Option<crate::inspect::Inspection>,
     pub vault: crate::vault::VaultState,
+    pub burn: crate::burn::BurnState,
     pub library: crate::library::LibraryState,
     pub browse: crate::browse::BrowseState,
     pub screen: crate::settings::Screen,

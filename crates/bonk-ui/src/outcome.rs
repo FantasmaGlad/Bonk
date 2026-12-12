@@ -42,6 +42,7 @@ pub fn message(lang: Lang, outcome: &Outcome) -> String {
         ),
         Outcome::Failed { code, message } => failure_text(lang, code.as_deref(), message),
         Outcome::Vault(done) => vault_message(lang, done),
+        Outcome::Burned(done) => crate::burn::message(lang, done),
         Outcome::Downloaded { bytes, .. } => format!(
             "{} ({}).",
             lang.pick(

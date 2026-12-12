@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use bonk_core::format::table::TableKind;
 use bonk_core::write::Phase;
 
+use crate::burn::burn_args;
 use crate::event::{Event, write_args};
 use crate::model::{Effect, Effects, Focus, Message, Model, WRITE_DELAY, WriteState};
 
@@ -48,7 +49,7 @@ impl Model {
         ) {
             return;
         }
-        let wanted = self.selected.clone().filter(|id| self.offered(id));
+        let wanted = self.selected.clone().filter(|id| self.is_target(id));
         match (&self.write, wanted) {
             (current, Some(id)) if current.disk_id() == Some(id.as_str()) => {}
             (_, Some(id)) => {
@@ -60,6 +61,7 @@ impl Model {
                     mbr: TableKind::WINDOWS_DEFAULT == TableKind::Mbr,
                     chosen: Instant::now(),
                 };
+                self.burn.erase = false;
                 self.fill_requested();
                 if let Some(kept) = self.library.chosen.take() {
                     self.fill_draft(&kept);
@@ -119,19 +121,26 @@ impl Model {
         else {
             return Vec::new();
         };
-        if !self.write_ready(image, chosen.elapsed()) || !self.offered(disk_id) {
+        if !self.write_ready(image, chosen.elapsed()) || !self.is_target(disk_id) {
             return Vec::new();
         }
-        if self.is_internal(disk_id) && !internal_confirmed {
-            self.confirming_internal = true;
-            return Vec::new();
-        }
-        let args = write_args(
-            disk_id,
-            self.write_view(image, hash, *raw, *mbr, internal_confirmed),
-            self.view_options(),
-            self.proxy(),
-        );
+        let args = if self.burns(disk_id) {
+            if self.burn_refusal(image, hash).is_some() {
+                return Vec::new();
+            }
+            burn_args(disk_id, self.burn_view(image, hash), self.proxy())
+        } else {
+            if self.is_internal(disk_id) && !internal_confirmed {
+                self.confirming_internal = true;
+                return Vec::new();
+            }
+            write_args(
+                disk_id,
+                self.write_view(image, hash, *raw, *mbr, internal_confirmed),
+                self.view_options(),
+                self.proxy(),
+            )
+        };
         log::info!(target: "bonk::gui", disk = disk_id.as_str(); "starting the write");
         self.write = WriteState::Running {
             disk_id: disk_id.clone(),

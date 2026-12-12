@@ -10,6 +10,7 @@ use bonk_ui::settings::Screen;
 use super::{App, Focus, Message};
 
 mod browse;
+mod burn;
 mod command_bar;
 mod disk;
 mod header;
@@ -117,9 +118,11 @@ impl App {
         };
         let write = self.selected.as_deref().and_then(find);
         let vault = self.vault.disk_id().and_then(find);
+        let burner = self.selected.as_deref().and_then(|id| self.drive(id));
         let panels: Vec<_> = [
             write.and_then(|disk| self.write_panel(disk)),
             vault.and_then(|disk| self.vault_panel(disk)),
+            burner.and_then(|drive| self.burn_panel(drive)),
         ]
         .into_iter()
         .flatten()
@@ -128,6 +131,9 @@ impl App {
     }
 
     fn side_hint(&self) -> &'static str {
+        if !self.drives().is_empty() {
+            return bonk_ui::burn::text::side_hint(self.lang);
+        }
         self.lang.pick(
             "Choose a disk to write an image to it.",
             "Choisissez un disque pour y écrire une image.",

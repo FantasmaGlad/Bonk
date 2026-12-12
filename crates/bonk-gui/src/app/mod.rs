@@ -1,6 +1,7 @@
 mod blocking;
 mod catalog;
 mod command;
+mod drives;
 mod navigation;
 mod proxy;
 mod settings;
@@ -23,6 +24,7 @@ use iced::{Subscription, Task, Theme};
 #[cfg(test)]
 use bonk_core::write::Phase;
 use bonk_ui::browse::BrowseMessage;
+pub(crate) use bonk_ui::burn::BurnMessage;
 use bonk_ui::library::{self, LibraryMessage};
 pub(crate) use bonk_ui::model::{Effect, Focus, Message, Model, Nav, REFRESH_EVERY, WriteState};
 use bonk_ui::proxy::ProxyMessage;
@@ -130,10 +132,7 @@ impl App {
 
     fn accomplish(&self, effect: Effect) -> Task<Message> {
         match effect {
-            Effect::Enumerate => Task::perform(
-                off_thread_result(|| enumerate_disks().map_err(|error| error.to_string())),
-                Message::Loaded,
-            ),
+            Effect::Enumerate => enumerate(),
             Effect::LoadCatalog { proxy } => {
                 let program = self.program();
                 Task::perform(
@@ -289,6 +288,18 @@ impl App {
     pub(crate) fn theme(&self) -> Theme {
         theme::bonk()
     }
+}
+
+fn enumerate() -> Task<Message> {
+    Task::batch([
+        Task::perform(
+            off_thread_result(|| enumerate_disks().map_err(|error| error.to_string())),
+            Message::Loaded,
+        ),
+        Task::perform(off_thread_result(drives::list), |listed| {
+            Message::Burn(BurnMessage::Drives(listed))
+        }),
+    ])
 }
 
 async fn pick_iso(lang: Lang) -> Option<PathBuf> {

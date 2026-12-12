@@ -95,6 +95,9 @@ pub fn progress(
     total: Option<u64>,
     rate: f64,
 ) -> (String, f32) {
+    if phase == Phase::Erase && total.is_none() {
+        return (format!("{}...", step(lang, phase)), 0.0);
+    }
     let fraction = total
         .filter(|t| *t > 0)
         .map_or(0.0, |t| (done as f32 / t as f32).clamp(0.0, 1.0));

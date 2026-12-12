@@ -18,7 +18,7 @@ impl App {
     ) -> Element<'a, Message> {
         if let Some(error) = &self.error {
             self.detection_error(error)
-        } else if entries.is_empty() {
+        } else if entries.is_empty() && self.drives().is_empty() {
             container(text(self.empty_line()).size(14).color(theme::muted()))
                 .padding(12)
                 .into()
@@ -41,6 +41,7 @@ impl App {
                     cards.push(panel);
                 }
             }
+            cards.extend(self.drive_cards(panels));
             scrollable(Column::with_children(cards).spacing(8).width(Fill))
                 .id(LIST)
                 .height(Fill)

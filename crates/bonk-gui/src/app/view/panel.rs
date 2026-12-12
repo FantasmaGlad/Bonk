@@ -60,32 +60,41 @@ impl App {
         (raw, mbr): (bool, bool),
         chosen: Instant,
     ) -> Element<'a, Message> {
+        let title = self.lang.pick(
+            "WRITE AN IMAGE TO THIS DISK",
+            "ÉCRIRE UNE IMAGE SUR CE DISQUE",
+        );
+        let mut panel = column![text(title).size(14)]
+            .spacing(8)
+            .extend(self.image_choice(image));
+        if self.advanced {
+            panel = panel.push(self.manual_options(image, hash, raw, mbr));
+        }
+        panel = panel.extend(self.vault_button(disk));
+        panel.push(self.recap(disk, image, chosen)).into()
+    }
+
+    pub(super) fn image_choice<'a>(&'a self, image: &'a str) -> Vec<Element<'a, Message>> {
         let lang = self.lang;
-        let mut panel = column![
-            text(lang.pick(
-                "WRITE AN IMAGE TO THIS DISK",
-                "ÉCRIRE UNE IMAGE SUR CE DISQUE"
-            ))
-            .size(14)
-        ]
-        .spacing(8);
+        let mut parts: Vec<Element<'a, Message>> = Vec::new();
         if self.offline {
-            panel = panel.push(
+            parts.push(
                 text(lang.pick(
                     "Offline mode: choose an image file on this computer.",
                     "Mode hors ligne : choisissez une image présente sur cet ordinateur.",
                 ))
                 .size(13)
-                .color(theme::muted()),
+                .color(theme::muted())
+                .into(),
             );
         } else {
-            panel = panel.push(ring(
+            parts.push(ring(
                 menu_button(&self.catalog, image, self.menu_open, lang),
                 self.has_focus(Focus::Menu),
             ));
         }
         if let (CatalogState::Ready(systems), true) = (&self.catalog, self.menu_open) {
-            panel = panel.push(menu_list(
+            parts.push(menu_list(
                 systems,
                 &self.menu_filter,
                 &self.terms,
@@ -93,13 +102,9 @@ impl App {
                 lang,
             ));
         }
-        panel = panel.extend(self.catalog_note(image));
-        panel = panel.push(self.advanced_button());
-        if self.advanced {
-            panel = panel.push(self.manual_options(image, hash, raw, mbr));
-        }
-        panel = panel.extend(self.vault_button(disk));
-        panel.push(self.recap(disk, image, chosen)).into()
+        parts.extend(self.catalog_note(image));
+        parts.push(self.advanced_button());
+        parts
     }
 
     fn catalog_note(&self, image: &str) -> Option<Element<'_, Message>> {
@@ -216,9 +221,17 @@ impl App {
             "Windows drive: MBR table, boots in BIOS and UEFI up to 2 TiB (unchecked: GPT, UEFI only)",
             "Clé Windows : table MBR, démarre en BIOS et en UEFI jusqu'à 2 Tio (décochée : GPT, UEFI seul)",
         );
+        let image_hint = lang.pick(
+            "Path or https:// address of the image (.img, .iso, .gz, .xz, .zst, .zip, .vhd, .vhdx, .qcow2, .vmdk)",
+            "Chemin ou adresse https:// de l'image (.img, .iso, .gz, .xz, .zst, .zip, .vhd, .vhdx, .qcow2, .vmdk)",
+        );
+        let hash_hint = lang.pick(
+            "SHA-256 hash, or path or address of SHA256SUMS (required for an address)",
+            "Empreinte SHA-256, ou chemin ou adresse de SHA256SUMS (exigée pour une adresse)",
+        );
         column![
-            self.image_row(image),
-            self.hash_input(hash),
+            self.image_row(image, image_hint),
+            self.hash_input(hash, hash_hint),
             self.option_box(raw, raw_label, Some(Message::ToggleRaw), Focus::Raw),
             self.option_box(mbr, mbr_label, Some(Message::ToggleMbr), Focus::Mbr),
         ]
@@ -226,22 +239,16 @@ impl App {
         .into()
     }
 
-    fn image_row<'a>(&'a self, image: &'a str) -> Element<'a, Message> {
+    pub(super) fn image_row<'a>(&'a self, image: &'a str, hint: &'a str) -> Element<'a, Message> {
         let lang = self.lang;
         row![
             ring(
-                text_input(
-                    lang.pick(
-                        "Path or https:// address of the image (.img, .iso, .gz, .xz, .zst, .zip, .vhd, .vhdx, .qcow2, .vmdk)",
-                        "Chemin ou adresse https:// de l'image (.img, .iso, .gz, .xz, .zst, .zip, .vhd, .vhdx, .qcow2, .vmdk)",
-                    ),
-                    image
-                )
-                .on_input(Message::ImageInput)
-                .on_submit(Message::StartWrite)
-                .padding(8)
-                .size(14)
-                .style(theme::input_style),
+                text_input(hint, image)
+                    .on_input(Message::ImageInput)
+                    .on_submit(Message::StartWrite)
+                    .padding(8)
+                    .size(14)
+                    .style(theme::input_style),
                 self.has_focus(Focus::Image),
             ),
             ring(
@@ -257,25 +264,19 @@ impl App {
         .into()
     }
 
-    fn hash_input<'a>(&'a self, hash: &'a str) -> Element<'a, Message> {
+    pub(super) fn hash_input<'a>(&'a self, hash: &'a str, hint: &'a str) -> Element<'a, Message> {
         ring(
-            text_input(
-                self.lang.pick(
-                    "SHA-256 hash, or path or address of SHA256SUMS (required for an address)",
-                    "Empreinte SHA-256, ou chemin ou adresse de SHA256SUMS (exigée pour une adresse)",
-                ),
-                hash,
-            )
-            .on_input(Message::HashInput)
-            .padding(8)
-            .size(14)
-            .style(theme::input_style),
+            text_input(hint, hash)
+                .on_input(Message::HashInput)
+                .padding(8)
+                .size(14)
+                .style(theme::input_style),
             self.has_focus(Focus::Hash),
         )
     }
 
     /// `toggle`: absent when the option cannot be changed now.
-    fn option_box<'a>(
+    pub(super) fn option_box<'a>(
         &'a self,
         checked: bool,
         label: &'a str,
