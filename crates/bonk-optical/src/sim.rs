@@ -28,6 +28,8 @@ pub struct Sim {
     pub(crate) loads: bool,
     pub(crate) open: bool,
     pub(crate) closing: Vec<Option<u16>>,
+    pub(crate) erasing: Vec<Option<u16>>,
+    pub(crate) atip_excess: u32,
     busy: Vec<Option<u16>>,
 }
 
@@ -60,6 +62,8 @@ impl Sim {
             loads: true,
             open: false,
             closing: Vec::new(),
+            erasing: Vec::new(),
+            atip_excess: 0,
             busy: Vec::new(),
         }
     }
@@ -95,6 +99,12 @@ impl Sim {
     #[must_use]
     pub fn closing_through(mut self, polls: Vec<Option<u16>>) -> Self {
         self.closing = polls;
+        self
+    }
+
+    #[must_use]
+    pub fn erasing_through(mut self, polls: Vec<Option<u16>>) -> Self {
+        self.erasing = polls;
         self
     }
 
@@ -142,7 +152,37 @@ impl Sim {
         let mut reply = vec![0, 0, 0, 8];
         reply.extend_from_slice(&self.capacity.to_be_bytes());
         reply.extend_from_slice(&[if self.background == 3 { 2 } else { 1 }, 0, 0x08, 0]);
+        if self.profile == 0x14 {
+            reply[3] = 16;
+            reply.extend_from_slice(&self.capacity.to_be_bytes());
+            reply.extend_from_slice(&[0, 0, 0x08, 0]);
+        }
         reply
+    }
+
+    fn atip(&self) -> Vec<u8> {
+        let frames = self.capacity + self.atip_excess + 150;
+        let mut reply = vec![0u8; 28];
+        reply[1] = 26;
+        for (at, value) in [
+            (12, frames / 75 / 60),
+            (13, frames / 75 % 60),
+            (14, frames % 75),
+        ] {
+            reply[at] = u8::try_from(value).unwrap_or(u8::MAX);
+        }
+        reply
+    }
+
+    fn erase(&mut self, flags: u8) -> Result<usize, ScsiError> {
+        if !matches!(self.profile, 0x0A | 0x14) || flags & 0x07 > 1 {
+            return Err(check(0x05, 0x24, 0));
+        }
+        self.status = EMPTY;
+        self.data.clear();
+        self.reserved = None;
+        self.busy.append(&mut self.erasing);
+        Ok(0)
     }
 
     fn mode_sense(&self, cdb: &[u8]) -> Vec<u8> {
@@ -289,6 +329,10 @@ impl Scsi for Sim {
             (0x51, Data::In(buf)) => Ok(reply(buf, &self.disc_info())),
             (0x52, Data::In(buf)) => Ok(reply(buf, &self.track_info())),
             (0x23, Data::In(buf)) => Ok(reply(buf, &self.format_capacities())),
+            (0x43, Data::In(buf)) if cdb[2] == 4 && matches!(self.profile, 0x09 | 0x0A) => {
+                Ok(reply(buf, &self.atip()))
+            }
+            (0xA1, Data::None) => self.erase(cdb[1]),
             (0x5A, Data::In(buf)) => Ok(reply(buf, &self.mode_sense(cdb))),
             (0x55, Data::Out(list)) => self.mode_select(cdb, list),
             (0x53, Data::None) => {

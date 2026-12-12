@@ -17,6 +17,7 @@ const DATA_BLOCK_MODE_1: u8 = 8;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
     Preparing,
+    Erasing { progress: Option<u16> },
     Writing { done: u64, total: u64 },
     Closing { progress: Option<u16> },
 }
@@ -31,6 +32,7 @@ pub struct Burned {
 pub struct Fit {
     pub profile: u16,
     pub free_blocks: u32,
+    pub erases: bool,
 }
 
 struct Prepared {
@@ -47,17 +49,21 @@ struct Opened {
 }
 
 impl<T: Scsi> Mmc<T> {
-    pub fn check(&mut self, bytes: u64) -> Result<Fit, OpticalError> {
-        self.prepare(bytes).map(|prepared| prepared.fit)
+    pub fn check(&mut self, bytes: u64, erase: bool) -> Result<Fit, OpticalError> {
+        self.prepare(bytes, erase).map(|prepared| prepared.fit)
     }
 
-    fn prepare(&mut self, bytes: u64) -> Result<Prepared, OpticalError> {
+    fn prepare(&mut self, bytes: u64, erase: bool) -> Result<Prepared, OpticalError> {
         self.wait_ready()?;
         let profile = self.current_profile()?;
         let method = Method::of(profile)?;
         let disc = self.disc_information()?;
-        method.check(&disc)?;
-        let room = self.room(method, &disc)?;
+        let erases = method.erases(&disc, erase)?;
+        let room = if erases {
+            self.erased_room(method)?
+        } else {
+            self.room(method, &disc)?
+        };
         let blocks = u32::try_from(bytes.div_ceil(BLOCK as u64))
             .ok()
             .filter(|blocks| *blocks <= room)
@@ -72,6 +78,7 @@ impl<T: Scsi> Mmc<T> {
             fit: Fit {
                 profile,
                 free_blocks: room,
+                erases,
             },
         })
     }
@@ -80,17 +87,13 @@ impl<T: Scsi> Mmc<T> {
         &mut self,
         image: &mut dyn Read,
         bytes: u64,
+        erase: bool,
         progress: &mut dyn FnMut(Phase),
     ) -> Result<Burned, OpticalError> {
         progress(Phase::Preparing);
-        let Prepared {
-            method,
-            disc,
-            blocks,
-            ..
-        } = self.prepare(bytes)?;
+        let prepared = self.prepare(bytes, erase)?;
         self.lock(true)?;
-        let burned = self.burn_locked(method, &disc, image, bytes, blocks, progress);
+        let burned = self.burn_locked(prepared, image, bytes, progress);
         let unlocked = self.lock(false);
         let burned = burned?;
         unlocked?;
@@ -99,14 +102,24 @@ impl<T: Scsi> Mmc<T> {
 
     fn burn_locked(
         &mut self,
-        method: Method,
-        disc: &DiscInfo,
+        mut prepared: Prepared,
         image: &mut dyn Read,
         bytes: u64,
-        blocks: u32,
         progress: &mut dyn FnMut(Phase),
     ) -> Result<Burned, OpticalError> {
-        let opened = self.open_track(method, disc, blocks)?;
+        if prepared.fit.erases {
+            let mut erasing = |fraction| progress(Phase::Erasing { progress: fraction });
+            erasing(None);
+            self.blank(&mut erasing)?;
+            prepared = self.prepare(bytes, false)?;
+        }
+        let Prepared {
+            method,
+            disc,
+            blocks,
+            ..
+        } = prepared;
+        let opened = self.open_track(method, &disc, blocks)?;
         self.write_image(image, opened.start, bytes, progress)?;
         let mut closing = |fraction| progress(Phase::Closing { progress: fraction });
         closing(None);

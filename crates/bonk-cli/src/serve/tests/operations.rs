@@ -299,8 +299,12 @@ fn disc_burn_keeps_the_safeguards_of_bonk_burn() {
         let out = session(&[&request(id, &params)], &f.cfg, Duration::ZERO);
         assert_eq!(response(&out, id)["error"]["code"], code, "{id}");
     }
-    let plan = request(4, &format!("\"target\":{DRIVE_ID:?},\"dry_run\":true"));
+    let plan = request(
+        4,
+        &format!("\"target\":{DRIVE_ID:?},\"dry_run\":true,\"erase\":true"),
+    );
     let out = session_until(&[&plan], &f.cfg, r#""id":4"#);
     assert_eq!(response(&out, 4)["result"]["event"], "plan", "{out:?}");
     assert_eq!(response(&out, 4)["result"]["burned"], Value::Null);
+    assert_eq!(response(&out, 4)["result"]["disc"]["erase"], false);
 }

@@ -31,6 +31,9 @@ pub(crate) struct BurnArgs {
     )]
     pub(crate) sha256: Option<String>,
 
+    #[arg(long, help = "Erase a rewritable disc that holds data, then burn")]
+    pub(crate) erase: bool,
+
     #[arg(long, help = "Do not read the disc back")]
     pub(crate) no_verify: bool,
 
@@ -70,6 +73,7 @@ pub(crate) fn run_burn(
         source: args.source.clone(),
         expected_sha256: args.sha256.clone(),
         verify: !args.no_verify,
+        erase: args.erase,
         dry_run: args.dry_run,
         yes: args.yes,
         elevation: args.elevate.into(),
@@ -138,10 +142,20 @@ fn disc_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
     )?;
     writeln!(
         out,
-        "  Disc: {}, {} free",
+        "  Disc: {}, {} free{}",
         done.disc.kind,
-        format_size(done.disc.free_bytes, bonk_hal::Lang::En)
+        format_size(done.disc.free_bytes, bonk_hal::Lang::En),
+        if done.disc.erase { " once erased" } else { "" }
     )?;
+    match (done.disc.erase, done.burned.is_some()) {
+        (false, _) => {}
+        (true, false) => writeln!(
+            out,
+            "  Warning: the data on this {} is erased before the burn",
+            done.disc.kind
+        )?,
+        (true, true) => writeln!(out, "  Erased: the data the {} held", done.disc.kind)?,
+    }
     if done.burned.is_none() && done.disc.write_once {
         writeln!(
             out,

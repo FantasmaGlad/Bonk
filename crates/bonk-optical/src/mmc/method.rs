@@ -41,13 +41,15 @@ impl Method {
         )
     }
 
-    pub(crate) fn check(self, disc: &DiscInfo) -> Result<(), OpticalError> {
+    pub(crate) fn erases(self, disc: &DiscInfo, erase: bool) -> Result<bool, OpticalError> {
         if self.in_place() || disc.status == Status::Empty {
-            Ok(())
-        } else if disc.erasable {
-            Err(OpticalError::NeedsErase)
-        } else {
+            Ok(false)
+        } else if !disc.erasable {
             Err(OpticalError::NotBlank)
+        } else if erase {
+            Ok(true)
+        } else {
+            Err(OpticalError::NeedsErase)
         }
     }
 }
