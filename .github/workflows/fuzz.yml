@@ -38,6 +38,7 @@ jobs:
           restore-keys: corpus-fuzz-
       - name: Install the reference tools
         run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-utils genisoimage gdisk exfatprogs zip xz-utils zstd wimtools
       # libFuzzer starts from nothing and keeps inputs under 4 KiB: without a real file of each format, a

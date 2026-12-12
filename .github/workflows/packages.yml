@@ -150,6 +150,7 @@ jobs:
           path: man
       - name: Install rpm, zstd and the emulator
         run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends rpm zstd qemu-user-static
       - name: Build the packages
@@ -301,6 +302,7 @@ jobs:
       - name: Emulate the processor
         if: matrix.platform
         run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-user-static
       - name: Build the image of the port
@@ -357,6 +359,7 @@ jobs:
           path: man
       - name: Build pkg
         run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential pkg-config m4 libsqlite3-dev libbsd-dev \
             libarchive-dev libssl-dev liblzma-dev liblua5.2-dev liblzo2-dev libattr1-dev libacl1-dev zlib1g-dev libbz2-dev

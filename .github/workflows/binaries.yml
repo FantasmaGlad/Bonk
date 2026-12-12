@@ -121,6 +121,7 @@ jobs:
       - name: Register the emulator
         if: matrix.platform
         run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-user-static
       - name: Start in the distribution

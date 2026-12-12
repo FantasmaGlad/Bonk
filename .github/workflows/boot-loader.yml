@@ -37,6 +37,7 @@ jobs:
           git diff --exit-code crates/bonk-core/src/boot/ crates/bonk-core/boot/
       - name: QEMU
         run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86 genisoimage
       - name: Build bonk without the window
