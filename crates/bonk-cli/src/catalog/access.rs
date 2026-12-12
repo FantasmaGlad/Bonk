@@ -139,30 +139,40 @@ pub(crate) fn mode_for(requested: WriteMode, hybrid: bool) -> WriteMode {
 pub(crate) enum Destination {
     Drive,
     Vault,
+    Disc,
     Cache,
 }
 
 fn refusal(image: &Image, destination: Destination) -> Option<String> {
     let routes = Routes::of(image);
-    let starts = match destination {
-        Destination::Drive => routes.drive,
-        Destination::Vault => routes.vault,
-        Destination::Cache => true,
+    let (starts, problem) = match destination {
+        Destination::Drive => (routes.drive, "does not boot written to a USB drive"),
+        Destination::Vault => (routes.vault, "does not boot from a Bonk vault"),
+        Destination::Disc => (routes.disc, "is not a disc image"),
+        Destination::Cache => (true, ""),
     };
     if starts {
         return None;
     }
-    let why = image.note.as_deref().unwrap_or("see its publisher");
-    Some(if routes.vault {
-        format!(
-            "{} {} does not boot written to a USB drive, but from a Bonk vault: bonk vault add <disk> --image {}",
-            image.name, image.version, image.id
-        )
+    let ways: Vec<String> = [
+        (routes.drive, "written to a drive", "bonk write <disk>"),
+        (
+            routes.vault && !routes.drive,
+            "from a Bonk vault",
+            "bonk vault add <disk>",
+        ),
+        (routes.disc, "from a disc", "bonk burn <drive>"),
+    ]
+    .into_iter()
+    .filter(|(open, ..)| *open)
+    .map(|(_, way, command)| format!("{way} ({command} --image {})", image.id))
+    .collect();
+    let subject = format!("{} {}", image.name, image.version);
+    Some(if ways.is_empty() {
+        let why = image.note.as_deref().unwrap_or("see its publisher");
+        format!("{subject} {problem}: {why}")
     } else {
-        format!(
-            "{} {} does not boot from a USB drive: {why}",
-            image.name, image.version
-        )
+        format!("{subject} {problem}, but boots {}", ways.join(" or "))
     })
 }
 

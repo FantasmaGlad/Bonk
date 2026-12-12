@@ -111,6 +111,11 @@ pub fn optical_drives(optical: &Optical) -> Result<Vec<DriveInfo>, JobError> {
     }
 }
 
+pub fn disc_takes(id: &str, bytes: u64, erase: bool, optical: &Optical) -> Result<(), JobError> {
+    let drive = find(id, optical)?;
+    access::check(&drive, bytes, erase, optical).map(|_| ())
+}
+
 pub fn disc_room(id: &str, optical: &Optical) -> Result<Option<u64>, JobError> {
     let drive = find(id, optical)?;
     Ok(access::room(&drive, optical))

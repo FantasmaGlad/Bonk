@@ -197,6 +197,25 @@ fn the_catalog_list_for_a_target_reads_the_disk_or_the_disc_of_the_drive() {
 }
 
 #[test]
+fn burn_takes_a_file_or_a_catalog_image_and_downloads_nothing_unconfirmed() {
+    let (code, _, err) = burn(blank, &[DRIVE_ID, "--image", "templeos-5.03-x86_64"]);
+    assert_eq!(code, EXIT_USAGE);
+    assert!(
+        err.contains("nothing downloaded or burned without --yes [E2004]"),
+        "{err}"
+    );
+    for args in [
+        &[DRIVE_ID][..],
+        &[DRIVE_ID, "/x.iso", "--image", "templeos-5.03-x86_64"],
+        &[DRIVE_ID, "--image", "t", "--sha256", "00"],
+        &[DRIVE_ID, "/x.iso", "--cache-dir", "/c"],
+    ] {
+        let (code, out, _) = burn(blank, args);
+        assert_eq!((code, out.as_str()), (EXIT_USAGE, ""), "{args:?}");
+    }
+}
+
+#[test]
 fn burn_reports_a_disc_that_reads_back_wrong() {
     let source = TempSource::new("burn-corrupt", 4096);
     let (code, _, err) = burn(
