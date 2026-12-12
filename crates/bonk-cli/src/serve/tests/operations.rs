@@ -49,6 +49,9 @@ fn cli_safeguards_apply_to_the_service() {
         r#"{"id":5,"method":"disk.write","params":{"target":"usb-a","yes":true}}"#.to_owned();
     let replaced_hash = r#"{"id":6,"method":"disk.write","params":{"target":"usb-a","image":"debian","sha256_file":"https://example.org/SHA256SUMS","yes":true}}"#;
     let replaced_name = r#"{"id":7,"method":"disk.write","params":{"target":"usb-a","image":"debian","file_name":"other.iso","yes":true}}"#;
+    let anyway_file = format!(
+        r#"{{"id":8,"method":"disk.write","params":{{"target":"usb-a","source":{path:?},"anyway":true,"yes":true}}}}"#
+    );
     let f = fake(false, fixed());
     for (id, request, code) in [
         (1, without_yes, "E2004"),
@@ -57,6 +60,7 @@ fn cli_safeguards_apply_to_the_service() {
         (5, without_source, "E6001"),
         (6, replaced_hash.to_owned(), Code::InvalidArgument.id()),
         (7, replaced_name.to_owned(), Code::InvalidArgument.id()),
+        (8, anyway_file, Code::InvalidArgument.id()),
     ] {
         let out = session(&[&request], &f.cfg, Duration::ZERO);
         assert_eq!(response(&out, id)["error"]["code"], code, "{id}");

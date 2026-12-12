@@ -292,6 +292,7 @@ fn message_samples() -> Vec<Value> {
         json!({"type": "catalog_search", "value": "deb"}),
         json!({"type": "catalog_system", "name": "Debian"}),
         json!({"type": "catalog_write", "id": "debian-13-netinst-x86_64"}),
+        json!({"type": "catalog_write", "id": "debian-13-netinst-x86_64", "anyway": true}),
         json!({"type": "catalog_filter", "kind": "media", "value": "Clé USB"}),
         json!({"type": "catalog_filter", "kind": "media"}),
     ]

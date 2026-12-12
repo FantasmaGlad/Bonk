@@ -135,7 +135,7 @@ data class CatalogFilter(val kind: String, val value: String? = null) : ToRust
 data class CatalogSystem(val name: String) : ToRust
 
 @Serializable @SerialName("catalog_write")
-data class CatalogWrite(val id: String) : ToRust
+data class CatalogWrite(val id: String, val anyway: Boolean = false) : ToRust
 
 @Serializable
 data class Drive(

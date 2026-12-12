@@ -142,13 +142,21 @@ private fun Variant(variant: VariantView, system: SystemView, send: (ToRust) -> 
         Body(variant.title)
         if (variant.facts.isNotEmpty()) Small(variant.facts)
         val id = variant.id
-        if (id == null) {
-            Small(variant.note.orEmpty())
+        if (id != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.SPACE_MEDIUM.dp)) {
+                Secondary(system.download, Modifier.weight(1f), enabled = !system.busy) { send(CatalogDownload("start", id)) }
+                Primary(system.write, Modifier.weight(1f)) { send(CatalogWrite(id)) }
+            }
             return@Boxed
         }
+        Small(variant.note.orEmpty())
         Row(horizontalArrangement = Arrangement.spacedBy(Tokens.SPACE_MEDIUM.dp)) {
-            Secondary(system.download, Modifier.weight(1f), enabled = !system.busy) { send(CatalogDownload("start", id)) }
-            Primary(system.write, Modifier.weight(1f)) { send(CatalogWrite(id)) }
+            variant.download?.let { download ->
+                Secondary(system.download, Modifier.weight(1f), enabled = !system.busy) { send(CatalogDownload("start", download)) }
+            }
+            variant.anyway?.let { anyway ->
+                Secondary(system.anyway, Modifier.weight(1f)) { send(CatalogWrite(anyway, anyway = true)) }
+            }
         }
     }
 }

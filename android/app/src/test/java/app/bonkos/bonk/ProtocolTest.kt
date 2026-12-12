@@ -120,6 +120,7 @@ class ProtocolTest {
                 CatalogSearch("deb"),
                 CatalogSystem("Debian"),
                 CatalogWrite("debian-13-netinst-x86_64"),
+                CatalogWrite("debian-13-netinst-x86_64", anyway = true),
                 CatalogFilter("media", "Clé USB"),
                 CatalogFilter("media"),
             )

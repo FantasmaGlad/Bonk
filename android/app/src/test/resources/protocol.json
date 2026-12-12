@@ -317,6 +317,11 @@
       "type": "catalog_write"
     },
     {
+      "anyway": true,
+      "id": "debian-13-netinst-x86_64",
+      "type": "catalog_write"
+    },
+    {
       "kind": "media",
       "type": "catalog_filter",
       "value": "Clé USB"
@@ -375,6 +380,7 @@
       "panel": {
         "advanced": false,
         "advanced_button": "Autre image ou options...",
+        "anyway": null,
         "boot_line": null,
         "button": "Écrire et effacer ce disque",
         "enabled": true,
@@ -541,6 +547,7 @@
       "panel": {
         "advanced": false,
         "advanced_button": "Autre image ou options...",
+        "anyway": null,
         "boot_line": null,
         "button": "Écrire et effacer ce disque (choisir une image)",
         "enabled": false,
@@ -662,6 +669,7 @@
       "panel": {
         "advanced": false,
         "advanced_button": "Autre image ou options...",
+        "anyway": null,
         "boot_line": null,
         "button": "Écrire et effacer ce disque (choisir une image)",
         "enabled": false,
@@ -830,6 +838,7 @@
       "panel": {
         "advanced": false,
         "advanced_button": "Autre image ou options...",
+        "anyway": null,
         "boot_line": null,
         "button": "Écrire et effacer ce disque (choisir une image)",
         "enabled": false,
@@ -917,6 +926,7 @@
         "notice": null,
         "system": {
           "affiliation": null,
+          "anyway": "Écrire quand même",
           "back": "Tous les systèmes",
           "busy": false,
           "download": "Télécharger",
@@ -925,12 +935,16 @@
           "name": "Debian",
           "variants": [
             {
+              "anyway": null,
+              "download": "debian-13-netinst-x86_64",
               "facts": "GNOME · Clé USB",
               "id": "debian-13-netinst-x86_64",
               "note": null,
               "title": "Debian 13.7.0 netinst"
             },
             {
+              "anyway": null,
+              "download": null,
               "facts": "Clé USB · évaluation",
               "id": null,
               "note": "à télécharger sur https://www.debian.org/, puis Autre image",
@@ -967,6 +981,7 @@
       "panel": {
         "advanced": false,
         "advanced_button": "Autre image ou options...",
+        "anyway": null,
         "boot_line": null,
         "button": "Écrire et effacer ce disque (choisir une image)",
         "enabled": false,

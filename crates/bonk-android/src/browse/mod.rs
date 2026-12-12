@@ -1,6 +1,6 @@
 pub(crate) mod download;
 
-use bonk_ui::browse::{BrowseMessage, variant_facts};
+use bonk_ui::browse::{BrowseMessage, anyway_button, variant_facts};
 use bonk_ui::catalog::{CatalogState, Choice, System, affiliation_note};
 use bonk_ui::model::{Message, Model};
 use bonk_ui::settings::Screen;
@@ -90,6 +90,7 @@ fn system_page(model: &Model, system: &System) -> Value {
         "back": lang.pick("All systems", "Tous les systèmes"),
         "write": lang.pick("Write this image", "Écrire cette image"),
         "download": lang.pick("Download", "Télécharger"),
+        "anyway": anyway_button(model.support(), lang),
         "busy": download::running(model),
         "downloading": download::panel(model, system),
         "variants": variants,
@@ -98,11 +99,13 @@ fn system_page(model: &Model, system: &System) -> Value {
 
 fn variant(model: &Model, choice: &Choice) -> Value {
     let (lang, note) = (model.lang, model.choice_note(choice));
-    let id = note.is_none().then_some(choice.id.as_str());
+    let id = Some(choice.id.as_str());
     json!({
         "title": format!("{} {}", choice.name, choice.title(lang)),
         "facts": variant_facts(choice, lang),
-        "id": id,
+        "id": id.filter(|_| note.is_none()),
+        "download": id.filter(|_| choice.downloads()),
+        "anyway": id.filter(|_| model.offers_anyway(choice)),
         "note": note,
     })
 }
@@ -118,6 +121,7 @@ pub(crate) fn message_of(input: &Value, model: &Model) -> Option<Message> {
         },
         "catalog_search" => BrowseMessage::Search(text("value").unwrap_or_default()),
         "catalog_system" => BrowseMessage::OpenSystem(text("name")?),
+        "catalog_write" if input["anyway"] == true => BrowseMessage::WriteAnyway(text("id")?),
         "catalog_write" => BrowseMessage::Write(text("id")?),
         "catalog_download" => download::message_of(input, model)?,
         "catalog_filter" => filter_message(model, input["kind"].as_str()?, text("value"))?,

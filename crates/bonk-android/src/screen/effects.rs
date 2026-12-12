@@ -128,7 +128,7 @@ pub(super) fn draft_of(model: &Model) -> Option<Value> {
         "device": device,
         "image": image.trim(),
         "hash": hash.trim(),
-        "raw": raw,
+        "raw": *raw || model.writes_anyway(),
         "mbr": mbr,
         "hybrid": model.catalog.hybrid_of(image.trim()),
         "size_bytes": model.catalog.signed_size(image.trim()),
