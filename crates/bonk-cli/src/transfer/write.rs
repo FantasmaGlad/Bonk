@@ -35,7 +35,10 @@ impl WriteSource {
             id,
             args.catalog_url.as_deref(),
             args.cache_dir.as_deref(),
-            crate::catalog::Destination::Drive,
+            crate::catalog::Route {
+                to: crate::catalog::Destination::Drive,
+                anyway: args.anyway,
+            },
         )?;
         Ok(Self {
             path: found.url,
@@ -71,7 +74,7 @@ pub(crate) fn run_write(
         Err(error) => return finish::<()>(Err(error), &args.common, out, err, |_, _| Ok(())),
     };
     let mut job = write_job(args, source.path.clone(), source.expected_sha256.clone());
-    job.mode = crate::catalog::mode_for(job.mode, source.hybrid);
+    job.mode = crate::catalog::mode_for(job.mode, source.hybrid, args.anyway);
     log::debug!(target: "bonk::cli", target_kind = if args.common.simulate { "image" } else { "disk" }, dry_run = args.dry_run; "command write");
     let mut notices = opener.open(args.notify);
     let mut download: Option<Progress> = None;

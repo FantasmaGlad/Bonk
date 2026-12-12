@@ -344,7 +344,7 @@ mod tests {
         };
         let mut catalog = catalog();
         catalog.images[1].source = raw;
-        let refused = |catalog: &Catalog, destination| {
+        let refused = |catalog: &Catalog, destination: Destination| {
             resolve_image(catalog, "u22", destination)
                 .err()
                 .map(|e| (e.code, e.message))
@@ -364,6 +364,10 @@ mod tests {
             refused(&catalog, Destination::Drive).map(|(_, message)| message),
             Some("ubuntu 1 does not boot written to a USB drive: board only".to_owned())
         );
+        for to in [Destination::Drive, Destination::Disc] {
+            let found = resolve_image(&catalog, "u22", Route { to, anyway: true });
+            assert!(found.is_ok(), "{to:?} anyway: {:?}", found.err());
+        }
     }
 
     #[test]
@@ -374,9 +378,10 @@ mod tests {
         catalog.images[1].hybrid = true;
         let found = resolve_image(&catalog, "u22", Destination::Drive)?;
         assert!(found.hybrid);
-        assert_eq!(mode_for(Auto, true), Hybrid);
-        assert_eq!(mode_for(Raw, true), Raw, "the requested mode wins");
-        assert_eq!(mode_for(Auto, false), Auto);
+        assert_eq!(mode_for(Auto, true, false), Hybrid);
+        assert_eq!(mode_for(Raw, true, false), Raw, "the requested mode wins");
+        assert_eq!(mode_for(Auto, false, false), Auto);
+        assert_eq!(mode_for(Auto, true, true), Raw, "anyway writes the bytes");
         Ok(())
     }
 

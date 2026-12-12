@@ -17,6 +17,7 @@ fn burner() -> DriveInfo {
             kind: Some("CD-RW"),
             state: Some("complete"),
         }),
+        capacity_bytes: Some(737_280_000),
         mount_points: Vec::new(),
     }
 }
@@ -128,6 +129,43 @@ fn an_address_outside_the_list_is_refused_on_screen() {
     assert!(matches!(app.write, WriteState::Draft { .. }));
 }
 
+const RAW: &str = "ubuntu-24.04-desktop-x86_64";
+
+fn whole_list_on_a_burner() -> App {
+    use bonk_ui::browse::BrowseMessage;
+    let mut app = burner_chosen();
+    let mut systems = super::menu::catalog_versions();
+    systems[0].choices[1].routes.disc = false;
+    app.catalog = bonk_ui::catalog::CatalogState::Ready(systems);
+    for message in [
+        BrowseMessage::Open,
+        BrowseMessage::OpenSystem("Ubuntu".to_owned()),
+    ] {
+        let _ = app.update(Message::Browse(message));
+    }
+    assert!(!shows(&app, "Graver quand même"), "hidden for the burner");
+    let _ = app.update(Message::Browse(BrowseMessage::Whole(true)));
+    app
+}
+
+#[test]
+fn an_image_for_a_drive_is_burned_anyway_behind_a_warning() {
+    let mut app = whole_list_on_a_burner();
+    for present in [
+        "Pas une image de disque : écrivez-la sur une clé",
+        "Graver quand même",
+    ] {
+        assert!(shows(&app, present), "{present}");
+    }
+    let _ = app.update(Message::Browse(
+        bonk_ui::browse::BrowseMessage::WriteAnyway(RAW.to_owned()),
+    ));
+    assert!(shows(
+        &app,
+        "Pas une image de disque : écrivez-la sur une clé. Bonk grave ses octets comme un fichier : le disque risque de ne pas démarrer."
+    ));
+}
+
 pub(super) fn captures(dir: &std::path::Path) -> Capture {
     let mut app = burner_chosen();
     capture(&app, 640.0, dir, "window-burner")?;
@@ -136,5 +174,11 @@ pub(super) fn captures(dir: &std::path::Path) -> Capture {
     let _ = app.update(Message::Burn(BurnMessage::ToggleErase(true)));
     let _ = app.update(Message::ToggleDetails);
     capture(&app, 800.0, dir, "window-burner-options")?;
-    capture_a(&app, Size::new(560.0, 1100.0), dir, "window-burner-narrow")
+    capture_a(&app, Size::new(560.0, 1100.0), dir, "window-burner-narrow")?;
+    let mut app = whole_list_on_a_burner();
+    capture(&app, 800.0, dir, "window-burner-whole-list")?;
+    let _ = app.update(Message::Browse(
+        bonk_ui::browse::BrowseMessage::WriteAnyway(RAW.to_owned()),
+    ));
+    capture(&app, 800.0, dir, "window-burner-anyway")
 }

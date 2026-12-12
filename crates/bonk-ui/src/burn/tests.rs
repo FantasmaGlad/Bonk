@@ -30,6 +30,7 @@ fn drive(id: &str, records: &[&'static str]) -> DriveInfo {
             kind: Some("CD-RW"),
             state: Some("complete"),
         }),
+        capacity_bytes: Some(737_280_000),
         mount_points: vec!["/media/disc".to_owned()],
     }
 }
@@ -85,7 +86,12 @@ fn debian() -> System {
             media: "usb".to_owned(),
             arch: "x86_64".to_owned(),
             boot: None,
-            routes: bonk_catalog::search::Routes::default(),
+            routes: bonk_catalog::search::Routes {
+                drive: true,
+                vault: true,
+                disc: true,
+                size_bytes: None,
+            },
         }],
         not_affiliated_with: None,
     }
@@ -177,6 +183,53 @@ fn a_catalog_image_is_burned_by_its_identifier_through_the_route_in_use() {
             "socks5h://127.0.0.1:9050"
         ]
     );
+}
+
+fn raw_image() -> System {
+    let mut system = debian();
+    system.choices[0].id = "raspberry-pi-os-arm64".to_owned();
+    system.choices[0].routes.disc = false;
+    system
+}
+
+#[test]
+fn an_image_for_another_support_is_burned_only_anyway_and_with_a_warning() {
+    use crate::browse::BrowseMessage;
+    const PI: &str = "raspberry-pi-os-arm64";
+    let mut model = listed();
+    model.catalog = CatalogState::Ready(vec![raw_image()]);
+    let _ = model.update(Message::Select(BURNER.to_owned()));
+    for message in [
+        BrowseMessage::Open,
+        BrowseMessage::OpenSystem("Debian".to_owned()),
+        BrowseMessage::Whole(true),
+        BrowseMessage::Write(PI.to_owned()),
+    ] {
+        let _ = model.update(Message::Browse(message));
+    }
+    assert_eq!(model.requested, None, "no plain write for a raw image");
+    assert!(
+        model
+            .catalog_focus_order()
+            .contains(&Focus::Anyway(PI.to_owned()))
+    );
+    let _ = model.update(Message::Browse(BrowseMessage::WriteAnyway(PI.to_owned())));
+    assert_eq!(model.browse.anyway.as_deref(), Some(PI));
+    let warning = model.anyway_warning().expect("a warning in the draft");
+    assert!(
+        warning.starts_with("Not a disc image: write it to a drive."),
+        "{warning}"
+    );
+    assert!(warning.contains("may not start"), "{warning}");
+    if let WriteState::Draft { chosen, .. } = &mut model.write {
+        *chosen = Instant::now()
+            .checked_sub(Duration::from_secs(4))
+            .expect("a clock past its first seconds");
+    }
+    let args = launched(&mut model);
+    assert_eq!(args[2..5], ["--image", PI, "--anyway"], "{args:?}");
+    let _ = model.update(Message::DismissWrite);
+    assert_eq!(model.browse.anyway, None);
 }
 
 #[test]

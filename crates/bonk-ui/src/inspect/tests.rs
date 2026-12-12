@@ -126,7 +126,12 @@ fn catalog_image_gives_its_proof_and_secure_boot_without_download() {
             }),
             secure_boot: Some(json!({"microsoft_uefi_ca": ["Microsoft UEFI CA 2023"]})),
         }),
-        routes: bonk_catalog::search::Routes::default(),
+        routes: bonk_catalog::search::Routes {
+            drive: true,
+            vault: true,
+            disc: true,
+            size_bytes: None,
+        },
     };
     assert_eq!(
         crate::browse::variant_facts(&choice, Lang::Fr),

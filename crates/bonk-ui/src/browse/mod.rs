@@ -1,16 +1,18 @@
+mod anyway;
 mod download;
 mod filter;
 mod labels;
 mod lists;
 mod text;
 
+pub use anyway::anyway_button;
 pub use download::{DownloadState, Step, download_args};
 pub use filter::{BrowseFilter, Options, options};
 pub use labels::{desktop_label, media_label};
 pub use lists::{FilterKind, FilterList, filter_lists};
 pub use text::{variant_facts, writable_count};
 
-use crate::catalog::{CatalogState, ChoiceSource, System};
+use crate::catalog::{CatalogState, Choice, System};
 use crate::model::{Effects, Focus, Model};
 use crate::settings::Screen;
 
@@ -19,6 +21,7 @@ pub struct BrowseState {
     pub filter: BrowseFilter,
     pub opened: Option<String>,
     pub download: Option<DownloadState>,
+    pub anyway: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -30,9 +33,11 @@ pub enum BrowseMessage {
     Base(Option<String>),
     Desktop(Option<String>),
     Media(Option<String>),
+    Whole(bool),
     OpenSystem(String),
     CloseSystem,
     Write(String),
+    WriteAnyway(String),
     Download(String),
     CancelDownload,
     DownloadEvent(crate::event::Event),
@@ -52,9 +57,32 @@ impl Model {
     #[must_use]
     pub fn browsed(&self) -> Vec<&System> {
         match &self.catalog {
-            CatalogState::Ready(systems) => self.browse.filter.apply(systems),
+            CatalogState::Ready(systems) => self.browse.filter.apply(systems, self.support()),
             _ => Vec::new(),
         }
+    }
+
+    #[must_use]
+    pub fn keeps_choice(&self, system: &System, choice: &Choice) -> bool {
+        self.browse
+            .filter
+            .keeps_choice(system, choice, self.support())
+    }
+
+    #[must_use]
+    pub fn filter_lists(&self, systems: &[System]) -> Vec<FilterList> {
+        filter_lists(
+            systems,
+            &self.terms,
+            &self.browse.filter,
+            self.support(),
+            self.lang,
+        )
+    }
+
+    #[must_use]
+    pub fn image_count(&self, system: &System) -> String {
+        writable_count(system, self.support(), self.lang)
     }
 
     pub fn apply_browse(&mut self, message: BrowseMessage) -> Effects {
@@ -70,6 +98,7 @@ impl Model {
             BrowseMessage::Base(id) => filter.base = id,
             BrowseMessage::Desktop(id) => filter.desktop = id,
             BrowseMessage::Media(id) => filter.media = id,
+            BrowseMessage::Whole(on) => filter.whole = on,
             BrowseMessage::OpenSystem(name) => {
                 self.browse.opened = Some(name);
                 self.focus = Some(Focus::CloseSystem);
@@ -77,7 +106,8 @@ impl Model {
             BrowseMessage::CloseSystem => {
                 self.focus = self.browse.opened.take().map(Focus::System);
             }
-            BrowseMessage::Write(id) => return self.write_from_catalog(id),
+            BrowseMessage::Write(id) => return self.write_from_catalog(id, false),
+            BrowseMessage::WriteAnyway(id) => return self.write_from_catalog(id, true),
             BrowseMessage::Download(id) => return self.start_download(id),
             BrowseMessage::CancelDownload => return self.cancel_download(),
             BrowseMessage::DownloadEvent(event) => return self.download_event(event),
@@ -111,15 +141,22 @@ impl Model {
     }
 
     /// The image waits for a drive as a `bonk://` link does: the user still picks the drive and confirms.
-    fn write_from_catalog(&mut self, id: String) -> Effects {
+    fn write_from_catalog(&mut self, id: String, anyway: bool) -> Effects {
+        let support = self.support();
         let writable = self.opened_system().is_some_and(|system| {
             system.choices.iter().any(|choice| {
-                choice.id == id && matches!(choice.source, ChoiceSource::Download { .. })
+                choice.id == id
+                    && if anyway {
+                        choice.goes_anyway(support)
+                    } else {
+                        choice.goes_to(support)
+                    }
             })
         });
         if !writable {
             return Vec::new();
         }
+        self.browse.anyway = anyway.then(|| id.clone());
         self.screen = Screen::Main;
         self.browse.opened = None;
         self.focus = None;
@@ -139,14 +176,8 @@ impl Model {
                     system
                         .choices
                         .iter()
-                        .filter(|choice| self.browse.filter.keeps_choice(system, choice))
-                        .filter(|choice| matches!(choice.source, ChoiceSource::Download { .. }))
-                        .flat_map(|choice| {
-                            [
-                                Focus::Variant(choice.id.clone()),
-                                Focus::Download(choice.id.clone()),
-                            ]
-                        }),
+                        .filter(|choice| self.keeps_choice(system, choice))
+                        .flat_map(|choice| self.variant_focus(choice)),
                 );
             }
             None => {
@@ -159,6 +190,19 @@ impl Model {
             }
         }
         order
+    }
+
+    fn variant_focus(&self, choice: &Choice) -> Vec<Focus> {
+        let id = || choice.id.clone();
+        if choice.goes_to(self.support()) {
+            vec![Focus::Variant(id()), Focus::Download(id())]
+        } else if self.offers_anyway(choice) {
+            vec![Focus::Download(id()), Focus::Anyway(id())]
+        } else if choice.downloads() {
+            vec![Focus::Download(id())]
+        } else {
+            Vec::new()
+        }
     }
 }
 

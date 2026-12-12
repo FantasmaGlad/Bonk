@@ -1,8 +1,8 @@
 use iced::widget::{Column, button, column, row, scrollable, text};
 use iced::{Element, Fill};
 
-use bonk_ui::browse::{BrowseMessage, DownloadState, variant_facts};
-use bonk_ui::catalog::{Choice, ChoiceSource, System, affiliation_note, source_note};
+use bonk_ui::browse::{BrowseMessage, DownloadState, anyway_button, variant_facts};
+use bonk_ui::catalog::{Choice, System, affiliation_note};
 
 use crate::app::view::menu::sized_logo;
 use crate::theme;
@@ -31,7 +31,7 @@ impl App {
         let variants = system
             .choices
             .iter()
-            .filter(|choice| self.browse.filter.keeps_choice(system, choice))
+            .filter(|choice| self.keeps_choice(system, choice))
             .map(|choice| self.variant_row(choice));
         let list =
             scrollable(Column::with_children(variants).spacing(8).padding([0, 4])).height(Fill);
@@ -59,17 +59,20 @@ impl App {
         ]
         .spacing(2)
         .width(Fill);
-        let action: Element<'a, Message> = match (&choice.source, source_note(&choice.source, lang))
-        {
-            (_, None) => self.variant_buttons(&choice.id),
-            (ChoiceSource::Vault, Some(note)) => row![
+        let action: Element<'a, Message> = match self.choice_note(choice) {
+            None => self.variant_buttons(&choice.id),
+            Some(note) if choice.downloads() => row![
                 text(note).size(12).color(theme::muted()),
                 self.download_button(&choice.id),
             ]
+            .extend(
+                self.offers_anyway(choice)
+                    .then(|| self.anyway_button(&choice.id)),
+            )
             .spacing(8)
             .align_y(iced::Center)
             .into(),
-            (_, Some(note)) => text(note).size(12).color(theme::muted()).into(),
+            Some(note) => text(note).size(12).color(theme::muted()).into(),
         };
         super::super::boxed(row![about, action].spacing(12).align_y(iced::Center).into())
     }
@@ -84,6 +87,16 @@ impl App {
             self.has_focus(Focus::Variant(id.to_owned())),
         );
         row![self.download_button(id), write].spacing(8).into()
+    }
+
+    fn anyway_button<'a>(&self, id: &str) -> Element<'a, Message> {
+        ring(
+            button(text(anyway_button(self.support(), self.lang)).size(13))
+                .on_press(Message::Browse(BrowseMessage::WriteAnyway(id.to_owned())))
+                .padding([6, 12])
+                .style(theme::card_button(false)),
+            self.has_focus(Focus::Anyway(id.to_owned())),
+        )
     }
 
     fn download_button<'a>(&self, id: &str) -> Element<'a, Message> {

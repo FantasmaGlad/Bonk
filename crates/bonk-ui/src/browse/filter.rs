@@ -1,4 +1,4 @@
-use bonk_catalog::search;
+use bonk_catalog::search::{self, Support};
 
 use crate::catalog::{Choice, System};
 use crate::terms::Terms;
@@ -12,6 +12,7 @@ pub struct BrowseFilter {
     pub base: Option<String>,
     pub desktop: Option<String>,
     pub media: Option<String>,
+    pub whole: bool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -23,7 +24,7 @@ pub struct Options {
 }
 
 impl BrowseFilter {
-    fn query(&self) -> search::Query {
+    fn query(&self, support: Option<Support>) -> search::Query {
         search::Query {
             text: self.search.clone(),
             uses: self.uses.clone(),
@@ -31,12 +32,12 @@ impl BrowseFilter {
             desktop: self.desktop.clone(),
             media: self.media.clone(),
             arch: None,
-            support: None,
+            support: support.filter(|_| !self.whole),
         }
     }
 
-    pub fn apply<'a>(&self, systems: &'a [System]) -> Vec<&'a System> {
-        let query = self.query();
+    pub fn apply<'a>(&self, systems: &'a [System], support: Option<Support>) -> Vec<&'a System> {
+        let query = self.query(support);
         systems
             .iter()
             .filter(|system| {
@@ -44,14 +45,15 @@ impl BrowseFilter {
                     && system
                         .choices
                         .iter()
-                        .any(|choice| self.keeps_choice(system, choice))
+                        .any(|choice| self.keeps_choice(system, choice, support))
             })
             .collect()
     }
 
     #[must_use]
-    pub fn keeps_choice(&self, system: &System, choice: &Choice) -> bool {
-        self.query().keeps_image(system.facts(), choice.facts())
+    pub fn keeps_choice(&self, system: &System, choice: &Choice, support: Option<Support>) -> bool {
+        self.query(support)
+            .keeps_image(system.facts(), choice.facts())
     }
 }
 
@@ -84,12 +86,17 @@ mod tests {
             label: "1".to_owned(),
             end_of_life: false,
             note: None,
-            source: ChoiceSource::NotForUsb,
+            source: ChoiceSource::OfficialPage(String::new()),
             desktop: Some(desktop.to_owned()),
             media: media.to_owned(),
             arch: "x86_64".to_owned(),
             boot: None,
-            routes: bonk_catalog::search::Routes::default(),
+            routes: bonk_catalog::search::Routes {
+                drive: true,
+                vault: true,
+                disc: true,
+                size_bytes: None,
+            },
         }
     }
 
@@ -125,7 +132,7 @@ mod tests {
 
     fn names(filter: &BrowseFilter, systems: &[System]) -> Vec<String> {
         filter
-            .apply(systems)
+            .apply(systems, None)
             .iter()
             .map(|s| s.name.clone())
             .collect()

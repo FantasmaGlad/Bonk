@@ -111,7 +111,7 @@ fn chosen(input: &Value, model: &Model) -> Option<Message> {
         return None;
     };
     let index = usize::try_from(input["index"].as_u64()?).ok()?;
-    let choice = model.menu_filter.writable(systems).get(index).copied()?;
+    let choice = model.menu_choices(systems).get(index).copied()?;
     Some(Message::MenuChose(Box::new(choice.clone())))
 }
 

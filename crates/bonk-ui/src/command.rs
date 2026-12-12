@@ -24,6 +24,7 @@ pub struct WriteView<'a> {
     pub file_name: Option<&'a str>,
     pub hybrid: bool,
     pub catalog_id: Option<&'a str>,
+    pub anyway: bool,
 }
 
 impl Default for WriteView<'_> {
@@ -37,6 +38,7 @@ impl Default for WriteView<'_> {
             file_name: None,
             hybrid: false,
             catalog_id: None,
+            anyway: false,
         }
     }
 }
@@ -69,6 +71,9 @@ impl<'a> WriteView<'a> {
         }
         if self.force {
             arguments.push("--force".to_owned());
+        }
+        if self.anyway && self.catalog_id.is_some() {
+            arguments.push("--anyway".to_owned());
         }
         arguments
     }
@@ -287,6 +292,7 @@ mod tests_write {
             file_name: None,
             hybrid: false,
             catalog_id: None,
+            anyway: false,
         };
         let commands = equivalent_commands(ViewOptions::default(), Some("usb-a"), Some(view));
         assert_eq!(
@@ -302,6 +308,7 @@ mod tests_write {
             file_name: None,
             hybrid: false,
             catalog_id: None,
+            anyway: true,
         };
         assert_eq!(
             view.arguments(),

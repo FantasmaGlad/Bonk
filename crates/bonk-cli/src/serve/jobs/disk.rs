@@ -144,7 +144,7 @@ pub(in crate::serve) fn write_task(a: DiskArgs, p: TransferParams) -> Result<Tas
             dry_run: p.dry_run,
             yes: p.yes,
             expected_sha256: found.sha256,
-            mode: crate::catalog::mode_for(a.mode, found.hybrid),
+            mode: crate::catalog::mode_for(a.mode, found.hybrid, false),
             table: a.table,
             elevation: a.elevation,
             force: p.force,

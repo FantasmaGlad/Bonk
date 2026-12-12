@@ -6,6 +6,7 @@ pub struct BurnView<'a> {
     pub hash: &'a str,
     pub catalog_id: Option<&'a str>,
     pub erase: bool,
+    pub anyway: bool,
 }
 
 impl BurnView<'_> {
@@ -15,6 +16,9 @@ impl BurnView<'_> {
             Some(id) => vec!["--image".to_owned(), id.to_owned()],
             None => self.given_file(),
         };
+        if self.anyway && self.catalog_id.is_some() {
+            arguments.push("--anyway".to_owned());
+        }
         if self.erase {
             arguments.push("--erase".to_owned());
         }

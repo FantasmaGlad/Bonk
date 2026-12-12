@@ -1,5 +1,5 @@
 use super::*;
-use crate::catalog::Choice;
+use crate::catalog::{Choice, ChoiceSource};
 use crate::event::{Event, Outcome};
 use crate::model::{Effect, Message};
 
@@ -22,7 +22,12 @@ fn debian() -> System {
         media: "usb".to_owned(),
         arch: "x86_64".to_owned(),
         boot: None,
-        routes: bonk_catalog::search::Routes::default(),
+        routes: bonk_catalog::search::Routes {
+            drive: true,
+            vault: true,
+            disc: true,
+            size_bytes: None,
+        },
     };
     let dvd = Choice {
         id: "debian-dvd".to_owned(),

@@ -1,7 +1,9 @@
 use bonk_catalog::search;
 use bonk_hal::Lang;
 
-use super::{Choice, ChoiceSource, System};
+use bonk_catalog::search::Support;
+
+use super::{Choice, System};
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct MenuFilter {
@@ -57,12 +59,16 @@ impl MenuFilter {
 
     /// Every shown row, in menu order; only writable rows carry an index, the one the keyboard and the
     /// app's touched row refer to.
-    pub fn rows<'a>(&self, systems: &'a [System]) -> Vec<(&'a System, &'a Choice, Option<usize>)> {
+    pub fn rows<'a>(
+        &self,
+        systems: &'a [System],
+        support: Option<Support>,
+    ) -> Vec<(&'a System, &'a Choice, Option<usize>)> {
         let mut index = 0;
         let mut rows = Vec::new();
         for system in self.apply(systems) {
             for choice in self.choices(system) {
-                let writable = matches!(choice.source, ChoiceSource::Download { .. });
+                let writable = choice.goes_to(support);
                 rows.push((system, choice, writable.then_some(index)));
                 index += usize::from(writable);
             }
@@ -70,8 +76,8 @@ impl MenuFilter {
         rows
     }
 
-    pub fn writable<'a>(&self, systems: &'a [System]) -> Vec<&'a Choice> {
-        self.rows(systems)
+    pub fn writable<'a>(&self, systems: &'a [System], support: Option<Support>) -> Vec<&'a Choice> {
+        self.rows(systems, support)
             .into_iter()
             .filter_map(|(_, choice, index)| index.map(|_| choice))
             .collect()
@@ -104,6 +110,26 @@ impl MenuFilter {
                 .ordered(systems.iter().filter_map(|s| s.base.as_ref())),
             systems: names,
         }
+    }
+}
+
+impl crate::model::Model {
+    #[must_use]
+    pub fn menu_rows<'a>(
+        &self,
+        systems: &'a [System],
+    ) -> Vec<(&'a System, &'a Choice, Option<usize>)> {
+        self.menu_filter.rows(systems, self.support())
+    }
+
+    #[must_use]
+    pub fn menu_choices<'a>(&self, systems: &'a [System]) -> Vec<&'a Choice> {
+        self.menu_filter.writable(systems, self.support())
+    }
+
+    #[must_use]
+    pub fn choice_note(&self, choice: &Choice) -> Option<String> {
+        super::source_note(choice, self.support(), self.lang)
     }
 }
 

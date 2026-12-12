@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use bonk_catalog::manifest::{Boot, CatalogReport, Channel, Image, ImageSource};
-use bonk_catalog::search::{self, FamilyFacts, ImageFacts, Routes};
+use bonk_catalog::search::{self, FamilyFacts, ImageFacts, Routes, Support};
 use bonk_hal::Lang;
 
 mod menu;
@@ -69,6 +69,41 @@ impl Choice {
         }
     }
 
+    #[must_use]
+    pub fn downloads(&self) -> bool {
+        matches!(self.source, ChoiceSource::Download { .. })
+    }
+
+    #[must_use]
+    pub fn goes_to(&self, support: Option<Support>) -> bool {
+        self.downloads()
+            && match support {
+                Some(disc @ Support::Disc { .. }) => self.routes.reach(disc),
+                _ => self.reaches(support),
+            }
+    }
+
+    #[must_use]
+    pub fn goes_anyway(&self, support: Option<Support>) -> bool {
+        support.is_some() && self.downloads() && !self.reaches(support)
+    }
+
+    fn reaches(&self, support: Option<Support>) -> bool {
+        match support {
+            Some(Support::Drive) => self.routes.drive,
+            Some(Support::Disc { .. }) => self.routes.disc,
+            None => self.routes.drive || self.routes.disc,
+        }
+    }
+
+    fn rank(&self) -> u8 {
+        match (self.goes_to(Some(Support::Drive)), self.routes.vault) {
+            (true, _) => 0,
+            (false, true) => 1,
+            (false, false) => 2,
+        }
+    }
+
     /// The label comes from the catalog; what Bonk adds follows the window language.
     pub fn title(&self, lang: Lang) -> String {
         if self.end_of_life {
@@ -96,8 +131,6 @@ pub enum ChoiceSource {
     },
     /// No stable link at the publisher: the address of its page, to open oneself.
     OfficialPage(String),
-    NotForUsb,
-    Vault,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -157,17 +190,37 @@ pub fn official_page_note(page: &str, lang: Lang) -> String {
 
 /// What a variant that Bonk cannot write shows in place of its write button.
 #[must_use]
-pub fn source_note(source: &ChoiceSource, lang: Lang) -> Option<String> {
-    match source {
-        ChoiceSource::Download { .. } => None,
-        ChoiceSource::OfficialPage(page) => Some(official_page_note(page, lang)),
-        ChoiceSource::Vault => Some(vault_note(lang).to_owned()),
-        ChoiceSource::NotForUsb => Some(
-            lang.pick(
-                "Does not start from a drive",
-                "Ne démarre pas depuis une clé",
+pub fn source_note(choice: &Choice, support: Option<Support>, lang: Lang) -> Option<String> {
+    if choice.goes_to(support) {
+        return None;
+    }
+    Some(match (&choice.source, choice.reaches(support)) {
+        (ChoiceSource::OfficialPage(page), true) => official_page_note(page, lang),
+        (ChoiceSource::Download { .. }, true) => lang
+            .pick(
+                "Larger than the disc this drive takes",
+                "Plus grande que le disque de ce graveur",
             )
             .to_owned(),
+        (_, false) => other_route_note(choice.routes, support, lang).to_owned(),
+    })
+}
+
+fn other_route_note(routes: Routes, support: Option<Support>, lang: Lang) -> &'static str {
+    match support {
+        Some(Support::Disc { .. }) if routes.drive => lang.pick(
+            "Not a disc image: write it to a drive",
+            "Pas une image de disque : écrivez-la sur une clé",
+        ),
+        Some(Support::Disc { .. }) => lang.pick("Not a disc image", "Pas une image de disque"),
+        _ if routes.vault => vault_note(lang),
+        _ if routes.disc => lang.pick(
+            "Does not start from a drive: burn it to a disc",
+            "Ne démarre pas depuis une clé : gravez-la sur un disque",
+        ),
+        _ => lang.pick(
+            "Does not start from a drive",
+            "Ne démarre pas depuis une clé",
         ),
     }
 }
@@ -245,22 +298,18 @@ fn label_of(image: &Image) -> String {
 }
 
 fn choice(image: &Image) -> Choice {
-    let routes = Routes::of(image);
     let source = match &image.source {
         ImageSource::Download {
             url,
             sha256,
             size_bytes,
-        } if routes.drive => ChoiceSource::Download {
+        } => ChoiceSource::Download {
             url: url.clone(),
             sha256: sha256.clone(),
             size_bytes: *size_bytes,
             file_name: image.file_name.clone(),
             hybrid: image.hybrid,
         },
-        ImageSource::Download { .. } if routes.vault => ChoiceSource::Vault,
-        ImageSource::Download { .. } => ChoiceSource::NotForUsb,
-        ImageSource::OfficialPage { .. } if !routes.drive => ChoiceSource::NotForUsb,
         ImageSource::OfficialPage { official_page } => {
             ChoiceSource::OfficialPage(official_page.clone())
         }
@@ -278,7 +327,7 @@ fn choice(image: &Image) -> Choice {
         media: search::media_of(image.media.as_deref(), image.usb_boot).to_owned(),
         arch: image.arch.clone(),
         boot: image.boot.clone(),
-        routes,
+        routes: Routes::of(image),
     }
 }
 
@@ -296,11 +345,7 @@ pub fn systems(report: &CatalogReport) -> Vec<System> {
                 .map(choice)
                 .collect();
             // What Bonk can write comes first, then what starts from a vault: a CD-only file is listed last.
-            choices.sort_by_key(|c| match c.source {
-                ChoiceSource::NotForUsb => 2,
-                ChoiceSource::Vault => 1,
-                _ => 0,
-            });
+            choices.sort_by_key(Choice::rank);
             (!choices.is_empty()).then(|| System {
                 id: family.id.clone(),
                 name: family.name.clone(),
@@ -356,6 +401,8 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+
+    const DRIVE: Option<Support> = Some(Support::Drive);
 
     fn parse(report: &Value) -> Vec<System> {
         serde_json::from_value(report.clone())
@@ -484,7 +531,7 @@ mod tests {
         let systems = parse(&report());
 
         assert_eq!(
-            MenuFilter::default().writable(&systems).len(),
+            MenuFilter::default().writable(&systems, DRIVE).len(),
             2,
             "a CD image is not written"
         );
@@ -510,9 +557,11 @@ mod tests {
         };
         assert_eq!(windows.apply(&systems)[0].name, "Windows");
         let cd = &systems[0].choices[2];
+        assert_eq!(cd.label, "1 aarch64");
+        assert!(!cd.goes_to(DRIVE) && cd.goes_to(Some(Support::Disc { free_bytes: None })));
         assert_eq!(
-            (cd.label.as_str(), cd.source.clone()),
-            ("1 aarch64", ChoiceSource::NotForUsb)
+            source_note(cd, DRIVE, Lang::Fr).as_deref(),
+            Some("Ne démarre pas depuis une clé : gravez-la sur un disque")
         );
         assert_eq!(cd.note.as_deref(), Some("CD"));
         assert_eq!(cd.name, "Kubuntu", "a variant keeps its own name");
@@ -557,12 +606,15 @@ mod tests {
             .map(|c| c.arch.as_str())
             .collect();
         assert_eq!(shown, ["aarch64"]);
-        assert!(arm.writable(&systems).is_empty(), "the ARM image is a CD");
+        assert!(
+            arm.writable(&systems, DRIVE).is_empty(),
+            "the ARM image is a CD"
+        );
         let x86 = MenuFilter {
             arch: Some("x86_64".to_owned()),
             ..MenuFilter::default()
         };
-        assert_eq!(x86.writable(&systems).len(), 2);
+        assert_eq!(x86.writable(&systems, DRIVE).len(), 2);
         assert_eq!(
             MenuFilter::default()
                 .lists(&systems, &crate::terms::Terms::default())
@@ -592,7 +644,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_drive_download_with_its_signed_hash_goes_by_its_id() {
+    fn a_download_with_its_signed_hash_goes_by_its_id() {
         let catalog = CatalogState::Ready(parse(&report()));
         assert_eq!(catalog.image_id("https://u/26.iso", ""), Some("i0"));
         assert_eq!(catalog.image_id("https://u/26.iso", " AA "), Some("i0"));
@@ -601,11 +653,7 @@ mod tests {
             None,
             "a hash typed over the signed one"
         );
-        assert_eq!(
-            catalog.image_id("https://u/cd.iso", ""),
-            None,
-            "not for a drive"
-        );
+        assert_eq!(catalog.image_id("https://u/cd.iso", ""), Some("i3"));
         assert_eq!(catalog.image_id("https://elsewhere/26.iso", ""), None);
         assert_eq!(CatalogState::Loading.image_id("https://u/26.iso", ""), None);
     }

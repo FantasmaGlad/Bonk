@@ -9,6 +9,7 @@ use iced::{Element, Length};
 use bonk_ui::catalog::*;
 use bonk_ui::terms::Terms;
 
+use crate::app::Model;
 use crate::theme;
 
 use super::super::Message;
@@ -163,6 +164,7 @@ fn menu_row<'a>(
     system: &'a System,
     choice: &'a Choice,
     highlighted: bool,
+    note: Option<String>,
     lang: Lang,
 ) -> Element<'a, Message> {
     let title = format!("{} {}", choice.name, choice.title(lang));
@@ -176,43 +178,37 @@ fn menu_row<'a>(
         ]),
         None => line.into(),
     };
-    match &choice.source {
-        ChoiceSource::Download { .. } => button(line)
+    match note {
+        None => button(line)
             .on_press(Message::MenuChose(Box::new(choice.clone())))
             .width(Length::Fill)
             .padding([4, 8])
             .style(theme::card_button(highlighted))
             .into(),
-        ChoiceSource::OfficialPage(page) => {
-            let note = text(official_page_note(page, lang))
-                .size(12)
-                .color(theme::muted());
+        Some(note) => {
+            let note = text(note).size(12).color(theme::muted());
             container(column![line, note]).padding([4, 8]).into()
         }
-        ChoiceSource::NotForUsb | ChoiceSource::Vault => container(line).padding([4, 8]).into(),
     }
 }
 
 pub(crate) fn menu_list<'a>(
+    model: &'a Model,
     systems: &'a [System],
-    filter: &MenuFilter,
-    terms: &Terms,
     highlighted: usize,
-    lang: Lang,
 ) -> Element<'a, Message> {
-    let lines = Column::with_children(
-        filter
-            .rows(systems)
-            .into_iter()
-            .map(|(system, choice, index)| {
-                menu_row(system, choice, index == Some(highlighted), lang)
-            }),
-    )
+    let (filter, lang) = (&model.menu_filter, model.lang);
+    let lines = Column::with_children(model.menu_rows(systems).into_iter().map(
+        |(system, choice, index)| {
+            let note = index.is_none().then(|| model.choice_note(choice)).flatten();
+            menu_row(system, choice, index == Some(highlighted), note, lang)
+        },
+    ))
     .spacing(2);
     // Right margin: the scrollbar must not cover a row's text.
     column![
         menu_search(filter, lang),
-        menu_filters(systems, filter, terms, lang),
+        menu_filters(systems, filter, &model.terms, lang),
         scrollable(lines.padding(iced::Padding::ZERO.right(16)))
             .id(MENU)
             .height(Length::Fixed(260.0)),

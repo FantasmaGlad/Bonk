@@ -18,6 +18,7 @@ pub struct DriveInfo {
     pub families: Vec<&'static str>,
     pub records: Vec<&'static str>,
     pub disc: Option<InsertedDisc>,
+    pub capacity_bytes: Option<u64>,
     pub mount_points: Vec<String>,
 }
 
@@ -45,9 +46,28 @@ impl From<&Drive> for DriveInfo {
                 kind: disc.kind.map(|kind| kind.label),
                 state: disc.state.map(DiscState::name),
             }),
+            capacity_bytes: capacity(drive),
             mount_points: drive.mount_points.clone(),
         }
     }
+}
+
+pub(super) fn capacity(drive: &Drive) -> Option<u64> {
+    let inserted = drive
+        .disc
+        .as_ref()
+        .and_then(|disc| disc.kind)
+        .filter(|kind| kind.recording != Recording::Pressed)
+        .map(|kind| kind.family.largest_blocks());
+    inserted
+        .or_else(|| {
+            drive
+                .records
+                .iter()
+                .map(|kind| kind.family.largest_blocks())
+                .max()
+        })
+        .map(|blocks| u64::from(blocks) * BLOCK as u64)
 }
 
 #[derive(Debug, Serialize, JsonSchema)]

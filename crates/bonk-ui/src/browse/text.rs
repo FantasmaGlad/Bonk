@@ -1,20 +1,25 @@
+use bonk_catalog::search::Support;
 use bonk_hal::Lang;
 
-use crate::catalog::{Choice, ChoiceSource, System};
+use crate::catalog::{Choice, System};
 
 use super::{desktop_label, media_label};
 
 #[must_use]
-pub fn writable_count(system: &System, lang: Lang) -> String {
+pub fn writable_count(system: &System, support: Option<Support>, lang: Lang) -> String {
     let count = system
         .choices
         .iter()
-        .filter(|choice| matches!(choice.source, ChoiceSource::Download { .. }))
+        .filter(|choice| choice.goes_to(support))
         .count();
-    match (count, lang) {
-        (1, _) => lang.pick("1 image to write", "1 image à écrire").to_owned(),
-        (n, Lang::En) => format!("{n} images to write"),
-        (n, Lang::Fr) => format!("{n} images à écrire"),
+    let burn = matches!(support, Some(Support::Disc { .. }));
+    match (count, burn, lang) {
+        (1, false, _) => lang.pick("1 image to write", "1 image à écrire").to_owned(),
+        (1, true, _) => lang.pick("1 image to burn", "1 image à graver").to_owned(),
+        (n, false, Lang::En) => format!("{n} images to write"),
+        (n, false, Lang::Fr) => format!("{n} images à écrire"),
+        (n, true, Lang::En) => format!("{n} images to burn"),
+        (n, true, Lang::Fr) => format!("{n} images à graver"),
     }
 }
 

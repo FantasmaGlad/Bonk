@@ -30,6 +30,7 @@ impl Model {
                 self.write = WriteState::Idle;
                 self.selected = None;
                 self.requested = None;
+                self.browse.anyway = None;
                 self.fix_focus();
             }
             Message::Write(event) => self.on_write_event(event),

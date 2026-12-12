@@ -787,6 +787,14 @@
               "options": [
                 "Clé USB"
               ]
+            },
+            {
+              "all": "Toute la liste",
+              "chosen": "Pour le disque choisi",
+              "kind": "support",
+              "options": [
+                "Pour le disque choisi"
+              ]
             }
           ],
           "none": "Aucun système ne correspond.",

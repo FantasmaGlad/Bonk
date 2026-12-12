@@ -62,6 +62,13 @@ pub(crate) struct BurnArgs {
     )]
     pub(crate) sha256: Option<String>,
 
+    #[arg(
+        long,
+        requires = "image",
+        help = "Burn a catalog image even when it is not a disc image: its bytes are burned as a file and may not start"
+    )]
+    pub(crate) anyway: bool,
+
     #[arg(long, help = "Erase a rewritable disc that holds data, then burn")]
     pub(crate) erase: bool,
 
@@ -154,7 +161,10 @@ fn source(
         id,
         args.catalog_url.as_deref(),
         cache_dir,
-        catalog::Destination::Disc,
+        catalog::Route {
+            to: catalog::Destination::Disc,
+            anyway: args.anyway,
+        },
     )?;
     job::disc_takes(&args.drive, found.size_bytes, args.erase, optical)?;
     catalog::download::fetch_found(id, found, cache_dir, deps, progress)

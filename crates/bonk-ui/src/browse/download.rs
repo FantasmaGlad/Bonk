@@ -1,6 +1,5 @@
 use bonk_core::write::Phase;
 
-use crate::catalog::ChoiceSource;
 use crate::event::{Event, Outcome};
 use crate::model::{Effect, Effects, Model};
 
@@ -59,13 +58,10 @@ impl Model {
             .as_ref()
             .is_some_and(DownloadState::running);
         let downloadable = self.opened_system().is_some_and(|system| {
-            system.choices.iter().any(|choice| {
-                choice.id == id
-                    && matches!(
-                        choice.source,
-                        ChoiceSource::Download { .. } | ChoiceSource::Vault
-                    )
-            })
+            system
+                .choices
+                .iter()
+                .any(|choice| choice.id == id && choice.downloads())
         });
         if busy || !downloadable || self.network_closed() {
             return Vec::new();

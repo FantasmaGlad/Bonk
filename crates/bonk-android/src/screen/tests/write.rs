@@ -121,7 +121,12 @@ fn nixos_catalog() -> CatalogState {
             media: "usb".to_owned(),
             arch: "aarch64".to_owned(),
             boot: None,
-            routes: bonk_catalog::search::Routes::default(),
+            routes: bonk_catalog::search::Routes {
+                drive: true,
+                vault: true,
+                disc: true,
+                size_bytes: None,
+            },
         }],
     }])
 }

@@ -25,21 +25,16 @@ pub(super) fn check(
 pub(super) fn room(drive: &Drive, optical: &Optical) -> Option<u64> {
     let inserted =
         (optical.open)(drive, Access::ReadOnly).and_then(|mut burner| burner.check(0, true));
-    let blocks = match inserted {
-        Ok(fit) => Some(fit.free_blocks),
+    match inserted {
+        Ok(fit) => Some(u64::from(fit.free_blocks) * BLOCK as u64),
         Err(error) => {
             log::info!(
-                "{}: no disc to measure, the largest disc the drive records counts: {error}",
+                "{}: no disc to measure, the capacity of its kind counts: {error}",
                 drive.id
             );
-            drive
-                .records
-                .iter()
-                .map(|kind| kind.family.largest_blocks())
-                .max()
+            super::report::capacity(drive)
         }
-    };
-    blocks.map(|blocks| u64::from(blocks) * BLOCK as u64)
+    }
 }
 
 pub(super) fn open_to_burn(

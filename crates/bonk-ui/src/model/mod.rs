@@ -135,6 +135,7 @@ pub enum Focus {
     System(String),
     CloseSystem,
     Variant(String),
+    Anyway(String),
     Download(String),
     DownloadAction,
     KeptWrite(String),
