@@ -145,6 +145,7 @@ fn optional_captures() -> Result<(), Box<dyn std::error::Error>> {
     captures_vault(&dir)?;
     captures_incognito(&dir)?;
     captures_catalog(&dir)?;
+    super::burn::captures(&dir)?;
     capture(&with_one_image(), 640.0, &dir, "window-library")
 }
 
@@ -234,13 +235,13 @@ fn captures_incognito(dir: &std::path::Path) -> Capture {
     Ok(())
 }
 
-type Capture = Result<(), Box<dyn std::error::Error>>;
+pub(super) type Capture = Result<(), Box<dyn std::error::Error>>;
 
-fn capture(app: &App, height: f32, dir: &std::path::Path, name: &str) -> Capture {
+pub(super) fn capture(app: &App, height: f32, dir: &std::path::Path, name: &str) -> Capture {
     capture_a(app, Size::new(960.0, height), dir, name)
 }
 
-fn capture_a(app: &App, size: Size, dir: &std::path::Path, name: &str) -> Capture {
+pub(super) fn capture_a(app: &App, size: Size, dir: &std::path::Path, name: &str) -> Capture {
     Simulator::with_size(iced::Settings::default(), size, app.view())
         .snapshot(&crate::theme::bonk())?
         .matches_image(dir.join(name))?;

@@ -41,6 +41,7 @@ pub fn ui_event(message: &Message) -> Option<(&'static str, String)> {
         Message::ConfirmInternal => ("click_confirm_internal", String::new()),
         Message::CloseInternal => ("click_close_internal", String::new()),
         Message::Vault(message) => return vault_event(message),
+        Message::Burn(message) => return burn_event(message),
         Message::Settings(message) => return settings_event(*message),
         Message::Library(message) => return library_event(message),
         Message::Proxy(message) => return proxy_event(message),
@@ -67,6 +68,14 @@ pub(super) fn vault_event(message: &crate::vault::VaultMessage) -> Option<(&'sta
         VaultMessage::Cancel => ("click_cancel_vault", String::new()),
         VaultMessage::Event(_) => return None,
     })
+}
+
+pub(super) fn burn_event(message: &crate::burn::BurnMessage) -> Option<(&'static str, String)> {
+    use crate::burn::BurnMessage;
+    match message {
+        BurnMessage::ToggleErase(on) => Some(("toggle_erase", on.to_string())),
+        BurnMessage::Drives(_) => None,
+    }
 }
 
 pub(super) fn settings_event(

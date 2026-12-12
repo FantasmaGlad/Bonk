@@ -22,6 +22,7 @@ impl Model {
             }
             Message::Settings(message) => self.apply_settings(message),
             Message::Vault(message) => self.apply_vault(message),
+            Message::Burn(message) => self.apply_burn(message),
             Message::Library(message) => self.apply_library(message),
             Message::Proxy(message) => self.apply_proxy(message),
             Message::Browse(message) => self.apply_browse(message),

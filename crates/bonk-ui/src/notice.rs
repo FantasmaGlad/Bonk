@@ -46,6 +46,9 @@ fn ended(outcome: &Outcome) -> Option<Step> {
         Outcome::Done { verified, .. } => Step::Written {
             verified: *verified,
         },
+        Outcome::Burned(done) => Step::Burned {
+            verified: done.verified,
+        },
         Outcome::Downloaded { path, .. } => Step::Downloaded { path: path.clone() },
         Outcome::Failed {
             code: Some(code), ..

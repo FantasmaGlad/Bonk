@@ -1,4 +1,5 @@
 use crate::browse::BrowseMessage;
+use crate::burn::BurnMessage;
 use crate::catalog::CatalogState;
 use crate::library::LibraryMessage;
 use crate::model::{Effect, Effects, Focus, Message, Model, Nav, WriteState};
@@ -24,24 +25,10 @@ impl Model {
         order.extend([Focus::Library, Focus::Settings]);
         if self.error.is_none() {
             for (disk, _) in self.entries() {
-                order.push(Focus::Disk(disk.id.clone()));
-                if self.selected.as_deref() == Some(disk.id.as_str()) {
-                    order.push(Focus::Details);
-                }
-                if self.write.disk_id() == Some(disk.id.as_str())
-                    && matches!(self.write, WriteState::Draft { .. })
-                {
-                    order.push(Focus::Menu);
-                    order.push(Focus::Advanced);
-                    if self.advanced {
-                        order.push(Focus::Image);
-                        order.push(Focus::Browse);
-                        order.push(Focus::Hash);
-                        order.push(Focus::Raw);
-                        order.push(Focus::Mbr);
-                    }
-                    order.push(Focus::Action);
-                }
+                self.card_focus(&disk.id, false, &mut order);
+            }
+            for drive in self.drives() {
+                self.card_focus(&drive.id, true, &mut order);
             }
         }
         // Outside the list: the disk of a running or finished write may be gone.
@@ -53,6 +40,27 @@ impl Model {
         }
         order.push(Focus::Copy);
         order
+    }
+
+    fn card_focus(&self, id: &str, drive: bool, order: &mut Vec<Focus>) {
+        order.push(Focus::Disk(id.to_owned()));
+        if self.selected.as_deref() == Some(id) {
+            order.push(Focus::Details);
+        }
+        if self.write.disk_id() != Some(id) || !matches!(self.write, WriteState::Draft { .. }) {
+            return;
+        }
+        order.extend([Focus::Menu, Focus::Advanced]);
+        if self.advanced {
+            order.extend([Focus::Image, Focus::Browse, Focus::Hash]);
+            if !drive {
+                order.extend([Focus::Raw, Focus::Mbr]);
+            }
+        }
+        if drive {
+            order.push(Focus::Erase);
+        }
+        order.push(Focus::Action);
     }
 
     pub fn fix_focus(&mut self) {
@@ -176,14 +184,12 @@ impl Model {
             Some(Focus::Browse) => Message::BrowseImage,
             Some(Focus::Tor) if self.tor.is_some() => Message::ToggleTor(!self.use_tor),
             Some(Focus::Tor) => Message::OpenTorProject,
-            Some(Focus::Raw) => match &self.write {
-                WriteState::Draft { raw, .. } => Message::ToggleRaw(!raw),
-                _ => return Vec::new(),
-            },
-            Some(Focus::Mbr) => match &self.write {
-                WriteState::Draft { mbr, .. } => Message::ToggleMbr(!mbr),
-                _ => return Vec::new(),
-            },
+            Some(focus @ (Focus::Raw | Focus::Mbr | Focus::Erase)) => {
+                match self.option_activation(&focus) {
+                    Some(message) => message,
+                    None => return Vec::new(),
+                }
+            }
             // The image field takes the keys itself: Space and Enter activate nothing there.
             Some(Focus::Image | Focus::Hash) | None => return Vec::new(),
             Some(Focus::Action) => match self.write {
@@ -198,6 +204,18 @@ impl Model {
             },
         };
         self.apply(message)
+    }
+
+    fn option_activation(&self, focus: &Focus) -> Option<Message> {
+        let WriteState::Draft { raw, mbr, .. } = &self.write else {
+            return None;
+        };
+        match focus {
+            Focus::Raw => Some(Message::ToggleRaw(!raw)),
+            Focus::Mbr => Some(Message::ToggleMbr(!mbr)),
+            Focus::Erase => Some(Message::Burn(BurnMessage::ToggleErase(!self.burn.erase))),
+            _ => None,
+        }
     }
 
     fn download_activation(&self) -> BrowseMessage {
@@ -287,6 +305,7 @@ fn in_disk_area(focus: &Focus) -> bool {
             | Focus::Hash
             | Focus::Raw
             | Focus::Mbr
+            | Focus::Erase
             | Focus::Action
             | Focus::Copy
     )

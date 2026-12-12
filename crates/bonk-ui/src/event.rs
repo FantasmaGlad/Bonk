@@ -31,6 +31,7 @@ pub enum Outcome {
         message: String,
     },
     Vault(VaultDone),
+    Burned(crate::burn::Burned),
     Downloaded {
         path: String,
         bytes: u64,
@@ -114,6 +115,9 @@ pub fn parse_line(line: &str) -> Option<Event> {
             path: value["download"]["path"].as_str()?.to_owned(),
             bytes: value["download"]["bytes"].as_u64()?,
         })),
+        "result" if value["burned"].is_object() => {
+            crate::burn::burned(&value).map(|done| Event::Finished(Outcome::Burned(done)))
+        }
         "result" if value["write"].is_null() => {
             vault_done(&value).map(|done| Event::Finished(Outcome::Vault(done)))
         }

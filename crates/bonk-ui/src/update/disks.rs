@@ -28,14 +28,8 @@ impl Model {
         self.loading = false;
         self.answered = true;
         self.error = None;
-        if self
-            .selected
-            .as_ref()
-            .is_some_and(|id| !disks.iter().any(|d| &d.id == id))
-        {
-            self.selected = None;
-        }
         self.disks = disks;
+        self.drop_lost_selection();
         self.select_only_disk();
         self.sync_write();
         self.fix_focus();

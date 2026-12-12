@@ -1,4 +1,5 @@
 pub mod browse;
+pub mod burn;
 pub mod catalog;
 pub mod command;
 pub mod disk;

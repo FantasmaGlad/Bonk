@@ -180,7 +180,7 @@ pub fn equivalent_commands(
 }
 
 /// Quotes what would not be a safe shell word (POSIX; in PowerShell single quotes do the same).
-fn shell_quote(text: &str) -> String {
+pub(crate) fn shell_quote(text: &str) -> String {
     let safe = !text.is_empty()
         && text
             .chars()

@@ -218,6 +218,41 @@ fn window_vault_download_and_cache_are_accepted_by_the_cli() -> Result<(), Strin
     Ok(())
 }
 
+#[test]
+fn window_burns_are_accepted_by_the_cli() -> Result<(), String> {
+    use bonk_ui::burn::{BurnView, burn_args, equivalent_command};
+    let hex = "a".repeat(64);
+    let file = |image, hash, erase| BurnView {
+        image,
+        hash,
+        catalog_id: None,
+        erase,
+    };
+    let views = [
+        file(IMAGES[1], "", false),
+        file(IMAGES[2], &hex, true),
+        BurnView {
+            catalog_id: Some("debian-13-netinst-x86_64"),
+            ..file("https://d/debian.iso", &hex, true)
+        },
+    ];
+    for drive in ["usb-HL-DT-ST_DVDRAM_GP57", "drive with space"] {
+        for view in views {
+            for proxy in [None, Some("socks5h://127.0.0.1:9050")] {
+                let args = burn_args(drive, view, proxy);
+                bonk_cli::check_args(&args).map_err(|e| format!("{args:?} refused: {e}"))?;
+            }
+            let command = equivalent_command(drive, view);
+            let words = bonk_cli::check_command_line(&command)
+                .map_err(|e| format!("{command:?} refused: {e}"))?;
+            assert_eq!(words[1..3], ["burn", drive], "{command:?}");
+            assert_eq!(words.iter().any(|word| word == "--erase"), view.erase);
+            assert!(words.iter().any(|word| word == "--yes"));
+        }
+    }
+    Ok(())
+}
+
 fn window_settings() -> Vec<(&'static str, &'static str)> {
     use bonk_ui::model::{Effect, Message, Model};
     use bonk_ui::settings::{LangChoice, SettingsMessage, ThemeChoice};

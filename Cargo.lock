@@ -466,6 +466,7 @@ dependencies = [
  "bonk-core",
  "bonk-hal",
  "bonk-net",
+ "bonk-ops",
  "bonk-ui",
  "iced",
  "iced_test",

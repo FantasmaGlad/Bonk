@@ -4,12 +4,12 @@ use bonk_optical::{
     BLOCK, Burned, DiscState, Drive, Family, Fit, KINDS, OpticalError, Recording, Reload,
 };
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::BurnJob;
 use crate::job::types::{SCHEMA_VERSION, SourceInfo};
 
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct DriveInfo {
     pub id: String,
     pub path: String,
@@ -21,7 +21,7 @@ pub struct DriveInfo {
     pub mount_points: Vec<String>,
 }
 
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct InsertedDisc {
     pub kind: Option<&'static str>,
     pub state: Option<&'static str>,
@@ -73,7 +73,7 @@ impl From<Burned> for BurnedTrack {
     }
 }
 
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum Tray {
     Reloaded,
