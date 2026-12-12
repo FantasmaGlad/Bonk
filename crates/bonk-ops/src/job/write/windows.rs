@@ -3,7 +3,7 @@ use bonk_core::write::{Control, Progress};
 
 use crate::job::extract::{self, WindowsImage};
 use crate::job::source::ImageFile;
-use crate::job::target::Chosen;
+use crate::job::target::{Chosen, keep_awake};
 use crate::job::types::{Deps, JobError, SourceInfo, WriteOutcome};
 
 use super::*;
@@ -51,6 +51,7 @@ pub(in crate::job) fn write_windows(
         ));
     }
     confirm(job, &chosen)?;
+    let _awake = keep_awake(&chosen.info, deps, "Writing an image to a drive");
     extract::run(windows, file, chosen, job, sha256_checked, deps, progress)
         .map(|done| WriteOutcome::Extracted(Box::new(done)))
 }

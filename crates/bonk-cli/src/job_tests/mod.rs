@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use bonk_core::{BlockDevice, BlockError, MemoryDevice};
+use bonk_hal::awake::Awake;
 use bonk_hal::platform::{Capability, Missing};
 use bonk_hal::{Bus, Disk, DiskKind, Elevation, OpenTargetError, OpenedDisk, Partition};
 
@@ -168,6 +169,7 @@ struct Scenario {
     capabilities: Vec<Capability>,
     catalog: ServedCatalog,
     notices: Shown,
+    awake: Log,
 }
 
 impl Scenario {
@@ -191,6 +193,7 @@ impl Scenario {
             capabilities: Vec::new(),
             catalog: ServedCatalog::default(),
             notices: Shown::default(),
+            awake: Rc::new(RefCell::new(Vec::new())),
         }
     }
 
@@ -247,7 +250,7 @@ impl Scenario {
         let open_devices = Rc::new(Cell::new(0usize));
         let cancelled = Rc::new(Cell::new(false));
         let (cancel, capabilities) = (self.cancel, self.capabilities.clone());
-        let cancel_flag = Rc::clone(&cancelled);
+        let (cancel_flag, awake) = (Rc::clone(&cancelled), Rc::clone(&self.awake));
         Io {
             prepare: self.prepare_hook(Rc::clone(&cancelled)),
             unmount: self.unmount_hook(),
@@ -257,6 +260,10 @@ impl Scenario {
             format_partition: self.format_hook(cancelled),
             rescan: self.rescan_hook(open_devices),
             pause: Box::new(|| {}),
+            awake: Box::new(move |why| {
+                awake.borrow_mut().push(why.to_owned());
+                Awake::none()
+            }),
         }
     }
 

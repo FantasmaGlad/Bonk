@@ -19,6 +19,7 @@ fn full_write_in_safeguard_order() {
         ]
     );
     assert_eq!(scenario.written(1 << 20), source.bytes());
+    assert_eq!(*scenario.awake.borrow(), ["Writing an image to a drive"]);
     assert!(out.contains("Unmounted: /run/media/u/A"), "{out}");
     assert!(out.contains("Verification: passed"), "{out}");
 }
@@ -54,6 +55,7 @@ fn simulated_write_rereads_no_table() {
         "{:?}",
         scenario.log()
     );
+    assert!(scenario.awake.borrow().is_empty());
 }
 
 #[test]
@@ -67,6 +69,7 @@ fn without_yes_nothing_is_touched() {
         "{err}"
     );
     assert!(scenario.log().is_empty(), "{:?}", scenario.log());
+    assert!(scenario.awake.borrow().is_empty());
 }
 
 #[test]
@@ -92,6 +95,23 @@ fn dry_run_describes_without_doing_anything() {
     assert_eq!(value["route"], "raw");
     assert!(out.contains("Route: written as is"), "{out}");
     assert!(scenario.log().is_empty());
+    assert!(scenario.awake.borrow().is_empty());
+}
+
+#[test]
+fn windows_extraction_keeps_the_system_awake() {
+    use bonk_core::pe::testing::{X86_64, pe};
+    let loader = pe(X86_64, &[]);
+    let iso = bonk_core::udf::testing::build(&[
+        ("efi/boot/bootx64.efi", &loader),
+        ("sources/install.wim", &[7u8; 4096]),
+    ]);
+    let source = TempSource::from_bytes("windows-awake", &iso);
+    let scenario = Scenario::sized(128 << 20);
+    let (code, out, err) = write_to_key(&scenario, &source);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    assert!(out.contains("Verification: passed"), "{out}");
+    assert_eq!(*scenario.awake.borrow(), ["Writing an image to a drive"]);
 }
 
 #[test]

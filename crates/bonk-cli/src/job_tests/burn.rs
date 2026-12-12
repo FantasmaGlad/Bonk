@@ -1,4 +1,3 @@
-use bonk_hal::awake::Awake;
 use bonk_ops::job::Optical;
 use bonk_optical::sim::Sim;
 use bonk_optical::{Disc, DiscState, Drive, KINDS, Mmc, OpticalError, Scsi};
@@ -34,7 +33,6 @@ pub(crate) fn burner(disc: fn() -> Sim) -> Optical {
             let transport: Box<dyn Scsi + Send> = Box::new(disc());
             Ok(Mmc::new(transport))
         }),
-        awake: Box::new(|_| Awake::none()),
     }
 }
 

@@ -6,6 +6,7 @@ use std::sync::atomic::AtomicUsize;
 use std::time::Duration;
 
 use bonk_core::{BlockDevice, BlockError, MemoryDevice};
+use bonk_hal::awake::Awake;
 use bonk_hal::{Bus, DiskKind, FilterOptions, OpenedDisk, Partition};
 
 use super::*;
@@ -121,6 +122,7 @@ fn fake(slow: bool, enumerate: EnumerateFn) -> Fake {
                         })
                     }),
                     cancelled: Box::new(move || cancel.load(Ordering::SeqCst)),
+                    awake: Box::new(|_| Awake::none()),
                 }
             }),
             config_path: None,

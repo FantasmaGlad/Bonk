@@ -36,6 +36,7 @@ fn add_then_remove_an_iso_on_the_vault() {
     let (code, _, err) = scenario.run(&["vault", "add", "usb-a", &arch_arg]);
     assert_eq!(code, EXIT_USAGE, "{err}");
     assert!(err.contains("E2004"), "{err}");
+    assert!(scenario.awake.borrow().is_empty());
 
     let (code, out, err) = scenario.run(&["vault", "add", "usb-a", &arch_arg, "--yes", "--json"]);
     assert_eq!(code, 0, "{err}");
@@ -43,6 +44,7 @@ fn add_then_remove_an_iso_on_the_vault() {
     assert_eq!(value["family"], "arch");
     assert_eq!(value["name"], name.as_str());
     assert_eq!(value["verified"], true);
+    assert_eq!(*scenario.awake.borrow(), ["Adding a file to a vault"]);
     let (code, out, err) = scenario.run(&["vault", "list", "usb-a", "--json"]);
     assert_eq!(code, 0, "{err}");
     let value: serde_json::Value = serde_json::from_str(&out).expect("JSON");
