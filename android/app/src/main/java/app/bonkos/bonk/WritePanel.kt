@@ -20,6 +20,7 @@ internal fun Draft(panel: DraftPanel, send: (ToRust) -> Unit) {
     Boxed {
         Body(panel.title)
         Menu(panel.menu, send)
+        panel.anyway?.let { Warning(it) }
         Secondary(panel.advancedButton) { send(ToggleAdvanced) }
         if (panel.advanced) {
             TextInput(panel.image, { send(ImageInput(it)) }, Modifier.fillMaxWidth(), label = panel.imageHint)
@@ -37,18 +38,23 @@ internal fun Draft(panel: DraftPanel, send: (ToRust) -> Unit) {
         OneLine(panel.imageLine)
         panel.bootLine?.let { Body(it) }
         panel.summary?.let { Body(it) }
-        Text(
-            panel.warning,
-            fontSize = Tokens.TEXT_SMALL.sp,
-            color = Color(LocalPalette.current.warn),
-            modifier =
-                Modifier.fillMaxWidth()
-                    .background(Color(LocalPalette.current.warnSoft))
-                    .padding(Tokens.SPACE_MEDIUM.dp),
-        )
+        Warning(panel.warning)
         Primary(panel.button, enabled = panel.enabled) { send(Start) }
         Secondary(panel.vaultButton) { send(VaultButton("open")) }
     }
+}
+
+@Composable
+private fun Warning(text: String) {
+    Text(
+        text,
+        fontSize = Tokens.TEXT_SMALL.sp,
+        color = Color(LocalPalette.current.warn),
+        modifier =
+            Modifier.fillMaxWidth()
+                .background(Color(LocalPalette.current.warnSoft))
+                .padding(Tokens.SPACE_MEDIUM.dp),
+    )
 }
 
 @Composable

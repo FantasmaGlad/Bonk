@@ -38,6 +38,7 @@ data class SystemView(
     val back: String,
     val write: String,
     val download: String,
+    val anyway: String,
     val busy: Boolean = false,
     val downloading: DownloadPanel? = null,
     val variants: List<VariantView>,
@@ -55,4 +56,11 @@ data class DownloadPanel(
 
 /** `id` only for an image Bonk can write; otherwise `note` says why not. */
 @Serializable
-data class VariantView(val title: String, val facts: String, val id: String? = null, val note: String? = null)
+data class VariantView(
+    val title: String,
+    val facts: String,
+    val id: String? = null,
+    val download: String? = null,
+    val anyway: String? = null,
+    val note: String? = null,
+)

@@ -22,15 +22,22 @@ impl Model {
         catalog_id.is_some() && catalog_id == self.browse.anyway.as_deref()
     }
 
-    #[must_use]
-    pub fn anyway_warning(&self) -> Option<String> {
+    fn anyway_draft(&self) -> Option<&str> {
         let WriteState::Draft { image, hash, .. } = &self.write else {
             return None;
         };
         let id = self.catalog.image_id(image.trim(), hash)?;
-        if !self.anyway_for(Some(id)) {
-            return None;
-        }
+        self.anyway_for(Some(id)).then_some(id)
+    }
+
+    #[must_use]
+    pub fn writes_anyway(&self) -> bool {
+        self.anyway_draft().is_some()
+    }
+
+    #[must_use]
+    pub fn anyway_warning(&self) -> Option<String> {
+        let id = self.anyway_draft()?;
         let CatalogState::Ready(systems) = &self.catalog else {
             return None;
         };

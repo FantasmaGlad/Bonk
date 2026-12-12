@@ -100,6 +100,12 @@ pub(in crate::serve) struct WriteSource {
 /// A catalog image takes its hash and file name from the signed catalog; no client value may replace them.
 pub(in crate::serve) fn write_source(p: &TransferParams) -> Result<WriteSource, Failure> {
     let Some(id) = &p.image else {
+        if p.anyway {
+            return Err(failure(
+                Code::InvalidArgument,
+                "anyway takes an image of the signed catalog",
+            ));
+        }
         return Ok(WriteSource {
             source: p.source()?,
             sha256: p.sha256.clone(),
@@ -118,7 +124,10 @@ pub(in crate::serve) fn write_source(p: &TransferParams) -> Result<WriteSource, 
         id,
         p.catalog_url.as_deref(),
         p.cache_dir.as_deref(),
-        crate::catalog::Destination::Drive,
+        crate::catalog::Route {
+            to: crate::catalog::Destination::Drive,
+            anyway: p.anyway,
+        },
     )
     .map_err(|e| failure(e.code, e.message))?;
     Ok(WriteSource {
@@ -144,7 +153,7 @@ pub(in crate::serve) fn write_task(a: DiskArgs, p: TransferParams) -> Result<Tas
             dry_run: p.dry_run,
             yes: p.yes,
             expected_sha256: found.sha256,
-            mode: crate::catalog::mode_for(a.mode, found.hybrid, false),
+            mode: crate::catalog::mode_for(a.mode, found.hybrid, p.anyway),
             table: a.table,
             elevation: a.elevation,
             force: p.force,

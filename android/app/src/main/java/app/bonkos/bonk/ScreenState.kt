@@ -125,6 +125,7 @@ data class DraftPanel(
     @SerialName("image_line") val imageLine: String = "",
     @SerialName("boot_line") val bootLine: String? = null,
     val warning: String,
+    val anyway: String? = null,
     val menu: MenuView,
     val advanced: Boolean,
     @SerialName("advanced_button") val advancedButton: String,

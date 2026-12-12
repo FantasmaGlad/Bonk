@@ -34,6 +34,19 @@ pub(in crate::screen) fn panel_state(model: &Model) -> Value {
     }
 }
 
+fn advanced_button(model: &Model) -> &'static str {
+    if model.advanced {
+        model.lang.pick(
+            "Hide the manual image and options",
+            "Masquer l'image manuelle et les options",
+        )
+    } else {
+        model
+            .lang
+            .pick("Other image or options...", "Autre image ou options...")
+    }
+}
+
 fn draft_state(model: &Model) -> Value {
     let lang = model.lang;
     let WriteState::Draft {
@@ -57,13 +70,10 @@ fn draft_state(model: &Model) -> Value {
         "image_line": bonk_ui::recap::image_line(lang, &model.catalog, image),
         "boot_line": model.boot_line(),
         "warning": bonk_ui::recap::warning(lang),
+        "anyway": model.anyway_warning(),
         "menu": menu_state(model),
         "advanced": model.advanced,
-        "advanced_button": if model.advanced {
-            lang.pick("Hide the manual image and options", "Masquer l'image manuelle et les options")
-        } else {
-            lang.pick("Other image or options...", "Autre image ou options...")
-        },
+        "advanced_button": advanced_button(model),
         "image": image,
         "image_hint": lang.pick("https:// address of the image", "Adresse https:// de l'image"),
         "pick": lang.pick("Choose the image...", "Choisir l'image..."),

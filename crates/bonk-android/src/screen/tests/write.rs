@@ -157,3 +157,43 @@ fn only_a_catalog_address_carries_a_signed_size() {
         Some(Value::Null)
     );
 }
+
+#[test]
+fn an_image_for_a_disc_is_written_raw_only_anyway_behind_a_warning() {
+    use bonk_ui::browse::BrowseMessage;
+    let mut model = loaded();
+    let mut catalog = nixos_catalog();
+    if let CatalogState::Ready(systems) = &mut catalog {
+        systems[0].choices[0].routes.drive = false;
+        systems[0].choices[0].routes.vault = false;
+    }
+    model.catalog = catalog;
+    for message in [
+        BrowseMessage::Open,
+        BrowseMessage::OpenSystem("NixOS".to_owned()),
+        BrowseMessage::Whole(true),
+    ] {
+        let _ = model.update(Message::Browse(message));
+    }
+    let page = crate::browse::state(&model)["system"].clone();
+    assert_eq!(page["anyway"], "Écrire quand même");
+    let variant = &page["variants"][0];
+    assert_eq!(variant["id"], Value::Null);
+    assert_eq!(variant["download"], "nixos-aarch64");
+    assert_eq!(variant["anyway"], "nixos-aarch64");
+    let pressed = json!({"type": "catalog_write", "id": "nixos-aarch64", "anyway": true});
+    if let Some(message) = message_of(&pressed, &model) {
+        let _ = model.update(message);
+    }
+    let warning = state(&model)["panel"]["anyway"].clone();
+    assert!(
+        warning
+            .as_str()
+            .is_some_and(|text| text.contains("la clé risque de ne pas démarrer")),
+        "{warning}"
+    );
+    assert_eq!(
+        draft_of(&model).map(|draft| draft["raw"].clone()),
+        Some(json!(true))
+    );
+}

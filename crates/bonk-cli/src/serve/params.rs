@@ -87,6 +87,7 @@ pub(super) struct TransferParams {
     pub(super) image: Option<String>,
     /// Its signature is checked wherever it comes from.
     pub(super) catalog_url: Option<String>,
+    pub(super) anyway: bool,
     pub(super) simulate: bool,
     pub(super) size: Option<u64>,
     pub(super) yes: bool,
