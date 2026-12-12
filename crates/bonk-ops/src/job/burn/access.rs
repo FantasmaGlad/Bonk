@@ -22,6 +22,26 @@ pub(super) fn check(
         .map_err(|e| refused_disc(e, drive, bytes))
 }
 
+pub(super) fn room(drive: &Drive, optical: &Optical) -> Option<u64> {
+    let inserted =
+        (optical.open)(drive, Access::ReadOnly).and_then(|mut burner| burner.check(0, true));
+    let blocks = match inserted {
+        Ok(fit) => Some(fit.free_blocks),
+        Err(error) => {
+            log::info!(
+                "{}: no disc to measure, the largest disc the drive records counts: {error}",
+                drive.id
+            );
+            drive
+                .records
+                .iter()
+                .map(|kind| kind.family.largest_blocks())
+                .max()
+        }
+    };
+    blocks.map(|blocks| u64::from(blocks) * BLOCK as u64)
+}
+
 pub(super) fn open_to_burn(
     drive: &Drive,
     elevation: Elevation,

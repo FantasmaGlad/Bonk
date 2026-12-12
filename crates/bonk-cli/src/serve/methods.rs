@@ -30,7 +30,7 @@ pub(super) fn quick(method: Method, params: &Value, cfg: &Config) -> Result<Valu
         Method::DiskList => disk_list(params, cfg),
         Method::DiskInfo => disk_info(params, cfg),
         Method::DebugFilter => debug_filter(params, cfg),
-        Method::CatalogList => catalog_list(params),
+        Method::CatalogList => catalog_list(params, cfg),
         Method::Diagnose => diagnose_report(params, cfg),
         Method::ConfigList | Method::ConfigGet | Method::ConfigSet | Method::ConfigReset => {
             config_method(method, params, cfg)
@@ -130,8 +130,14 @@ fn debug_filter(params: &Value, cfg: &Config) -> Result<Value, Failure> {
         .map_err(json_error)
 }
 
-fn catalog_list(params: &Value) -> Result<Value, Failure> {
+fn catalog_list(params: &Value, cfg: &Config) -> Result<Value, Failure> {
     let p: CatalogParams = parse(params)?;
+    let support = p
+        .target
+        .as_deref()
+        .map(|target| crate::catalog::support_for(target, &(cfg.optical)(), &*cfg.enumerate))
+        .transpose()
+        .map_err(|e| failure(e.code, e.message))?;
     crate::catalog::report_value(
         p.catalog_url.as_deref(),
         p.cache_dir.as_deref(),
@@ -144,6 +150,7 @@ fn catalog_list(params: &Value) -> Result<Value, Failure> {
                 desktop: p.desktop,
                 media: p.media,
                 arch: p.arch,
+                support,
             },
             channel: p.channel,
             sort: p.sort,

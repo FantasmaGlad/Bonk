@@ -1,3 +1,7 @@
+mod routes;
+
+pub use routes::{Routes, Support};
+
 use crate::manifest::{Family, Image};
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -8,6 +12,7 @@ pub struct Query {
     pub desktop: Option<String>,
     pub media: Option<String>,
     pub arch: Option<String>,
+    pub support: Option<Support>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -25,6 +30,7 @@ pub struct ImageFacts<'a> {
     pub desktop: Option<&'a str>,
     pub media: &'a str,
     pub arch: &'a str,
+    pub routes: Routes,
 }
 
 impl<'a> FamilyFacts<'a> {
@@ -48,6 +54,7 @@ impl<'a> ImageFacts<'a> {
             desktop: image.desktop.as_deref(),
             media: media_of(image.media.as_deref(), image.usb_boot),
             arch: &image.arch,
+            routes: Routes::of(image),
         }
     }
 }
@@ -75,6 +82,9 @@ impl Query {
         same(self.desktop.as_deref(), image.desktop)
             && same(self.media.as_deref(), Some(image.media))
             && same(self.arch.as_deref(), Some(image.arch))
+            && self
+                .support
+                .is_none_or(|support| image.routes.reach(support))
     }
 
     fn names(&self, family: FamilyFacts<'_>, image: ImageFacts<'_>) -> bool {

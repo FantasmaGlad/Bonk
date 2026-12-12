@@ -66,6 +66,7 @@ fn kept(table: &Table, query: &Query) -> Vec<String> {
                     desktop: image.desktop.as_deref(),
                     media: media_of(image.media.as_deref(), image.usb_boot),
                     arch: &image.arch,
+                    routes: Routes::default(),
                 };
                 query.keeps_family(family) && query.keeps_image(family, facts)
             })
@@ -85,10 +86,52 @@ fn case_table_shared_with_the_website() -> Result<(), serde_json::Error> {
             desktop: case.query.desktop.clone(),
             media: case.query.media.clone(),
             arch: case.query.arch.clone(),
+            support: None,
         };
         assert_eq!(kept(&table, &query), case.images, "{}", case.name);
     }
     Ok(())
+}
+
+#[test]
+fn a_support_filters_like_the_other_kinds() {
+    let facts = |routes| ImageFacts {
+        name: "N",
+        edition: None,
+        desktop: None,
+        media: "usb",
+        arch: "x86_64",
+        routes,
+    };
+    let raw = Routes {
+        drive: true,
+        vault: true,
+        disc: false,
+        size_bytes: Some(9),
+    };
+    let disc_only = Routes {
+        drive: false,
+        vault: false,
+        disc: true,
+        size_bytes: Some(9),
+    };
+    let on = |support| Query {
+        support: Some(support),
+        ..Query::default()
+    };
+    let disc = Support::Disc {
+        free_bytes: Some(9),
+    };
+    assert!(Query::default().keeps_kind(facts(disc_only)));
+    assert!(on(Support::Drive).keeps_kind(facts(raw)));
+    assert!(!on(Support::Drive).keeps_kind(facts(disc_only)));
+    assert!(on(disc).keeps_kind(facts(disc_only)));
+    assert!(!on(disc).keeps_kind(facts(raw)));
+    let wrong_arch = Query {
+        arch: Some("aarch64".to_owned()),
+        ..on(disc)
+    };
+    assert!(!wrong_arch.keeps_kind(facts(disc_only)));
 }
 
 #[test]

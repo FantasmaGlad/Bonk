@@ -162,6 +162,41 @@ fn burn_erases_a_rewritable_disc_that_holds_data_when_asked() {
 }
 
 #[test]
+fn the_catalog_list_for_a_target_reads_the_disk_or_the_disc_of_the_drive() {
+    use bonk_catalog::search::Support;
+    let key = usb("A");
+    let key_id = key.id.clone();
+    let disks = move || Ok(vec![key.clone()]);
+    let support = |disc: fn() -> Sim, target: &str| {
+        crate::catalog::support_for(target, &burner(disc), &disks)
+    };
+    let cd = Some(u64::from(CD_R_BLOCKS) * 2048);
+    assert_eq!(
+        support(blank, DRIVE_ID).ok(),
+        Some(Support::Disc { free_bytes: cd })
+    );
+    assert_eq!(
+        support(|| blank().closed(), DRIVE_ID).ok(),
+        Some(Support::Disc {
+            free_bytes: Some(360_000 * 2048)
+        })
+    );
+    assert_eq!(support(blank, &key_id).ok(), Some(Support::Drive));
+    let (code, _, err) = bonk(
+        &Env {
+            optical: burner(blank),
+            ..Env::default()
+        },
+        &["catalog", "list", "--for", "usb-z"],
+    );
+    assert_eq!(code, crate::errors::EXIT_RUNTIME_ERROR);
+    assert!(
+        err.contains("no disk or optical drive 'usb-z' (identifiers: bonk list) [E1003]"),
+        "{err}"
+    );
+}
+
+#[test]
 fn burn_reports_a_disc_that_reads_back_wrong() {
     let source = TempSource::new("burn-corrupt", 4096);
     let (code, _, err) = burn(

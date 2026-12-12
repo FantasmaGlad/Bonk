@@ -40,6 +40,12 @@ pub(crate) struct ListArgs {
     /// Keep one medium (`usb`, `sd`, `optical`)
     #[arg(long, value_name = "ID")]
     pub(super) media: Option<String>,
+    #[arg(
+        long = "for",
+        value_name = "TARGET",
+        help = "Keep the images that start from this disk, or that burn to the disc of this optical drive and fit on it (identifiers: `bonk list`)"
+    )]
+    pub(super) target: Option<String>,
     /// Keep one architecture, as the catalog names it (`x86_64`, `aarch64`, `i686`, `riscv64`)
     #[arg(long, value_name = "ARCH")]
     pub(super) arch: Option<String>,

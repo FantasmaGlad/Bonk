@@ -284,6 +284,13 @@ fn disc_burn_follows_the_burn_then_reports_the_disc() {
 }
 
 #[test]
+fn catalog_list_for_an_unknown_target_is_refused_before_the_catalog_is_read() {
+    let request = r#"{"id":1,"method":"catalog.list","params":{"for":"usb-z"}}"#;
+    let out = session(&[request], &fake(false, fixed()).cfg, Duration::ZERO);
+    assert_eq!(response(&out, 1)["error"]["code"], "E1003", "{out:?}");
+}
+
+#[test]
 fn disc_burn_keeps_the_safeguards_of_bonk_burn() {
     let source = TempImage::new("disc-refused", 5000);
     let path = source.0.display().to_string();
