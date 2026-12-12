@@ -1,7 +1,7 @@
 pkgname=bonk
 pkgver=@VERSION@
 pkgrel=1
-pkgdesc="Write bootable images to USB drives"
+pkgdesc="Write bootable images to USB drives and burn them to CD, DVD and BD"
 arch=('x86_64' 'aarch64' 'pentium4' 'riscv64')
 url="https://github.com/FantasmaGlad/Bonk"
 license=('MIT')

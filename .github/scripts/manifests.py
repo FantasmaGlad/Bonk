@@ -8,6 +8,7 @@ from pathlib import Path
 REPO = "FantasmaGlad/Bonk"
 DESCRIPTION = "Bootable media writer for USB drives and external disks, with a graphical and a command-line interface."
 HOMEBREW_DESCRIPTION = "Bootable media writer for USB drives and external disks"
+LINUX_DESCRIPTION = "Bootable media writer for USB drives, external disks, CD, DVD and BD"
 DESCRIPTION_FR = "Création de supports d'amorçage (clés USB et disques externes), interface graphique et ligne de commande."
 LICENSE = "MIT"
 
@@ -118,7 +119,8 @@ def aur(r: Release, package: str) -> str:
     cli = package == "bonk-cli"
     name = "bonkos-cli-bin" if cli else "bonkos-bin"
     other = "bonkos-bin" if cli else "bonkos-cli-bin"
-    description = "Bootable media writer for USB drives and external disks, command line only." if cli else DESCRIPTION
+    interfaces = "command line only" if cli else "with a graphical and a command-line interface"
+    description = f"{LINUX_DESCRIPTION}, {interfaces}."
 
     def source(arch: str, archive: str) -> str:
         return f'source_{arch}=("{r.url(archive, package)}")\nsha256sums_{arch}=("{r.sha(archive, package)}")\n'
@@ -165,7 +167,7 @@ EAPI=8
 
 inherit {eclasses}
 
-DESCRIPTION="Write bootable images to USB drives, {summary}"
+DESCRIPTION="Write bootable images to USB drives and discs, {summary}"
 HOMEPAGE="https://bonk-os.app"
 RELEASE="https://packages.bonk-os.app/dl/gentoo/v${{PV}}"
 SRC_URI="

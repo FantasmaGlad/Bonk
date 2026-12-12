@@ -42,7 +42,7 @@ depends = "libc6"
 # Writing without sudo: UDisks2 opens the disk, polkit asks for authorization. `policykit-1` is polkit's
 # old package name.
 recommends = "udisks2, polkitd | policykit-1"
-extended-description = "Bootable media writer for USB drives and external disks, with a window and a command line."
+extended-description = "Bootable media writer for USB drives, external disks, CD, DVD and BD, with a window and a command line."
 assets = [
     ["target/release/bonk", "usr/bin/", "755"],
     ["../../LICENSE", "usr/share/doc/bonk/copyright", "644"],
