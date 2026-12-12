@@ -57,7 +57,12 @@ fn compressed_formats_made_by_system_tools() -> TestResult {
     let data = image(2 * 1024 * 1024 + 7);
     fs::write(&source, &data)?;
     let mut tested = 0;
-    for (tool_name, extension) in [("gzip", "gz"), ("xz", "xz"), ("zstd", "zst")] {
+    for (tool_name, extension) in [
+        ("gzip", "gz"),
+        ("xz", "xz"),
+        ("zstd", "zst"),
+        ("bzip2", "bz2"),
+    ] {
         if !support::tool_available(tool_name) {
             continue;
         }
@@ -91,6 +96,7 @@ fn compressed_formats_made_by_system_tools() -> TestResult {
             match extension {
                 "gz" => "gzip",
                 "zst" => "zstd",
+                "bz2" => "bzip2",
                 _ => "xz",
             }
         );

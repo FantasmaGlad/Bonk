@@ -23,7 +23,6 @@ pub enum Format {
     Gzip,
     Xz,
     Zstd,
-    /// Recognized but not supported: asks the user to decompress first.
     Bzip2,
     /// Read by position, from its directory at the end: see [`zip::source`].
     Zip,
@@ -98,7 +97,7 @@ impl fmt::Display for CodecError {
             Self::Unsupported(format) => write!(
                 f,
                 "format {format} not supported: decompress the image with a system tool, \
-                 or provide it as .img, .iso, .gz, .xz, .zst, .zip, .vhd, .vhdx, .qcow2 or .vmdk"
+                 or provide it as .img, .iso, .gz, .xz, .zst, .bz2, .zip, .vhd, .vhdx, .qcow2 or .vmdk"
             ),
             Self::Archive(message) => f.write_str(message),
             Self::Io(err) => write!(f, "image unreadable: {err}"),
@@ -203,8 +202,6 @@ pub struct Source {
     pub output_len: Option<u64>,
 }
 
-/// # Errors
-/// [`CodecError::Unsupported`] for bzip2, and for zip, which a stream cannot give: its directory is at the end.
 pub fn open(
     input: impl Read + Send + 'static,
     input_len: Option<u64>,
@@ -231,7 +228,8 @@ pub fn open(
             None,
         ),
         Format::Zstd => (Box::new(ZstdFrames::new(buffered)?), None),
-        Format::Bzip2 | Format::Zip | Format::Vhd | Format::Qcow2 | Format::Vmdk | Format::Vhdx => {
+        Format::Bzip2 => (Box::new(bzip2::Bzip2Reader::new(buffered)?), None),
+        Format::Zip | Format::Vhd | Format::Qcow2 | Format::Vmdk | Format::Vhdx => {
             return Err(CodecError::Unsupported(format));
         }
     };
@@ -242,6 +240,7 @@ pub fn open(
     })
 }
 
+mod bzip2;
 pub mod qcow2;
 pub mod vhd;
 pub mod vhdx;

@@ -4,10 +4,11 @@ xvfb
 xauth
 # libxkbcommon-x11.so, loaded by the window under X11.
 libxkbcommon-x11-0
-# Compressors the write tests call to produce .gz, .xz, .zst images.
+# Compressors the write tests call to produce .gz, .xz, .zst, .bz2 images.
 gzip
 xz-utils
 zstd
+bzip2
 # Reference tool that makes the disk files (qcow2, vhd, vhdx, vmdk) the write tests read.
 qemu-utils
 # Reference tools that read back what `bonk format` writes.
