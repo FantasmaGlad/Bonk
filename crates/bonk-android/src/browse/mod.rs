@@ -161,6 +161,7 @@ mod tests {
             media: "usb".to_owned(),
             arch: "x86_64".to_owned(),
             boot: None,
+            routes: bonk_catalog::search::Routes::default(),
         };
         Model {
             lang: Lang::Fr,

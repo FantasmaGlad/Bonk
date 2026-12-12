@@ -21,22 +21,57 @@ pub(crate) use report::*;
 pub(crate) fn run(
     action: &CatalogAction,
     notices: &crate::notices::Opener,
+    optical: &job::Optical,
     deps: &job::Deps<'_>,
     quiet: bool,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
     match action {
-        CatalogAction::List(args) => run_list(args, out, err),
+        CatalogAction::List(args) => run_list(args, optical, deps, out, err),
         CatalogAction::Download(args) => download::run(args, notices, deps, quiet, out, err),
         CatalogAction::Check(args) => check::run(args, out, err),
     }
 }
 
-fn run_list(args: &ListArgs, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+fn run_list(
+    args: &ListArgs,
+    optical: &job::Optical,
+    deps: &job::Deps<'_>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
     let url = args.catalog_url.as_deref();
     let cache = args.cache_dir.as_deref();
-    let query = Query {
+    let written = list_query(args, optical, deps).and_then(|query| {
+        if args.json {
+            report_value(url, cache, &query).map(|value| {
+                serde_json::to_writer_pretty(&mut *out, &value)
+                    .map_err(io::Error::from)
+                    .and_then(|()| writeln!(out))
+            })
+        } else {
+            load(url, cache).map(|(loaded, _)| write_table(&loaded.catalog, &query, out))
+        }
+    });
+    match written {
+        Ok(Ok(())) => 0,
+        Ok(Err(error)) => report(err, Code::OutputFailed, error),
+        Err(error) => report(err, error.code, error.message),
+    }
+}
+
+fn list_query(
+    args: &ListArgs,
+    optical: &job::Optical,
+    deps: &job::Deps<'_>,
+) -> Result<Query, job::JobError> {
+    let support = args
+        .target
+        .as_deref()
+        .map(|target| support_for(target, optical, deps.enumerate))
+        .transpose()?;
+    Ok(Query {
         family: args.family.clone(),
         filter: search::Query {
             text: args.search.clone().unwrap_or_default(),
@@ -45,6 +80,7 @@ fn run_list(args: &ListArgs, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
             desktop: args.desktop.clone(),
             media: args.media.clone(),
             arch: args.arch.clone(),
+            support,
         },
         channel: args.channel.map(|channel| match channel {
             ChannelArg::Lts => Channel::Lts,
@@ -53,21 +89,7 @@ fn run_list(args: &ListArgs, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
             ChannelArg::Archive => Channel::Archive,
         }),
         sort: args.sort,
-    };
-    let written = if args.json {
-        report_value(url, cache, &query).map(|value| {
-            serde_json::to_writer_pretty(&mut *out, &value)
-                .map_err(io::Error::from)
-                .and_then(|()| writeln!(out))
-        })
-    } else {
-        load(url, cache).map(|(loaded, _)| write_table(&loaded.catalog, &query, out))
-    };
-    match written {
-        Ok(Ok(())) => 0,
-        Ok(Err(error)) => report(err, Code::OutputFailed, error),
-        Err(error) => report(err, error.code, error.message),
-    }
+    })
 }
 
 #[cfg(test)]
@@ -227,6 +249,27 @@ mod tests {
             ..search::Query::default()
         };
         assert_eq!(ids(&catalog, &query(optical)), ["u26"]);
+    }
+
+    #[test]
+    fn a_support_keeps_the_images_that_start_from_it_and_fit() {
+        let mut catalog = catalog();
+        catalog.images[2].usb_boot = false;
+        let on = |support| Query {
+            filter: search::Query {
+                support: Some(support),
+                ..search::Query::default()
+            },
+            ..Query::default()
+        };
+        let disc = |free_bytes| search::Support::Disc { free_bytes };
+        assert_eq!(ids(&catalog, &on(search::Support::Drive)), ["u22", "w"]);
+        assert_eq!(ids(&catalog, &on(disc(None))), ["u22", "u26"]);
+        assert_eq!(
+            ids(&catalog, &on(disc(Some(2_000_000_000)))),
+            ["u22", "u26"]
+        );
+        assert!(ids(&catalog, &on(disc(Some(1_999_999_999)))).is_empty());
     }
 
     #[test]

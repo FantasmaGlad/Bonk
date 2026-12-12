@@ -278,6 +278,37 @@ fn a_rewritable_disc_holding_data_is_burned_only_with_erase() {
 }
 
 #[test]
+fn the_room_of_a_drive_is_its_disc_or_the_largest_disc_it_records() {
+    let cd = u64::from(CD_R_BLOCKS) * BLOCK as u64;
+    let blank = Bench::new(Sim::blank(CD_R, CD_R_BLOCKS), "room-blank", &[]);
+    assert_eq!(disc_room(DRIVE_ID, &blank.optical()).unwrap(), Some(cd));
+    let rewritable = Bench::new(Sim::blank(CD_RW, CD_R_BLOCKS).closed(), "room-rw", &[]);
+    assert_eq!(
+        disc_room(DRIVE_ID, &rewritable.optical()).unwrap(),
+        Some(cd)
+    );
+
+    let closed = Bench::new(Sim::blank(CD_R, CD_R_BLOCKS).closed(), "room-closed", &[]);
+    assert_eq!(disc_room(DRIVE_ID, &closed.optical()).unwrap(), None);
+    let recording = Optical {
+        drives: Box::new(|| {
+            Ok(vec![Drive {
+                records: bonk_optical::KINDS
+                    .iter()
+                    .filter(|kind| [0x09, 0x11].contains(&kind.mmc))
+                    .collect(),
+                ..drive()
+            }])
+        }),
+        ..closed.optical()
+    };
+    let dvd = u64::from(bonk_optical::Family::Dvd.largest_blocks()) * BLOCK as u64;
+    assert_eq!(disc_room(DRIVE_ID, &recording).unwrap(), Some(dvd));
+    let unknown = disc_room("usb-a", &blank.optical()).err().unwrap();
+    assert_eq!(unknown.code, Code::DiskNotFound);
+}
+
+#[test]
 fn erase_leaves_a_blank_disc_as_it_is() {
     let bench = Bench::new(Sim::blank(CD_R, CD_R_BLOCKS), "erase-blank", &image(BLOCK));
     let job = BurnJob {

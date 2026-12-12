@@ -111,6 +111,11 @@ pub fn optical_drives(optical: &Optical) -> Result<Vec<DriveInfo>, JobError> {
     }
 }
 
+pub fn disc_room(id: &str, optical: &Optical) -> Result<Option<u64>, JobError> {
+    let drive = find(id, optical)?;
+    Ok(access::room(&drive, optical))
+}
+
 fn find(id: &str, optical: &Optical) -> Result<Drive, JobError> {
     let mut drives = (optical.drives)().map_err(|e| refused(e, Code::EnumerationFailed))?;
     if let Some(at) = drives.iter().position(|drive| drive.id == id) {

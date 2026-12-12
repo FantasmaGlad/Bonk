@@ -69,6 +69,8 @@ pub(super) struct CatalogParams {
     pub(super) desktop: Option<String>,
     pub(super) media: Option<String>,
     pub(super) arch: Option<String>,
+    #[serde(rename = "for")]
+    pub(super) target: Option<String>,
     pub(super) channel: Option<bonk_catalog::manifest::Channel>,
     pub(super) sort: crate::catalog::SortBy,
     pub(super) catalog_url: Option<String>,

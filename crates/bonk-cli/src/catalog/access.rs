@@ -2,8 +2,10 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use bonk_catalog::manifest::{self, Catalog, Image, ImageSource, Loaded, TRUSTED_KEYS};
+use bonk_catalog::search::{Routes, Support};
 use bonk_core::vault::{VaultFamily, default_families, families_from, family_errors};
-use bonk_ops::job::{JobError, WriteMode};
+use bonk_hal::{Disk, EnumerateError};
+use bonk_ops::job::{self, JobError, Optical, WriteMode};
 
 use crate::errors::Code;
 
@@ -141,17 +143,17 @@ pub(crate) enum Destination {
 }
 
 fn refusal(image: &Image, destination: Destination) -> Option<String> {
-    let usb = image.usb_boot || image.hybrid;
+    let routes = Routes::of(image);
     let starts = match destination {
-        Destination::Drive => usb,
-        Destination::Vault => usb || image.vault,
+        Destination::Drive => routes.drive,
+        Destination::Vault => routes.vault,
         Destination::Cache => true,
     };
     if starts {
         return None;
     }
     let why = image.note.as_deref().unwrap_or("see its publisher");
-    Some(if image.vault {
+    Some(if routes.vault {
         format!(
             "{} {} does not boot written to a USB drive, but from a Bonk vault: bonk vault add <disk> --image {}",
             image.name, image.version, image.id
@@ -162,6 +164,32 @@ fn refusal(image: &Image, destination: Destination) -> Option<String> {
             image.name, image.version
         )
     })
+}
+
+pub(crate) fn support_for(
+    target: &str,
+    optical: &Optical,
+    enumerate: &dyn Fn() -> Result<Vec<Disk>, EnumerateError>,
+) -> Result<Support, JobError> {
+    if job::optical_drives(optical)?
+        .iter()
+        .any(|drive| drive.id == target)
+    {
+        let free_bytes = job::disc_room(target, optical)?;
+        return Ok(Support::Disc { free_bytes });
+    }
+    let disks = enumerate().map_err(|error| JobError {
+        code: Code::of_enumeration(&error),
+        message: error.to_string(),
+    })?;
+    if disks.iter().any(|disk| disk.id == target) {
+        Ok(Support::Drive)
+    } else {
+        Err(JobError {
+            code: Code::DiskNotFound,
+            message: format!("no disk or optical drive '{target}' (identifiers: bonk list)"),
+        })
+    }
 }
 
 pub(crate) fn resolve_image(

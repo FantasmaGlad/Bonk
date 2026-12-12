@@ -138,7 +138,9 @@ where
             let base = catalog::base_url(None, variable.map(|(_, url)| url.clone()));
             network::run(&action, &route, &base, &env.catalog.fetch, out, err)
         }
-        Some(Command::Catalog { action }) => catalog::run(&action, notices, deps, quiet, out, err),
+        Some(Command::Catalog { action }) => {
+            catalog::run(&action, notices, &env.optical, deps, quiet, out, err)
+        }
         Some(Command::Cache { action }) => cache::run(&action, out, err),
         Some(Command::Schema(args)) => schema::run_schema(&args, out, err),
         Some(Command::Completions { shell }) => grammar::run_completions(shell, out, err),

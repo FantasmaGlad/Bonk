@@ -16,7 +16,7 @@ mod write;
 pub use backup::{BackupDone, BackupJob, backup};
 pub use burn::{
     BurnDone, BurnJob, BurnedTrack, DiscReport, DriveInfo, DrivesFn, InsertedDisc, OpenDriveFn,
-    Optical, Tray, burn, optical_drives,
+    Optical, Tray, burn, disc_room, optical_drives,
 };
 pub use extract::{ExtractDone, ExtractReport, ExtractVerify, Extraction, Firmware};
 pub use format::{FormatJob, default_filesystem, format};

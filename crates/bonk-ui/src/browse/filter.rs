@@ -31,6 +31,7 @@ impl BrowseFilter {
             desktop: self.desktop.clone(),
             media: self.media.clone(),
             arch: None,
+            support: None,
         }
     }
 
@@ -88,6 +89,7 @@ mod tests {
             media: media.to_owned(),
             arch: "x86_64".to_owned(),
             boot: None,
+            routes: bonk_catalog::search::Routes::default(),
         }
     }
 

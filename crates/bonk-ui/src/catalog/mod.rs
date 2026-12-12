@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use bonk_catalog::manifest::{Boot, CatalogReport, Channel, Image, ImageSource};
-use bonk_catalog::search::{self, FamilyFacts, ImageFacts};
+use bonk_catalog::search::{self, FamilyFacts, ImageFacts, Routes};
 use bonk_hal::Lang;
 
 mod menu;
@@ -21,6 +21,7 @@ pub struct Choice {
     pub media: String,
     pub arch: String,
     pub boot: Option<Boot>,
+    pub routes: Routes,
 }
 
 impl Choice {
@@ -64,6 +65,7 @@ impl Choice {
             desktop: self.desktop.as_deref(),
             media: &self.media,
             arch: &self.arch,
+            routes: self.routes,
         }
     }
 
@@ -243,21 +245,22 @@ fn label_of(image: &Image) -> String {
 }
 
 fn choice(image: &Image) -> Choice {
+    let routes = Routes::of(image);
     let source = match &image.source {
         ImageSource::Download {
             url,
             sha256,
             size_bytes,
-        } if image.usb_boot || image.hybrid => ChoiceSource::Download {
+        } if routes.drive => ChoiceSource::Download {
             url: url.clone(),
             sha256: sha256.clone(),
             size_bytes: *size_bytes,
             file_name: image.file_name.clone(),
             hybrid: image.hybrid,
         },
-        ImageSource::Download { .. } if image.vault => ChoiceSource::Vault,
+        ImageSource::Download { .. } if routes.vault => ChoiceSource::Vault,
         ImageSource::Download { .. } => ChoiceSource::NotForUsb,
-        ImageSource::OfficialPage { .. } if !image.usb_boot => ChoiceSource::NotForUsb,
+        ImageSource::OfficialPage { .. } if !routes.drive => ChoiceSource::NotForUsb,
         ImageSource::OfficialPage { official_page } => {
             ChoiceSource::OfficialPage(official_page.clone())
         }
@@ -275,6 +278,7 @@ fn choice(image: &Image) -> Choice {
         media: search::media_of(image.media.as_deref(), image.usb_boot).to_owned(),
         arch: image.arch.clone(),
         boot: image.boot.clone(),
+        routes,
     }
 }
 
