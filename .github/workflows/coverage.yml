@@ -41,6 +41,7 @@ jobs:
           cargo install --locked --version 0.9.2 cargo-llvm-cov
       - name: System packages
         run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           grep -vE '^[[:space:]]*(#|$)' .github/linux-packages.txt | xargs sudo apt-get install -y --no-install-recommends
       - name: Run the tests under coverage

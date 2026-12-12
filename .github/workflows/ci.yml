@@ -41,6 +41,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: System packages
         run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           grep -vE '^[[:space:]]*(#|$)' .github/linux-packages.txt | xargs sudo apt-get install -y --no-install-recommends
       - name: Format
@@ -191,6 +192,7 @@ jobs:
       - name: System packages
         if: runner.os == 'Linux'
         run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           grep -vE '^[[:space:]]*(#|$)' .github/linux-packages.txt | xargs sudo apt-get install -y --no-install-recommends
       - name: Lint
@@ -238,6 +240,7 @@ jobs:
           cargo install --locked --version 0.24.0 cargo-zigbuild
       - name: Install QEMU and open KVM to the runner
         run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
