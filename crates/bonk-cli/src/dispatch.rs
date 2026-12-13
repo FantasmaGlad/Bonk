@@ -117,9 +117,7 @@ where
         }
         Some(Command::Verify(args)) => run_verify(&args, &view, env, deps, quiet, out, err),
         Some(Command::RepairGpt(args)) => transfer::run_repair(&args, deps, out, err),
-        Some(Command::Backup(args)) => {
-            transfer::run_backup(&args, &view, notices, deps, quiet, out, err)
-        }
+        Some(Command::Backup(args)) => run_backup(&args, &view, env, deps, quiet, out, err),
         Some(Command::Hash(args)) => hash::run_hash(&args, out, err),
         Some(Command::Format(args)) => format::run_format(&args, deps, out, err),
         Some(Command::Vault { action }) => vault::run(&action, &view, env, deps, quiet, out, err),
@@ -154,6 +152,22 @@ where
         Some(Command::Debug { action }) => debug::run_debug(action, out, err, enumerate),
         Some(Command::Explain(args)) => errors::run_explain(&args, out, err),
         Some(Command::Diagnose(args)) => diagnose::run_diagnose(&args, out, err, enumerate),
+    }
+}
+
+fn run_backup(
+    args: &transfer::BackupArgs,
+    view: &crate::config::ViewDefaults,
+    env: &Env,
+    deps: &job::Deps<'_>,
+    quiet: bool,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
+    if transfer::backs_up_a_disc(args, &env.optical) {
+        transfer::run_backup_disc(args, env, deps, quiet, out, err)
+    } else {
+        transfer::run_backup(args, view, &env.notices, deps, quiet, out, err)
     }
 }
 

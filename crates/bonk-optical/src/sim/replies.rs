@@ -47,8 +47,7 @@ impl Sim {
     }
 
     pub(super) fn capacity_reply(&self) -> Vec<u8> {
-        let mut reply = self
-            .written_blocks()
+        let mut reply = (self.written_blocks() + self.run_out_blocks())
             .saturating_sub(1)
             .to_be_bytes()
             .to_vec();

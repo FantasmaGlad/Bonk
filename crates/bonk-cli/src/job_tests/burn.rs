@@ -412,3 +412,29 @@ fn verify_takes_a_catalog_image_only_for_the_disc_in_a_drive() {
         assert_eq!((code, out.as_str()), (EXIT_USAGE, ""), "{args:?}");
     }
 }
+
+#[test]
+fn backup_copies_the_disc_in_a_drive_without_its_run_out_blocks() {
+    let env = Env {
+        optical: burner(written),
+        ..Env::default()
+    };
+    let file = TempSource::dir("backup-disc.iso");
+    let (code, out, err) = bonk(&env, &["backup", DRIVE_ID, &file.arg(), "--json"]);
+    assert_eq!((code, err.as_str()), (0, ""));
+    let done: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(done["drive"]["id"], DRIVE_ID);
+    assert_eq!(done["read"]["bytes"], 3 * 2048);
+    assert_eq!(file.bytes(), vec![0x5A; 3 * 2048]);
+    let (code, _, err) = bonk(&env, &["backup", DRIVE_ID, &file.arg()]);
+    assert_ne!(code, 0);
+    assert!(err.contains("E5004"), "{err}");
+    assert_eq!(file.bytes(), vec![0x5A; 3 * 2048]);
+    std::fs::remove_file(&file.0).unwrap();
+    let (code, out, _) = bonk(&env, &["backup", DRIVE_ID, &file.arg()]);
+    assert_eq!(code, 0);
+    assert!(
+        out.starts_with("Backup done: 6.1 KB read from the disc in drive"),
+        "{out}"
+    );
+}

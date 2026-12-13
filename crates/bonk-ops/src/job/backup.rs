@@ -99,7 +99,7 @@ fn refuse_destination_on_the_drive(destination: &Path, mounts: &[String]) -> Res
     }
 }
 
-fn create(destination: &Path) -> Result<File, JobError> {
+pub(super) fn create(destination: &Path) -> Result<File, JobError> {
     OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -112,7 +112,7 @@ fn create(destination: &Path) -> Result<File, JobError> {
         })
 }
 
-fn copy(
+pub(super) fn copy(
     device: &mut dyn bonk_core::BlockDevice,
     file: File,
     progress: &mut dyn FnMut(&Progress) -> Control,
@@ -135,7 +135,7 @@ fn map_save(error: SaveError) -> JobError {
     fail(code, error)
 }
 
-fn read_back(
+pub(super) fn read_back(
     destination: &Path,
     read: &SaveReport,
     progress: &mut dyn FnMut(&Progress) -> Control,
@@ -166,7 +166,7 @@ fn read_back(
     ))
 }
 
-fn remove_partial(destination: &Path) {
+pub(super) fn remove_partial(destination: &Path) {
     if let Err(error) = fs::remove_file(destination) {
         log::warn!(
             target: "bonk::backup",

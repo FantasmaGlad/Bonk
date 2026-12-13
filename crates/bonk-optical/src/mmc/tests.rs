@@ -535,7 +535,12 @@ impl crate::scsi::Scsi for Replying {
 fn the_recorded_extent_is_read_in_blocks_of_the_disc() {
     let mut mmc = drive(Sim::blank(0x09, CD_R_BLOCKS));
     assert!(burn(&mut mmc, &image(5000)).0.is_ok());
-    assert_eq!(mmc.recorded_blocks().ok(), Some(3));
+    assert_eq!(mmc.recorded_blocks().ok(), Some(5));
+    assert_eq!(mmc.readable_blocks().ok(), Some(3));
+    let mut dvd = drive(Sim::blank(0x11, 2_298_496));
+    assert!(burn(&mut dvd, &image(5000)).0.is_ok());
+    assert_eq!(dvd.recorded_blocks().ok(), Some(3));
+    assert_eq!(dvd.readable_blocks().ok(), Some(3));
     let read = |reply: &[u8]| Mmc::new(Replying(reply.to_vec())).recorded_blocks();
     assert_eq!(read(&[0, 0, 0x01, 0, 0, 0, 0x08, 0]).ok(), Some(257));
     assert!(matches!(

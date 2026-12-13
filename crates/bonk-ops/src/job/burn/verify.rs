@@ -124,7 +124,7 @@ fn expected(
     }
 }
 
-fn recorded_bytes(burner: &mut Burner) -> Result<u64, JobError> {
+pub(super) fn recorded_bytes(burner: &mut Burner) -> Result<u64, JobError> {
     burner
         .wait_ready()
         .map_err(|e| refused(e, Code::DiscRefused))?;
@@ -138,7 +138,7 @@ fn recorded_bytes(burner: &mut Burner) -> Result<u64, JobError> {
         ));
     }
     let blocks = burner
-        .recorded_blocks()
+        .readable_blocks()
         .map_err(|e| refused(e, Code::ReadFailed))?;
     Ok(u64::from(blocks) * BLOCK as u64)
 }

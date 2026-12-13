@@ -1,4 +1,7 @@
 mod access;
+mod backup;
+#[cfg(test)]
+mod backup_tests;
 #[cfg(test)]
 mod bench;
 mod disc;
@@ -20,6 +23,7 @@ use super::translate::{guarded, map_verify_error};
 use super::types::{Deps, JobError, fail};
 use super::write::{analyze_source, check_sha256, require_yes};
 use crate::errors::Code;
+pub use backup::{DiscBackupDone, DiscBackupJob, backup_disc};
 use disc::{refused, shown};
 pub use report::*;
 pub use verify::{DiscReference, DiscVerifyDone, DiscVerifyJob, is_optical_drive, verify_disc};
