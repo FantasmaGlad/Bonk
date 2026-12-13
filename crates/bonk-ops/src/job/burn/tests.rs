@@ -192,6 +192,7 @@ fn a_listed_drive_holds_the_capacity_of_its_disc_or_of_the_largest_it_records() 
         Some(bonk_optical::Disc {
             kind: kinds(&[code]).first().copied(),
             state: None,
+            volume: None,
         })
     };
     let listed = |drive: Drive| {

@@ -48,5 +48,6 @@ fn disc(udev: &UdevRecord) -> Option<Disc> {
         state: udev
             .prop("ID_CDROM_MEDIA_STATE")
             .and_then(DiscState::from_udev),
+        volume: udev.prop("ID_FS_LABEL").map(str::to_owned),
     })
 }

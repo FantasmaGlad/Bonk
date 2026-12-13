@@ -16,6 +16,7 @@ fn burner() -> DriveInfo {
         disc: Some(InsertedDisc {
             kind: Some("CD-RW"),
             state: Some("complete"),
+            volume: None,
         }),
         capacity_bytes: Some(737_280_000),
         mount_points: Vec::new(),

@@ -176,6 +176,7 @@ impl DiscState {
 pub struct Disc {
     pub kind: Option<&'static Kind>,
     pub state: Option<DiscState>,
+    pub volume: Option<String>,
 }
 
 #[cfg(test)]

@@ -21,6 +21,7 @@ fn drive() -> Drive {
         disc: Some(Disc {
             kind: kind(CD_R),
             state: Some(DiscState::Blank),
+            volume: None,
         }),
         mount_points: Vec::new(),
     }
@@ -258,7 +259,38 @@ fn list_shows_the_optical_drives_after_the_disks() {
     assert_eq!(drive["id"], DRIVE_ID);
     assert_eq!(drive["families"], json!(["CD"]));
     assert_eq!(drive["records"], json!(["CD-R", "CD-RW"]));
-    assert_eq!(drive["disc"], json!({"kind": "CD-R", "state": "blank"}));
+    assert_eq!(
+        drive["disc"],
+        json!({"kind": "CD-R", "state": "blank", "volume": null})
+    );
+}
+
+#[test]
+fn list_names_the_volume_of_the_disc_in_a_drive() {
+    let env = Env {
+        optical: Optical {
+            drives: Box::new(|| {
+                let mut holding = drive();
+                holding.disc = Some(Disc {
+                    kind: KINDS.iter().find(|kind| kind.mmc == CD_R),
+                    state: Some(DiscState::Complete),
+                    volume: Some("TEMPLEOS".to_owned()),
+                });
+                Ok(vec![holding])
+            }),
+            ..Optical::default()
+        },
+        ..Env::default()
+    };
+    let (code, out, err) = bonk(&env, &["list"]);
+    assert_eq!((code, err.as_str()), (0, ""));
+    let row = out.lines().find(|line| line.starts_with(DRIVE_ID));
+    let row = row.unwrap_or_else(|| panic!("{out}"));
+    assert!(row.ends_with("  complete CD-R (TEMPLEOS)"), "{out}");
+    let (code, out, _) = bonk(&env, &["list", "--json"]);
+    assert_eq!(code, 0);
+    let listed: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(listed["optical_drives"][0]["disc"]["volume"], "TEMPLEOS");
 }
 
 #[test]

@@ -26,6 +26,7 @@ pub struct DriveInfo {
 pub struct InsertedDisc {
     pub kind: Option<&'static str>,
     pub state: Option<&'static str>,
+    pub volume: Option<String>,
 }
 
 impl From<&Drive> for DriveInfo {
@@ -45,6 +46,7 @@ impl From<&Drive> for DriveInfo {
             disc: drive.disc.as_ref().map(|disc| InsertedDisc {
                 kind: disc.kind.map(|kind| kind.label),
                 state: disc.state.map(DiscState::name),
+                volume: disc.volume.clone(),
             }),
             capacity_bytes: capacity(drive),
             mount_points: drive.mount_points.clone(),

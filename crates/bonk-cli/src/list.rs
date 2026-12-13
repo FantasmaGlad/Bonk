@@ -177,9 +177,13 @@ fn disc_label(disc: Option<&InsertedDisc>) -> String {
         return "none".to_owned();
     };
     let kind = disc.kind.unwrap_or("unknown disc");
-    match disc.state {
+    let held = match disc.state {
         Some(state) => format!("{state} {kind}"),
         None => kind.to_owned(),
+    };
+    match &disc.volume {
+        Some(volume) => format!("{held} ({volume})"),
+        None => held,
     }
 }
 

@@ -29,6 +29,7 @@ fn drive(id: &str, records: &[&'static str]) -> DriveInfo {
         disc: Some(InsertedDisc {
             kind: Some("CD-RW"),
             state: Some("complete"),
+            volume: None,
         }),
         capacity_bytes: Some(737_280_000),
         mount_points: vec!["/media/disc".to_owned()],
