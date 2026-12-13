@@ -36,7 +36,7 @@ fn command_line_safeguards() -> TestResult {
 }
 
 #[test]
-fn bzip2_image_and_disk_named_by_path_are_refused() -> TestResult {
+fn damaged_bzip2_image_and_disk_named_by_path_are_refused() -> TestResult {
     let dir = TempDir::new("refusal")?;
     let (source, bz) = (dir.file("src.img"), dir.file("src.bz2"));
     fs::write(&source, image(1 << 20))?;
@@ -53,7 +53,7 @@ fn bzip2_image_and_disk_named_by_path_are_refused() -> TestResult {
     assert_eq!(output.status.code(), Some(6));
     let err = text(&output.stderr);
     assert!(
-        err.contains("decompress the image") && err.trim_end().ends_with("[E3002]"),
+        err.contains("bzip2: stream ends inside a block") && err.trim_end().ends_with("[E3004]"),
         "{err}"
     );
     let output = bonk(&["write", "/dev/sda", &file_path(&source), "--yes"])?;

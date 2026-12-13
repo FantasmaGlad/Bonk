@@ -117,15 +117,26 @@ fn corrupt_gzip_is_a_read_error() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn bzip2_and_zip_are_refused_with_a_useful_message() {
-    for (head, format) in [
-        (&b"BZh91AY&SY"[..], Format::Bzip2),
-        (&b"PK\x03\x04rest"[..], Format::Zip),
-    ] {
-        let error = open(Cursor::new(head.to_vec()), None).err();
-        assert!(matches!(error, Some(CodecError::Unsupported(f)) if f == format));
-        assert!(error.is_some_and(|e| e.to_string().contains("decompress the image")));
-    }
+fn a_zip_stream_is_refused_with_a_useful_message() {
+    let error = open(Cursor::new(b"PK\x03\x04rest".to_vec()), None).err();
+    assert!(matches!(error, Some(CodecError::Unsupported(Format::Zip))));
+    assert!(error.is_some_and(|e| e.to_string().contains("decompress the image")));
+}
+
+#[test]
+fn bzip2_is_decoded_by_open() -> Result<(), Box<dyn std::error::Error>> {
+    let packed = include_bytes!("bzip2/fixtures/sample.bz2");
+    let mut source = open(Cursor::new(packed.to_vec()), Some(packed.len() as u64))?;
+    assert_eq!((source.format, source.output_len), (Format::Bzip2, None));
+    assert_eq!(read_all(&mut source)?, sample(50_000));
+    Ok(())
+}
+
+#[test]
+fn a_damaged_bzip2_stream_is_a_read_error() -> Result<(), Box<dyn std::error::Error>> {
+    let mut source = open(Cursor::new(b"BZh91AY&SYxxxxxxxxxxxxxxxx".to_vec()), None)?;
+    assert!(read_all(&mut source).is_err());
+    Ok(())
 }
 
 fn zstd(data: &[u8]) -> Vec<u8> {

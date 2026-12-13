@@ -40,7 +40,7 @@ jobs:
         run: |
           { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-utils genisoimage gdisk exfatprogs zip xz-utils zstd wimtools
+          sudo apt-get install -y --no-install-recommends qemu-utils genisoimage gdisk exfatprogs zip xz-utils zstd bzip2 wimtools
       # libFuzzer starts from nothing and keeps inputs under 4 KiB: without a real file of each format, a
       # parser whose first structure lies further in is never reached.
       - name: Seed the corpus with files made by reference tools
@@ -58,6 +58,7 @@ jobs:
           gzip -k "$work/disk.raw"
           xz -k "$work/disk.raw"
           zstd -q -k "$work/disk.raw"
+          bzip2 -k "$work/disk.raw"
           mkdir -p "$work/tree/EFI/BOOT"
           echo loader > "$work/tree/EFI/BOOT/BOOTX64.EFI"
           genisoimage -quiet -udf -o "$work/tree.iso" "$work/tree"
@@ -79,7 +80,7 @@ jobs:
           seed vmdk_source "$work/disk.vmdk"
           seed vmdk_source "$work/stream.vmdk"
           seed zip_source "$work/disk.zip"
-          for packed in disk.qcow2 disk.vhd disk.vmdk disk.zip disk.raw.gz disk.raw.xz disk.raw.zst; do
+          for packed in disk.qcow2 disk.vhd disk.vmdk disk.zip disk.raw.gz disk.raw.xz disk.raw.zst disk.raw.bz2; do
             seed codec_open "$work/$packed"
           done
           seed udf_tree "$work/tree.iso"

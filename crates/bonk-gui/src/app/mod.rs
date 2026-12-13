@@ -320,7 +320,8 @@ async fn pick_image(lang: Lang) -> Option<PathBuf> {
         .add_filter(
             lang.pick("Disk images", "Images de disque"),
             &[
-                "iso", "img", "raw", "gz", "xz", "zst", "zip", "vhd", "vhdx", "qcow2", "vmdk",
+                "iso", "img", "raw", "gz", "xz", "zst", "bz2", "zip", "vhd", "vhdx", "qcow2",
+                "vmdk",
             ],
         )
         .add_filter(lang.pick("All files", "Tous les fichiers"), &["*"])
