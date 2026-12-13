@@ -512,3 +512,38 @@ fn progress_indication_in_fixed_and_descriptor_formats() {
         None
     );
 }
+
+struct Replying(Vec<u8>);
+
+impl crate::scsi::Scsi for Replying {
+    fn execute(
+        &mut self,
+        _cdb: &[u8],
+        data: crate::scsi::Data<'_>,
+        _timeout: Duration,
+    ) -> Result<usize, crate::scsi::ScsiError> {
+        let crate::scsi::Data::In(buf) = data else {
+            return Ok(0);
+        };
+        let n = buf.len().min(self.0.len());
+        buf[..n].copy_from_slice(&self.0[..n]);
+        Ok(n)
+    }
+}
+
+#[test]
+fn the_recorded_extent_is_read_in_blocks_of_the_disc() {
+    let mut mmc = drive(Sim::blank(0x09, CD_R_BLOCKS));
+    assert!(burn(&mut mmc, &image(5000)).0.is_ok());
+    assert_eq!(mmc.recorded_blocks().ok(), Some(3));
+    let read = |reply: &[u8]| Mmc::new(Replying(reply.to_vec())).recorded_blocks();
+    assert_eq!(read(&[0, 0, 0x01, 0, 0, 0, 0x08, 0]).ok(), Some(257));
+    assert!(matches!(
+        read(&[0, 0, 0x01, 0, 0, 0, 0x02, 0]),
+        Err(OpticalError::Reply("READ CAPACITY"))
+    ));
+    assert!(matches!(
+        read(&[0, 0, 0x01, 0]),
+        Err(OpticalError::Reply("READ CAPACITY"))
+    ));
+}

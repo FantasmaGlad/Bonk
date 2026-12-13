@@ -114,6 +114,17 @@ impl<T: Scsi> Mmc<T> {
         Ok(be32(&reply[4..8]))
     }
 
+    pub fn recorded_blocks(&mut self) -> Result<u32, OpticalError> {
+        let mut reply = [0u8; 8];
+        let cdb = [0x25, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        let done = self.run("READ CAPACITY", &cdb, Data::In(&mut reply), QUERY)?;
+        short(done, 8, "READ CAPACITY")?;
+        if usize::try_from(be32(&reply[4..8])) != Ok(BLOCK) {
+            return Err(OpticalError::Reply("READ CAPACITY"));
+        }
+        Ok(be32(&reply[..4]).saturating_add(1))
+    }
+
     fn room(&mut self, method: Method, disc: &DiscInfo) -> Result<u32, OpticalError> {
         if method.in_place() {
             self.format_capacity()

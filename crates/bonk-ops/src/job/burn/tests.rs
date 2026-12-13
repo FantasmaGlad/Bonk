@@ -1,153 +1,17 @@
 #![allow(clippy::unwrap_used)]
 
 use std::cell::RefCell;
-use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use bonk_core::write::Phase;
-use bonk_hal::awake::Awake;
-use bonk_hal::{Bus, Disk, EnumerateError, OpenTargetError};
+use bonk_hal::OpenTargetError;
+use bonk_optical::BLOCK;
 use bonk_optical::sim::{POP_UP, Sim};
-use bonk_optical::{BLOCK, Data, Mmc, Scsi, ScsiError};
 
 use super::*;
 use crate::job::types::Io;
 
-const CD_R: u16 = 0x09;
-const CD_RW: u16 = 0x0A;
-const CD_R_BLOCKS: u32 = 359_844;
-const DRIVE_ID: &str = "usb-Test_Burner_0001-0:0";
-
-struct Shared(Arc<Mutex<Sim>>);
-
-impl Scsi for Shared {
-    fn execute(
-        &mut self,
-        cdb: &[u8],
-        data: Data<'_>,
-        timeout: Duration,
-    ) -> Result<usize, ScsiError> {
-        self.0.lock().unwrap().execute(cdb, data, timeout)
-    }
-}
-
-struct Bench {
-    sim: Arc<Mutex<Sim>>,
-    opened: Rc<RefCell<Vec<Access>>>,
-    awake: Rc<RefCell<Vec<String>>>,
-    mounts: Vec<String>,
-    image: PathBuf,
-}
-
-impl Drop for Bench {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.image);
-    }
-}
-
-impl Bench {
-    fn new(sim: Sim, name: &str, image: &[u8]) -> Self {
-        let path = std::env::temp_dir().join(format!("bonk-burn-{}-{name}", std::process::id()));
-        std::fs::write(&path, image).unwrap();
-        Self {
-            sim: Arc::new(Mutex::new(sim)),
-            opened: Rc::new(RefCell::new(Vec::new())),
-            awake: Rc::new(RefCell::new(Vec::new())),
-            mounts: Vec::new(),
-            image: path,
-        }
-    }
-
-    fn mounted(mut self, mounts: &[&str]) -> Self {
-        self.mounts = mounts.iter().map(|mount| (*mount).to_owned()).collect();
-        self
-    }
-
-    fn optical(&self) -> Optical {
-        let (sim, opened) = (Arc::clone(&self.sim), Rc::clone(&self.opened));
-        let mounts = self.mounts.clone();
-        Optical {
-            drives: Box::new(move || {
-                Ok(vec![Drive {
-                    mount_points: mounts.clone(),
-                    ..drive()
-                }])
-            }),
-            open: Box::new(move |_, access| {
-                opened.borrow_mut().push(access);
-                let transport: Box<dyn Scsi + Send> = Box::new(Shared(Arc::clone(&sim)));
-                Ok(Mmc::new(transport))
-            }),
-        }
-    }
-
-    fn io(&self) -> Io {
-        let awake = Rc::clone(&self.awake);
-        Io {
-            awake: Box::new(move |why| {
-                awake.borrow_mut().push(why.to_owned());
-                Awake::held(Box::new(()))
-            }),
-            ..Io::default()
-        }
-    }
-
-    fn job(&self) -> BurnJob {
-        BurnJob {
-            drive: DRIVE_ID.to_owned(),
-            source: self.image.clone(),
-            expected_sha256: None,
-            verify: true,
-            erase: false,
-            dry_run: false,
-            yes: true,
-            elevation: Elevation::Never,
-        }
-    }
-
-    fn run(&self, job: &BurnJob) -> (Result<BurnDone, JobError>, Vec<Phase>) {
-        self.run_with(job, &self.io())
-    }
-
-    fn run_with(&self, job: &BurnJob, io: &Io) -> (Result<BurnDone, JobError>, Vec<Phase>) {
-        let enumerate = || -> Result<Vec<Disk>, EnumerateError> { Ok(Vec::new()) };
-        let deps = Deps {
-            enumerate: &enumerate,
-            io,
-        };
-        let mut phases = Vec::new();
-        let result = burn(job, &self.optical(), &deps, &mut |p| {
-            if phases.last() != Some(&p.phase) {
-                phases.push(p.phase);
-            }
-            Control::Continue
-        });
-        (result, phases)
-    }
-}
-
-fn drive() -> Drive {
-    Drive {
-        id: DRIVE_ID.to_owned(),
-        path: "/dev/sr9".to_owned(),
-        model: "Test Burner".to_owned(),
-        bus: Bus::Usb,
-        records: Vec::new(),
-        disc: None,
-        mount_points: Vec::new(),
-    }
-}
-
-fn image(bytes: usize) -> Vec<u8> {
-    (0..bytes).map(|i| (i % 251) as u8 + 1).collect()
-}
-
-fn code(result: Result<BurnDone, JobError>) -> Option<Code> {
-    result.err().map(|e| e.code)
-}
-
+use super::bench::*;
 #[test]
 fn a_blank_cd_r_is_burned_then_read_back() {
     let bench = Bench::new(Sim::blank(CD_R, CD_R_BLOCKS), "burned", &image(5000));

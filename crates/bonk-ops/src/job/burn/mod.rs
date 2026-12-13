@@ -1,12 +1,17 @@
 mod access;
+#[cfg(test)]
+mod bench;
 mod disc;
 mod report;
 #[cfg(test)]
 mod tests;
+mod verify;
+#[cfg(test)]
+mod verify_tests;
 
 use std::path::{Path, PathBuf};
 
-use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Progress, VerifyError};
+use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Progress};
 use bonk_hal::{Access, Elevation};
 use bonk_optical::{Burned, Burner, Drive, OpticalError};
 
@@ -15,8 +20,10 @@ use super::translate::{guarded, map_verify_error};
 use super::types::{Deps, JobError, fail};
 use super::write::{analyze_source, check_sha256, require_yes};
 use crate::errors::Code;
-use disc::{DiscReader, refused, shown};
+use disc::{refused, shown};
 pub use report::*;
+pub use verify::{DiscVerifyDone, DiscVerifyJob, is_optical_drive, verify_disc};
+use verify::{Read, compare};
 
 const WRITE_ONCE_LOST: &str = "an interrupted burn leaves a write-once disc unusable";
 
@@ -178,26 +185,10 @@ fn read_back(
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<(), JobError> {
-    let mut disc = DiscReader::new(burner, burned.start, done.image_bytes);
-    let mut report = guarded(deps, progress);
-    let (bytes, sha256) = engine::hash_source_ignoring(
-        &mut disc,
-        Some(done.image_bytes),
-        DEFAULT_CHUNK,
-        &[],
-        &mut report,
-    )
-    .map_err(|e| match e {
-        VerifyError::Cancelled => fail(Code::Cancelled, e),
-        VerifyError::Source(read) => fail(Code::WriteFailed, format!("read-back failed: {read}")),
-        other => fail(Code::WriteFailed, other),
-    })?;
-    if bytes == done.image_bytes && sha256 == done.sha256 {
-        return Ok(());
-    }
-    let mismatch = VerifyError::Mismatch {
-        expected: done.sha256.clone(),
-        actual: sha256,
+    let read = Read {
+        start: burned.start,
+        bytes: done.image_bytes,
+        failed: Code::WriteFailed,
     };
-    Err(fail(Code::VerifyMismatch, mismatch))
+    compare(burner, &read, &done.sha256, deps, progress)
 }
