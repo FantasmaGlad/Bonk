@@ -56,7 +56,7 @@ impl Routes {
     }
 }
 
-fn is_disc_image(name: &str) -> bool {
+pub(crate) fn is_disc_image(name: &str) -> bool {
     name.len()
         .checked_sub(DISC_IMAGE.len())
         .is_some_and(|at| name.as_bytes()[at..].eq_ignore_ascii_case(DISC_IMAGE.as_bytes()))
@@ -99,6 +99,17 @@ mod tests {
             disc,
             size_bytes,
         }
+    }
+
+    #[test]
+    fn only_an_iso_is_burned_as_published() {
+        let optical = json!({"media": "optical", "usb_boot": false});
+        assert!(with(file("A.ISO", 9), optical.clone()).is_published_as_disc_image());
+        assert!(!with(file("a.iso.xz", 9), optical.clone()).is_published_as_disc_image());
+        let named = with(file("download?id=7", 9), json!({"file_name": "a.iso"}));
+        assert!(named.is_published_as_disc_image());
+        let page = with(json!({"official_page": "https://e.org/get"}), optical);
+        assert!(!page.is_published_as_disc_image());
     }
 
     #[test]

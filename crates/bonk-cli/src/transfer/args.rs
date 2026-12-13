@@ -240,11 +240,37 @@ pub(crate) struct VerifyArgs {
     pub(super) common: CommonArgs,
 
     /// Reference image
-    pub(super) source: PathBuf,
+    #[arg(required_unless_present = "image", conflicts_with = "image")]
+    pub(super) source: Option<PathBuf>,
 
     /// File to take as the image in a zip archive that holds several
     #[arg(long, value_name = "NAME")]
     pub(super) entry: Option<String>,
+
+    #[arg(
+        long,
+        value_name = "ID",
+        help = "Image of the signed catalog (`bonk catalog list`): the disc in an optical drive is compared with its signed size and SHA-256, nothing is downloaded"
+    )]
+    pub(super) image: Option<String>,
+
+    #[arg(
+        long,
+        value_name = "URL",
+        requires = "image",
+        conflicts_with = "source",
+        help = "Catalog address (`BONK_CATALOG_URL`); its signature is checked wherever it comes from"
+    )]
+    pub(super) catalog_url: Option<String>,
+
+    #[arg(
+        long,
+        value_name = "DIR",
+        requires = "image",
+        conflicts_with = "source",
+        help = "Directory of the catalog copy; by default the user's cache directory"
+    )]
+    pub(super) cache_dir: Option<PathBuf>,
 
     /// Show each step and the end in the system's notifications (Linux, Windows)
     #[arg(long)]

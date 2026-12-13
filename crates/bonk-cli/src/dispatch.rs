@@ -167,7 +167,7 @@ fn run_verify(
     err: &mut dyn Write,
 ) -> u8 {
     if transfer::verifies_a_disc(args, &env.optical) {
-        transfer::run_verify_disc(args, &env.optical, &env.notices, deps, quiet, out, err)
+        transfer::run_verify_disc(args, env, deps, quiet, out, err)
     } else {
         transfer::run_verify(args, view, &env.notices, deps, quiet, out, err)
     }

@@ -164,6 +164,12 @@ impl Image {
             ImageSource::OfficialPage { .. } => None,
         }
     }
+
+    #[must_use]
+    pub fn is_published_as_disc_image(&self) -> bool {
+        self.download_name()
+            .is_some_and(crate::search::is_disc_image)
+    }
 }
 
 pub(super) fn boots_from_usb() -> bool {
