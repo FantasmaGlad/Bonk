@@ -101,6 +101,7 @@ impl Bench {
             expected_sha256: None,
             verify: true,
             erase: false,
+            test: false,
             dry_run: false,
             yes: true,
             elevation: Elevation::Never,

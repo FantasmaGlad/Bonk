@@ -1,4 +1,5 @@
 use super::info::{DiscInfo, Status};
+use crate::disc::KINDS;
 use crate::error::OpticalError;
 
 pub(crate) const CLOSE_TRACK: u8 = 0b001;
@@ -39,6 +40,19 @@ impl Method {
             self,
             Self::PlusRw | Self::RestrictedOverwrite | Self::InPlace
         )
+    }
+
+    pub(crate) fn tested(profile: u16, disc: &DiscInfo) -> Result<(), OpticalError> {
+        if !KINDS
+            .iter()
+            .any(|kind| kind.mmc == profile && kind.tested())
+        {
+            Err(OpticalError::TestProfile(profile))
+        } else if disc.status == Status::Empty {
+            Ok(())
+        } else {
+            Err(OpticalError::NotBlank)
+        }
     }
 
     pub(crate) fn erases(self, disc: &DiscInfo, erase: bool) -> Result<bool, OpticalError> {

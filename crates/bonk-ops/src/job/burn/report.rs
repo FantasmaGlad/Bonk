@@ -129,6 +129,7 @@ pub struct BurnDone {
     pub schema_version: u32,
     pub event: &'static str,
     pub dry_run: bool,
+    pub test: bool,
     pub drive: DriveInfo,
     pub disc: DiscReport,
     pub source: SourceInfo,
@@ -161,6 +162,7 @@ impl BurnDone {
             schema_version: SCHEMA_VERSION,
             event: if job.dry_run { "plan" } else { "result" },
             dry_run: job.dry_run,
+            test: job.test,
             drive: DriveInfo::from(drive),
             disc: DiscReport {
                 kind,

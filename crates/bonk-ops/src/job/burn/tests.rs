@@ -231,14 +231,18 @@ fn a_listed_drive_holds_the_capacity_of_its_disc_or_of_the_largest_it_records() 
 fn a_disc_is_asked_whether_it_takes_an_image_before_the_image_exists() {
     let blank = Bench::new(Sim::blank(CD_R, 10), "takes", &[]);
     let fits = 10 * BLOCK as u64;
-    assert!(disc_takes(DRIVE_ID, fits, false, &blank.optical()).is_ok());
-    let too_large = disc_takes(DRIVE_ID, fits + 1, false, &blank.optical());
+    assert!(disc_takes(DRIVE_ID, fits, BurnOptions::default(), &blank.optical()).is_ok());
+    let too_large = disc_takes(DRIVE_ID, fits + 1, BurnOptions::default(), &blank.optical());
     assert_eq!(too_large.err().map(|e| e.code), Some(Code::SourceTooLarge));
     let written = Bench::new(Sim::blank(CD_RW, 10).closed(), "takes-rw", &[]);
-    let refused = disc_takes(DRIVE_ID, fits, false, &written.optical());
+    let refused = disc_takes(DRIVE_ID, fits, BurnOptions::default(), &written.optical());
     assert_eq!(refused.err().map(|e| e.code), Some(Code::DiscRefused));
-    assert!(disc_takes(DRIVE_ID, fits, true, &written.optical()).is_ok());
-    let unknown = disc_takes("usb-a", fits, false, &blank.optical());
+    let erase = BurnOptions {
+        erase: true,
+        test: false,
+    };
+    assert!(disc_takes(DRIVE_ID, fits, erase, &written.optical()).is_ok());
+    let unknown = disc_takes("usb-a", fits, BurnOptions::default(), &blank.optical());
     assert_eq!(unknown.err().map(|e| e.code), Some(Code::DiskNotFound));
     assert_eq!(*blank.opened.borrow(), [Access::ReadOnly; 2]);
 }

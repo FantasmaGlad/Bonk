@@ -94,6 +94,7 @@ pub(super) struct TransferParams {
     pub(super) dry_run: bool,
     pub(super) no_verify: bool,
     pub(super) erase: bool,
+    pub(super) test: bool,
     pub(super) no_repair_gpt: bool,
     pub(super) show_internal: bool,
     pub(super) allow_virtual: bool,

@@ -5,7 +5,7 @@ use bonk_core::write::{Control, Progress};
 use bonk_hal::format_size;
 use bonk_hal::notify::Step;
 use bonk_ops::errors::Code;
-use bonk_ops::job::{self, BurnDone, BurnJob, Deps, JobError, Optical, Tray};
+use bonk_ops::job::{self, BurnDone, BurnJob, BurnOptions, Deps, JobError, Optical, Tray};
 use clap::Args;
 
 use super::args::{ElevateArg, ProgressMode};
@@ -72,6 +72,12 @@ pub(crate) struct BurnArgs {
     #[arg(long, help = "Erase a rewritable disc that holds data, then burn")]
     pub(crate) erase: bool,
 
+    #[arg(
+        long,
+        help = "Burn with the laser off: the drive runs the whole burn and writes nothing"
+    )]
+    pub(crate) test: bool,
+
     #[arg(long, help = "Do not read the disc back")]
     pub(crate) no_verify: bool,
 
@@ -112,7 +118,7 @@ pub(crate) fn run_burn(
             &mut shown,
             |progress| burn(args, optical, deps, progress),
             |done| {
-                done.burned.map(|_| Step::Burned {
+                done.burned.filter(|_| !done.test).map(|_| Step::Burned {
                     verified: done.verified,
                 })
             },
@@ -134,6 +140,7 @@ fn burn(
         expected_sha256: args.sha256.clone(),
         verify: !args.no_verify,
         erase: args.erase,
+        test: args.test,
         dry_run: args.dry_run,
         yes: args.yes,
         elevation: args.elevate.into(),
@@ -166,7 +173,11 @@ fn source(
             anyway: args.anyway,
         },
     )?;
-    job::disc_takes(&args.drive, found.size_bytes, args.erase, optical)?;
+    let options = BurnOptions {
+        erase: args.erase,
+        test: args.test,
+    };
+    job::disc_takes(&args.drive, found.size_bytes, options, optical)?;
     catalog::download::fetch_found(id, found, cache_dir, deps, progress)
         .map(|kept| PathBuf::from(kept.path))
 }
@@ -176,11 +187,16 @@ pub(crate) fn schema_burn() -> serde_json::Value {
 }
 
 fn burn_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
-    match &done.burned {
-        None => writeln!(out, "Plan (nothing is burned):")?,
-        Some(track) => writeln!(
+    match (&done.burned, done.test) {
+        (None, _) => writeln!(out, "Plan (nothing is burned):")?,
+        (Some(track), false) => writeln!(
             out,
             "Burn finished: {} blocks from block {}",
+            track.blocks, track.start_block
+        )?,
+        (Some(track), true) => writeln!(
+            out,
+            "Test burn finished, nothing written: the drive took {} blocks from block {} with the laser off",
             track.blocks, track.start_block
         )?,
     }
@@ -199,6 +215,9 @@ fn burn_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
     writeln!(out, "  SHA-256: {}", done.sha256)?;
     match (&done.burned, done.verified) {
         (None, _) => {}
+        (Some(_), _) if done.test => {
+            writeln!(out, "  Verification: none, the disc stays blank")?;
+        }
         (Some(_), true) => writeln!(
             out,
             "  Verification: passed, the disc reads back as the image"
@@ -233,7 +252,12 @@ fn disc_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
         )?,
         (true, true) => writeln!(out, "  Erased: the data the {} held", done.disc.kind)?,
     }
-    if done.burned.is_none() && done.disc.write_once {
+    if done.test {
+        writeln!(
+            out,
+            "  Mode: test, the drive runs the burn with the laser off"
+        )?;
+    } else if done.burned.is_none() && done.disc.write_once {
         writeln!(
             out,
             "  Warning: an interrupted burn leaves this {} unusable",

@@ -8,6 +8,7 @@ use crate::scsi::Scsi;
 
 const CHUNK_BLOCKS: u32 = 32;
 const BUFE: u8 = 1 << 6;
+const TEST_WRITE: u8 = 1 << 4;
 const WRITE_TYPE_TAO: u8 = 1;
 const WRITE_TYPE_SAO: u8 = 2;
 const TRACK_MODE_CD: u8 = 4;
@@ -28,6 +29,22 @@ pub struct Burned {
     pub blocks: u32,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BurnOptions {
+    pub erase: bool,
+    pub test: bool,
+}
+
+impl BurnOptions {
+    pub fn valid(self) -> Result<Self, OpticalError> {
+        if self.test && self.erase {
+            Err(OpticalError::TestErase)
+        } else {
+            Ok(self)
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Fit {
     pub profile: u16,
@@ -40,6 +57,7 @@ struct Prepared {
     disc: DiscInfo,
     blocks: u32,
     fit: Fit,
+    test: bool,
 }
 
 struct Opened {
@@ -49,16 +67,20 @@ struct Opened {
 }
 
 impl<T: Scsi> Mmc<T> {
-    pub fn check(&mut self, bytes: u64, erase: bool) -> Result<Fit, OpticalError> {
-        self.prepare(bytes, erase).map(|prepared| prepared.fit)
+    pub fn check(&mut self, bytes: u64, options: BurnOptions) -> Result<Fit, OpticalError> {
+        self.prepare(bytes, options).map(|prepared| prepared.fit)
     }
 
-    fn prepare(&mut self, bytes: u64, erase: bool) -> Result<Prepared, OpticalError> {
+    fn prepare(&mut self, bytes: u64, options: BurnOptions) -> Result<Prepared, OpticalError> {
+        let options = options.valid()?;
         self.wait_ready()?;
         let profile = self.current_profile()?;
         let method = Method::of(profile)?;
         let disc = self.disc_information()?;
-        let erases = method.erases(&disc, erase)?;
+        if options.test {
+            Method::tested(profile, &disc)?;
+        }
+        let erases = method.erases(&disc, options.erase)?;
         let room = if erases {
             self.erased_room(method)?
         } else {
@@ -80,6 +102,7 @@ impl<T: Scsi> Mmc<T> {
                 free_blocks: room,
                 erases,
             },
+            test: options.test,
         })
     }
 
@@ -87,11 +110,11 @@ impl<T: Scsi> Mmc<T> {
         &mut self,
         image: &mut dyn Read,
         bytes: u64,
-        erase: bool,
+        options: BurnOptions,
         progress: &mut dyn FnMut(Phase),
     ) -> Result<Burned, OpticalError> {
         progress(Phase::Preparing);
-        let prepared = self.prepare(bytes, erase)?;
+        let prepared = self.prepare(bytes, options)?;
         self.lock(true)?;
         let burned = self.burn_locked(prepared, image, bytes, progress);
         let unlocked = self.lock(false);
@@ -111,15 +134,16 @@ impl<T: Scsi> Mmc<T> {
             let mut erasing = |fraction| progress(Phase::Erasing { progress: fraction });
             erasing(None);
             self.blank(&mut erasing)?;
-            prepared = self.prepare(bytes, false)?;
+            prepared = self.prepare(bytes, BurnOptions::default())?;
         }
         let Prepared {
             method,
             disc,
             blocks,
+            test,
             ..
         } = prepared;
-        let opened = self.open_track(method, &disc, blocks)?;
+        let opened = self.open_track(method, &disc, blocks, test)?;
         self.write_image(image, opened.start, bytes, progress)?;
         let mut closing = |fraction| progress(Phase::Closing { progress: fraction });
         closing(None);
@@ -136,14 +160,14 @@ impl<T: Scsi> Mmc<T> {
         method: Method,
         disc: &DiscInfo,
         blocks: u32,
+        test: bool,
     ) -> Result<Opened, OpticalError> {
         let mut formatted_now = false;
+        let tested = if test { TEST_WRITE } else { 0 };
         match method {
-            Method::TrackAtOnce => self.write_parameters(|page| {
-                set_page(page, WRITE_TYPE_TAO, TRACK_MODE_CD);
-            })?,
+            Method::TrackAtOnce => self.write_mode(WRITE_TYPE_TAO | tested, TRACK_MODE_CD)?,
             Method::DiscAtOnce => {
-                self.write_parameters(|page| set_page(page, WRITE_TYPE_SAO, TRACK_MODE_DVD))?;
+                self.write_mode(WRITE_TYPE_SAO | tested, TRACK_MODE_DVD)?;
                 self.reserve_track(blocks)?;
             }
             Method::PlusRw if disc.background < 2 => {
@@ -168,6 +192,19 @@ impl<T: Scsi> Mmc<T> {
             track: track.number,
             formatted_now,
         })
+    }
+
+    fn write_mode(&mut self, write_type: u8, track_mode: u8) -> Result<(), OpticalError> {
+        self.write_parameters(|page| set_page(page, write_type, track_mode))?;
+        if write_type & TEST_WRITE == 0 {
+            return Ok(());
+        }
+        let mut reply = [0u8; 8 + 60];
+        let page = self.mode_page(0x05, &mut reply)?;
+        match reply[page].get(2) {
+            Some(byte) if byte & TEST_WRITE != 0 => Ok(()),
+            _ => Err(OpticalError::TestIgnored),
+        }
     }
 
     fn write_image(
