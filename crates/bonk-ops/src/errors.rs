@@ -209,9 +209,10 @@ pub const CATALOG: &[Entry] = &[
             "vmdk disk split over several files or backed by another disk, or the text descriptor of one",
             "qcow2 disk that is encrypted, backed by another disk, or keeps its data in another file",
             "zip archive that is encrypted, split, packed by another method than deflate, or holds several images",
+            "7z archive that is encrypted, or packed by another method than LZMA, LZMA2 or copy",
             "Windows install.esd with solid resources over 4 GiB",
         ],
-        remedy: "Decompress the image with a system tool, or provide it as .img, .iso, .gz, .xz, .zst, .bz2, .zip, .vhd, .vhdx, .qcow2 or .vmdk; for a zip archive of several files, name the image with --entry. For a Windows install.esd over 4 GiB: Microsoft's ISO of the same Windows.",
+        remedy: "Decompress the image with a system tool, or provide it as .img, .iso, .gz, .xz, .zst, .bz2, .zip, .7z, .vhd, .vhdx, .qcow2 or .vmdk; for a zip or 7z archive of several files, name the image with --entry. For a Windows install.esd over 4 GiB: Microsoft's ISO of the same Windows.",
     },
     Entry {
         code: Code::SourceTooLarge,

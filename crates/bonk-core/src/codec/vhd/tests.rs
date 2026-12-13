@@ -2,17 +2,9 @@ use std::io::Read;
 use std::sync::Arc;
 
 use super::*;
-use crate::read_at::ReadAt;
+use crate::codec::testing::Bytes;
 
 const BLOCK: usize = 4096;
-
-struct Bytes(Vec<u8>);
-
-impl ReadAt for Bytes {
-    fn read_exact_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
-        self.0.read_exact_at(offset, buf)
-    }
-}
 
 fn sealed(mut record: Vec<u8>, at: usize) -> Vec<u8> {
     let sum = record

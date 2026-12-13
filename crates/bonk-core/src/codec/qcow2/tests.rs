@@ -1,20 +1,12 @@
 use std::io::Write;
 
 use super::*;
-use crate::read_at::ReadAt;
+use crate::codec::testing::Bytes;
 
 const BITS: u32 = 9;
 const CLUSTER: usize = 1 << BITS;
 const L1_AT: usize = CLUSTER;
 const L2_AT: usize = 2 * CLUSTER;
-
-struct Bytes(Vec<u8>);
-
-impl ReadAt for Bytes {
-    fn read_exact_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
-        self.0.read_exact_at(offset, buf)
-    }
-}
 
 #[derive(Clone, Copy)]
 enum Kept {

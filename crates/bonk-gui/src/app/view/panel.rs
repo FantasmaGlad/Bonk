@@ -225,8 +225,8 @@ impl App {
             "Clé Windows : table MBR, démarre en BIOS et en UEFI jusqu'à 2 Tio (décochée : GPT, UEFI seul)",
         );
         let image_hint = lang.pick(
-            "Path or https:// address of the image (.img, .iso, .gz, .xz, .zst, .bz2, .zip, .vhd, .vhdx, .qcow2, .vmdk)",
-            "Chemin ou adresse https:// de l'image (.img, .iso, .gz, .xz, .zst, .bz2, .zip, .vhd, .vhdx, .qcow2, .vmdk)",
+            "Path or https:// address of the image (.img, .iso, .gz, .xz, .zst, .bz2, .zip, .7z, .vhd, .vhdx, .qcow2, .vmdk)",
+            "Chemin ou adresse https:// de l'image (.img, .iso, .gz, .xz, .zst, .bz2, .zip, .7z, .vhd, .vhdx, .qcow2, .vmdk)",
         );
         let hash_hint = lang.pick(
             "SHA-256 hash, or path or address of SHA256SUMS (required for an address)",

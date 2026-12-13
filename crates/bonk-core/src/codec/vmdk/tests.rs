@@ -1,20 +1,12 @@
 use std::io::Write;
 
 use super::*;
-use crate::read_at::ReadAt;
+use crate::codec::testing::Bytes;
 
 const GRAIN: usize = 8 * 512;
 const PER_TABLE: usize = 16;
 const DESCRIPTOR: &str = "# Disk DescriptorFile\nversion=1\nCID=1\nparentCID=ffffffff\n\
     createType=\"monolithicSparse\"\nRW 1 SPARSE \"disk.vmdk\"\n";
-
-struct Bytes(Vec<u8>);
-
-impl ReadAt for Bytes {
-    fn read_exact_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
-        self.0.read_exact_at(offset, buf)
-    }
-}
 
 #[derive(Clone, Copy, PartialEq)]
 enum Layout {
