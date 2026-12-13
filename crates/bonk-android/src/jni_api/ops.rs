@@ -8,9 +8,9 @@ use jni::errors::Error;
 use jni::objects::{JByteArray, JClass, JString};
 use jni::sys::{jboolean, jint, jlong};
 
-use super::usb::transport;
+use super::usb::{optical, transport};
 use super::{signed_size, text_of};
-use crate::{image, vault, writer};
+use crate::{burner, image, vault, writer};
 
 /// Blocks until the write ends: call off the UI thread.
 #[unsafe(no_mangle)]
@@ -53,6 +53,41 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_write<'caller>(
                 Ok(Box::new(UsbDisk::open(transport)?))
             },
         );
+        Ok(())
+    })
+    .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_app_bonkos_bonk_Native_burn<'caller>(
+    mut env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    fd: jint,
+    descriptors: JByteArray<'caller>,
+    drive_id: JString<'caller>,
+    device: JString<'caller>,
+    serial: JString<'caller>,
+    source: JString<'caller>,
+    sha256: JString<'caller>,
+    erase: jboolean,
+) {
+    env.with_env(|env| -> Result<_, Error> {
+        let descriptors = env.convert_byte_array(&descriptors)?;
+        let drive_id = text_of(env, &drive_id)?;
+        let device = text_of(env, &device)?;
+        let serial = text_of(env, &serial)?;
+        let source = text_of(env, &source)?;
+        let sha256 = text_of(env, &sha256)?;
+        let request = burner::Request {
+            drive_id: &drive_id,
+            device: &device,
+            serial: &serial,
+            source: &source,
+            sha256: (!sha256.is_empty()).then_some(sha256.clone()),
+            erase,
+        };
+        let optical = optical(fd, descriptors, drive_id.clone(), device.clone());
+        burner::burn(&request, &optical);
         Ok(())
     })
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()

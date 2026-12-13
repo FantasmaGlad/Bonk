@@ -149,11 +149,9 @@ fn image(bytes: usize) -> Vec<u8> {
     (0..bytes).map(|i| (i % 251) as u8 + 1).collect()
 }
 
-fn place() -> Place {
-    Place {
-        id: "usb-SER1-001-004".to_owned(),
-        path: "/dev/bus/usb/001/004".to_owned(),
-    }
+fn described(sim: Sim) -> Option<Drive> {
+    let id = "usb-SER1-001-004".to_owned();
+    usb_drive(Bot::new(sim), id, "/dev/bus/usb/001/004".to_owned()).unwrap()
 }
 
 #[test]
@@ -202,9 +200,7 @@ fn a_refusal_carries_its_sense_and_its_progress_through_the_bulk_only_transport(
 
 #[test]
 fn a_burner_is_described_from_its_own_answers() {
-    let blank = burner(BulkScsi::new(Bot::new(Sim::blank(CD_R, 1000))), place())
-        .unwrap()
-        .unwrap();
+    let blank = described(Sim::blank(CD_R, 1000)).unwrap();
     assert_eq!(
         (blank.id.as_str(), blank.path.as_str(), blank.model.as_str()),
         (
@@ -229,16 +225,11 @@ fn a_burner_is_described_from_its_own_answers() {
     );
 
     let written = Sim::blank(CD_R, 1000).holding(image(3 * BLOCK));
-    let disc = burner(BulkScsi::new(Bot::new(written)), place())
-        .unwrap()
-        .and_then(|drive| drive.disc)
-        .unwrap();
+    let disc = described(written).and_then(|drive| drive.disc).unwrap();
     assert_eq!(disc.state, Some(DiscState::Complete));
     assert_eq!(disc.size_bytes, Some(3 * BLOCK as u64));
 
-    let empty = burner(BulkScsi::new(Bot::new(Sim::blank(0, 0))), place())
-        .unwrap()
-        .unwrap();
+    let empty = described(Sim::blank(0, 0)).unwrap();
     assert!(empty.disc.is_none());
     assert_eq!(empty.records.len(), labels.len());
 }

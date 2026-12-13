@@ -7,7 +7,6 @@ mod mmc;
 mod scsi;
 #[cfg(any(test, feature = "testing"))]
 pub mod sim;
-#[cfg(any(target_os = "linux", target_os = "android", test))]
 mod usb;
 
 pub use disc::{Disc, DiscState, Family, KINDS, Kind, Recording};
@@ -15,6 +14,7 @@ pub use drive::Drive;
 pub use error::OpticalError;
 pub use mmc::{BLOCK, BurnOptions, Burned, DiscInfo, Fit, Mmc, Phase, Reload, Status, TrackInfo};
 pub use scsi::{Data, Scsi, ScsiError, Sense};
+pub use usb::{BulkScsi, usb_drive};
 
 pub use bonk_hal::Access;
 

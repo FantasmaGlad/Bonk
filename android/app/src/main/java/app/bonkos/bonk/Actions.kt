@@ -23,6 +23,10 @@ class Actions(
         WriteService.start(context, request)
     }
 
+    fun burn(request: Burn) {
+        WriteService.start(context, request)
+    }
+
     fun vault(request: VaultRun) {
         if (request.action == "list") {
             thread { operations.runVault(request) }

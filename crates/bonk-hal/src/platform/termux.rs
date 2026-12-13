@@ -42,12 +42,16 @@ pub(crate) fn from_env() -> Option<&'static Termux> {
         .as_ref()
 }
 
-/// The same shape as the Android app's: serial and plug point, so a cloned key is told apart.
-fn disk_id(node: &str, serial: Option<&str>) -> String {
-    let port = node
-        .strip_prefix("/dev/bus/usb/")
+#[must_use]
+pub fn usb_port(node: &str) -> String {
+    node.strip_prefix("/dev/bus/usb/")
         .unwrap_or(node)
-        .replace('/', "-");
+        .replace('/', "-")
+}
+
+#[must_use]
+pub fn usb_id(node: &str, serial: Option<&str>) -> String {
+    let port = usb_port(node);
     match serial {
         Some(serial) => format!("usb-{serial}-{port}"),
         None => format!("usb-{port}"),
@@ -70,7 +74,7 @@ impl Termux {
         let mut transport = self.transport()?;
         let serial = transport.serial();
         Ok(HandedOver {
-            id: disk_id(&self.node, serial.as_deref()),
+            id: usb_id(&self.node, serial.as_deref()),
             node: self.node.clone(),
             serial,
             transport,
@@ -249,10 +253,10 @@ mod tests {
     #[test]
     fn id_like_the_app_one() {
         assert_eq!(
-            disk_id("/dev/bus/usb/001/004", Some("AA00112233")),
+            usb_id("/dev/bus/usb/001/004", Some("AA00112233")),
             "usb-AA00112233-001-004"
         );
-        assert_eq!(disk_id("/dev/bus/usb/002/009", None), "usb-002-009");
-        assert_eq!(disk_id("fd-5", None), "usb-fd-5");
+        assert_eq!(usb_id("/dev/bus/usb/002/009", None), "usb-002-009");
+        assert_eq!(usb_id("fd-5", None), "usb-fd-5");
     }
 }

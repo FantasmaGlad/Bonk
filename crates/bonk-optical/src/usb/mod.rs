@@ -61,43 +61,29 @@ impl<T: BulkTransport> Scsi for BulkScsi<T> {
     }
 }
 
-pub(crate) struct Place {
-    pub(crate) id: String,
-    pub(crate) path: String,
-}
-
-pub(crate) fn burner<T: BulkTransport>(
-    mut scsi: BulkScsi<T>,
-    place: Place,
+pub fn usb_drive<T: BulkTransport>(
+    transport: T,
+    id: String,
+    path: String,
 ) -> Result<Option<Drive>, OpticalError> {
-    let found = scsi.inquiry().map_err(|error| OpticalError::Open {
-        path: place.path.clone(),
-        source: error.into(),
-    })?;
-    if !found.is_optical() {
+    let mut scsi = BulkScsi::new(transport);
+    let Some(found) = scsi.inquiry().ok().filter(Inquiry::is_optical) else {
         return Ok(None);
-    }
+    };
     let model = format!("{} {}", found.vendor, found.product)
         .trim()
         .to_owned();
-    describe(&mut Mmc::new(scsi), place, model).map(Some)
-}
-
-pub(crate) fn describe<T: Scsi>(
-    mmc: &mut Mmc<T>,
-    place: Place,
-    model: String,
-) -> Result<Drive, OpticalError> {
+    let mut mmc = Mmc::new(scsi);
     let profiles = mmc.profiles()?;
-    Ok(Drive {
-        id: place.id,
-        path: place.path,
+    Ok(Some(Drive {
+        id,
+        path,
         model,
         bus: Bus::Usb,
         records: recordable(|kind| profiles.contains(&kind.mmc)),
-        disc: inserted(mmc),
+        disc: inserted(&mut mmc),
         mount_points: Vec::new(),
-    })
+    }))
 }
 
 fn inserted<T: Scsi>(mmc: &mut Mmc<T>) -> Option<Disc> {

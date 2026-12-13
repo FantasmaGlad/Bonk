@@ -1,6 +1,6 @@
 use std::io;
 
-use super::{BulkScsi, Place, burner};
+use super::{BulkScsi, usb_drive};
 use crate::Burner;
 use crate::drive::Drive;
 use crate::error::OpticalError;
@@ -17,11 +17,7 @@ fn failed(source: io::Error) -> OpticalError {
 pub(crate) fn drives() -> Option<Result<Vec<Drive>, OpticalError>> {
     let handed = bonk_hal::handed_over()?;
     Some(handed.map_err(failed).and_then(|handed| {
-        let place = Place {
-            id: handed.id,
-            path: handed.node,
-        };
-        burner(BulkScsi::new(handed.transport), place).map(|found| found.into_iter().collect())
+        usb_drive(handed.transport, handed.id, handed.node).map(|found| found.into_iter().collect())
     }))
 }
 

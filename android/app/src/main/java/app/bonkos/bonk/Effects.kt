@@ -40,6 +40,16 @@ data class Write(
     @SerialName("size_bytes") val sizeBytes: Long? = null,
 ) : Effect
 
+@Serializable @SerialName("burn")
+data class Burn(
+    @SerialName("drive_id") val driveId: String,
+    val device: String?,
+    val image: String,
+    val hash: String,
+    val erase: Boolean,
+    @SerialName("size_bytes") val sizeBytes: Long? = null,
+) : Effect
+
 @Serializable @SerialName("download_image")
 data class DownloadImage(
     val url: String,

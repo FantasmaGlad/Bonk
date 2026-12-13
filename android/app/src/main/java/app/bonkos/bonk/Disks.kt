@@ -22,6 +22,13 @@ internal fun Disks(state: ScreenState, send: (ToRust) -> Unit) {
             Draft(panel, send)
         }
     }
+    state.burners?.let { burners ->
+        Small(burners.heading)
+        burners.cards.forEach { burner ->
+            DiskCard(burner, send)
+            if (burner.selected && panel is BurnDraftPanel) BurnDraft(panel, send)
+        }
+    }
 }
 
 @Composable

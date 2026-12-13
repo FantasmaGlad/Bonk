@@ -11,7 +11,7 @@ mod macos_disk;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 mod termux;
 #[cfg(any(target_os = "linux", target_os = "android"))]
-pub use termux::{HandedOver, handed_over};
+pub use termux::{HandedOver, handed_over, usb_id, usb_port};
 #[cfg(target_os = "linux")]
 mod udisks;
 mod unsupported;

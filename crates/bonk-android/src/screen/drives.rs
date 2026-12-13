@@ -1,5 +1,5 @@
 use bonk_core::partition::Layout;
-use bonk_hal::{Bus, Disk, DiskKind, Partition, state_label, verdict_badge};
+use bonk_hal::{Bus, Disk, DiskKind, Partition, state_label, usb_id, usb_port, verdict_badge};
 use bonk_ui::model::Model;
 use serde_json::{Value, json};
 
@@ -11,16 +11,9 @@ pub(super) fn disk_of(value: &Value) -> Option<Disk> {
     // The serial alone is not enough: cloned keys share it, and the tapped card would then name the first in
     // the list. The plug point tells them apart; replugging the key changes its id, and the draft starts over
     // (empty image, new delay) instead of targeting whatever took the place.
-    let port = name
-        .strip_prefix("/dev/bus/usb/")
-        .unwrap_or(name)
-        .replace('/', "-");
     Some(Disk {
-        id: match serial {
-            Some(serial) => format!("usb-{serial}-{port}"),
-            None => format!("usb-{port}"),
-        },
-        location: Some(port.clone()),
+        id: usb_id(name, serial),
+        location: Some(usb_port(name)),
         path: name.to_owned(),
         model: value["model"].as_str()?.to_owned(),
         serial: serial.map(str::to_owned),

@@ -19,6 +19,10 @@ data class Notice(val title: String, val body: String, val percent: Int? = null,
 data class Probe(
     @SerialName("size_bytes") val sizeBytes: Long = 0,
     val partitions: List<PartitionInfo> = emptyList(),
+    val optical: Boolean = false,
+    val model: String? = null,
+    val records: List<Int> = emptyList(),
+    val disc: BurnerDisc? = null,
     val error: String? = null,
 )
 
