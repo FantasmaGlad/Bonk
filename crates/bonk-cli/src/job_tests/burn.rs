@@ -392,7 +392,7 @@ fn burn_names_its_end_in_a_notification_when_asked() {
     assert_eq!(silent.last(), None);
 }
 
-fn written() -> Sim {
+pub(crate) fn written() -> Sim {
     blank().holding(vec![0x5A; 3 * 2048])
 }
 
@@ -422,7 +422,7 @@ fn verify_compares_the_disc_in_a_drive_with_an_image() {
     assert!(err.contains("E4002"), "{err}");
 }
 
-fn catalog_with(file: &str, sha256: &str) -> crate::catalog::Access {
+pub(crate) fn catalog_with(file: &str, sha256: &str) -> crate::catalog::Access {
     let image = format!(
         r#""families":[{{"id":"templeos","name":"TempleOS","icon":"icons/templeos.svg","icon_sha256":"{sha256}"}}],"images":[{{"id":"templeos-5.03-x86_64","family":"templeos","name":"TempleOS","version":"5.03","channel":"stable","released":"2026-01-10","arch":"x86_64","homepage":"https://templeos.org/","media":"optical","usb_boot":false,"url":"https://e.org/{file}","sha256":"{sha256}","size_bytes":5000}}]"#
     );

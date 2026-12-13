@@ -13,6 +13,7 @@ use super::*;
 use crate::job_tests::burn::{DRIVE_ID, blank, burner};
 use crate::list;
 
+mod disc;
 mod disks;
 mod operations;
 mod protocol;

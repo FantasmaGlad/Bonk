@@ -23,7 +23,8 @@ use crate::startup::Env;
 use bonk_ops::job::{self, Io};
 
 use jobs::{
-    DiskKind, JobHandle, Kind, VaultKind, WatchHandle, start_or_fail, start_watch, stop_watch,
+    DiscKind, DiskKind, JobHandle, Kind, VaultKind, WatchHandle, start_or_fail, start_watch,
+    stop_watch,
 };
 use method::Method;
 use methods::quick;
@@ -109,7 +110,13 @@ fn handle(line: &str, cfg: &Config, out: &Out, state: &mut State) {
         Method::DiskFormat => {
             start_or_fail(Kind::Disk(DiskKind::Format), &request, cfg, out, state)
         }
-        Method::DiscBurn => start_or_fail(Kind::Burn, &request, cfg, out, state),
+        Method::DiscBurn => start_or_fail(Kind::Disc(DiscKind::Burn), &request, cfg, out, state),
+        Method::DiscVerify => {
+            start_or_fail(Kind::Disc(DiscKind::Verify), &request, cfg, out, state)
+        }
+        Method::DiscBackup => {
+            start_or_fail(Kind::Disc(DiscKind::Backup), &request, cfg, out, state)
+        }
         Method::VaultList => start_or_fail(Kind::Vault(VaultKind::List), &request, cfg, out, state),
         Method::VaultInit => start_or_fail(Kind::Vault(VaultKind::Init), &request, cfg, out, state),
         Method::VaultAdd => start_or_fail(Kind::Vault(VaultKind::Add), &request, cfg, out, state),
