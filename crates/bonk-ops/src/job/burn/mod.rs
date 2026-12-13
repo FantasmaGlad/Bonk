@@ -7,7 +7,6 @@ mod tests;
 use std::path::{Path, PathBuf};
 
 use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Progress, VerifyError};
-use bonk_hal::awake::{self, Awake};
 use bonk_hal::{Access, Elevation};
 use bonk_optical::{Burned, Burner, Drive, OpticalError};
 
@@ -23,12 +22,10 @@ const WRITE_ONCE_LOST: &str = "an interrupted burn leaves a write-once disc unus
 
 pub type DrivesFn = Box<dyn Fn() -> Result<Vec<Drive>, OpticalError>>;
 pub type OpenDriveFn = Box<dyn Fn(&Drive, Access) -> Result<Burner, OpticalError>>;
-pub type AwakeFn = Box<dyn Fn(&str) -> Awake>;
 
 pub struct Optical {
     pub drives: DrivesFn,
     pub open: OpenDriveFn,
-    pub awake: AwakeFn,
 }
 
 impl Optical {
@@ -37,7 +34,6 @@ impl Optical {
         Self {
             drives: Box::new(bonk_optical::drives),
             open: Box::new(bonk_optical::open),
-            awake: Box::new(awake::keep_awake),
         }
     }
 }
@@ -47,7 +43,6 @@ impl Default for Optical {
         Self {
             drives: Box::new(|| Ok(Vec::new())),
             open: Box::new(|_, _| Err(OpticalError::Unsupported)),
-            awake: Box::new(|_| Awake::none()),
         }
     }
 }
@@ -91,7 +86,7 @@ pub fn burn(
     }
     let (mut burner, unmounted) = access::open_to_burn(&drive, job.elevation, optical, deps)?;
     done.unmounted = unmounted;
-    let awake = (optical.awake)("Burning a disc");
+    let awake = (deps.io.awake)("Burning a disc");
     done.sleep_blocked = awake.is_held();
     let burned = write_disc(&mut burner, &image, &done, progress)?;
     done.burned = Some(BurnedTrack::from(burned));

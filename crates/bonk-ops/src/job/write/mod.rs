@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use bonk_core::analysis::ImageReport;
-use bonk_core::codec::Format;
+use bonk_core::codec::{Format, Source};
 use bonk_core::efi;
 use bonk_core::format::table::TableKind;
 use bonk_core::hybrid::{MBR_LEN, hybrid_mbr};
@@ -11,7 +11,7 @@ use bonk_hal::{Elevation, FilterOptions};
 
 use super::extract;
 use super::source::ImageFile;
-use super::target::choose;
+use super::target::{Chosen, choose, keep_awake};
 use super::types::{Deps, JobError, SourceInfo, Target, TraceIo, WriteMode, WriteOutcome, fail};
 use crate::errors::Code;
 
@@ -134,17 +134,6 @@ pub fn write(
         ));
     }
     confirm(job, &chosen)?;
-    if !sha256_checked && source_info.format != Format::Raw {
-        rehearse(
-            &file,
-            &image,
-            chosen.info.size_bytes,
-            job.mode,
-            deps,
-            progress,
-        )?;
-    }
-
     let checked = Checked {
         source_info,
         image,
@@ -152,6 +141,29 @@ pub fn write(
         hybrid_mbr,
         efi_loaders,
     };
+    rehearse_then_write(job, chosen, &file, source, checked, deps, progress)
+}
+
+fn rehearse_then_write(
+    job: &WriteJob,
+    chosen: Chosen,
+    file: &ImageFile,
+    source: Source,
+    checked: Checked,
+    deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<WriteOutcome, JobError> {
+    let _awake = keep_awake(&chosen.info, deps, "Writing an image to a drive");
+    if !checked.sha256_checked && checked.source_info.format != Format::Raw {
+        rehearse(
+            file,
+            &checked.image,
+            chosen.info.size_bytes,
+            job.mode,
+            deps,
+            progress,
+        )?;
+    }
     write_raw(job, chosen, source, checked, deps, progress)
 }
 

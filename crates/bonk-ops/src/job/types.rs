@@ -8,6 +8,7 @@ use bonk_core::format::Filesystem;
 use bonk_core::format::table::{PartitionPlan, TableKind};
 use bonk_core::repair::RepairReport;
 use bonk_core::write::{VerifyReport, WriteReport};
+use bonk_hal::awake::Awake;
 use bonk_hal::platform::Capability;
 use bonk_hal::{Access, Disk, Elevation, EnumerateError, OpenTargetError, OpenedDisk};
 use schemars::JsonSchema;
@@ -47,6 +48,7 @@ pub type FormatPartitionFn =
     Box<dyn Fn(&Path, Filesystem, Option<&str>, Elevation) -> Result<(), BlockError>>;
 
 pub type RescanFn = Box<dyn Fn(&Path, Elevation) -> Result<(), BlockError>>;
+pub type AwakeFn = Box<dyn Fn(&str) -> Awake>;
 
 pub struct Io {
     pub prepare: PrepareFn,
@@ -57,6 +59,7 @@ pub struct Io {
     pub format_partition: FormatPartitionFn,
     pub rescan: RescanFn,
     pub pause: Box<dyn Fn()>,
+    pub awake: AwakeFn,
 }
 
 impl Default for Io {
@@ -93,6 +96,7 @@ impl Io {
                 bonk_hal::platform::current().rescan(path, elevation)
             }),
             pause: Box::new(|| std::thread::sleep(std::time::Duration::from_millis(250))),
+            awake: Box::new(bonk_hal::awake::keep_awake),
             cancelled: Box::new(move || cancelled()),
         }
     }

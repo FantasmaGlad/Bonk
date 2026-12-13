@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use bonk_core::trace::TracedDevice;
 use bonk_core::{BlockDevice, BlockError, DEFAULT_BLOCK_SIZE};
+use bonk_hal::awake::Awake;
 use bonk_hal::{
     Access, Disk, Elevation, FileDevice, FilterOptions, OpenTargetError, OpenedDisk,
     TargetIdentity, mount_points, reverify,
@@ -53,6 +54,13 @@ impl Chosen {
             Place::Disk(disk) => Some(disk),
             Place::Image { .. } => None,
         }
+    }
+}
+
+pub(super) fn keep_awake(target: &TargetInfo, deps: &Deps<'_>, why: &str) -> Awake {
+    match target.kind {
+        TargetKind::Disk => (deps.io.awake)(why),
+        TargetKind::Image => Awake::none(),
     }
 }
 

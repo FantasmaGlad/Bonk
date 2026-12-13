@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bonk_core::write::Phase;
+use bonk_hal::awake::Awake;
 use bonk_hal::{Bus, Disk, EnumerateError, OpenTargetError};
 use bonk_optical::sim::{POP_UP, Sim};
 use bonk_optical::{BLOCK, Data, Mmc, Scsi, ScsiError};
@@ -66,7 +67,7 @@ impl Bench {
 
     fn optical(&self) -> Optical {
         let (sim, opened) = (Arc::clone(&self.sim), Rc::clone(&self.opened));
-        let (awake, mounts) = (Rc::clone(&self.awake), self.mounts.clone());
+        let mounts = self.mounts.clone();
         Optical {
             drives: Box::new(move || {
                 Ok(vec![Drive {
@@ -79,10 +80,17 @@ impl Bench {
                 let transport: Box<dyn Scsi + Send> = Box::new(Shared(Arc::clone(&sim)));
                 Ok(Mmc::new(transport))
             }),
+        }
+    }
+
+    fn io(&self) -> Io {
+        let awake = Rc::clone(&self.awake);
+        Io {
             awake: Box::new(move |why| {
                 awake.borrow_mut().push(why.to_owned());
                 Awake::held(Box::new(()))
             }),
+            ..Io::default()
         }
     }
 
@@ -100,8 +108,7 @@ impl Bench {
     }
 
     fn run(&self, job: &BurnJob) -> (Result<BurnDone, JobError>, Vec<Phase>) {
-        let io = Io::default();
-        self.run_with(job, &io)
+        self.run_with(job, &self.io())
     }
 
     fn run_with(&self, job: &BurnJob, io: &Io) -> (Result<BurnDone, JobError>, Vec<Phase>) {
@@ -436,7 +443,7 @@ fn nothing_opens_the_drive_without_yes_or_with_a_wrong_hash() {
     assert_eq!(code(bench.run(&wrong).0), Some(Code::SourceHashMismatch));
     let cancelled = Io {
         cancelled: Box::new(|| true),
-        ..Io::default()
+        ..bench.io()
     };
     assert_eq!(
         code(bench.run_with(&bench.job(), &cancelled).0),
@@ -457,14 +464,14 @@ fn an_unknown_drive_names_the_detected_ones() {
     assert!(error.message.contains(DRIVE_ID), "{}", error.message);
 }
 
-fn unmounting(seen: Rc<RefCell<Vec<Vec<String>>>>) -> Io {
+fn unmounting(bench: &Bench, seen: Rc<RefCell<Vec<Vec<String>>>>) -> Io {
     Io {
         unmount: Box::new(move |disk, _| {
             let mounts = bonk_hal::mount_points(disk);
             seen.borrow_mut().push(mounts.clone());
             Ok(mounts)
         }),
-        ..Io::default()
+        ..bench.io()
     }
 }
 
@@ -479,7 +486,7 @@ fn a_plan_reads_the_drive_without_unmounting_or_blocking_sleep() {
         ..bench.job()
     };
     let plan = bench
-        .run_with(&job, &unmounting(Rc::clone(&seen)))
+        .run_with(&job, &unmounting(&bench, Rc::clone(&seen)))
         .0
         .unwrap();
     assert!(plan.disc.write_once);
@@ -495,7 +502,7 @@ fn a_burn_unmounts_the_disc_and_blocks_sleep_while_it_runs() {
     let bench = Bench::new(sim, "mounted", &image(BLOCK)).mounted(&["/media/u/DISC"]);
     let seen = Rc::new(RefCell::new(Vec::new()));
     let done = bench
-        .run_with(&bench.job(), &unmounting(Rc::clone(&seen)))
+        .run_with(&bench.job(), &unmounting(&bench, Rc::clone(&seen)))
         .0
         .unwrap();
     assert_eq!(done.unmounted, ["/media/u/DISC"]);
@@ -514,7 +521,7 @@ fn a_disc_mounted_by_the_system_is_left_mounted() {
     let bench = Bench::new(sim, "system-mount", &image(BLOCK)).mounted(&["/run/live/medium"]);
     let seen = Rc::new(RefCell::new(Vec::new()));
     let error = bench
-        .run_with(&bench.job(), &unmounting(Rc::clone(&seen)))
+        .run_with(&bench.job(), &unmounting(&bench, Rc::clone(&seen)))
         .0
         .err()
         .unwrap();
@@ -534,7 +541,7 @@ fn a_disc_that_stays_mounted_is_not_burned() {
         .mounted(&["/media/u/DISC"]);
     let busy = Io {
         unmount: Box::new(|_, _| Err(OpenTargetError::Unmount("target is busy".to_owned()))),
-        ..Io::default()
+        ..bench.io()
     };
     assert_eq!(
         code(bench.run_with(&bench.job(), &busy).0),

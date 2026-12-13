@@ -9,6 +9,7 @@ use serde::Serialize;
 
 use crate::errors::Code;
 use crate::job::advance::Advance;
+use crate::job::target::keep_awake;
 use crate::job::translate::guarded;
 use crate::job::translate::support_lost;
 use crate::job::types::{Deps, JobError, SCHEMA_VERSION, Target, TargetInfo, TraceIo, fail};
@@ -150,6 +151,7 @@ pub fn vault_add(
         deps,
     )?;
     refuse_unknown_family(&*device, &plan, &name, &kind)?;
+    let _awake = keep_awake(&info, deps, "Adding a file to a vault");
     let mut file = std::fs::File::open(&job.source).map_err(|e| {
         fail(
             Code::SourceUnreadable,

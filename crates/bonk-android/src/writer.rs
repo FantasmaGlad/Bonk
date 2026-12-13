@@ -45,6 +45,7 @@ pub(crate) fn android_io(
         format_partition: Box::new(|_, _, _, _| Err(unavailable("host format"))),
         rescan: Box::new(|_, _| Ok(())),
         pause: Box::new(|| std::thread::sleep(std::time::Duration::from_millis(200))),
+        awake: Box::new(bonk_hal::awake::keep_awake),
     }
 }
 
