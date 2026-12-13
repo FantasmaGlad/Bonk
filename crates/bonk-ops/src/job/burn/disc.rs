@@ -7,7 +7,7 @@ use bonk_optical::{BLOCK, Burner, OpticalError, Phase};
 use crate::errors::Code;
 use crate::job::types::{JobError, fail};
 
-const READ_BLOCKS: u32 = 32;
+pub(super) const READ_BLOCKS: u32 = 32;
 
 pub(super) fn refused(error: OpticalError, fallback: Code) -> JobError {
     let code = match &error {

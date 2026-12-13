@@ -210,8 +210,23 @@ impl Sim {
         Ok(buf.len())
     }
 
+    fn run_out_blocks(&self) -> u32 {
+        let track_at_once = matches!(self.profile, 0x09 | 0x0A);
+        if track_at_once && self.status == COMPLETE && !self.data.is_empty() {
+            2
+        } else {
+            0
+        }
+    }
+
     fn read(&self, cdb: &[u8], buf: &mut [u8]) -> Result<usize, ScsiError> {
-        let start = be32(&cdb[2..6]) as usize * BLOCK;
+        let lba = be32(&cdb[2..6]);
+        let blocks = u32::try_from(buf.len() / BLOCK).unwrap_or(u32::MAX);
+        let written = self.written_blocks();
+        if self.run_out_blocks() > 0 && lba.saturating_add(blocks) > written {
+            return Err(check(0x03, 0x11, 0x05));
+        }
+        let start = lba as usize * BLOCK;
         for (i, byte) in buf.iter_mut().enumerate() {
             *byte = self.data.get(start + i).copied().unwrap_or(0);
         }

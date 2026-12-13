@@ -100,7 +100,9 @@ pub(crate) enum Command {
     Verify(VerifyArgs),
     /// Repair the GPT of a disk or an image
     RepairGpt(RepairArgs),
-    /// Copy a whole disk to an image file, writing nothing to the disk
+    #[command(
+        about = "Copy a whole disk, or the disc in an optical drive, to an image file, writing nothing to it"
+    )]
     Backup(BackupArgs),
     /// Hashes of an image file, to compare with those its publisher lists
     Hash(hash::HashArgs),

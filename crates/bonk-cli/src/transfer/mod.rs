@@ -10,7 +10,9 @@ mod verify;
 mod write;
 
 pub(crate) use args::*;
-pub(crate) use backup::{run_backup, schema_backup};
+pub(crate) use backup::{
+    backs_up_a_disc, run_backup, run_backup_disc, schema_backup, schema_backup_disc,
+};
 pub(crate) use burn::{BurnArgs, run_burn, schema_burn};
 pub(crate) use inspect::{run_image_info, schema_image};
 pub(crate) use output::{

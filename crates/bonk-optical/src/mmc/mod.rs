@@ -26,6 +26,8 @@ const BUSY_LIMIT: Duration = Duration::from_secs(60 * 60);
 const UNIT_ATTENTIONS: u32 = 8;
 const ASC_NOT_READY: u8 = 0x04;
 const ASC_NO_MEDIUM: u8 = 0x3A;
+const MEDIUM_ERROR: u8 = 0x03;
+const RUN_OUT_BLOCKS: u32 = 2;
 
 pub struct Mmc<T> {
     scsi: T,
@@ -114,7 +116,23 @@ impl<T: Scsi> Mmc<T> {
         Ok(be32(&reply[4..8]))
     }
 
-    pub fn recorded_blocks(&mut self) -> Result<u32, OpticalError> {
+    pub fn readable_blocks(&mut self) -> Result<u32, OpticalError> {
+        let recorded = self.recorded_blocks()?;
+        if recorded <= RUN_OUT_BLOCKS || !matches!(self.current_profile()?, 0x08..=0x0A) {
+            return Ok(recorded);
+        }
+        let mut tail = vec![0u8; RUN_OUT_BLOCKS as usize * BLOCK];
+        match self.read(recorded - RUN_OUT_BLOCKS, &mut tail) {
+            Err(OpticalError::Command { error, .. })
+                if error.sense().is_some_and(|sense| sense.key == MEDIUM_ERROR) =>
+            {
+                Ok(recorded - RUN_OUT_BLOCKS)
+            }
+            other => other.map(|()| recorded),
+        }
+    }
+
+    fn recorded_blocks(&mut self) -> Result<u32, OpticalError> {
         let mut reply = [0u8; 8];
         let cdb = [0x25, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         let done = self.run("READ CAPACITY", &cdb, Data::In(&mut reply), QUERY)?;
