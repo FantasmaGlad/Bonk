@@ -336,3 +336,79 @@ fn verify_compares_the_disc_in_a_drive_with_an_image() {
     assert_eq!(code, EXIT_VERIFY_FAILED);
     assert!(err.contains("E4002"), "{err}");
 }
+
+fn catalog_with(file: &str, sha256: &str) -> crate::catalog::Access {
+    let image = format!(
+        r#""families":[{{"id":"templeos","name":"TempleOS","icon":"icons/templeos.svg","icon_sha256":"{sha256}"}}],"images":[{{"id":"templeos-5.03-x86_64","family":"templeos","name":"TempleOS","version":"5.03","channel":"stable","released":"2026-01-10","arch":"x86_64","homepage":"https://templeos.org/","media":"optical","usb_boot":false,"url":"https://e.org/{file}","sha256":"{sha256}","size_bytes":5000}}]"#
+    );
+    super::vault::signed_catalog(&image, std::collections::HashMap::new()).access()
+}
+
+fn verify_signed(catalog: crate::catalog::Access, extra: &[&str]) -> (u8, String, String) {
+    let cache = TempSource::dir("verify-signed-cache");
+    let cache = cache.arg();
+    let env = Env {
+        optical: burner(written),
+        catalog,
+        ..Env::default()
+    };
+    let base = super::vault::BASE;
+    let args = ["verify", DRIVE_ID, "--image", "templeos-5.03-x86_64"];
+    let tail = ["--catalog-url", base, "--cache-dir", &cache];
+    let all: Vec<&str> = args.iter().chain(&tail).chain(extra).copied().collect();
+    bonk(&env, &all)
+}
+
+#[test]
+fn verify_compares_the_disc_with_the_signed_hash_of_a_catalog_image() {
+    let image = TempSource::from_bytes("verify-signed", &[0x5A; 5000]);
+    let hash =
+        bonk_core::write::hex(ring::digest::digest(&ring::digest::SHA256, &image.bytes()).as_ref());
+    let (code, out, err) = verify_signed(catalog_with("TempleOS.ISO", &hash), &["--json"]);
+    assert_eq!((code, err.as_str()), (0, ""));
+    let done: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(done["catalog_image"], "templeos-5.03-x86_64");
+    assert_eq!(done["source"], serde_json::Value::Null);
+    assert_eq!(done["sha256"], hash.as_str());
+    let (code, out, _) = verify_signed(catalog_with("TempleOS.ISO", &hash), &[]);
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("the signed hash of templeos-5.03-x86_64"),
+        "{out}"
+    );
+    let (code, _, err) = verify_signed(catalog_with("TempleOS.ISO", &"0".repeat(64)), &[]);
+    assert_eq!(code, EXIT_VERIFY_FAILED);
+    assert!(err.contains("E4002"), "{err}");
+    let (code, _, err) = verify_signed(catalog_with("TempleOS.ISO.xz", &hash), &[]);
+    assert_eq!(code, EXIT_USAGE);
+    assert!(err.contains("is not published as an ISO image"), "{err}");
+}
+
+#[test]
+fn verify_takes_a_catalog_image_only_for_the_disc_in_a_drive() {
+    let env = Env {
+        optical: burner(written),
+        ..Env::default()
+    };
+    let (code, _, err) = bonk(&env, &["verify", "usb-Other-0:0", "--image", "t"]);
+    assert_eq!(code, EXIT_USAGE);
+    assert!(
+        err.contains("--image compares the disc in an optical drive"),
+        "{err}"
+    );
+    for args in [
+        &["verify", DRIVE_ID][..],
+        &["verify", DRIVE_ID, "/x.iso", "--image", "t"],
+        &[
+            "verify",
+            DRIVE_ID,
+            "/x.iso",
+            "--catalog-url",
+            "https://c.test/",
+        ],
+        &["verify", DRIVE_ID, "/x.iso", "--cache-dir", "/c"],
+    ] {
+        let (code, out, _) = bonk(&env, args);
+        assert_eq!((code, out.as_str()), (EXIT_USAGE, ""), "{args:?}");
+    }
+}

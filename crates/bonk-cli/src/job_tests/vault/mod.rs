@@ -44,8 +44,6 @@ pub(super) fn served_catalog_with(
     bios: Option<(&[u8], &[u8])>,
     extra: &str,
 ) -> ServedCatalog {
-    let pair = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).expect("test key");
-    let public: [u8; 32] = pair.public_key().as_ref().try_into().expect("32 bytes");
     let fake = "c".repeat(64);
     let path = |arch: &str| format!("grub/2.14/{arch}.EFI");
     let efi: Vec<String> = images
@@ -67,21 +65,7 @@ pub(super) fn served_catalog_with(
             efi.join(",")
         )
     };
-    let expires = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("clock")
-        .as_secs()
-        + 3600;
-    let manifest = format!(
-        r#"{{"schema_version":2,"sequence":1,"expires_unix":{expires},"families":[],"images":[]{entry}{extra}}}"#
-    )
-    .into_bytes();
     let mut files = HashMap::new();
-    files.insert(
-        format!("{BASE}catalog.json.sig"),
-        pair.sign(&manifest).as_ref().to_vec(),
-    );
-    files.insert(format!("{BASE}catalog.json"), manifest);
     for (arch, bytes) in images {
         files.insert(format!("{BASE}{}", path(arch)), bytes.to_vec());
     }
@@ -89,6 +73,28 @@ pub(super) fn served_catalog_with(
         files.insert(format!("{BASE}{BIOS_BOOT_PATH}"), boot.to_vec());
         files.insert(format!("{BASE}{BIOS_CORE_PATH}"), core.to_vec());
     }
+    signed_catalog(
+        &format!(r#""families":[],"images":[]{entry}{extra}"#),
+        files,
+    )
+}
+
+pub(crate) fn signed_catalog(fields: &str, mut files: HashMap<String, Vec<u8>>) -> ServedCatalog {
+    let pair = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).expect("test key");
+    let public: [u8; 32] = pair.public_key().as_ref().try_into().expect("32 bytes");
+    let expires = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_secs()
+        + 3600;
+    let manifest =
+        format!(r#"{{"schema_version":2,"sequence":1,"expires_unix":{expires},{fields}}}"#)
+            .into_bytes();
+    files.insert(
+        format!("{BASE}catalog.json.sig"),
+        pair.sign(&manifest).as_ref().to_vec(),
+    );
+    files.insert(format!("{BASE}catalog.json"), manifest);
     ServedCatalog {
         keys: vec![public],
         files: Rc::new(files),

@@ -7,6 +7,16 @@ use super::bench::*;
 use super::*;
 
 fn verify(bench: &Bench) -> Result<DiscVerifyDone, JobError> {
+    verify_against(
+        bench,
+        DiscReference::File {
+            path: bench.image.clone(),
+            entry: None,
+        },
+    )
+}
+
+fn verify_against(bench: &Bench, reference: DiscReference) -> Result<DiscVerifyDone, JobError> {
     let enumerate = || -> Result<Vec<Disk>, EnumerateError> { Ok(Vec::new()) };
     let io = bench.io();
     let deps = Deps {
@@ -15,8 +25,7 @@ fn verify(bench: &Bench) -> Result<DiscVerifyDone, JobError> {
     };
     let job = DiscVerifyJob {
         drive: DRIVE_ID.to_owned(),
-        source: bench.image.clone(),
-        entry: None,
+        reference,
     };
     verify_disc(&job, &bench.optical(), &deps, &mut |_| Control::Continue)
 }
@@ -42,6 +51,27 @@ fn a_burned_disc_is_compared_with_its_image_without_opening_it_for_writing() {
     assert_eq!(done.disc_bytes, 3 * 2048);
     assert_eq!(done.sha256.len(), 64);
     assert_eq!(*bench.opened.borrow(), [Access::ReadOnly]);
+}
+
+#[test]
+fn a_burned_disc_is_compared_with_the_signed_hash_of_its_image() {
+    let bench = burned(Sim::blank(CD_R, CD_R_BLOCKS), "verify-signed");
+    let file = verify(&bench).unwrap();
+    let signed = |size_bytes, sha256: &str| DiscReference::Signed {
+        image: "templeos-5.03-x86_64".to_owned(),
+        size_bytes,
+        sha256: sha256.to_owned(),
+    };
+    let done = verify_against(&bench, signed(5000, &file.sha256.to_ascii_uppercase())).unwrap();
+    assert_eq!(done.catalog_image.as_deref(), Some("templeos-5.03-x86_64"));
+    assert!(done.source.is_none());
+    assert_eq!((done.image_bytes, done.sha256), (5000, file.sha256.clone()));
+    let other = verify_against(&bench, signed(5000, &"0".repeat(64)));
+    assert_eq!(code_of(other), Some(Code::VerifyMismatch));
+    let shorter = verify_against(&bench, signed(4999, &file.sha256));
+    assert_eq!(code_of(shorter), Some(Code::VerifyMismatch));
+    let longer = verify_against(&bench, signed(3 * 2048 + 1, &file.sha256));
+    assert_eq!(code_of(longer), Some(Code::VerifyMismatch));
 }
 
 #[test]

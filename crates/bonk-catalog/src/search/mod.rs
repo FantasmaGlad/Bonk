@@ -1,5 +1,6 @@
 mod routes;
 
+pub(crate) use routes::is_disc_image;
 pub use routes::{Routes, Support};
 
 use crate::manifest::{Family, Image};

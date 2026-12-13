@@ -15,10 +15,22 @@ use crate::job::translate::guarded;
 use crate::job::types::{Deps, JobError, SCHEMA_VERSION, SourceInfo, fail};
 
 #[derive(Debug, Clone)]
+pub enum DiscReference {
+    File {
+        path: PathBuf,
+        entry: Option<String>,
+    },
+    Signed {
+        image: String,
+        size_bytes: u64,
+        sha256: String,
+    },
+}
+
+#[derive(Debug, Clone)]
 pub struct DiscVerifyJob {
     pub drive: String,
-    pub source: PathBuf,
-    pub entry: Option<String>,
+    pub reference: DiscReference,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -26,7 +38,8 @@ pub struct DiscVerifyDone {
     pub schema_version: u32,
     pub event: &'static str,
     pub drive: DriveInfo,
-    pub source: SourceInfo,
+    pub source: Option<SourceInfo>,
+    pub catalog_image: Option<String>,
     pub image_bytes: u64,
     pub disc_bytes: u64,
     pub sha256: String,
@@ -44,35 +57,71 @@ pub fn verify_disc(
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<DiscVerifyDone, JobError> {
     let drive = find(&job.drive, optical)?;
-    let image = ImageFile::open(&job.source)?.entry(job.entry.clone());
-    let measured = measure(&image, &job.source, deps, progress)?;
+    let expected = expected(&job.reference, deps, progress)?;
     let mut burner =
         (optical.open)(&drive, Access::ReadOnly).map_err(|e| refused(e, Code::DiscRefused))?;
     let disc_bytes = recorded_bytes(&mut burner)?;
-    if disc_bytes < measured.bytes {
+    if disc_bytes < expected.bytes {
         return Err(fail(
             Code::VerifyMismatch,
             format!(
                 "the disc holds {disc_bytes} bytes, fewer than the {} of the image",
-                measured.bytes
+                expected.bytes
             ),
         ));
     }
     let read = Read {
         start: 0,
-        bytes: measured.bytes,
+        bytes: expected.bytes,
         failed: Code::ReadFailed,
     };
-    compare(&mut burner, &read, &measured.sha256, deps, progress)?;
+    compare(&mut burner, &read, &expected.sha256, deps, progress)?;
     Ok(DiscVerifyDone {
         schema_version: SCHEMA_VERSION,
         event: "result",
         drive: DriveInfo::from(&drive),
-        source: measured.source,
-        image_bytes: measured.bytes,
+        source: expected.source,
+        catalog_image: expected.catalog_image,
+        image_bytes: expected.bytes,
         disc_bytes,
-        sha256: measured.sha256,
+        sha256: expected.sha256,
     })
+}
+
+struct Expected {
+    source: Option<SourceInfo>,
+    catalog_image: Option<String>,
+    bytes: u64,
+    sha256: String,
+}
+
+fn expected(
+    reference: &DiscReference,
+    deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<Expected, JobError> {
+    match reference {
+        DiscReference::File { path, entry } => {
+            let image = ImageFile::open(path)?.entry(entry.clone());
+            let measured = measure(&image, path, deps, progress)?;
+            Ok(Expected {
+                source: Some(measured.source),
+                catalog_image: None,
+                bytes: measured.bytes,
+                sha256: measured.sha256,
+            })
+        }
+        DiscReference::Signed {
+            image,
+            size_bytes,
+            sha256,
+        } => Ok(Expected {
+            source: None,
+            catalog_image: Some(image.clone()),
+            bytes: *size_bytes,
+            sha256: sha256.to_ascii_lowercase(),
+        }),
+    }
 }
 
 fn recorded_bytes(burner: &mut Burner) -> Result<u64, JobError> {

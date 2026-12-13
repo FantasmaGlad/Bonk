@@ -22,7 +22,7 @@ use super::write::{analyze_source, check_sha256, require_yes};
 use crate::errors::Code;
 use disc::{refused, shown};
 pub use report::*;
-pub use verify::{DiscVerifyDone, DiscVerifyJob, is_optical_drive, verify_disc};
+pub use verify::{DiscReference, DiscVerifyDone, DiscVerifyJob, is_optical_drive, verify_disc};
 use verify::{Read, compare};
 
 const WRITE_ONCE_LOST: &str = "an interrupted burn leaves a write-once disc unusable";

@@ -125,6 +125,7 @@ pub(crate) struct CatalogSource {
     pub(crate) size_bytes: u64,
     /// Starts from a drive only written with `--mode hybrid`.
     pub(crate) hybrid: bool,
+    pub(crate) disc_image: bool,
 }
 
 pub(crate) fn mode_for(requested: WriteMode, hybrid: bool, anyway: bool) -> WriteMode {
@@ -248,6 +249,7 @@ pub(crate) fn resolve_image(
             file_name: image.file_name.clone(),
             size_bytes: *size_bytes,
             hybrid: image.hybrid,
+            disc_image: image.is_published_as_disc_image(),
         }),
         ImageSource::OfficialPage { official_page } => Err(JobError {
             code: Code::InvalidArgument,
