@@ -130,6 +130,7 @@ pub struct BurnDone {
     pub event: &'static str,
     pub dry_run: bool,
     pub test: bool,
+    pub speed: Option<u16>,
     pub drive: DriveInfo,
     pub disc: DiscReport,
     pub source: SourceInfo,
@@ -163,6 +164,7 @@ impl BurnDone {
             event: if job.dry_run { "plan" } else { "result" },
             dry_run: job.dry_run,
             test: job.test,
+            speed: job.speed,
             drive: DriveInfo::from(drive),
             disc: DiscReport {
                 kind,

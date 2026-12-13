@@ -33,12 +33,15 @@ pub struct Burned {
 pub struct BurnOptions {
     pub erase: bool,
     pub test: bool,
+    pub speed: Option<u16>,
 }
 
 impl BurnOptions {
     pub fn valid(self) -> Result<Self, OpticalError> {
         if self.test && self.erase {
             Err(OpticalError::TestErase)
+        } else if self.speed == Some(0) {
+            Err(OpticalError::NoSpeed)
         } else {
             Ok(self)
         }
@@ -57,7 +60,7 @@ struct Prepared {
     disc: DiscInfo,
     blocks: u32,
     fit: Fit,
-    test: bool,
+    options: BurnOptions,
 }
 
 struct Opened {
@@ -102,7 +105,7 @@ impl<T: Scsi> Mmc<T> {
                 free_blocks: room,
                 erases,
             },
-            test: options.test,
+            options,
         })
     }
 
@@ -134,16 +137,23 @@ impl<T: Scsi> Mmc<T> {
             let mut erasing = |fraction| progress(Phase::Erasing { progress: fraction });
             erasing(None);
             self.blank(&mut erasing)?;
-            prepared = self.prepare(bytes, BurnOptions::default())?;
+            let options = BurnOptions {
+                erase: false,
+                ..prepared.options
+            };
+            prepared = self.prepare(bytes, options)?;
         }
         let Prepared {
             method,
             disc,
             blocks,
-            test,
-            ..
+            fit,
+            options,
         } = prepared;
-        let opened = self.open_track(method, &disc, blocks, test)?;
+        if let Some(multiple) = options.speed {
+            self.write_speed(fit.profile, multiple, fit.free_blocks)?;
+        }
+        let opened = self.open_track(method, &disc, blocks, options.test)?;
         self.write_image(image, opened.start, bytes, progress)?;
         let mut closing = |fraction| progress(Phase::Closing { progress: fraction });
         closing(None);

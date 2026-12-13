@@ -2,6 +2,9 @@ mod burn;
 mod erase;
 mod info;
 mod method;
+mod speed;
+#[cfg(test)]
+mod speed_tests;
 #[cfg(test)]
 mod tests;
 mod tray;

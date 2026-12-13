@@ -20,6 +20,16 @@ impl Family {
     }
 
     #[must_use]
+    pub fn kilobytes_per_second(self, multiple: u16) -> u32 {
+        let single: u64 = match self {
+            Self::Cd => 176_400,
+            Self::Dvd | Self::DvdDualLayer => 1_385_000,
+            Self::BluRay => 4_495_625,
+        };
+        u32::try_from((single * u64::from(multiple)).div_ceil(1000)).unwrap_or(u32::MAX)
+    }
+
+    #[must_use]
     pub fn largest_blocks(self) -> u32 {
         match self {
             Self::Cd => 360_000,

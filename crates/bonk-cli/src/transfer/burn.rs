@@ -78,6 +78,13 @@ pub(crate) struct BurnArgs {
     )]
     pub(crate) test: bool,
 
+    #[arg(
+        long,
+        value_name = "X",
+        help = "Burn speed as a multiple of the 1x speed of the disc, 4 for 4x; by default the drive chooses"
+    )]
+    pub(crate) speed: Option<u16>,
+
     #[arg(long, help = "Do not read the disc back")]
     pub(crate) no_verify: bool,
 
@@ -141,6 +148,7 @@ fn burn(
         verify: !args.no_verify,
         erase: args.erase,
         test: args.test,
+        speed: args.speed,
         dry_run: args.dry_run,
         yes: args.yes,
         elevation: args.elevate.into(),
@@ -176,6 +184,7 @@ fn source(
     let options = BurnOptions {
         erase: args.erase,
         test: args.test,
+        speed: args.speed,
     };
     job::disc_takes(&args.drive, found.size_bytes, options, optical)?;
     catalog::download::fetch_found(id, found, cache_dir, deps, progress)
@@ -263,6 +272,9 @@ fn disc_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
             "  Warning: an interrupted burn leaves this {} unusable",
             done.disc.kind
         )?;
+    }
+    if let Some(speed) = done.speed {
+        writeln!(out, "  Speed: {speed}x requested of the drive")?;
     }
     if !done.unmounted.is_empty() {
         writeln!(out, "  Unmounted: {}", done.unmounted.join(", "))?;

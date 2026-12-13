@@ -18,6 +18,7 @@ pub struct Sense {
 
 pub const NO_SENSE: u8 = 0x00;
 pub const NOT_READY: u8 = 0x02;
+pub const ILLEGAL_REQUEST: u8 = 0x05;
 pub const UNIT_ATTENTION: u8 = 0x06;
 const SKSV: u8 = 0x80;
 const KEY_SPECIFIC_DESCRIPTOR: u8 = 0x02;

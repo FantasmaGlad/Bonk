@@ -24,6 +24,7 @@ pub(super) fn room(drive: &Drive, optical: &Optical) -> Option<u64> {
     let erasing = BurnOptions {
         erase: true,
         test: false,
+        speed: None,
     };
     let inserted =
         (optical.open)(drive, Access::ReadOnly).and_then(|mut burner| burner.check(0, erasing));

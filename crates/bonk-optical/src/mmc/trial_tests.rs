@@ -7,6 +7,7 @@ use crate::sim::Sim;
 const TEST: BurnOptions = BurnOptions {
     erase: false,
     test: true,
+    speed: None,
 };
 const MODE_SELECT: u8 = 0x55;
 const WRITE: u8 = 0x2A;
@@ -102,6 +103,7 @@ fn a_test_burn_refuses_a_written_rewritable_disc_and_any_erasure() {
     let both = BurnOptions {
         erase: true,
         test: true,
+        speed: None,
     };
     let data = image(BLOCK);
     assert!(matches!(

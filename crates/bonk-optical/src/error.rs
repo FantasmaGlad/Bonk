@@ -28,6 +28,7 @@ pub enum OpticalError {
     TestProfile(u16),
     TestErase,
     TestIgnored,
+    NoSpeed,
     TooSmall {
         needed: u64,
         available: u64,
@@ -72,6 +73,7 @@ impl fmt::Display for OpticalError {
             Self::TestIgnored => {
                 f.write_str("the drive drops the Test Write bit: it cannot burn in test mode")
             }
+            Self::NoSpeed => f.write_str("a burn speed is a multiple of 1x, from 1"),
             Self::TooSmall { needed, available } => write!(
                 f,
                 "the image takes {} and the disc holds {}",
