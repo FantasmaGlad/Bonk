@@ -1,8 +1,10 @@
+use std::path::Path;
+
 use crate::disk::Bus;
 use crate::enumerate::EnumerateError;
 
 use super::mounts::{MountIndex, parse_mountinfo};
-use super::sources::{canonical, list_dir, read_devnum, read_required};
+use super::sources::{canonical, list_dir, read_devnum, read_required, read_size};
 use super::udev::{UdevRecord, load_udev};
 use super::{LinuxRoots, model, natural_cmp, placed, stable_id};
 
@@ -14,6 +16,7 @@ pub struct Device {
     pub bus: Bus,
     pub udev: UdevRecord,
     pub mount_points: Vec<String>,
+    pub size_bytes: Option<u64>,
 }
 
 pub fn devices(
@@ -41,8 +44,17 @@ pub fn devices(
             model: model(&dir, &udev, &name),
             bus,
             mount_points: mounts.of(&devnum, &name),
+            size_bytes: size(&dir, &name),
             udev,
         });
     }
     Ok(found)
+}
+
+fn size(dir: &Path, name: &str) -> Option<u64> {
+    read_size(dir)
+        .inspect_err(|error| {
+            log::debug!(target: "bonk_hal::linux", device = name, error = error.to_string().as_str(); "size unknown");
+        })
+        .ok()
 }

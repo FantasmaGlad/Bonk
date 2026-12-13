@@ -56,6 +56,15 @@ impl Routes {
     }
 }
 
+#[must_use]
+pub fn disc_image_of_size(images: &[Image], bytes: u64) -> Option<&Image> {
+    let mut same = images.iter().filter(|image| {
+        image.is_published_as_disc_image() && Routes::of(image).size_bytes == Some(bytes)
+    });
+    let image = same.next()?;
+    same.next().is_none().then_some(image)
+}
+
 pub(crate) fn is_disc_image(name: &str) -> bool {
     name.len()
         .checked_sub(DISC_IMAGE.len())
@@ -110,6 +119,26 @@ mod tests {
         assert!(named.is_published_as_disc_image());
         let page = with(json!({"official_page": "https://e.org/get"}), optical);
         assert!(!page.is_published_as_disc_image());
+    }
+
+    #[test]
+    fn a_disc_matches_the_only_disc_image_of_its_size() {
+        let published = |id: &str, name: &str, size_bytes| {
+            let mut image = with(file(name, size_bytes), json!({}));
+            image.id = id.to_owned();
+            image
+        };
+        let images = [
+            published("a", "a.iso", 9),
+            published("b", "b.img", 7),
+            published("c", "c.iso", 5),
+            published("d", "d.ISO", 5),
+        ];
+        let matched = |bytes| disc_image_of_size(&images, bytes).map(|image| image.id.as_str());
+        assert_eq!(matched(9), Some("a"));
+        assert_eq!(matched(7), None, "not a disc image");
+        assert_eq!(matched(5), None, "two disc images of that size");
+        assert_eq!(matched(4), None);
     }
 
     #[test]

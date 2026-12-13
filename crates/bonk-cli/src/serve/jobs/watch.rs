@@ -3,7 +3,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use bonk_hal::FilterOptions;
+use bonk_catalog::manifest::Image;
+use bonk_hal::{Disk, EnumerateError, FilterOptions};
+use bonk_ops::job::Optical;
 use serde_json::{Value, json};
 
 use crate::errors::Code;
@@ -33,6 +35,7 @@ pub(in crate::serve) fn start_watch(
     });
     let all = p.all || cfg.view.show_all;
     let (enumerate_fn, optical_fn) = (Arc::clone(&cfg.enumerate), Arc::clone(&cfg.optical));
+    let images = (cfg.catalog.saved)(None).map(|saved| saved.images);
     let out = out.clone();
     let stop = Arc::new(AtomicBool::new(false));
     let flag = Arc::clone(&stop);
@@ -40,15 +43,7 @@ pub(in crate::serve) fn start_watch(
         let optical = optical_fn();
         let mut last: Option<Value> = None;
         while !flag.load(Ordering::SeqCst) {
-            let current = match enumerate_fn() {
-                Ok(disks) => {
-                    let drives = list::optical_drives(&optical);
-                    list::report_value(options, all, &disks, &drives).unwrap_or_default()
-                }
-                Err(e) => {
-                    json!({"error": {"code": Code::of_enumeration(&e).id(), "message": e.to_string()}})
-                }
-            };
+            let current = snapshot(enumerate_fn(), &optical, images.as_deref(), options, all);
             if last.as_ref() != Some(&current) {
                 out.send(&json!({"event": "disks_changed", "initial": last.is_none(), "report": current}));
                 last = Some(current);
@@ -65,6 +60,27 @@ pub(in crate::serve) fn start_watch(
     Ok(
         json!({"watching": true, "interval_ms": u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)}),
     )
+}
+
+fn snapshot(
+    listed: Result<Vec<Disk>, EnumerateError>,
+    optical: &Optical,
+    images: Option<&[Image]>,
+    options: FilterOptions,
+    all: bool,
+) -> Value {
+    match listed {
+        Ok(disks) => {
+            let mut drives = list::detected_drives(optical);
+            if let Some(images) = images {
+                list::recognize(&mut drives, images);
+            }
+            list::report_value(options, all, &disks, &drives).unwrap_or_default()
+        }
+        Err(e) => {
+            json!({"error": {"code": Code::of_enumeration(&e).id(), "message": e.to_string()}})
+        }
+    }
 }
 
 pub(in crate::serve) fn stop_watch(state: &mut State) -> bool {

@@ -193,6 +193,7 @@ fn a_listed_drive_holds_the_capacity_of_its_disc_or_of_the_largest_it_records() 
             kind: kinds(&[code]).first().copied(),
             state: None,
             volume: None,
+            size_bytes: None,
         })
     };
     let listed = |drive: Drive| {

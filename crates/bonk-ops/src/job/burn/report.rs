@@ -27,6 +27,8 @@ pub struct InsertedDisc {
     pub kind: Option<&'static str>,
     pub state: Option<&'static str>,
     pub volume: Option<String>,
+    pub size_bytes: Option<u64>,
+    pub catalog_image: Option<String>,
 }
 
 impl From<&Drive> for DriveInfo {
@@ -47,6 +49,8 @@ impl From<&Drive> for DriveInfo {
                 kind: disc.kind.map(|kind| kind.label),
                 state: disc.state.map(DiscState::name),
                 volume: disc.volume.clone(),
+                size_bytes: disc.size_bytes,
+                catalog_image: None,
             }),
             capacity_bytes: capacity(drive),
             mount_points: drive.mount_points.clone(),

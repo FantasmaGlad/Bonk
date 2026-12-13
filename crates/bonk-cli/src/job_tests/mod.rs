@@ -131,6 +131,7 @@ pub(crate) struct ServedCatalog {
 impl ServedCatalog {
     pub(crate) fn access(&self) -> crate::catalog::Access {
         let (files, sized) = (Rc::clone(&self.files), Rc::clone(&self.files));
+        let keys = self.keys.clone();
         crate::catalog::Access {
             keys: self.keys.clone(),
             fetch: Box::new(move |address| {
@@ -144,6 +145,7 @@ impl ServedCatalog {
                 Some(_) => Err(format!("{address}: larger than its signed size")),
                 None => Err(format!("{address}: not served")),
             }),
+            saved: Box::new(move |cache_dir| crate::catalog::saved_catalog(cache_dir, &keys)),
         }
     }
 }

@@ -177,6 +177,7 @@ pub struct Disc {
     pub kind: Option<&'static Kind>,
     pub state: Option<DiscState>,
     pub volume: Option<String>,
+    pub size_bytes: Option<u64>,
 }
 
 #[cfg(test)]

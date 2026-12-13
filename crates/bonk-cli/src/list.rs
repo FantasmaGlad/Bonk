@@ -1,5 +1,7 @@
 use std::io::{self, Write};
 
+use bonk_catalog::manifest::Image;
+use bonk_catalog::search::disc_image_of_size;
 use bonk_hal::{
     Disk, Eligibility, EnumerateError, FilterOptions, bus_label, evaluate, format_size, state_label,
 };
@@ -8,8 +10,10 @@ use clap::Args;
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use crate::catalog::Access;
 use crate::config::ViewDefaults;
 use crate::errors::{Code, report};
+use crate::startup::Env;
 
 /// Bumped at each incompatible change.
 const JSON_SCHEMA_VERSION: u32 = 1;
@@ -89,11 +93,34 @@ pub(crate) fn report_value(
     })
 }
 
-pub(crate) fn optical_drives(optical: &Optical) -> Vec<DriveInfo> {
+pub(crate) fn optical_drives(optical: &Optical, catalog: &Access) -> Vec<DriveInfo> {
+    let mut drives = detected_drives(optical);
+    let sized = drives.iter().any(|drive| {
+        drive
+            .disc
+            .as_ref()
+            .is_some_and(|disc| disc.size_bytes.is_some())
+    });
+    if sized && let Some(saved) = (catalog.saved)(None) {
+        recognize(&mut drives, &saved.images);
+    }
+    drives
+}
+
+pub(crate) fn detected_drives(optical: &Optical) -> Vec<DriveInfo> {
     job::optical_drives(optical).unwrap_or_else(|error| {
         log::warn!(target: "bonk::cli", code = error.code.id(); "{}", error.message);
         Vec::new()
     })
+}
+
+pub(crate) fn recognize(drives: &mut [DriveInfo], images: &[Image]) {
+    for disc in drives.iter_mut().filter_map(|drive| drive.disc.as_mut()) {
+        disc.catalog_image = disc
+            .size_bytes
+            .and_then(|bytes| disc_image_of_size(images, bytes))
+            .map(|image| image.id.clone());
+    }
 }
 
 pub(crate) fn run(
@@ -155,8 +182,8 @@ fn write_drives(drives: &[DriveInfo], out: &mut dyn Write) -> io::Result<()> {
     }
     writeln!(out)?;
     writeln!(out, "Optical drives:")?;
-    let header = ["ID", "PATH", "MODEL", "BUS", "BURNS", "DISC"];
-    let rows: Vec<[String; 6]> = drives
+    let header = ["ID", "PATH", "MODEL", "BUS", "BURNS", "DISC", "IMAGE"];
+    let rows: Vec<[String; 7]> = drives
         .iter()
         .map(|drive| {
             [
@@ -166,6 +193,11 @@ fn write_drives(drives: &[DriveInfo], out: &mut dyn Write) -> io::Result<()> {
                 bus_label(drive.bus, bonk_hal::Lang::En).to_owned(),
                 drive.families.join(", "),
                 disc_label(drive.disc.as_ref()),
+                drive
+                    .disc
+                    .as_ref()
+                    .and_then(|disc| disc.catalog_image.clone())
+                    .unwrap_or_default(),
             ]
         })
         .collect();
@@ -187,7 +219,11 @@ fn disc_label(disc: Option<&InsertedDisc>) -> String {
     }
 }
 
-fn write_grid(out: &mut dyn Write, header: [&str; 6], rows: &[[String; 6]]) -> io::Result<()> {
+fn write_grid<const N: usize>(
+    out: &mut dyn Write,
+    header: [&str; N],
+    rows: &[[String; N]],
+) -> io::Result<()> {
     let mut widths = header.map(|h| h.chars().count());
     for row in rows {
         for (width, cell) in widths.iter_mut().zip(row) {
@@ -201,7 +237,11 @@ fn write_grid(out: &mut dyn Write, header: [&str; 6], rows: &[[String; 6]]) -> i
     Ok(())
 }
 
-fn write_row(out: &mut dyn Write, cells: &[String; 6], widths: &[usize; 6]) -> io::Result<()> {
+fn write_row<const N: usize>(
+    out: &mut dyn Write,
+    cells: &[String; N],
+    widths: &[usize; N],
+) -> io::Result<()> {
     let mut line = String::new();
     for (index, (cell, width)) in cells.iter().zip(widths).enumerate() {
         if index > 0 {
@@ -229,7 +269,7 @@ where
 pub(crate) fn run_list<O: Write, E: Write, F>(
     args: &ListArgs,
     view: &ViewDefaults,
-    optical: &Optical,
+    env: &Env,
     out: &mut O,
     err: &mut E,
     enumerate: F,
@@ -242,7 +282,8 @@ where
         Ok(disks) => disks,
         Err(code) => return code,
     };
-    match run(args, view, &disks, &optical_drives(optical), out) {
+    let drives = optical_drives(&env.optical, &env.catalog);
+    match run(args, view, &disks, &drives, out) {
         Ok(()) => 0,
         Err(error) => report(err, Code::OutputFailed, error),
     }
