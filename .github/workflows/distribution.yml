@@ -86,8 +86,7 @@ jobs:
           cd release
           sha256sum --check --strict SHA256SUMS
           "$GITHUB_WORKSPACE/.github/scripts/attested.sh" "$tag"
-          find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name '*.asc' -printf '%f\n' | grep -vxF -f <(awk '{print $2}' SHA256SUMS) \
-            | sort | xargs sha256sum -- > SHA256SUMS-distribution
+          "$GITHUB_WORKSPACE/.github/scripts/distribution-hashes.sh"
           cat SHA256SUMS-distribution
           mkdir "$RUNNER_TEMP/hashes"
           cp SHA256SUMS SHA256SUMS-distribution "$GITHUB_WORKSPACE/docs/security/bonk-release-key.asc" "$RUNNER_TEMP/hashes/"

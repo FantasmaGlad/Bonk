@@ -69,6 +69,8 @@ jobs:
           persist-credentials: false
       - name: Check that only attested files reach the signature
         run: .github/scripts/attested-test.sh
+      - name: Check that the distribution hashes list every manifest once
+        run: .github/scripts/distribution-hashes-test.sh
 
   zizmor:
     name: zizmor
