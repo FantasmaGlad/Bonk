@@ -115,9 +115,7 @@ where
         Some(Command::Burn(args)) => {
             transfer::run_burn(&args, &env.optical, notices, deps, quiet, out, err)
         }
-        Some(Command::Verify(args)) => {
-            transfer::run_verify(&args, &view, notices, deps, quiet, out, err)
-        }
+        Some(Command::Verify(args)) => run_verify(&args, &view, env, deps, quiet, out, err),
         Some(Command::RepairGpt(args)) => transfer::run_repair(&args, deps, out, err),
         Some(Command::Backup(args)) => {
             transfer::run_backup(&args, &view, notices, deps, quiet, out, err)
@@ -159,6 +157,22 @@ where
     }
 }
 
+fn run_verify(
+    args: &transfer::VerifyArgs,
+    view: &crate::config::ViewDefaults,
+    env: &Env,
+    deps: &job::Deps<'_>,
+    quiet: bool,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
+    if transfer::verifies_a_disc(args, &env.optical) {
+        transfer::run_verify_disc(args, &env.optical, &env.notices, deps, quiet, out, err)
+    } else {
+        transfer::run_verify(args, view, &env.notices, deps, quiet, out, err)
+    }
+}
+
 fn run_disk<O: Write, E: Write>(
     action: DiskAction,
     view: &crate::config::ViewDefaults,
@@ -173,9 +187,7 @@ fn run_disk<O: Write, E: Write>(
         DiskAction::List(args) => list::run_list(&args, view, &env.optical, out, err, enumerate),
         DiskAction::Info(args) => info::run_info(&args, view, &env.catalog, out, err, enumerate),
         DiskAction::Write(args) => transfer::run_write(&args, notices, deps, quiet, out, err),
-        DiskAction::Verify(args) => {
-            transfer::run_verify(&args, view, notices, deps, quiet, out, err)
-        }
+        DiskAction::Verify(args) => run_verify(&args, view, env, deps, quiet, out, err),
         DiskAction::RepairGpt(args) => transfer::run_repair(&args, deps, out, err),
     }
 }

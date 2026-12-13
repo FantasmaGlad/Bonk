@@ -3,6 +3,8 @@ use std::time::Duration;
 use crate::mmc::{BLOCK, be32};
 use crate::scsi::{Data, Scsi, ScsiError, Sense};
 
+mod replies;
+
 const EMPTY: u8 = 0;
 const INCOMPLETE: u8 = 1;
 pub(crate) const COMPLETE: u8 = 2;
@@ -79,6 +81,12 @@ impl Sim {
     }
 
     #[must_use]
+    pub fn holding(mut self, data: Vec<u8>) -> Self {
+        self.data = data;
+        self.closed()
+    }
+
+    #[must_use]
     pub fn corrupting_reads(mut self) -> Self {
         self.corrupt = true;
         self
@@ -117,63 +125,6 @@ impl Sim {
         u32::try_from(self.data.len() / BLOCK).unwrap_or(u32::MAX)
     }
 
-    fn configuration(&self) -> Vec<u8> {
-        let mut reply = vec![0u8; 8];
-        reply[3] = 4;
-        reply[6..8].copy_from_slice(&self.profile.to_be_bytes());
-        reply
-    }
-
-    fn disc_info(&self) -> Vec<u8> {
-        let mut reply = vec![0u8; 34];
-        reply[1] = 32;
-        reply[2] = (u8::from(self.erasable) << 4) | self.status;
-        reply[3] = 1;
-        reply[4] = 1;
-        reply[5] = 1;
-        reply[6] = 1;
-        reply[7] = self.background;
-        reply
-    }
-
-    fn track_info(&self) -> Vec<u8> {
-        let mut reply = vec![0u8; 36];
-        reply[1] = 34;
-        reply[2] = 1;
-        reply[3] = 1;
-        reply[7] = u8::from(matches!(self.status, EMPTY | INCOMPLETE));
-        reply[12..16].copy_from_slice(&self.written_blocks().to_be_bytes());
-        let free = self.capacity.saturating_sub(self.written_blocks());
-        reply[16..20].copy_from_slice(&free.to_be_bytes());
-        reply
-    }
-
-    fn format_capacities(&self) -> Vec<u8> {
-        let mut reply = vec![0, 0, 0, 8];
-        reply.extend_from_slice(&self.capacity.to_be_bytes());
-        reply.extend_from_slice(&[if self.background == 3 { 2 } else { 1 }, 0, 0x08, 0]);
-        if self.profile == 0x14 {
-            reply[3] = 16;
-            reply.extend_from_slice(&self.capacity.to_be_bytes());
-            reply.extend_from_slice(&[0, 0, 0x08, 0]);
-        }
-        reply
-    }
-
-    fn atip(&self) -> Vec<u8> {
-        let frames = self.capacity + self.atip_excess + 150;
-        let mut reply = vec![0u8; 28];
-        reply[1] = 26;
-        for (at, value) in [
-            (12, frames / 75 / 60),
-            (13, frames / 75 % 60),
-            (14, frames % 75),
-        ] {
-            reply[at] = u8::try_from(value).unwrap_or(u8::MAX);
-        }
-        reply
-    }
-
     fn erase(&mut self, flags: u8) -> Result<usize, ScsiError> {
         if !matches!(self.profile, 0x0A | 0x14) || flags & 0x07 > 1 {
             return Err(check(0x05, 0x24, 0));
@@ -183,23 +134,6 @@ impl Sim {
         self.reserved = None;
         self.busy.append(&mut self.erasing);
         Ok(0)
-    }
-
-    fn mode_sense(&self, cdb: &[u8]) -> Vec<u8> {
-        let page = if cdb[2] & 0x3F == 0x2A {
-            let mut capabilities = vec![0u8; 32];
-            capabilities[0] = 0x2A;
-            capabilities[1] = 30;
-            capabilities[6] = self.loading;
-            capabilities
-        } else {
-            self.page.clone()
-        };
-        let mut reply = vec![0u8; 8];
-        reply[1] = u8::try_from(6 + page.len()).unwrap_or(u8::MAX);
-        reply.extend_from_slice(&page);
-        reply[8] |= 0x80;
-        reply
     }
 
     fn start_stop(&mut self, flags: u8) -> Result<usize, ScsiError> {
@@ -329,6 +263,7 @@ impl Scsi for Sim {
             (0x51, Data::In(buf)) => Ok(reply(buf, &self.disc_info())),
             (0x52, Data::In(buf)) => Ok(reply(buf, &self.track_info())),
             (0x23, Data::In(buf)) => Ok(reply(buf, &self.format_capacities())),
+            (0x25, Data::In(buf)) => Ok(reply(buf, &self.capacity_reply())),
             (0x43, Data::In(buf)) if cdb[2] == 4 && matches!(self.profile, 0x09 | 0x0A) => {
                 Ok(reply(buf, &self.atip()))
             }

@@ -94,7 +94,9 @@ pub(crate) enum Command {
     Write(WriteArgs),
     #[command(about = "Burn an image to a blank CD, DVD or BD, then read it back")]
     Burn(BurnArgs),
-    /// Compare a disk to an image, writing nothing
+    #[command(
+        about = "Compare a disk, or the disc in an optical drive, to an image, writing nothing"
+    )]
     Verify(VerifyArgs),
     /// Repair the GPT of a disk or an image
     RepairGpt(RepairArgs),
@@ -162,7 +164,9 @@ pub(crate) enum DiskAction {
     Info(info::InfoArgs),
     /// Write an image to a disk, then verify it
     Write(WriteArgs),
-    /// Compare a disk to an image, writing nothing
+    #[command(
+        about = "Compare a disk, or the disc in an optical drive, to an image, writing nothing"
+    )]
     Verify(VerifyArgs),
     /// Repair the GPT of a disk or an image
     RepairGpt(RepairArgs),

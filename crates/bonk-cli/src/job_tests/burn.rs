@@ -306,3 +306,33 @@ fn burn_names_its_end_in_a_notification_when_asked() {
     assert_eq!(code, 0);
     assert_eq!(silent.last(), None);
 }
+
+fn written() -> Sim {
+    blank().holding(vec![0x5A; 3 * 2048])
+}
+
+#[test]
+fn verify_compares_the_disc_in_a_drive_with_an_image() {
+    let env = Env {
+        optical: burner(written),
+        ..Env::default()
+    };
+    let same = TempSource::from_bytes("verify-disc", &[0x5A; 5000]);
+    let (code, out, err) = bonk(&env, &["verify", DRIVE_ID, &same.arg(), "--json"]);
+    assert_eq!((code, err.as_str()), (0, ""));
+    let done: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(done["event"], "result");
+    assert_eq!(done["drive"]["id"], DRIVE_ID);
+    assert_eq!(done["image_bytes"], 5000);
+    assert_eq!(done["disc_bytes"], 3 * 2048);
+    let (code, out, _) = bonk(&env, &["disk", "verify", DRIVE_ID, &same.arg()]);
+    assert_eq!(code, 0);
+    assert!(
+        out.starts_with("Verification passed: ") && out.contains("disc in drive"),
+        "{out}"
+    );
+    let other = TempSource::new("verify-disc-other", 5000);
+    let (code, _, err) = bonk(&env, &["verify", DRIVE_ID, &other.arg()]);
+    assert_eq!(code, EXIT_VERIFY_FAILED);
+    assert!(err.contains("E4002"), "{err}");
+}
