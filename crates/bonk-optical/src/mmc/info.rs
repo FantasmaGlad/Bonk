@@ -47,6 +47,25 @@ impl TrackInfo {
     }
 }
 
+pub(crate) const PROFILE_LIST: usize = 8 + 4 + 255;
+
+pub(crate) fn profile_list(raw: &[u8]) -> Option<Vec<u16>> {
+    let feature = raw.get(8..12)?;
+    if feature[..2] != [0, 0] {
+        return None;
+    }
+    let end = (12 + usize::from(feature[3])).min(raw.len());
+    let descriptors = raw.get(12..end)?;
+    Some(
+        descriptors
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|descriptor| u16::from_be_bytes([descriptor[0], descriptor[1]]))
+            .collect(),
+    )
+}
+
 pub(crate) fn be32(raw: &[u8]) -> u32 {
     u32::from_be_bytes([raw[0], raw[1], raw[2], raw[3]])
 }

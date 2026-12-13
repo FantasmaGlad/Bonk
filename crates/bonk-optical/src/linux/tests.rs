@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use bonk_hal::Bus;
 
 use super::*;
-use crate::disc::Family;
+use crate::disc::{Family, Recording};
 
 const WRITER: &str = include_str!("captures/udev-dvd-writer-blank-cd-r.txt");
 const USB: &str =

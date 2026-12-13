@@ -5,7 +5,7 @@ mod tests;
 mod transport;
 
 pub use disk::UsbDisk;
-pub use session::{Inquiry, MassStorage};
+pub use session::{Data, Inquiry, MassStorage};
 pub use transport::{BulkError, BulkTransport, Direction, MscError, Sense};
 
 const CBW_SIGNATURE: u32 = 0x4342_5355;
@@ -17,3 +17,4 @@ const MAX_TRANSFER: usize = 1 << 20;
 const READY_ATTEMPTS: u32 = 5;
 const SENSE_ILLEGAL_REQUEST: u8 = 5;
 const ASC_INVALID_OPCODE: u8 = 0x20;
+const DEVICE_TYPE_MMC: u8 = 0x05;

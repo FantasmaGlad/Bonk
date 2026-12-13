@@ -12,7 +12,7 @@ impl Scsi for Sim {
         _timeout: Duration,
     ) -> Result<usize, ScsiError> {
         self.log.push(cdb[0]);
-        if self.profile == 0 {
+        if self.profile == 0 && !matches!(cdb[0], 0x12 | 0x46) {
             return Err(check(0x02, 0x3A, 0));
         }
         if self.refused.contains(&cdb[0]) {
@@ -48,7 +48,8 @@ impl Sim {
     fn answer(&mut self, cdb: &[u8], buf: &mut [u8]) -> Result<usize, ScsiError> {
         let answer = match cdb[0] {
             0x28 => return self.read(cdb, buf),
-            0x46 => self.configuration(),
+            0x12 => Self::inquiry(),
+            0x46 => self.configuration(cdb),
             0x51 => self.disc_info(),
             0x52 => self.track_info(),
             0x23 => self.format_capacities(),

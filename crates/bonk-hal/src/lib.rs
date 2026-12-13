@@ -36,6 +36,8 @@ pub use lang::{Lang, format_size};
 #[cfg(target_os = "linux")]
 pub use node::BlockNode;
 pub use platform::{Elevation, OpenedDisk, Platform};
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub use platform::{HandedOver, handed_over};
 pub use safety::{
     Eligibility, Exclusion, FilterOptions, HiddenReason, RuleTrace, Warning, evaluate,
     evaluate_traced, is_user_mount,

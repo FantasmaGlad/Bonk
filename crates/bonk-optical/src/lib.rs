@@ -7,6 +7,8 @@ mod mmc;
 mod scsi;
 #[cfg(any(test, feature = "testing"))]
 pub mod sim;
+#[cfg(any(target_os = "linux", target_os = "android", test))]
+mod usb;
 
 pub use disc::{Disc, DiscState, Family, KINDS, Kind, Recording};
 pub use drive::Drive;
@@ -18,23 +20,34 @@ pub use bonk_hal::Access;
 
 pub type Burner = Mmc<Box<dyn Scsi + Send>>;
 
-#[cfg(target_os = "linux")]
 pub fn drives() -> Result<Vec<Drive>, OpticalError> {
-    linux::drives(&bonk_hal::linux::LinuxRoots::system())
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    if let Some(handed) = usb::termux::drives() {
+        return handed;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        linux::drives(&bonk_hal::linux::LinuxRoots::system())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        Err(OpticalError::Unsupported)
+    }
 }
 
-#[cfg(not(target_os = "linux"))]
-pub fn drives() -> Result<Vec<Drive>, OpticalError> {
-    Err(OpticalError::Unsupported)
-}
-
-#[cfg(target_os = "linux")]
 pub fn open(drive: &Drive, access: Access) -> Result<Burner, OpticalError> {
-    let transport: Box<dyn Scsi + Send> = Box::new(linux::SgDrive::open(&drive.path, access)?);
-    Ok(Mmc::new(transport))
-}
-
-#[cfg(not(target_os = "linux"))]
-pub fn open(_drive: &Drive, _access: Access) -> Result<Burner, OpticalError> {
-    Err(OpticalError::Unsupported)
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    if let Some(handed) = usb::termux::open(drive) {
+        return handed;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let transport: Box<dyn Scsi + Send> = Box::new(linux::SgDrive::open(&drive.path, access)?);
+        Ok(Mmc::new(transport))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (drive, access);
+        Err(OpticalError::Unsupported)
+    }
 }

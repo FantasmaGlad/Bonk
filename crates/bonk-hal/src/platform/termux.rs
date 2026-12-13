@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use bonk_core::format::Filesystem;
-use bonk_core::msc::UsbDisk;
+use bonk_core::msc::{MassStorage, UsbDisk};
 use bonk_core::{BlockDevice, BlockError};
 
 use super::{Capability, Elevation, Missing, OpenedDisk, Platform, writing_capabilities};
@@ -54,7 +54,29 @@ fn disk_id(node: &str, serial: Option<&str>) -> String {
     }
 }
 
+pub struct HandedOver {
+    pub transport: UsbfsTransport,
+    pub id: String,
+    pub node: String,
+    pub serial: Option<String>,
+}
+
+pub fn handed_over() -> Option<io::Result<HandedOver>> {
+    from_env().map(Termux::hand_over)
+}
+
 impl Termux {
+    fn hand_over(&self) -> io::Result<HandedOver> {
+        let mut transport = self.transport()?;
+        let serial = transport.serial();
+        Ok(HandedOver {
+            id: disk_id(&self.node, serial.as_deref()),
+            node: self.node.clone(),
+            serial,
+            transport,
+        })
+    }
+
     /// On a copy of the descriptor: each opening claims and releases the drive on its own.
     fn transport(&self) -> io::Result<UsbfsTransport> {
         // SAFETY: `dup` only reads the given descriptor; a failure is checked right after.
@@ -67,9 +89,8 @@ impl Termux {
     }
 
     fn open_described(&self) -> Result<(UsbDisk<UsbfsTransport>, Disk), BlockError> {
-        let mut transport = self.transport().map_err(BlockError::Io)?;
-        let serial = transport.serial();
-        let drive = UsbDisk::open(transport)?;
+        let handed = self.hand_over().map_err(BlockError::Io)?;
+        let drive = UsbDisk::open(handed.transport)?;
         let model = drive
             .inquiry()
             .map(|found| {
@@ -79,10 +100,10 @@ impl Termux {
             })
             .unwrap_or_default();
         let disk = Disk {
-            id: disk_id(&self.node, serial.as_deref()),
-            path: self.node.clone(),
+            id: handed.id,
+            path: handed.node,
             model,
-            serial,
+            serial: handed.serial,
             size_bytes: drive.size(),
             bus: Bus::Usb,
             kind: DiskKind::Physical,
@@ -114,6 +135,13 @@ impl Platform for Termux {
             what: self.node.clone(),
             source,
         };
+        let handed = self.hand_over().map_err(io_error)?;
+        if MassStorage::new(handed.transport)
+            .inquiry()
+            .is_ok_and(|found| found.is_optical())
+        {
+            return Ok(Vec::new());
+        }
         let (_, disk) = self
             .open_described()
             .map_err(|e| io_error(io::Error::other(e.to_string())))?;

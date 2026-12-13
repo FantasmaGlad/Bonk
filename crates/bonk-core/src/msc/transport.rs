@@ -86,12 +86,18 @@ impl From<BulkError> for MscError {
     }
 }
 
-impl From<MscError> for BlockError {
+impl From<MscError> for io::Error {
     fn from(error: MscError) -> Self {
         let kind = match &error {
             MscError::Bulk(BulkError::Disconnected) => io::ErrorKind::NotConnected,
             _ => io::ErrorKind::Other,
         };
-        Self::Io(io::Error::new(kind, error))
+        Self::new(kind, error)
+    }
+}
+
+impl From<MscError> for BlockError {
+    fn from(error: MscError) -> Self {
+        Self::Io(error.into())
     }
 }

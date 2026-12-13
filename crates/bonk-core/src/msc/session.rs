@@ -1,10 +1,10 @@
 use super::transport::{BulkError, BulkTransport, Direction, MscError, Sense};
 use super::{
-    ASC_INVALID_OPCODE, CBW_LEN, CBW_SIGNATURE, CSW_LEN, CSW_SIGNATURE, READY_ATTEMPTS,
-    SENSE_ILLEGAL_REQUEST,
+    ASC_INVALID_OPCODE, CBW_LEN, CBW_SIGNATURE, CSW_LEN, CSW_SIGNATURE, DEVICE_TYPE_MMC,
+    READY_ATTEMPTS, SENSE_ILLEGAL_REQUEST,
 };
 
-enum Data<'a> {
+pub enum Data<'a> {
     None,
     In(&'a mut [u8]),
     Out(&'a [u8]),
@@ -12,8 +12,16 @@ enum Data<'a> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inquiry {
+    pub device_type: u8,
     pub vendor: String,
     pub product: String,
+}
+
+impl Inquiry {
+    #[must_use]
+    pub const fn is_optical(&self) -> bool {
+        self.device_type == DEVICE_TYPE_MMC
+    }
 }
 
 pub struct MassStorage<T> {
@@ -27,7 +35,7 @@ impl<T: BulkTransport> MassStorage<T> {
     }
 
     /// `Check` does not carry the sense yet.
-    fn execute(&mut self, cdb: &[u8], data: Data<'_>) -> Result<usize, MscError> {
+    pub fn execute(&mut self, cdb: &[u8], data: Data<'_>) -> Result<usize, MscError> {
         self.tag = self.tag.wrapping_add(1);
         let tag = self.tag;
         let (length, flags) = match &data {
@@ -161,6 +169,7 @@ impl<T: BulkTransport> MassStorage<T> {
         }
         let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_owned();
         Ok(Inquiry {
+            device_type: reply[0] & 0x1F,
             vendor: text(&reply[8..16]),
             product: text(&reply[16..32]),
         })

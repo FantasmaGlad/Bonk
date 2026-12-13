@@ -42,6 +42,7 @@ struct Fake {
     sense_code: u8,
     /// Bytes returned to `INQUIRY`: fewer than 36 ends with a short packet.
     inquiry_len: usize,
+    peripheral: u8,
 }
 
 impl Fake {
@@ -68,6 +69,7 @@ impl Fake {
             commands: Vec::new(),
             max_blocks: 0,
             inquiry_len: 36,
+            peripheral: b' ',
         }
     }
 
@@ -127,6 +129,7 @@ impl Fake {
                 let mut reply = vec![b' '; 36];
                 reply[8..15].copy_from_slice(b"General");
                 reply[16..21].copy_from_slice(b"UDisk");
+                reply[0] = self.peripheral;
                 reply.truncate(self.inquiry_len);
                 self.residue = u32::try_from(36 - self.inquiry_len).unwrap_or(0);
                 self.pending_in = reply;
@@ -327,6 +330,7 @@ fn identification_and_large_capacity() -> Result<(), MscError> {
     assert_eq!(
         session.inquiry()?,
         Inquiry {
+            device_type: 0,
             vendor: "General".to_owned(),
             product: "UDisk".to_owned()
         }
@@ -472,4 +476,21 @@ fn out_of_bounds_access_never_reaches_the_bus() -> Result<(), BlockError> {
     assert!(disk.write_at(1, &[0; BLOCK]).is_err());
     assert_eq!(disk.session.borrow().transport.commands.len(), before);
     Ok(())
+}
+
+#[test]
+fn an_optical_drive_is_not_opened_as_a_disk() {
+    let mut fake = Fake::new(64);
+    fake.peripheral = 0x05;
+    let error = UsbDisk::open(&mut fake).err().map(|e| e.to_string());
+    assert!(
+        error
+            .as_deref()
+            .is_some_and(|e| e.ends_with("an optical drive, not a disk: it burns discs")),
+        "{error:?}"
+    );
+    assert_eq!(fake.commands, [0x12]);
+    let mut silent = Fake::new(64);
+    silent.fault = (0x12, Fault::Check);
+    assert!(UsbDisk::open(&mut silent).is_ok());
 }

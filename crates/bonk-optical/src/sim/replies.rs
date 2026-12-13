@@ -1,12 +1,32 @@
 use crate::mmc::BLOCK;
 
-use super::{EMPTY, INCOMPLETE, Sim};
+use super::{EMPTY, INCOMPLETE, RECORDS, Sim};
 
 impl Sim {
-    pub(super) fn configuration(&self) -> Vec<u8> {
+    pub(super) fn inquiry() -> Vec<u8> {
+        let mut reply = vec![b' '; 36];
+        reply[..5].copy_from_slice(&[0x05, 0x80, 0x05, 0x32, 31]);
+        reply[8..12].copy_from_slice(b"Bonk");
+        reply[16..26].copy_from_slice(b"Sim Burner");
+        reply
+    }
+
+    pub(super) fn configuration(&self, cdb: &[u8]) -> Vec<u8> {
         let mut reply = vec![0u8; 8];
-        reply[3] = 4;
         reply[6..8].copy_from_slice(&self.profile.to_be_bytes());
+        if cdb[1] & 0x03 == 0x02 && cdb[2..4] == [0, 0] {
+            let mut profiles = RECORDS.to_vec();
+            if self.profile != 0 && !profiles.contains(&self.profile) {
+                profiles.push(self.profile);
+            }
+            reply.extend([0, 0, 0x03, u8::try_from(4 * profiles.len()).unwrap_or(0)]);
+            for profile in profiles {
+                let [high, low] = profile.to_be_bytes();
+                reply.extend([high, low, u8::from(profile == self.profile), 0]);
+            }
+        }
+        let length = u32::try_from(reply.len() - 4).unwrap_or(0);
+        reply[..4].copy_from_slice(&length.to_be_bytes());
         reply
     }
 
