@@ -96,6 +96,7 @@ pub(super) struct TransferParams {
     pub(super) erase: bool,
     pub(super) test: bool,
     pub(super) speed: Option<u16>,
+    pub(super) copies: Option<u16>,
     pub(super) no_repair_gpt: bool,
     pub(super) show_internal: bool,
     pub(super) allow_virtual: bool,

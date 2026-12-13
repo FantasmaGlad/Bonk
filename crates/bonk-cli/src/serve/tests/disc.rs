@@ -37,7 +37,7 @@ fn disc_burn_follows_the_burn_then_reports_the_disc() {
 }
 
 #[test]
-fn disc_burn_takes_a_test_burn_and_a_speed() {
+fn disc_burn_takes_a_test_burn_a_speed_and_copies() {
     let source = TempImage::new("disc-test", 5000);
     let path = source.0.display().to_string();
     let request = |id: u64, params: &str| {
@@ -59,6 +59,12 @@ fn disc_burn_takes_a_test_burn_and_a_speed() {
     let out = session_until(&[&request(3, r#""speed":4"#)], &f.cfg, r#""id":3"#);
     assert_eq!(response(&out, 3)["result"]["speed"], 4, "{out:?}");
     assert_eq!(response(&out, 3)["result"]["verified"], true);
+    let copies = &response(&out, 3)["result"]["copies"];
+    assert_eq!(*copies, json!({"asked": 1, "burned": 1}));
+    let out = session_until(&[&request(4, r#""copies":0"#)], &f.cfg, r#""id":4"#);
+    let error = &response(&out, 4)["error"];
+    assert_eq!(error["code"], "E0001", "{out:?}");
+    assert_eq!(error["message"], "a burn makes one copy or more");
 }
 
 #[test]

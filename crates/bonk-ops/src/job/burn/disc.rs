@@ -62,6 +62,7 @@ pub(super) fn shown<'a>(
             bytes_total: of,
             bytes_per_second: rate,
             elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
+            copy: None,
         });
     }
 }

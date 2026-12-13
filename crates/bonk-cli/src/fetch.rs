@@ -238,6 +238,7 @@ fn fetch_to(
             bytes_total: advance.total,
             bytes_per_second: (advance.done - base) as f64 / elapsed.as_secs_f64().max(0.001),
             elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
+            copy: None,
         };
         if progress(&event) == Control::Cancel {
             stopped.set(true);

@@ -119,6 +119,10 @@ pub fn step_label(lang: Lang, phase: Phase) -> &'static str {
         Phase::Close => lang.pick("Closing the disc", "Fermeture du disque"),
         Phase::Verify => lang.pick("Verifying", "Vérification"),
         Phase::Read => lang.pick("Reading the drive", "Lecture du disque"),
+        Phase::Insert => lang.pick(
+            "Insert the next blank disc",
+            "Insérez le disque vierge suivant",
+        ),
     }
 }
 

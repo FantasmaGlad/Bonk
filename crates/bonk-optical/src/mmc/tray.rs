@@ -1,4 +1,6 @@
-use super::{Mmc, QUERY};
+use std::thread;
+
+use super::{BurnOptions, Fit, Mmc, QUERY};
 use crate::error::OpticalError;
 use crate::scsi::{Data, Scsi};
 
@@ -17,13 +19,36 @@ pub enum Reload {
 }
 
 impl<T: Scsi> Mmc<T> {
+    pub fn eject(&mut self) -> Result<bool, OpticalError> {
+        if self.loading()? & EJECTS == 0 {
+            return Ok(false);
+        }
+        self.start_stop(LOAD_EJECT)?;
+        Ok(true)
+    }
+
+    pub fn next_disc(
+        &mut self,
+        bytes: u64,
+        options: BurnOptions,
+        waiting: &mut dyn FnMut(&OpticalError) -> bool,
+    ) -> Result<Option<Fit>, OpticalError> {
+        loop {
+            match self.check(bytes, options) {
+                Ok(fit) => return Ok(Some(fit)),
+                Err(error) if error.awaits_another_disc() => {
+                    if !waiting(&error) {
+                        return Ok(None);
+                    }
+                    thread::sleep(self.poll);
+                }
+                Err(error) => return Err(error),
+            }
+        }
+    }
+
     pub fn reload(&mut self) -> Result<Reload, OpticalError> {
-        let mut reply = [0u8; 8 + 257];
-        let page = self.mode_page(CAPABILITIES, &mut reply)?;
-        let loading = reply[page]
-            .get(LOADING)
-            .copied()
-            .ok_or(OpticalError::Reply("MODE SENSE"))?;
+        let loading = self.loading()?;
         if loading & EJECTS == 0 {
             return Ok(Reload::Kept);
         }
@@ -37,6 +62,15 @@ impl<T: Scsi> Mmc<T> {
         }
         self.wait_ready()?;
         Ok(Reload::Reloaded)
+    }
+
+    fn loading(&mut self) -> Result<u8, OpticalError> {
+        let mut reply = [0u8; 8 + 257];
+        let page = self.mode_page(CAPABILITIES, &mut reply)?;
+        reply[page]
+            .get(LOADING)
+            .copied()
+            .ok_or(OpticalError::Reply("MODE SENSE"))
     }
 
     fn start_stop(&mut self, flags: u8) -> Result<(), OpticalError> {

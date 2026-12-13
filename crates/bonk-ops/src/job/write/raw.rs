@@ -26,6 +26,7 @@ pub(in crate::job) fn announce_authorization(
         bytes_total: total,
         bytes_per_second: 0.0,
         elapsed_ms: 0,
+        copy: None,
     };
     if guarded(deps, progress)(&waiting) == Control::Cancel {
         return Err(fail(Code::Cancelled, "cancelled before opening the disk"));

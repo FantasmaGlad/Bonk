@@ -86,3 +86,67 @@ fn burn_asks_the_drive_for_the_speed_given() {
         "{err}"
     );
 }
+
+fn three_blanks() -> Sim {
+    blank().inserting(&[true, true])
+}
+
+#[test]
+fn burn_copies_awaits_each_blank_disc_and_reads_each_back() {
+    let source = TempSource::new("burn-copies", 5000);
+    let args = [DRIVE_ID, &source.arg(), "--copies", "3", "--yes"];
+    let (code, out, err) = burn(three_blanks, &[&args[..], &["--progress", "json"]].concat());
+    assert_eq!((code, err.as_str()), (0, ""));
+    let lines: Vec<serde_json::Value> = out
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let (last, progress) = lines.split_last().unwrap();
+    assert_eq!(last["copies"], serde_json::json!({"asked": 3, "burned": 3}));
+    let inserts: Vec<_> = progress
+        .iter()
+        .filter(|event| event["phase"] == "insert")
+        .map(|event| event["copy"].clone())
+        .collect();
+    assert_eq!(
+        inserts,
+        [
+            serde_json::json!({"number": 2, "of": 3}),
+            serde_json::json!({"number": 3, "of": 3})
+        ]
+    );
+    let (code, out, _) = burn(three_blanks, &args);
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("  Copies: 3 burned, each read back\n"),
+        "{out}"
+    );
+    let plan = [DRIVE_ID, &source.arg(), "--copies", "3", "--dry-run"];
+    let (_, out, _) = burn(blank, &plan);
+    assert!(
+        out.contains("  Copies: 3, the tray opens after each one for the next blank disc\n"),
+        "{out}"
+    );
+    let (_, out, _) = burn(blank, &[DRIVE_ID, &source.arg(), "--yes"]);
+    assert!(!out.contains("Copies"), "{out}");
+}
+
+#[test]
+fn burn_copies_refuses_no_copy_and_test_copies() {
+    let source = TempSource::new("burn-copies-refused", 5000);
+    let quiet = ["--yes", "--progress", "none"];
+    let none = [DRIVE_ID, &source.arg(), "--copies", "0"];
+    let (code, _, err) = burn(blank, &[&none[..], &quiet[..]].concat());
+    assert_eq!(code, EXIT_USAGE);
+    assert!(
+        err.contains("a burn makes one copy or more [E0001]"),
+        "{err}"
+    );
+    let tested = [DRIVE_ID, &source.arg(), "--copies", "2", "--test"];
+    let (code, _, err) = burn(blank, &[&tested[..], &quiet[..]].concat());
+    assert_eq!(code, EXIT_USAGE);
+    assert!(
+        err.contains("a test burn writes nothing, so it makes no copies [E0001]"),
+        "{err}"
+    );
+}

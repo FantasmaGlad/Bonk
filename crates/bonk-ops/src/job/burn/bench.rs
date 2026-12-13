@@ -103,6 +103,7 @@ impl Bench {
             erase: false,
             test: false,
             speed: None,
+            copies: 1,
             dry_run: false,
             yes: true,
             elevation: Elevation::Never,

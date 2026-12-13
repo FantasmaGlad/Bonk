@@ -30,6 +30,13 @@ pub enum Phase {
     Verify,
     /// Reading a drive into an image file.
     Read,
+    Insert,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct CopyNumber {
+    pub number: u16,
+    pub of: u16,
 }
 
 /// Progress of an operation, reported at each block.
@@ -41,6 +48,8 @@ pub struct Progress {
     pub bytes_total: Option<u64>,
     pub bytes_per_second: f64,
     pub elapsed_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub copy: Option<CopyNumber>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,6 +143,7 @@ fn progress_at(phase: Phase, done: u64, total: Option<u64>, started: Instant) ->
         bytes_total: total,
         bytes_per_second: rate(done, started),
         elapsed_ms: millis(started),
+        copy: None,
     }
 }
 
