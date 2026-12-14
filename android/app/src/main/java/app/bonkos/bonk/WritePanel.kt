@@ -69,7 +69,6 @@ internal fun Running(panel: RunningPanel, send: (ToRust) -> Unit) {
     }
 }
 
-/** Without a known total the bar scrolls instead of lying about progress. */
 @Composable
 internal fun ProgressBar(fraction: Float?) {
     if (fraction == null) {

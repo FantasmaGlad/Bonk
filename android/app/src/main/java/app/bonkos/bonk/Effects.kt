@@ -15,18 +15,15 @@ data object LoadCatalog : Effect
 @Serializable @SerialName("pick")
 data object PickImage : Effect
 
-/** Rust holds the address to test: it never travels through the app. */
 @Serializable @SerialName("proxy_test")
 data object ProxyTest : Effect
 
 @Serializable @SerialName("save_setting")
 data class SaveSetting(val key: String, val value: String) : Effect
 
-/** Kept, then the screen starts again: language and theme never change while it runs. */
 @Serializable @SerialName("relaunch")
 data class Relaunch(val key: String, val value: String) : Effect
 
-/** The confirmed draft: `device` is the chosen disk's device, absent if it left meanwhile. */
 @Serializable @SerialName("write")
 data class Write(
     @SerialName("disk_id") val diskId: String,
@@ -35,7 +32,6 @@ data class Write(
     val hash: String,
     val raw: Boolean,
     val mbr: Boolean,
-    /** A catalog image that starts only written as a hybrid: Rust adds the MBR after the ISO. */
     val hybrid: Boolean = false,
     @SerialName("size_bytes") val sizeBytes: Long? = null,
 ) : Effect
@@ -64,7 +60,6 @@ data class OpenLink(val url: String) : Effect
 @Serializable @SerialName("vault_pick")
 data object PickVaultIso : Effect
 
-/** A vault action on the chosen disk, `iso` for `add`; Rust fetches GRUB itself for `init` and `update`. */
 @Serializable @SerialName("vault")
 data class VaultRun(
     val action: String,

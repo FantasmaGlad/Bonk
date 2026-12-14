@@ -50,7 +50,6 @@ internal fun Screen(
             }
             is DraftPanel, is BurnDraftPanel, null -> {}
         }
-        // Absent from the published build: only useful with the test key named at build time.
         if (BuildConfig.BENCH_SERIAL.isNotEmpty()) {
             HorizontalDivider(color = Color(LocalPalette.current.ink))
             Tests(usb, revision)

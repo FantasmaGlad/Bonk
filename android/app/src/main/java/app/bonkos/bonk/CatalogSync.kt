@@ -12,7 +12,6 @@ private const val TAG = "Bonk"
 private const val ICON_WORKERS = 8
 private const val ICONS_TIMEOUT_S = 120L
 
-/** Rust fetches over the route it installed; Kotlin only provides the threads. */
 internal class CatalogSync(private val context: Context, private val send: (ToRust) -> Unit) {
     fun catalog() {
         thread {
@@ -25,7 +24,6 @@ internal class CatalogSync(private val context: Context, private val send: (ToRu
         }
     }
 
-    /** After the list: the cards show at once, their logos as they arrive, [ICON_WORKERS] at a time. A logo that fails stays absent. */
     private fun icons(directory: String) {
         val wanted = runCatching { Protocol.icons(Native.missingIcons(directory)) }.getOrDefault(emptyList())
         if (wanted.isEmpty()) return

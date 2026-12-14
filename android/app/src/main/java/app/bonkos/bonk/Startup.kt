@@ -21,7 +21,6 @@ internal fun startNative(preferences: SharedPreferences, theme: String, files: S
     )
 }
 
-/** Read once per start: the screen relaunches to change it. */
 internal fun Context.isDark(theme: String): Boolean =
     when (theme) {
         "dark" -> true
@@ -29,7 +28,6 @@ internal fun Context.isDark(theme: String): Boolean =
         else -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     }
 
-/** System icons follow the page, not the phone theme. */
 internal fun ComponentActivity.showBars(palette: Palette) {
     val bars =
         if (palette.dark) {

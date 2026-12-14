@@ -15,10 +15,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 
-/**
- * Rust answers each key later, so only a value Rust sets itself replaces the text: taking its echo as the
- * value would put the cursor back before the letters typed meanwhile.
- */
 @Composable
 internal fun TextInput(
     value: String,

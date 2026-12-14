@@ -12,10 +12,8 @@ plugins {
 val jniOutput = layout.buildDirectory.dir("native/jniLibs")
 val tokensOutput = layout.buildDirectory.dir("generated/tokens")
 val iconsOutput = layout.buildDirectory.dir("generated/icons")
-// Only the designated key gets the write test: without this value the button does not exist.
 val benchSerial = providers.gradleProperty("benchSerial").getOrElse("")
 
-// The version comes from the workspace: a single one to bump for a release.
 val workspaceVersion =
     Regex("""(?m)^version = "(\d+)\.(\d+)\.(\d+)"""")
         .find(rootProject.file("../Cargo.toml").readText())!!
@@ -69,8 +67,6 @@ android {
     }
 
     buildTypes {
-        // Without the official key the release build takes the debug key: enough to test it, Compose being very
-        // slow in debug.
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -79,7 +75,6 @@ android {
         }
     }
 
-    // Without this list AndroidX would announce armv7 and x86, which have no Bonk library.
     splits {
         abi {
             isEnable = true
@@ -89,7 +84,6 @@ android {
         }
     }
 
-    // The language is chosen in Bonk: every install keeps French and English.
     bundle {
         language {
             enableSplit = false
@@ -156,7 +150,6 @@ val generateIcons by tasks.registering {
     doLast {
         val source = ImageIO.read(input)
         densities.forEach { (density, size) ->
-            // Halving step by step: a single 512 to 48 step jags the outline.
             var image: BufferedImage = source
             while (image.width / 2 >= size) image = scaled(image, image.width / 2)
             image = scaled(image, size)

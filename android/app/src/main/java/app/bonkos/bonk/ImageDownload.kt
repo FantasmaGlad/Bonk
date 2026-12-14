@@ -12,12 +12,7 @@ import androidx.annotation.RequiresApi
 import java.io.File
 import java.io.IOException
 
-/**
- * A catalog image saved for the user, never written: in Downloads from Android 10, before that in the app's
- * own download folder, which needs no storage permission.
- */
 class ImageDownload(private val context: Context, private val send: (ToRust) -> Unit) {
-    /** Blocks; the download service runs it. Rust downloads and checks; the app only provides the file. */
     fun run(request: DownloadImage) {
         val target = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Shared(request.name) else Private(request.name)
         val answer =
@@ -37,7 +32,6 @@ class ImageDownload(private val context: Context, private val send: (ToRust) -> 
     private interface Target {
         fun free(): Long
 
-        /** Opened for reading and writing: Rust resumes from its length and hashes it once complete. */
         fun descriptor(): ParcelFileDescriptor
 
         fun discard()
@@ -45,7 +39,6 @@ class ImageDownload(private val context: Context, private val send: (ToRust) -> 
         fun publish(): String
     }
 
-    /** Hidden from other apps until complete, so a half image is never offered. */
     @RequiresApi(Build.VERSION_CODES.Q)
     private inner class Shared(private val name: String) : Target {
         private val resolver = context.contentResolver
@@ -74,7 +67,6 @@ class ImageDownload(private val context: Context, private val send: (ToRust) -> 
         override fun publish(): String {
             val created = uri ?: return name
             resolver.update(created, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-            // The system renames a second copy: the name it kept is the one to show.
             val shown =
                 resolver.query(created, arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)?.use { row ->
                     if (row.moveToFirst()) row.getString(0) else null

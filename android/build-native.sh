@@ -6,11 +6,9 @@ BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
 export PATH="$BIN:$PATH"
 root=$(cd "$(dirname "$0")/.." && pwd)
 options=()
-# The write test only exists in a build made for the test key.
 if [ -n "${BONK_BENCH_SERIAL:-}" ]; then
   options=(--features bench)
 fi
-# Rust target, Android ABI directory, NDK compiler prefix (API level 26, the minSdk).
 for entry in "aarch64-linux-android arm64-v8a aarch64-linux-android26" "x86_64-linux-android x86_64 x86_64-linux-android26"; do
   read -r target abi compiler <<< "$entry"
   variable=$(echo "$target" | tr '[:lower:]-' '[:upper:]_')

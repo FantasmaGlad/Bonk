@@ -10,7 +10,6 @@ import java.io.File
 internal class Operations(private val context: Context, private val send: (ToRust) -> Unit) {
     private val usb = context.getSystemService(UsbManager::class.java)
 
-    /** Rust downloads through the route it chose; the write that follows checks the hash. */
     private fun download(address: String, sizeBytes: Long?): File {
         val target = File(context.cacheDir, "image.download")
         val free = StatFs(context.cacheDir.path).availableBytes

@@ -24,10 +24,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Smallest height of anything that answers a touch. */
 internal const val TOUCH_DP = 48
 
-/** Light or dark, chosen once at start: the screen relaunches to change it. */
 internal val LocalPalette = staticCompositionLocalOf<Palette> { error("BonkTheme provides the palette") }
 
 @Composable

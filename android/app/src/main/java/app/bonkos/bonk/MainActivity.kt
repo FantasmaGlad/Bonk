@@ -61,13 +61,11 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-    /** Android 13+ hides the write notification without this permission; the write does not depend on it. */
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     private val pickFile =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             uri?.let {
-                // The descriptor path reads like a file: the engine stays the desktop one.
                 Bridge.pick(contentResolver.openFileDescriptor(it, "r"))?.let { path ->
                     send(Picked(path))
                 }
@@ -83,7 +81,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-    /** The name the system shows: the descriptor path the engine reads carries none. */
     private fun displayName(uri: Uri): String? =
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
@@ -102,7 +99,6 @@ class MainActivity : ComponentActivity() {
                 .getOrElse { return }
         val state = answer.state
         runOnUiThread {
-            // Redrawing or touching the window without a change makes the screen flicker.
             if (state != screen) {
                 screen = state
                 Bridge.language = state.lang
@@ -113,7 +109,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** A plugged key reopens this same window (`singleTask`): only the list changes. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         revision++
@@ -121,7 +116,6 @@ class MainActivity : ComponentActivity() {
         openLink(intent)
     }
 
-    /** Once per link: a screen rebuilt later must not choose the image again over the user's own choice. */
     private fun openLink(intent: Intent) {
         if (intent.action != Intent.ACTION_VIEW) return
         intent.dataString?.let { send(Open(it)) }
@@ -164,7 +158,6 @@ class MainActivity : ComponentActivity() {
             is SaveSetting -> getPreferences(MODE_PRIVATE).edit { putString(effect.key, effect.value) }
             ProxyTest -> thread { Bridge.send(Protocol.message(Native.testProxy())) }
             is Relaunch -> {
-                // Written before the restart reads it.
                 getPreferences(MODE_PRIVATE).edit(commit = true) { putString(effect.key, effect.value) }
                 recreate()
             }
@@ -209,7 +202,6 @@ class MainActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, usbEvents, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
-    /** In the background the clock would wake Rust and USB for nothing. */
     private fun startClock() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -225,7 +217,6 @@ class MainActivity : ComponentActivity() {
 
     private fun showScreen(usb: UsbManager, dark: Boolean) {
         setContent {
-            // The other family is never built: only incognito switches while the screen runs.
             val incognito = screen.incognito?.on == true
             val palette = remember(incognito) { Tokens.palette(dark, incognito) }
             LaunchedEffect(palette) { showBars(palette) }
@@ -245,7 +236,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         unregisterReceiver(usbEvents)
-        // A running write goes on in the service; the next screen rereads the state from Rust.
         if (Bridge.listener === answered) Bridge.listener = null
         super.onDestroy()
     }

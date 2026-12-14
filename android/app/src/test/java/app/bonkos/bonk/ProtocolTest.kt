@@ -9,7 +9,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
-/** Samples come from the Rust code (`screen/tests/protocol.rs`): these tests prove both sides speak the same. */
 class ProtocolTest {
     private val samples: JsonObject =
         Json.parseToJsonElement(

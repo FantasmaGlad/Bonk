@@ -23,7 +23,6 @@ internal fun WaitingDrives(state: ScreenState, usb: UsbManager, revision: Int, e
     }
 }
 
-/** ChromeOS hands a USB drive to its Android system only once the user shares it, and never asks. */
 @Composable
 private fun onChromeOs(): Boolean {
     val packages = LocalContext.current.packageManager
