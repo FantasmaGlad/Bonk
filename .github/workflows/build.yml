@@ -47,7 +47,6 @@ jobs:
           rustup toolchain install
           if [ "$TOOL" = build-std ]; then rustup component add rust-src; else rustup target add "$TARGET"; fi
         shell: bash
-      # No cache: a poisoned cache has no place in a release.
       - name: Install zig and cargo-zigbuild
         if: matrix.tool == 'zigbuild' || matrix.tool == 'build-std'
         run: |
@@ -65,7 +64,6 @@ jobs:
           # shellcheck disable=SC2086
           .github/scripts/cargo-target.sh --release --locked -p bonk $OPTIONS
         shell: bash
-      # A glibc symbol newer than the floor would break the binary on older distributions.
       - name: Check the minimum glibc version
         if: matrix.glibc
         env:
@@ -84,7 +82,6 @@ jobs:
           readelf -lW "$file" | grep -F GNU_RELRO
           readelf -dW "$file" | grep -F BIND_NOW
           readelf -lW "$file" | awk '/GNU_STACK/ { found = 1; if ($(NF - 1) ~ /E/) bad = 1 } END { exit bad || !found }'
-      # The published file carries its name and version: without resources Windows shows nothing.
       - name: Check the executable's information
         if: runner.os == 'Windows'
         shell: pwsh
@@ -177,7 +174,6 @@ jobs:
           $env:BONK_VERSION = $version
           $env:BONK_ARCH = $arch = $env:NAME -replace '^windows-',''
           $env:BONK_ALLOWED = @{ 'x86_64' = 'x64compatible'; 'aarch64' = 'arm64'; 'i686' = 'x86compatible' }[$arch]
-          # An x86 program stays in Program Files (x86): no 64-bit mode.
           $env:BONK_64 = if ($arch -eq 'i686') { '' } else { $env:BONK_ALLOWED }
           $env:BONK_EXE = (Resolve-Path "dist\$env:EXECUTABLE").Path
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -192,10 +188,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $uninstaller = Join-Path (Split-Path $target) 'unins000.exe'
           Start-Process -Wait -FilePath $uninstaller -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES'
-          # Unix line endings: the release check reads this file on Linux.
           $sum = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower() + "  " + $setup.Name + "`n"
           [IO.File]::WriteAllText("$PWD\dist\$($setup.Name).sha256", $sum)
-      # Attestations are only available to public repositories outside Enterprise.
       - name: Provenance attestation
         if: github.event_name != 'pull_request' && !github.event.repository.private
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -215,7 +209,6 @@ jobs:
           path: dist/bonk-*
           if-no-files-found: error
           retention-days: ${{ github.ref_type == 'tag' && 7 || 3 }}
-      # After the archive: this build replaces the binary in target/.
       - name: Command line only build
         id: cli
         if: matrix.cli

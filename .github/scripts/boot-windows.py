@@ -8,13 +8,9 @@ import time
 from qemu_machine import connect_monitor, firmware
 
 MONITOR = "monitor.sock"
-# Windows setup writes nothing on the serial console: the proof is the screen, a solid background and the light
-# blue frame of the setup window, measured on Windows 10, 11 and Server 2022 boots. Purple for the client
-# editions, navy for Server.
 SETUP_BACKGROUNDS = {(24, 0, 82), (0, 25, 64)}
 WINDOW_FRAME = (185, 209, 234)
 BACKGROUND_SHARE = 0.30
-# The frame is about 0.5% of the screen; Windows 10 draws the window inside purple, Windows 11 in white.
 FRAME_SHARE = 0.002
 LOOK_SECONDS = 10
 
@@ -85,7 +81,6 @@ def main():
 
     image = os.path.abspath(args.image)
     os.makedirs(args.workdir, exist_ok=True)
-    # Relative paths: Unix socket path length is limited.
     os.chdir(args.workdir)
     if os.path.exists(MONITOR):
         os.remove(MONITOR)

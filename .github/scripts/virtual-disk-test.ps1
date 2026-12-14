@@ -23,7 +23,6 @@ try {
 
     & $bonk write $virtual[0].id $image --allow-virtual --mode raw --yes
     if ($LASTEXITCODE -ne 0) { throw "write: $LASTEXITCODE" }
-    # The id survives the write, even though the table was replaced.
     & $bonk verify $virtual[0].id $image --allow-virtual
     if ($LASTEXITCODE -ne 0) { throw "verify: $LASTEXITCODE" }
 
@@ -37,7 +36,6 @@ try {
     foreach ($fs in 'fat32', 'exfat', 'ntfs') {
         & $bonk format $virtual[0].id --fs $fs --label TEST --allow-virtual --yes
         if ($LASTEXITCODE -ne 0) { throw "format ${fs}: $LASTEXITCODE" }
-        # Windows mounted the partition: on a fixed bus the filter would refuse the next round.
         $number = [int]($virtual[0].path -replace '^.*PhysicalDrive', '')
         Get-Partition -DiskNumber $number | Where-Object DriveLetter | ForEach-Object {
             Remove-PartitionAccessPath -DiskNumber $number -PartitionNumber $_.PartitionNumber -AccessPath "$($_.DriveLetter):\"

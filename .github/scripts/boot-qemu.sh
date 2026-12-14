@@ -11,7 +11,6 @@ shift 5
 mkdir -p "$work"
 here=$(cd "$(dirname "$0")" && pwd)
 
-# Link and hash come from the signed catalog, as for a user who picks the image in Bonk.
 "$bonk" write --simulate "$work/drive.img" --image "$image" --cache-dir "$work/cache" --yes --progress none
 
 loader=${LOADER:-grub}

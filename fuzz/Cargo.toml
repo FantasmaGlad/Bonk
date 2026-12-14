@@ -12,7 +12,6 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 bonk-core = { path = "../crates/bonk-core" }
 
-# Outside the workspace: libfuzzer-sys needs nightly, the rest of the repository stays on stable.
 [workspace]
 
 [[bin]]

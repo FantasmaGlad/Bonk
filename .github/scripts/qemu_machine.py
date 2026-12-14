@@ -13,8 +13,6 @@ def firmware(mode, processor="x86_64"):
         if mode != "uefi":
             raise SystemExit("aarch64: UEFI only")
         shutil.copy(os.path.join(AAVMF, "AAVMF_VARS.fd"), "vars.fd")
-        # Emulated: `max` adds features whose emulation is too slow to reach the menu in minutes.
-        # No network: `virt` would add a virtio card whose boot ROM is not installed.
         return [
             "-machine", "virt", "-cpu", "cortex-a72", "-nic", "none",
             "-drive", f"if=pflash,format=raw,readonly=on,file={AAVMF}/AAVMF_CODE.no-secboot.fd",

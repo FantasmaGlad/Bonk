@@ -1,7 +1,5 @@
 name: code-security
 
-# No path filter: Scorecard (SAST) counts merged PRs without analysis, whatever their content. The weekly run
-# keeps main's analysis current, without repeating each PR after its merge.
 on:
   pull_request:
   schedule:

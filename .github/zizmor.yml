@@ -1,4 +1,3 @@
 rules:
-  # actionlint does not support the `$/...` syntax of reusable workflows: `./...` stays.
   self-repository:
     disable: true

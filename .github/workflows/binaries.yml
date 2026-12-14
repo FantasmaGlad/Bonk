@@ -1,10 +1,8 @@
 name: binaries
 
-# Built for a release, once a week and on demand, not at every merge: the full matrix is the costliest run.
 on:
   push:
     tags: ["v*.*.*"]
-  # A workflow change is validated by its own PR (build without attestation).
   pull_request:
     paths:
       - ".github/workflows/binaries.yml"
@@ -55,9 +53,6 @@ jobs:
       security-events: write
       id-token: write
 
-  # One row per published target in .github/targets.json; `glibc` is the floor zigbuild pins, musl is static,
-  # hence without a window. Termux gets the Android build: bionic reads Android's DNS settings, a static musl
-  # binary would look for /etc/resolv.conf.
   targets:
     name: targets
     runs-on: ubuntu-24.04
@@ -100,7 +95,6 @@ jobs:
       attestations: write
       artifact-metadata: write
 
-  # centos:7 is the real glibc floor (2.17) of x86_64; RISC-V starts at glibc 2.27.
   compatibility:
     name: ${{ matrix.image }} (${{ matrix.name }})
     needs: [targets, build]
@@ -117,7 +111,6 @@ jobs:
         with:
           name: binary-${{ matrix.name }}
           path: dist
-      # A platform the runner's processor cannot run goes through QEMU.
       - name: Register the emulator
         if: matrix.platform
         run: |
@@ -170,7 +163,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The Gradle wrapper is a binary CI runs: its hash must be one Gradle publishes.
       - name: Gradle wrapper
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Android platform
@@ -185,12 +177,10 @@ jobs:
           version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
           mkdir dist
           aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
-          # Outside a tag the APK carries a throwaway debug key: its name says so.
           suffix=$([ "$GITHUB_REF_TYPE" = tag ] || echo "-test")
           for abi in arm64-v8a:arm64 x86_64:x86_64; do
             apk="dist/bonk-$version$suffix-android-${abi#*:}.apk"
             cp "android/app/build/outputs/apk/release/app-${abi%%:*}-release.apk" "$apk"
-            # Each APK must announce its own ABI only: a store would offer it to the wrong processors.
             declared=$("$aapt2" dump badging "$apk" | sed -n 's/^native-code: //p')
             if [ "$declared" != "'${abi%%:*}'" ]; then
               echo "$apk declares $declared instead of '${abi%%:*}'"
@@ -209,7 +199,6 @@ jobs:
     name: android, signed
     needs: android
     if: ${{ !cancelled() && needs.android.result == 'success' }}
-    # The keystore lives in the release environment, entered on tags only; other runs sign with a debug key.
     environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -244,7 +233,6 @@ jobs:
             (cd dist && sha256sum -- "$(basename "$signed")" > "$(basename "$signed").sha256")
           done
           rm -f "$keystore"
-      # Only the release, signed with the official key, is attested: a test APK must not get one.
       - name: Provenance attestation
         if: github.ref_type == 'tag' && !github.event.repository.private
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -295,7 +283,6 @@ jobs:
             echo
             echo "Hashes: \`SHA256SUMS\`, signed by the release key (\`SHA256SUMS.asc\`, \`bonk-release-key.asc\`). SBOM: \`bonk.cdx.json\`."
           } > notes.md
-          # Version and release day, as the kernel names its releases; tag and package versions stay X.Y.Z.
           title="Bonk ${TAG#v} ($(date -u +%F))"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$title" --notes-file notes.md \
             dist/*.tar.gz dist/*.zip dist/*.exe dist/*.dmg dist/*.deb dist/*.rpm dist/*.pkg.tar.zst dist/*.pkg dist/*.apk dist/bonk.cdx.json dist/SHA256SUMS

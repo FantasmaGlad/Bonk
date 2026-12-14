@@ -102,7 +102,6 @@ jobs:
     name: sign the hashes
     needs: hashes
     if: ${{ !cancelled() && !failure() }}
-    # The release signing key lives in this environment, deployable from v*.*.* tags and main only.
     environment: ${{ github.event_name != 'pull_request' && 'release' || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -113,8 +112,6 @@ jobs:
         with:
           name: hashes
           path: hashes
-      # A throwaway keyring: the private key lives only for this step. The published public key is the
-      # versioned one, certified by an offline key; the secret only signs.
       - name: Sign the hashes
         env:
           KEY: ${{ github.event_name != 'pull_request' && secrets.BONK_RELEASE_GPG_KEY || '' }}
@@ -183,7 +180,6 @@ jobs:
           done
           rm -rf "$GNUPGHOME"
           echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
-      # The install scripts check SHA256SUMS against this signature, on GitHub as on GitLab.
       - name: Attach the signature to the GitHub release
         run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber release/SHA256SUMS.asc release/bonk-release-key.asc
       - name: Publish on GitLab
@@ -196,7 +192,6 @@ jobs:
           export NOTES TITLE
           python3 .github/scripts/release-gitlab.py "$TAG" release
 
-  # Each release adds deployment records to the release environment: only the latest is kept.
   prune:
     name: prune release deployments
     if: github.event_name != 'pull_request'
