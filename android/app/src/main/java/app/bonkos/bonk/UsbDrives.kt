@@ -13,7 +13,6 @@ import kotlin.concurrent.withLock
 
 const val ACTION_PERMISSION = "app.bonkos.bonk.USB_PERMISSION"
 
-/** One conversation at a time: two interleaved exchanges steal each other's answers. */
 private val usbAccess = ReentrantLock()
 
 private const val SUBCLASS_MMC = 2
@@ -29,11 +28,9 @@ private fun UsbDevice.storageInterface(): UsbInterface? =
             it.interfaceProtocol == PROTOCOL_BULK_ONLY
     }
 
-/** The phone's internal storage is not a USB device: it cannot appear here. */
 fun UsbManager.drives(): List<UsbDevice> = deviceList.values.filter { it.storageInterface() != null }
 
 fun UsbManager.askPermission(context: Context, device: UsbDevice) {
-    // The system adds its answer to it: the intent must stay mutable, and explicit to be allowed.
     val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
     val intent = Intent(ACTION_PERMISSION).setPackage(context.packageName)
     requestPermission(device, PendingIntent.getBroadcast(context, 0, intent, flags))

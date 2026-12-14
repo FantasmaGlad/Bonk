@@ -29,7 +29,6 @@ data class Probe(
 object Protocol {
     private val toRust = Json { classDiscriminator = "type" }
 
-    /** A field added on the Rust side must not break an older app. */
     private val fromRust =
         Json {
             classDiscriminator = "do"
@@ -38,7 +37,6 @@ object Protocol {
 
     fun encode(message: ToRust): String = toRust.encodeToString(ToRust.serializer(), message)
 
-    /** A message Rust wrote for itself, such as the outcome of a proxy test, sent back through the screen. */
     fun message(text: String): ToRust = toRust.decodeFromString(ToRust.serializer(), text)
 
     fun answer(text: String): Answer = fromRust.decodeFromString(Answer.serializer(), text)
@@ -51,7 +49,6 @@ object Protocol {
 
     fun icons(text: String): List<String> = fromRust.decodeFromString(text)
 
-    /** `null` when nothing runs or the setting is off. */
     fun notice(text: String): Notice? = fromRust.decodeFromString(text)
 
     fun encodeTask(task: Effect): String = fromRust.encodeToString(Effect.serializer(), task)

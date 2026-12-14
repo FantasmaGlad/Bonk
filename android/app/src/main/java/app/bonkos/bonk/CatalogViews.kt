@@ -22,11 +22,9 @@ data class BrowseGrid(
     val none: String,
 )
 
-/** `options` and `chosen` are labels; `kind` names the filter for Rust. */
 @Serializable
 data class FilterView(val kind: String, val all: String, val options: List<String>, val chosen: String? = null)
 
-/** `icon`: a logo checked by Rust against its signed hash, in the app's files. */
 @Serializable
 data class CardView(val name: String, val count: String, val icon: String? = null)
 
@@ -44,7 +42,6 @@ data class SystemView(
     val variants: List<VariantView>,
 )
 
-/** `fraction` absent while the size is unknown; `action` is sent back with the button. */
 @Serializable
 data class DownloadPanel(
     val title: String,
@@ -54,7 +51,6 @@ data class DownloadPanel(
     val action: String,
 )
 
-/** `id` only for an image Bonk can write; otherwise `note` says why not. */
 @Serializable
 data class VariantView(
     val title: String,

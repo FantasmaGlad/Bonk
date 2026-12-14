@@ -21,10 +21,8 @@ internal class DriveProbe(
     private val enumerating = AtomicBoolean(false)
 
     private fun probe(device: UsbDevice): Probe? {
-        // A key written since the last probe has a new table: probe it again.
         if (Bridge.written.remove(device.deviceName)) probes.remove(device.deviceName)
         probes[device.deviceName]?.let { return it }
-        // Retrying without pause would keep taking the key from the system.
         val failed = failedAt[device.deviceName]
         if (failed != null && System.currentTimeMillis() - failed < RETRY_MS) return null
         return runCatching {
