@@ -106,7 +106,6 @@ fn accept(head: Head, url: &str, partial: &mut Partial) -> Result<Accepted, Down
     let from = partial.done;
     match head.status {
         200 => {
-            // Resume refused or file changed: start over.
             partial.restart()?;
             partial.remember(head.validator)?;
             Ok(Accepted::Body(head.content_length))

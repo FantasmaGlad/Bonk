@@ -19,11 +19,6 @@ pub(crate) fn hash_matches(sha256: &str, bytes: &[u8]) -> bool {
     hex(digest(&SHA256, bytes).as_ref()).eq_ignore_ascii_case(sha256)
 }
 
-/// In the cache under `folder`, named by its signed hash, downloaded when missing, up to its signed size.
-/// A cached copy is hashed again before use: a file changed on disk is downloaded anew.
-///
-/// # Errors
-/// Download failure, or bytes that do not match the signed hash.
 pub fn asset_path(
     base: &str,
     dir: &Path,

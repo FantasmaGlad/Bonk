@@ -11,7 +11,6 @@ fn read_head(reader: &mut BufReader<TcpStream>) -> Vec<String> {
         .collect()
 }
 
-// The tunnelled request is read before closing: Windows resets a socket closed with unread data.
 fn fake_connect_proxy(server: TcpListener, heads: mpsc::Sender<Vec<String>>) {
     std::thread::spawn(move || {
         while let Ok((stream, _)) = server.accept() {
@@ -42,7 +41,6 @@ fn connect_proxy_receives_the_name_and_the_credentials() -> Result<(), Box<dyn s
         head.first().map(String::as_str),
         Some("CONNECT localhost:9 HTTP/1.1")
     );
-    // Base64 of user:p@ss: the escape is decoded once, by the HTTP client.
     assert!(
         head.iter()
             .any(|line| line == "Proxy-Authorization: Basic dXNlcjpwQHNz"),

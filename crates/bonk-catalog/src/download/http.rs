@@ -8,7 +8,6 @@ pub(super) fn https_required(url: &str) -> Result<bool, DownloadError> {
     if url.starts_with("https://") {
         return Ok(true);
     }
-    // What precedes an `@` is a user name: the host that follows it is the one contacted.
     let host = url.strip_prefix("http://").and_then(|rest| {
         let authority = rest.split(['/', '?', '#']).next().unwrap_or(rest);
         let host = authority
@@ -27,24 +26,14 @@ pub fn is_url(text: &str) -> bool {
     text.starts_with("https://") || text.starts_with("http://")
 }
 
-/// # Errors
-/// Refused address, status other than 200, network, or text too long.
 pub fn fetch_text(url: &str) -> Result<String, DownloadError> {
     String::from_utf8(fetch_bytes(url)?).map_err(|e| DownloadError::Network(format!("{url}: {e}")))
 }
 
-/// Manifest, signature, logo.
-///
-/// # Errors
-/// Refused address, status other than 200, network, or file too long.
 pub fn fetch_bytes(url: &str) -> Result<Vec<u8>, DownloadError> {
     fetch_limited(url, TEXT_LIMIT)
 }
 
-/// Like [`fetch_bytes`], for a file whose size is known in advance, such as one the signed catalog names.
-///
-/// # Errors
-/// Refused address, status other than 200, network, or more than `limit` bytes.
 pub fn fetch_limited(url: &str, limit: u64) -> Result<Vec<u8>, DownloadError> {
     let agent = bonk_net::agent(https_required(url)?)?;
     let mut response = agent
@@ -63,7 +52,6 @@ pub fn fetch_limited(url: &str, limit: u64) -> Result<Vec<u8>, DownloadError> {
     response
         .body_mut()
         .with_config()
-        // ureq counts the bytes received, before decompression, and refuses a body that reaches its limit.
         .limit(compressed_bound(limit).saturating_add(1))
         .reader()
         .take(limit.saturating_add(1))
@@ -77,7 +65,6 @@ pub fn fetch_limited(url: &str, limit: u64) -> Result<Vec<u8>, DownloadError> {
     Ok(bytes)
 }
 
-/// Largest gzip stream for `len` bytes: 18 bytes of framing and 5 per stored deflate block of 65535 bytes.
 fn compressed_bound(len: u64) -> u64 {
     len.saturating_add(18)
         .saturating_add(len.div_ceil(65_535).max(1).saturating_mul(5))
