@@ -179,19 +179,13 @@ fn log_goes_to_stderr_and_output_stays_json() -> TestResult {
     Ok(())
 }
 
-/// Under Xvfb wgpu may panic ("incompatible window kind") instead of switching to software rendering: the
-/// relaunch with `tiny-skia` must then keep the window open until `timeout` stops it (code 124).
 #[cfg(all(unix, not(target_os = "macos")))]
 #[cfg(feature = "gui")]
 #[test]
 fn under_a_virtual_display_rendering_falls_back_to_software() -> TestResult {
-    // Without an X server `bonk` does not even start and the test would say nothing of the fallback: skipped
-    // outside CI, failed in CI (`support::decide`).
     if !support::virtual_display_available() {
         return Ok(());
     }
-    // An auth file of our own: without one, xvfb-run makes a temporary directory and exits 5 when removing it
-    // races the display, whatever the command did.
     let authorization = std::env::temp_dir().join(format!("bonk-xvfb-{}.auth", std::process::id()));
     let output = Command::new("xvfb-run")
         .arg("-f")
@@ -206,8 +200,6 @@ fn under_a_virtual_display_rendering_falls_back_to_software() -> TestResult {
         .env_remove("BONK_RENDER_FALLBACK")
         .output()?;
     let _ = std::fs::remove_file(&authorization);
-    // Depending on the distribution `xvfb-run` sends the command's stderr to its stdout (`2>&1` in the Debian
-    // script): the log is read from both streams.
     let journal = format!(
         "{}{}",
         String::from_utf8_lossy(&output.stdout),
@@ -220,8 +212,6 @@ fn under_a_virtual_display_rendering_falls_back_to_software() -> TestResult {
         output.status,
     );
     assert!(!journal.contains("thread 'main' panicked"), "{journal}");
-    // A software driver (llvmpipe) lets wgpu succeed on the CI runner: the fallback is required only when the
-    // window panicked.
     if journal.contains("window panicked") {
         assert!(
             journal.contains("restarting with the software renderer"),
@@ -410,7 +400,6 @@ fn no_gui_shows_help_and_never_opens_the_window() -> Result<(), Box<dyn std::err
     Ok(())
 }
 
-/// Colours forced by the environment: only the option can remove them then.
 fn colored_help(options: &[&str]) -> Result<String, std::io::Error> {
     let output = Command::new(env!("CARGO_BIN_EXE_bonk"))
         .args(options)

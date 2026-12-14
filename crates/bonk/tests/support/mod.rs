@@ -3,7 +3,6 @@
 
 use std::process::Command;
 
-/// GitHub Actions and most others set `CI`.
 pub fn in_ci() -> bool {
     std::env::var_os("CI").is_some()
 }
@@ -15,8 +14,6 @@ fn installed(name: &str) -> bool {
         .is_ok_and(|s| s.status.success())
 }
 
-/// Pure decision, testable without the environment: a missing tool skips the test outside CI (saying so) and
-/// fails it in CI, where the runner is fixed (`ci.yml`) and a skip would pass for a check that never ran.
 pub fn decide(name: &str, present: bool, ci: bool) -> bool {
     if present {
         return true;
@@ -33,7 +30,6 @@ pub fn tool_available(name: &str) -> bool {
     decide(name, installed(name), in_ci())
 }
 
-/// An installed `xvfb-run` does not prove an X server starts (machine without `Xvfb` or `xauth`).
 pub fn virtual_display_available() -> bool {
     if !tool_available("xvfb-run") || !tool_available("timeout") {
         return false;
@@ -45,8 +41,6 @@ pub fn virtual_display_available() -> bool {
     decide("an X server under xvfb-run", started, in_ci())
 }
 
-/// Status, stdout and stderr of a finished process, for assertion messages: a CI failure must be readable
-/// without rerunning the test.
 pub fn diagnostic(output: &std::process::Output) -> String {
     format!(
         "status: {:?}\n--- stdout ---\n{}\n--- stderr ---\n{}",

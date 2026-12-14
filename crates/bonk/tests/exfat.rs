@@ -1,4 +1,3 @@
-// `fsck.exfat`, the only independent judge here, exists in CI on Linux only.
 #![cfg(target_os = "linux")]
 #![allow(clippy::expect_used)]
 
@@ -105,7 +104,6 @@ fn exfat_tree_passes_fsck_exfat() {
             .expect("file read back");
     }
 
-    // Bonk's own read back needs no tool: only the official check depends on it.
     if !support::tool_available("fsck.exfat") {
         return;
     }

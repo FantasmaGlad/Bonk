@@ -67,7 +67,6 @@ fn volume_of(folder: &TempDir, image: &str) -> String {
     path
 }
 
-// `fsck.vfat` exists in CI on Linux only.
 #[cfg(target_os = "linux")]
 #[test]
 fn auto_recognizes_a_windows_iso_and_announces_extraction() {
@@ -311,7 +310,6 @@ fn windows_key_uses_mbr_by_default() {
     );
 }
 
-/// A rescue compilation built on Windows PE has no installer image, only its system in `sources/boot.wim`.
 #[test]
 fn windows_pe_iso_is_written_by_extraction() {
     let d = TempDir::new("winpe");

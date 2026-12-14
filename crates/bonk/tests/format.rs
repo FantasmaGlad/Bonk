@@ -29,8 +29,6 @@ fn bonk(args: &[&str]) -> std::process::Output {
         .unwrap_or_else(|e| panic!("bonk : {e}"))
 }
 
-/// These tools are only installed on Linux runners (`.github/linux-packages.txt`): what they prove does not
-/// depend on the host, the same code writing FAT32 and the tables everywhere.
 #[cfg(target_os = "linux")]
 mod read_back {
     use std::path::Path;
@@ -46,7 +44,6 @@ mod read_back {
             .unwrap_or_else(|e| panic!("{name} : {e}"))
     }
 
-    /// `fsck.vfat` does not know offsets: the partition goes to a separate file.
     fn extract(image: &Path, first_lba: u64, sectors: u64, out: &Path) {
         let data = std::fs::read(image).unwrap_or_else(|e| panic!("{e}"));
         let start = usize::try_from(first_lba * 512).unwrap_or(0);
