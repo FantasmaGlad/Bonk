@@ -13,6 +13,10 @@ pub fn agent(https_only: bool) -> Result<Agent, Blocked> {
 }
 
 fn build(https_only: bool, silence: Duration) -> Result<Agent, Blocked> {
+    #[expect(
+        deprecated,
+        reason = "ring has no post-quantum key exchange and leaves rustls 0.24; kept until another provider builds on every target"
+    )]
     let tls = TlsConfig::builder()
         .root_certs(crate::roots::system())
         .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
