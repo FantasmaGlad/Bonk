@@ -55,6 +55,9 @@ updates:
     groups:
       gradle:
         patterns: ["*"]
+    ignore:
+      - dependency-name: "org.jetbrains.kotlin*"
+        versions: ["[2.5,2.6)"]
   - package-ecosystem: rust-toolchain
     directory: /
     schedule:
