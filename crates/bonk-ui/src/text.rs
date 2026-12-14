@@ -95,7 +95,7 @@ pub fn progress(
     total: Option<u64>,
     rate: f64,
 ) -> (String, f32) {
-    if phase == Phase::Erase && total.is_none() {
+    if matches!(phase, Phase::Erase | Phase::Insert) && total.is_none() {
         return (format!("{}...", step(lang, phase)), 0.0);
     }
     let fraction = total

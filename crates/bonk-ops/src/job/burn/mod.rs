@@ -4,6 +4,9 @@ mod backup;
 mod backup_tests;
 #[cfg(test)]
 mod bench;
+mod copies;
+#[cfg(test)]
+mod copies_tests;
 mod disc;
 mod report;
 #[cfg(test)]
@@ -19,7 +22,7 @@ use std::path::{Path, PathBuf};
 use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Progress};
 use bonk_hal::{Access, Elevation};
 pub use bonk_optical::BurnOptions;
-use bonk_optical::{Burned, Burner, Drive, OpticalError};
+use bonk_optical::{Burner, Drive, OpticalError};
 
 use super::source::ImageFile;
 use super::translate::{guarded, map_verify_error};
@@ -27,10 +30,10 @@ use super::types::{Deps, JobError, fail};
 use super::write::{analyze_source, check_sha256, require_yes};
 use crate::errors::Code;
 pub use backup::{DiscBackupDone, DiscBackupJob, backup_disc};
-use disc::{refused, shown};
+use copies::Copies;
+use disc::refused;
 pub use report::*;
 pub use verify::{DiscReference, DiscVerifyDone, DiscVerifyJob, is_optical_drive, verify_disc};
-use verify::{Read, compare};
 
 const WRITE_ONCE_LOST: &str = "an interrupted burn leaves a write-once disc unusable";
 
@@ -70,6 +73,7 @@ pub struct BurnJob {
     pub erase: bool,
     pub test: bool,
     pub speed: Option<u16>,
+    pub copies: u16,
     pub dry_run: bool,
     pub yes: bool,
     pub elevation: Elevation,
@@ -92,22 +96,10 @@ pub fn burn(
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<BurnDone, JobError> {
-    let options = job
-        .options()
-        .valid()
-        .map_err(|e| refused(e, Code::InvalidArgument))?;
+    let options = checked(job)?;
     let drive = find(&job.drive, optical)?;
     if !job.dry_run {
-        require_yes("burn", job.yes).map_err(|refusal| {
-            if job.test {
-                refusal
-            } else {
-                fail(
-                    refusal.code,
-                    format!("{}; {WRITE_ONCE_LOST}", refusal.message),
-                )
-            }
-        })?;
+        confirmed(job)?;
     }
     let image = ImageFile::open(&job.source)?;
     if let Some(expected) = &job.expected_sha256 {
@@ -123,17 +115,44 @@ pub fn burn(
     done.unmounted = unmounted;
     let awake = (deps.io.awake)("Burning a disc");
     done.sleep_blocked = awake.is_held();
-    let burned = write_disc(&mut burner, &image, &done, progress)?;
-    done.burned = Some(BurnedTrack::from(burned));
-    if job.test {
-        return Ok(done);
+    let mut copies = Copies {
+        burner: &mut burner,
+        image: &image,
+        options,
+        verify: job.verify,
+        deps,
+    };
+    copies.burn(&mut done, progress)?;
+    if !job.test {
+        done.tray = Some(Tray::from(burner.reload()));
     }
-    if job.verify {
-        read_back(&mut burner, burned, &done, deps, progress)?;
-        done.verified = true;
-    }
-    done.tray = Some(Tray::from(burner.reload()));
     Ok(done)
+}
+
+fn checked(job: &BurnJob) -> Result<BurnOptions, JobError> {
+    if job.copies == 0 {
+        return Err(fail(Code::InvalidArgument, "a burn makes one copy or more"));
+    }
+    if job.test && job.copies > 1 {
+        let message = "a test burn writes nothing, so it makes no copies";
+        return Err(fail(Code::InvalidArgument, message));
+    }
+    job.options()
+        .valid()
+        .map_err(|e| refused(e, Code::InvalidArgument))
+}
+
+fn confirmed(job: &BurnJob) -> Result<(), JobError> {
+    require_yes("burn", job.yes).map_err(|refusal| {
+        if job.test {
+            refusal
+        } else {
+            fail(
+                refusal.code,
+                format!("{}; {WRITE_ONCE_LOST}", refusal.message),
+            )
+        }
+    })
 }
 
 pub fn optical_drives(optical: &Optical) -> Result<Vec<DriveInfo>, JobError> {
@@ -198,37 +217,4 @@ fn measure(
         bytes,
         sha256,
     })
-}
-
-fn write_disc(
-    burner: &mut Burner,
-    image: &ImageFile,
-    done: &BurnDone,
-    progress: &mut dyn FnMut(&Progress) -> Control,
-) -> Result<Burned, JobError> {
-    let (mut source, _) = image.decoded()?;
-    let options = BurnOptions {
-        erase: done.disc.erase,
-        test: done.test,
-        speed: done.speed,
-    };
-    let mut report = shown(done.image_bytes, options.erase, progress);
-    burner
-        .burn(&mut source.reader, done.image_bytes, options, &mut report)
-        .map_err(|e| refused(e, Code::WriteFailed))
-}
-
-fn read_back(
-    burner: &mut Burner,
-    burned: Burned,
-    done: &BurnDone,
-    deps: &Deps<'_>,
-    progress: &mut dyn FnMut(&Progress) -> Control,
-) -> Result<(), JobError> {
-    let read = Read {
-        start: burned.start,
-        bytes: done.image_bytes,
-        failed: Code::WriteFailed,
-    };
-    compare(burner, &read, &done.sha256, deps, progress)
 }

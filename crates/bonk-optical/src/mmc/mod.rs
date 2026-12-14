@@ -1,4 +1,6 @@
 mod burn;
+#[cfg(test)]
+mod copies_tests;
 mod erase;
 mod info;
 mod method;

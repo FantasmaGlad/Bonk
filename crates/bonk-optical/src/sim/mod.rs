@@ -35,6 +35,7 @@ pub struct Sim {
     pub(crate) simulated: u32,
     pub(crate) speeds: Vec<(u8, u32)>,
     refused: Vec<u8>,
+    inserts: Vec<bool>,
     keeps_test: bool,
     busy: Vec<Option<u16>>,
 }
@@ -73,6 +74,7 @@ impl Sim {
             simulated: 0,
             speeds: Vec::new(),
             refused: Vec::new(),
+            inserts: Vec::new(),
             keeps_test: true,
             busy: Vec::new(),
         }
@@ -131,6 +133,12 @@ impl Sim {
     }
 
     #[must_use]
+    pub fn inserting(mut self, blanks: &[bool]) -> Self {
+        self.inserts = blanks.to_vec();
+        self
+    }
+
+    #[must_use]
     pub fn refusing(mut self, opcode: u8) -> Self {
         self.refused.push(opcode);
         self
@@ -170,6 +178,22 @@ impl Sim {
     }
 
     fn test_unit_ready(&mut self) -> Result<usize, ScsiError> {
+        if self.open {
+            if self.inserts.is_empty() {
+                return Err(check(0x02, 0x3A, 0x02));
+            }
+            let blank = self.inserts.remove(0);
+            if blank {
+                self.data.clear();
+                self.reserved = None;
+                self.status = if sequential(self.profile) {
+                    EMPTY
+                } else {
+                    OVERWRITABLE
+                };
+            }
+            self.open = !blank && !self.inserts.is_empty();
+        }
         if self.busy.is_empty() {
             return Ok(0);
         }

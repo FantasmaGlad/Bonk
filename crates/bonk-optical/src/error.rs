@@ -36,6 +36,21 @@ pub enum OpticalError {
     Image(io::Error),
 }
 
+impl OpticalError {
+    #[must_use]
+    pub const fn awaits_another_disc(&self) -> bool {
+        matches!(
+            self,
+            Self::NoDisc
+                | Self::Profile(_)
+                | Self::NotBlank
+                | Self::NeedsErase
+                | Self::TestProfile(_)
+                | Self::TooSmall { .. }
+        )
+    }
+}
+
 impl fmt::Display for OpticalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

@@ -85,6 +85,14 @@ pub(crate) struct BurnArgs {
     )]
     pub(crate) speed: Option<u16>,
 
+    #[arg(
+        long,
+        value_name = "N",
+        default_value_t = 1,
+        help = "Burn N discs: after each one is read back, the tray opens and the burn waits for the next blank disc"
+    )]
+    pub(crate) copies: u16,
+
     #[arg(long, help = "Do not read the disc back")]
     pub(crate) no_verify: bool,
 
@@ -149,6 +157,7 @@ fn burn(
         erase: args.erase,
         test: args.test,
         speed: args.speed,
+        copies: args.copies,
         dry_run: args.dry_run,
         yes: args.yes,
         elevation: args.elevate.into(),
@@ -233,6 +242,9 @@ fn burn_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
         )?,
         (Some(_), false) => writeln!(out, "  Verification: not requested")?,
     }
+    if let Some(line) = copies_line(done) {
+        writeln!(out, "  Copies: {line}")?;
+    }
     match &done.tray {
         None => Ok(()),
         Some(tray) => writeln!(out, "  Tray: {}", tray_line(tray)),
@@ -280,6 +292,18 @@ fn disc_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
         writeln!(out, "  Unmounted: {}", done.unmounted.join(", "))?;
     }
     Ok(())
+}
+
+fn copies_line(done: &BurnDone) -> Option<String> {
+    let copies = done.copies;
+    match (copies.asked, &done.burned, done.verified) {
+        (0 | 1, _, _) => None,
+        (asked, None, _) => Some(format!(
+            "{asked}, the tray opens after each one for the next blank disc"
+        )),
+        (_, Some(_), true) => Some(format!("{} burned, each read back", copies.burned)),
+        (_, Some(_), false) => Some(format!("{} burned", copies.burned)),
+    }
 }
 
 fn tray_line(tray: &Tray) -> String {

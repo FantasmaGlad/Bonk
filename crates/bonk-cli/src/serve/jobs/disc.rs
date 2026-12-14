@@ -27,6 +27,7 @@ pub(in crate::serve) fn prepare_disc(
                 erase: p.erase,
                 test: p.test,
                 speed: p.speed,
+                copies: p.copies.unwrap_or(1),
                 dry_run: p.dry_run,
                 yes: p.yes,
             },

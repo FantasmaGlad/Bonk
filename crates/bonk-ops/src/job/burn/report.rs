@@ -99,6 +99,12 @@ impl From<Burned> for BurnedTrack {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct CopyCount {
+    pub asked: u16,
+    pub burned: u16,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum Tray {
@@ -131,6 +137,7 @@ pub struct BurnDone {
     pub dry_run: bool,
     pub test: bool,
     pub speed: Option<u16>,
+    pub copies: CopyCount,
     pub drive: DriveInfo,
     pub disc: DiscReport,
     pub source: SourceInfo,
@@ -165,6 +172,10 @@ impl BurnDone {
             dry_run: job.dry_run,
             test: job.test,
             speed: job.speed,
+            copies: CopyCount {
+                asked: job.copies,
+                burned: 0,
+            },
             drive: DriveInfo::from(drive),
             disc: DiscReport {
                 kind,

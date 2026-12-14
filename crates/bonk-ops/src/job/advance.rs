@@ -34,6 +34,7 @@ impl<'a, 'b> Advance<'a, 'b> {
             bytes_total: Some(self.total),
             bytes_per_second: self.done as f64 / elapsed.as_secs_f64().max(0.001),
             elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
+            copy: None,
         };
         (self.report)(&event) != Control::Cancel
     }
