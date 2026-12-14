@@ -39,10 +39,6 @@ pub struct SaveReport {
     pub bytes_per_second: f64,
 }
 
-/// Copies the whole drive to `out`, in order.
-///
-/// # Errors
-/// A read of the drive or a write to `out` fails, or `progress` asks to stop.
 pub fn save_device(
     dev: &mut dyn BlockDevice,
     out: &mut dyn Write,

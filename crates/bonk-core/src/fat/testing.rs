@@ -93,7 +93,6 @@ fn entry(name: &str, directory: bool, cluster: u32, size: usize) -> [u8; 32] {
     raw
 }
 
-// FAT12 or FAT16 of 512-byte clusters, names given as they are stored, one cluster per directory.
 pub fn small(kind: Kind, files: &[(&str, &[u8])]) -> Small {
     let (total, entry_bits): (usize, usize) = match kind {
         Kind::Fat12 => (2880, 12),
@@ -178,10 +177,7 @@ pub fn fat32(files: &[(&str, &[u8])]) -> Vec<u8> {
     };
     let new: Vec<NewFile> = files
         .iter()
-        .map(|(path, data)| NewFile {
-            path: path.split('/').map(str::to_owned).collect(),
-            size: data.len() as u64,
-        })
+        .map(|(path, data)| NewFile::new(path, data.len() as u64))
         .collect();
     let layout = fat32::tree::layout(&volume, 512, &new, &[]).expect("layout");
     layout.write_structures(&mut dev).expect("structures");

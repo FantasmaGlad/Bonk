@@ -19,7 +19,6 @@ pub enum LangChoice {
     Fr,
 }
 
-/// `System` follows the machine at each start; the theme never changes while the window runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ThemeChoice {
     #[default]
@@ -49,7 +48,6 @@ impl LangChoice {
         }
     }
 
-    /// Each language is named in itself: findable without reading the other.
     #[must_use]
     pub fn label(self, lang: Lang) -> &'static str {
         match self {
@@ -90,7 +88,6 @@ impl ThemeChoice {
         }
     }
 
-    /// `system` is asked only for [`Self::System`]; without an answer, light.
     #[must_use]
     pub fn is_dark(self, system: impl FnOnce() -> Option<bool>) -> bool {
         match self {
@@ -113,7 +110,6 @@ pub enum SettingsMessage {
 }
 
 impl Model {
-    /// A relaunch would end the drive work running.
     #[must_use]
     pub fn can_relaunch(&self) -> bool {
         !matches!(self.write, WriteState::Running { .. }) && !self.vault.is_busy()

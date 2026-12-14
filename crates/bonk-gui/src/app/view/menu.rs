@@ -20,7 +20,6 @@ fn logo(icon: Option<&PathBuf>) -> Element<'_, Message> {
     sized_logo(icon, 24.0)
 }
 
-/// A system without a logo keeps the same width: names stay aligned.
 pub(crate) fn sized_logo(icon: Option<&PathBuf>, side: f32) -> Element<'_, Message> {
     match icon {
         Some(path) => image(image::Handle::from_path(path))
@@ -125,7 +124,6 @@ fn menu_filters<'a>(
     let base = shown(filter.base.as_deref(), bases, all_base);
     let names = with_all(lists.systems, all_sys);
     let system = filter.system.clone().unwrap_or_else(|| all_sys.to_owned());
-    // The lists outlive this borrow of the window state: each choice keeps its own copy of the labels.
     let (for_uses, for_bases) = (terms.clone(), terms.clone());
     row![
         pick_list(categories, Some(category), move |value: String| {
@@ -205,7 +203,6 @@ pub(crate) fn menu_list<'a>(
         },
     ))
     .spacing(2);
-    // Right margin: the scrollbar must not cover a row's text.
     column![
         menu_search(filter, lang),
         menu_filters(systems, filter, &model.terms, lang),

@@ -19,7 +19,6 @@ fn detect(families: &[VaultFamily]) -> String {
     let mut out = String::from(
         "# Sets `family` (empty when not supported) and `iso_cpu` for the ISO mounted as (probe).\nfunction detect {\n  unset family\n  unset isolabel\n  probe --set=isolabel --label (probe)\n",
     );
-    // Tried in order until one fits: families sharing a layout differ by their label.
     for family in families {
         for set in &family.detect {
             let tests: Vec<String> = set
@@ -80,7 +79,6 @@ fn add_entry(families: &[VaultFamily]) -> String {
     out
 }
 
-// Arguments of every entry: $2 the ISO path, $3 its location file, $4 its label, $5 the kernel's processor.
 fn entry(family: &VaultFamily) -> String {
     let fill = |text: &str| {
         text.replace("{path}", "$2")

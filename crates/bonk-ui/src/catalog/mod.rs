@@ -10,7 +10,6 @@ pub use menu::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Choice {
     pub id: String,
-    /// May differ from the system: Kubuntu is filed under Ubuntu.
     pub name: String,
     pub edition: Option<String>,
     pub label: String,
@@ -104,7 +103,6 @@ impl Choice {
         }
     }
 
-    /// The label comes from the catalog; what Bonk adds follows the window language.
     pub fn title(&self, lang: Lang) -> String {
         if self.end_of_life {
             format!(
@@ -124,12 +122,9 @@ pub enum ChoiceSource {
         url: String,
         sha256: String,
         size_bytes: u64,
-        /// Set only when the address does not end with the file's name.
         file_name: Option<String>,
-        /// Starts only written with `--mode hybrid`.
         hybrid: bool,
     },
-    /// No stable link at the publisher: the address of its page, to open oneself.
     OfficialPage(String),
 }
 
@@ -141,7 +136,6 @@ pub struct System {
     pub base: Option<String>,
     pub icon: Option<PathBuf>,
     pub choices: Vec<Choice>,
-    /// The publisher of the original system, for a third-party version.
     pub not_affiliated_with: Option<String>,
 }
 
@@ -188,7 +182,6 @@ pub fn official_page_note(page: &str, lang: Lang) -> String {
     }
 }
 
-/// What a variant that Bonk cannot write shows in place of its write button.
 #[must_use]
 pub fn source_note(choice: &Choice, support: Option<Support>, lang: Lang) -> Option<String> {
     if choice.goes_to(support) {
@@ -319,7 +312,6 @@ fn choice(image: &Image) -> Choice {
         name: image.name.clone(),
         edition: image.edition.clone(),
         label: label_of(image),
-        // An archived version is no longer maintained either: the interface says so the same way.
         end_of_life: matches!(image.channel, Channel::EndOfLife | Channel::Archive),
         note: image.note.clone(),
         source,
@@ -331,7 +323,6 @@ fn choice(image: &Image) -> Choice {
     }
 }
 
-/// The report already sorts each system's images newest first.
 #[must_use]
 pub fn systems(report: &CatalogReport) -> Vec<System> {
     report
@@ -344,7 +335,6 @@ pub fn systems(report: &CatalogReport) -> Vec<System> {
                 .filter(|image| image.family == family.id)
                 .map(choice)
                 .collect();
-            // What Bonk can write comes first, then what starts from a vault: a CD-only file is listed last.
             choices.sort_by_key(Choice::rank);
             (!choices.is_empty()).then(|| System {
                 id: family.id.clone(),

@@ -45,7 +45,6 @@ pub(super) fn panel(model: &Model, system: &System) -> Value {
     }
 }
 
-/// The phone has no library: the app says where in its storage the image went.
 fn outcome_line(lang: Lang, outcome: &Outcome) -> String {
     match outcome {
         Outcome::Downloaded { path, bytes } => format!(
@@ -86,7 +85,6 @@ pub(crate) fn effect(model: &Model, args: &[String]) -> Option<Value> {
     }))
 }
 
-/// The app reports progress without saying for which task: a download waits for the drive to be free.
 pub(super) fn message_of(input: &Value, model: &Model) -> Option<BrowseMessage> {
     Some(match input["action"].as_str()? {
         "start" if drive_busy(model) => return None,

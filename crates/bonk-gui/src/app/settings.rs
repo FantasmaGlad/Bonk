@@ -1,7 +1,6 @@
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// Through the command line, the configuration file's only owner. False when it could not be kept.
 pub(super) fn save(program: &Path, key: &str, value: &str) -> bool {
     let mut command = Command::new(program);
     bonk_hal::console::hide_child_console(&mut command);
@@ -16,8 +15,6 @@ pub(super) fn save(program: &Path, key: &str, value: &str) -> bool {
     saved
 }
 
-/// The same program with the same arguments: it reads the new setting at start. False when it could not
-/// start, and this window then stays open.
 pub(super) fn relaunch() -> bool {
     let Ok(program) = std::env::current_exe() else {
         log::warn!(target: "bonk::gui", "relaunch impossible: program path unknown");

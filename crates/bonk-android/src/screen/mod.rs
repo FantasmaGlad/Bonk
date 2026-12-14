@@ -9,6 +9,7 @@ use bonk_ui::incognito::TorSource;
 use bonk_ui::model::{Effect, Model};
 use serde_json::{Value, json};
 
+mod burners;
 mod drives;
 mod effects;
 mod messages;
@@ -16,6 +17,7 @@ mod state;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use burners::probed;
 pub(crate) use drives::{partitions, partitions_of};
 pub use state::state;
 
@@ -31,14 +33,10 @@ pub(crate) static MODEL: LazyLock<Mutex<Model>> = LazyLock::new(|| {
     Mutex::new(model)
 });
 
-/// A poisoned lock is taken as it was: refusing it would leave the screen dead until restart, and a running
-/// write has its own checks.
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// A link another app opened Bonk with. Only a catalog image name gets through: it chooses the image, and
-/// the user still picks the drive and starts the write.
 fn open_link(model: &mut Model, input: &Value) -> Vec<Effect> {
     if input["type"] != "open" {
         return Vec::new();
@@ -49,7 +47,6 @@ fn open_link(model: &mut Model, input: &Value) -> Vec<Effect> {
     }
 }
 
-/// A message, or just a look at the state with `{}`: the state and the effects to perform.
 #[must_use]
 pub fn dispatch(input: &str) -> String {
     let mut model = lock(&MODEL);

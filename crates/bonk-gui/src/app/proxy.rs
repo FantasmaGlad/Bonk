@@ -11,8 +11,6 @@ use bonk_ui::command::{
 
 const KEY: &str = "proxy";
 
-/// `bonk network check`: a draft route travels in the child's environment, readable by this user alone,
-/// never in its arguments.
 pub(super) fn test(program: &Path, route: Option<&Secret>) -> Result<Duration, String> {
     let mut command = Command::new(program);
     bonk_hal::console::hide_child_console(&mut command);
@@ -35,7 +33,6 @@ pub(super) fn test(program: &Path, route: Option<&Secret>) -> Result<Duration, S
         .map_or_else(|| error_line(&output), str::to_owned))
 }
 
-/// Through the command line, the configuration file's only owner; the address goes through standard input.
 pub(super) fn save(program: &Path, route: Option<&Secret>) -> Result<(), String> {
     write_proxy(program, route)?;
     finished(program, run(program, proxy_unpause_args()))

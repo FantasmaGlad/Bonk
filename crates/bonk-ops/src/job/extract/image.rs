@@ -94,7 +94,6 @@ pub(super) fn wim_error(error: impl std::fmt::Display) -> JobError {
     fail(Code::SourceFormatUnsupported, error)
 }
 
-/// Installer image first: an installer also carries the Windows PE system.
 const WIMS: [&str; 3] = ["install.wim", "install.esd", "boot.wim"];
 
 pub(in crate::job) fn detect(image: &ImageFile) -> Result<Option<WindowsImage>, JobError> {
@@ -119,7 +118,6 @@ pub(in crate::job) fn detect(image: &ImageFile) -> Result<Option<WindowsImage>, 
             continue;
         }
         let bytes = read_whole(image, &loader.content, loader.size).map_err(|e| unreadable(&e))?;
-        // The firmware picks the file by name: a loader for another machine would not boot there.
         if pe::machine(&bytes) != Some(expected) {
             continue;
         }
@@ -173,7 +171,6 @@ pub(super) fn plan_items(
     Ok((items, count))
 }
 
-/// `install.swm`, `install2.swm` and so on, in the folder of the WIM they split.
 fn wim_parts(image: &ImageFile, wim_file: &udf::File) -> Result<Vec<Item>, JobError> {
     let read = |offset, len: u64| -> Result<Vec<u8>, JobError> {
         let len = usize::try_from(len).map_err(|_| wim_error("resource table too large"))?;

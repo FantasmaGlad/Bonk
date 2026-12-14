@@ -344,9 +344,13 @@ fn a_card_says_what_the_drive_records_and_what_it_holds() {
 }
 
 #[test]
-fn an_erase_of_unknown_length_shows_no_byte_count() {
+fn an_erase_of_unknown_length_and_a_disc_awaited_show_no_byte_count() {
     assert_eq!(
         crate::text::progress(Lang::En, Phase::Erase, 0, None, 0.0),
         ("Erasing the disc...".to_owned(), 0.0)
+    );
+    assert_eq!(
+        crate::text::progress(Lang::Fr, Phase::Insert, 0, None, 0.0),
+        ("Insérez le disque vierge suivant...".to_owned(), 0.0)
     );
 }

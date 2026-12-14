@@ -1,18 +1,26 @@
 mod burn;
+#[cfg(test)]
+mod copies_tests;
 mod erase;
 mod info;
 mod method;
+mod speed;
+#[cfg(test)]
+mod speed_tests;
 #[cfg(test)]
 mod tests;
 mod tray;
+#[cfg(test)]
+mod trial_tests;
 
 use std::ops::Range;
 use std::thread;
 use std::time::{Duration, Instant};
 
-pub use burn::{Burned, Fit, Phase};
+pub use burn::{BurnOptions, Burned, Fit, Phase};
 pub(crate) use info::be32;
 pub use info::{DiscInfo, Status, TrackInfo};
+use info::{PROFILE_LIST, profile_list};
 use method::Method;
 pub use tray::Reload;
 
@@ -91,6 +99,16 @@ impl<T: Scsi> Mmc<T> {
         let done = self.run("GET CONFIGURATION", &cdb, Data::In(&mut reply), QUERY)?;
         short(done, 8, "GET CONFIGURATION")?;
         Ok(u16::from_be_bytes([reply[6], reply[7]]))
+    }
+
+    pub fn profiles(&mut self) -> Result<Vec<u16>, OpticalError> {
+        let mut reply = [0u8; PROFILE_LIST];
+        let [high, low] = u16::try_from(PROFILE_LIST)
+            .unwrap_or(u16::MAX)
+            .to_be_bytes();
+        let cdb = [0x46, 0x02, 0, 0, 0, 0, 0, high, low, 0];
+        let done = self.run("GET CONFIGURATION", &cdb, Data::In(&mut reply), QUERY)?;
+        profile_list(&reply[..done]).ok_or(OpticalError::Reply("GET CONFIGURATION"))
     }
 
     pub fn disc_information(&mut self) -> Result<DiscInfo, OpticalError> {

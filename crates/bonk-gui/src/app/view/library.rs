@@ -108,7 +108,6 @@ impl App {
         )
     }
 
-    /// An incomplete download is never written: it only resumes with the next write of its image.
     fn kept_actions<'a>(&'a self, kept: &'a Kept) -> Element<'a, Message> {
         let lang = self.lang;
         let mut actions = row![].spacing(8).align_y(iced::Center);

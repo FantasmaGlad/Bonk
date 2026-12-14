@@ -21,13 +21,11 @@ use super::*;
 pub struct VaultAddJob {
     pub target: Target,
     pub source: std::path::PathBuf,
-    /// Android reads the chosen file through a descriptor path that carries no name.
     pub name: Option<String>,
     pub options: FilterOptions,
     pub trace_io: Option<TraceIo>,
     pub yes: bool,
     pub elevation: Elevation,
-    /// Families checked before the drive is opened; the vault's own menu has the last word.
     pub families: Vec<vault::VaultFamily>,
 }
 
@@ -84,7 +82,6 @@ pub(super) fn edit_error(error: FormatError) -> JobError {
     }
 }
 
-/// The menu lists `*.iso` and `*.ISO` only, and a live kernel line splits on spaces: they become `_`.
 pub(super) fn vault_name(path: &Path, name: Option<&str>) -> Result<String, JobError> {
     let given = name
         .or_else(|| path.file_name().and_then(|name| name.to_str()))
@@ -100,9 +97,13 @@ pub(super) fn vault_name(path: &Path, name: Option<&str>) -> Result<String, JobE
             format!("{given}: the vault menu only lists files ending in .iso"),
         ));
     }
-    let name = given.replace(' ', "_");
+    let mut name = given.replace(' ', "_");
+    let extension = name.len() - ".iso".len();
+    if !matches!(&name[extension..], ".iso" | ".ISO") {
+        name.replace_range(extension.., ".iso");
+    }
     if name != given {
-        log::info!(target: "bonk::vault", given = given, kept = name.as_str(); "spaces written as _");
+        log::info!(target: "bonk::vault", given = given, kept = name.as_str(); "name written as the vault menu lists it");
     }
     Ok(name)
 }
@@ -133,8 +134,6 @@ pub(super) fn vault_source(
     Ok((name, size, kind))
 }
 
-/// # Errors
-/// Coded refusal before any write; then write, room or read-back failure.
 pub fn vault_add(
     job: &VaultAddJob,
     deps: &Deps<'_>,
@@ -233,8 +232,6 @@ fn add_and_verify(
     Ok(added.sha256)
 }
 
-/// # Errors
-/// Missing confirmation, no such ISO, or write failure.
 pub fn vault_remove(job: &VaultRemoveJob, deps: &Deps<'_>) -> Result<VaultRemoveDone, JobError> {
     require_yes("vault remove", job.yes)?;
     let (mut device, info, plan) = open_vault(

@@ -1,6 +1,5 @@
 use crate::block::{BlockDevice, BlockError};
 
-// Bounds what the system cache holds: progress follows what reached the drive, not memory.
 pub const FLUSH_EVERY: u64 = 16 * 1024 * 1024;
 
 pub struct PacedFlush<'a> {

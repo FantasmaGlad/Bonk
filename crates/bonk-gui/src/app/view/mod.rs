@@ -103,8 +103,6 @@ impl App {
         .into()
     }
 
-    /// A running write first: its disk may be gone from the list. Then the chosen disk's write panel and
-    /// the vault being prepared.
     fn side_panels(&self) -> Option<Element<'_, Message>> {
         if let Some(panel) = self.active_panel() {
             return Some(panel);

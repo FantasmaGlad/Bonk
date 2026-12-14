@@ -5,7 +5,7 @@ use bonk_core::write::{Control, Progress};
 use bonk_hal::format_size;
 use bonk_hal::notify::Step;
 use bonk_ops::errors::Code;
-use bonk_ops::job::{self, BurnDone, BurnJob, Deps, JobError, Optical, Tray};
+use bonk_ops::job::{self, BurnDone, BurnJob, BurnOptions, Deps, JobError, Optical, Tray};
 use clap::Args;
 
 use super::args::{ElevateArg, ProgressMode};
@@ -37,6 +37,7 @@ pub(crate) struct BurnArgs {
         long,
         value_name = "URL",
         requires = "image",
+        conflicts_with = "source",
         help = "Catalog address (`BONK_CATALOG_URL`); its signature is checked wherever it comes from"
     )]
     pub(crate) catalog_url: Option<String>,
@@ -45,6 +46,7 @@ pub(crate) struct BurnArgs {
         long,
         value_name = "DIR",
         requires = "image",
+        conflicts_with = "source",
         help = "Download directory; by default the user's cache directory"
     )]
     pub(crate) cache_dir: Option<PathBuf>,
@@ -65,12 +67,34 @@ pub(crate) struct BurnArgs {
     #[arg(
         long,
         requires = "image",
+        conflicts_with = "source",
         help = "Burn a catalog image even when it is not a disc image: its bytes are burned as a file and may not start"
     )]
     pub(crate) anyway: bool,
 
     #[arg(long, help = "Erase a rewritable disc that holds data, then burn")]
     pub(crate) erase: bool,
+
+    #[arg(
+        long,
+        help = "Burn with the laser off: the drive runs the whole burn and writes nothing"
+    )]
+    pub(crate) test: bool,
+
+    #[arg(
+        long,
+        value_name = "X",
+        help = "Burn speed as a multiple of the 1x speed of the disc, 4 for 4x; by default the drive chooses"
+    )]
+    pub(crate) speed: Option<u16>,
+
+    #[arg(
+        long,
+        value_name = "N",
+        default_value_t = 1,
+        help = "Burn N discs: after each one is read back, the tray opens and the burn waits for the next blank disc"
+    )]
+    pub(crate) copies: u16,
 
     #[arg(long, help = "Do not read the disc back")]
     pub(crate) no_verify: bool,
@@ -106,20 +130,26 @@ pub(crate) fn run_burn(
     err: &mut dyn Write,
 ) -> u8 {
     bonk_hal::interrupt::install();
+    let advice = deps.io.awake_advice;
+    if let Some(advice) = advice.filter(|_| !args.dry_run && !quiet) {
+        let _ = writeln!(err, "Warning: {advice}");
+    }
     let result = {
         let mut shown = sink(progress_mode(args.progress, quiet), &mut *out, &mut *err);
         notices.open(args.notify).watch(
             &mut shown,
             |progress| burn(args, optical, deps, progress),
             |done| {
-                done.burned.map(|_| Step::Burned {
+                done.burned.filter(|_| !done.test).map(|_| Step::Burned {
                     verified: done.verified,
                 })
             },
         )
     };
     end_progress_line(args.progress, err);
-    print_outcome(result, args.progress, args.json, out, err, burn_lines)
+    print_outcome(result, args.progress, args.json, out, err, |done, out| {
+        burn_lines(done, advice, out)
+    })
 }
 
 fn burn(
@@ -134,6 +164,9 @@ fn burn(
         expected_sha256: args.sha256.clone(),
         verify: !args.no_verify,
         erase: args.erase,
+        test: args.test,
+        speed: args.speed,
+        copies: args.copies,
         dry_run: args.dry_run,
         yes: args.yes,
         elevation: args.elevate.into(),
@@ -166,7 +199,12 @@ fn source(
             anyway: args.anyway,
         },
     )?;
-    job::disc_takes(&args.drive, found.size_bytes, args.erase, optical)?;
+    let options = BurnOptions {
+        erase: args.erase,
+        test: args.test,
+        speed: args.speed,
+    };
+    job::disc_takes(&args.drive, found.size_bytes, options, optical)?;
     catalog::download::fetch_found(id, found, cache_dir, deps, progress)
         .map(|kept| PathBuf::from(kept.path))
 }
@@ -175,16 +213,24 @@ pub(crate) fn schema_burn() -> serde_json::Value {
     serde_json::to_value(schemars::schema_for!(BurnDone)).unwrap_or_default()
 }
 
-fn burn_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
-    match &done.burned {
-        None => writeln!(out, "Plan (nothing is burned):")?,
-        Some(track) => writeln!(
+fn burn_lines(done: &BurnDone, advice: Option<&str>, out: &mut dyn Write) -> io::Result<()> {
+    match (&done.burned, done.test) {
+        (None, _) => writeln!(out, "Plan (nothing is burned):")?,
+        (Some(track), false) => writeln!(
             out,
             "Burn finished: {} blocks from block {}",
             track.blocks, track.start_block
         )?,
+        (Some(track), true) => writeln!(
+            out,
+            "Test burn finished, nothing written: the drive took {} blocks from block {} with the laser off",
+            track.blocks, track.start_block
+        )?,
     }
     disc_lines(done, out)?;
+    if let Some(advice) = advice.filter(|_| done.burned.is_none()) {
+        writeln!(out, "  Warning: {advice}")?;
+    }
     writeln!(
         out,
         "  Source: {} ({}, {})",
@@ -199,11 +245,17 @@ fn burn_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
     writeln!(out, "  SHA-256: {}", done.sha256)?;
     match (&done.burned, done.verified) {
         (None, _) => {}
+        (Some(_), _) if done.test => {
+            writeln!(out, "  Verification: none, the disc stays blank")?;
+        }
         (Some(_), true) => writeln!(
             out,
             "  Verification: passed, the disc reads back as the image"
         )?,
         (Some(_), false) => writeln!(out, "  Verification: not requested")?,
+    }
+    if let Some(line) = copies_line(done) {
+        writeln!(out, "  Copies: {line}")?;
     }
     match &done.tray {
         None => Ok(()),
@@ -233,17 +285,37 @@ fn disc_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
         )?,
         (true, true) => writeln!(out, "  Erased: the data the {} held", done.disc.kind)?,
     }
-    if done.burned.is_none() && done.disc.write_once {
+    if done.test {
+        writeln!(
+            out,
+            "  Mode: test, the drive runs the burn with the laser off"
+        )?;
+    } else if done.burned.is_none() && done.disc.write_once {
         writeln!(
             out,
             "  Warning: an interrupted burn leaves this {} unusable",
             done.disc.kind
         )?;
     }
+    if let Some(speed) = done.speed {
+        writeln!(out, "  Speed: {speed}x requested of the drive")?;
+    }
     if !done.unmounted.is_empty() {
         writeln!(out, "  Unmounted: {}", done.unmounted.join(", "))?;
     }
     Ok(())
+}
+
+fn copies_line(done: &BurnDone) -> Option<String> {
+    let copies = done.copies;
+    match (copies.asked, &done.burned, done.verified) {
+        (0 | 1, _, _) => None,
+        (asked, None, _) => Some(format!(
+            "{asked}, the tray opens after each one for the next blank disc"
+        )),
+        (_, Some(_), true) => Some(format!("{} burned, each read back", copies.burned)),
+        (_, Some(_), false) => Some(format!("{} burned", copies.burned)),
+    }
 }
 
 fn tray_line(tray: &Tray) -> String {

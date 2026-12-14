@@ -2,7 +2,6 @@ use crate::bytes::{put_u32, put_u64};
 
 use super::{GPT_HEADER_MIN, GPT_SIGNATURE, crc32};
 
-/// The fields a writer chooses; the header CRC is computed from them.
 pub(crate) struct GptHeaderFields {
     pub revision: u32,
     pub my_lba: u64,
@@ -16,7 +15,6 @@ pub(crate) struct GptHeaderFields {
     pub table_crc: u32,
 }
 
-// UEFI specification, section 5.3.2: a 92-byte header at the start of its block, the rest zero.
 pub(crate) fn gpt_header_bytes(block: usize, fields: &GptHeaderFields) -> Vec<u8> {
     let mut header = vec![0u8; block];
     header[..8].copy_from_slice(GPT_SIGNATURE);

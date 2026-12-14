@@ -54,8 +54,6 @@ impl Digests {
     }
 }
 
-/// # Errors
-/// Read failure.
 pub fn sums(mut source: impl Read) -> io::Result<Sums> {
     let mut digests = Digests::default();
     let mut chunk = vec![0; CHUNK];

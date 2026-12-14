@@ -12,11 +12,6 @@ mod tests;
 
 pub use directory::{Entry, entries};
 
-/// The image of a zip archive, as a stream of its bytes once inflated.
-///
-/// # Errors
-/// The archive is unreadable, holds no single image (see [`choose`]), or its image is encrypted or packed by
-/// a method other than deflate.
 pub fn source(source: Positional, len: u64, wanted: Option<&str>) -> Result<Source, CodecError> {
     let entries = entries(&*source, len)?;
     let files: Vec<&Entry> = entries

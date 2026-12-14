@@ -16,7 +16,6 @@ use serde::Serialize;
 
 use crate::errors::Code;
 
-/// Result format version, bumped at each incompatible change.
 pub const SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,6 +59,7 @@ pub struct Io {
     pub rescan: RescanFn,
     pub pause: Box<dyn Fn()>,
     pub awake: AwakeFn,
+    pub awake_advice: Option<&'static str>,
 }
 
 impl Default for Io {
@@ -69,7 +69,6 @@ impl Default for Io {
 }
 
 impl Io {
-    /// Ctrl+C, SIGTERM on Unix and the stop event on Windows also cancel once `interrupt::install` ran.
     pub fn with_cancel(cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>) -> Self {
         let cancelled = std::sync::Arc::new(move || {
             bonk_hal::interrupt::requested()
@@ -97,6 +96,7 @@ impl Io {
             }),
             pause: Box::new(|| std::thread::sleep(std::time::Duration::from_millis(250))),
             awake: Box::new(bonk_hal::awake::keep_awake),
+            awake_advice: bonk_hal::platform::current().awake_advice(),
             cancelled: Box::new(move || cancelled()),
         }
     }
@@ -109,12 +109,8 @@ pub struct Deps<'a> {
 
 #[derive(Debug, Clone)]
 pub enum Target {
-    /// By stable id, never `/dev/sdX`.
     Disk(String),
-    Image {
-        path: PathBuf,
-        size: Option<u64>,
-    },
+    Image { path: PathBuf, size: Option<u64> },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]

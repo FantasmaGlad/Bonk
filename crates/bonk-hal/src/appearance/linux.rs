@@ -7,7 +7,6 @@ const PORTAL: &str = "org.freedesktop.portal.Desktop";
 const PORTAL_PATH: &str = "/org/freedesktop/portal/desktop";
 const SETTINGS: &str = "org.freedesktop.portal.Settings";
 const KEY: (&str, &str) = ("org.freedesktop.appearance", "color-scheme");
-// A missing or stuck portal must not hold the window back.
 const TIMEOUT: Duration = Duration::from_millis(500);
 
 pub(super) fn prefers_dark() -> Option<bool> {
@@ -27,7 +26,6 @@ async fn read_color_scheme() -> zbus::Result<OwnedVariant> {
         .await?;
     match read(&connection, "ReadOne").await {
         Ok(value) => Ok(value),
-        // ReadOne came with version 2 of the interface; older portals only have Read.
         Err(_) => read(&connection, "Read").await,
     }
 }
@@ -39,7 +37,6 @@ async fn read(connection: &Connection, method: &str) -> zbus::Result<OwnedVarian
     reply.body().deserialize()
 }
 
-/// XDG portal values: 0 no preference, 1 dark, 2 light; `Read` wraps the value in one more variant.
 fn scheme_is_dark(value: &Variant<'_>) -> Option<bool> {
     match value {
         Variant::U32(1) => Some(true),

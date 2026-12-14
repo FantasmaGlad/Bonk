@@ -10,7 +10,6 @@ const GZIP: [u8; 2] = [0x1F, 0x8B];
 const XZ: [u8; 6] = [0xFD, b'7', b'z', b'X', b'Z', 0x00];
 const ZSTD: [u8; 4] = [0x28, 0xB5, 0x2F, 0xFD];
 const BZIP2: [u8; 3] = *b"BZh";
-/// xz presets use at most a 64 MiB dictionary; the header alone must not make the decoder allocate gigabytes.
 const DICTIONARY_MEMORY_KIB: u32 = 256 * 1024;
 const ZIP: [u8; 4] = [b'P', b'K', 0x03, 0x04];
 
@@ -91,7 +90,6 @@ impl fmt::Display for Format {
 #[derive(Debug)]
 pub enum CodecError {
     Unsupported(Format),
-    /// An archive Bonk reads, but not this one as it is: the message says what to do.
     Archive(String),
     Io(io::Error),
 }
@@ -122,8 +120,6 @@ fn zstd_error(err: impl fmt::Display) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, format!("zstd: {err}"))
 }
 
-/// `ruzstd::StreamingDecoder` stops after the first frame with a normal end and skips frame checksums: a
-/// `pzstd` file would be half written yet verify.
 struct ZstdFrames<R> {
     source: R,
     decoder: FrameDecoder,
@@ -141,7 +137,6 @@ impl<R: BufRead> ZstdFrames<R> {
         Ok(frames)
     }
 
-    /// Skippable frames are skipped; bytes that are not a frame are an error, as for gzip and xz.
     fn next_frame(&mut self) -> io::Result<bool> {
         loop {
             if self.source.fill_buf()?.is_empty() {
@@ -222,8 +217,6 @@ pub fn open(
         }
         Format::Raw => (Box::new(buffered), input_len),
         Format::Gzip => (Box::new(flate2::read::MultiGzDecoder::new(buffered)), None),
-        // Block by block with `lzma-rust2`: `lzma-rs` decodes a whole block in memory, the whole image for a
-        // single-block `.img.xz`.
         Format::Xz => (
             Box::new(lzma_rust2::XzReader::new_mem_limit(
                 buffered,

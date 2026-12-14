@@ -18,7 +18,6 @@ use crate::errors::Code;
 pub struct VerifyJob {
     pub target: Target,
     pub source: PathBuf,
-    /// The image inside a zip archive that holds several files.
     pub entry: Option<String>,
     pub options: FilterOptions,
     pub trace_io: Option<TraceIo>,
@@ -35,8 +34,6 @@ pub fn verify(
     let (mut device, info) =
         open_read_only(&job.target, job.options, job.elevation, job.trace_io, deps)?;
     let mut report_progress = guarded(deps, progress);
-    // A GPT image on a larger drive had a few fields rewritten by the GPT repair (protective MBR, header
-    // positions): comparing them to the image would fail falsely.
     let ignore = if source_info.size_bytes.is_none_or(|n| n < device.size()) {
         repair_ranges(&file)
     } else {
@@ -88,8 +85,6 @@ pub fn verify(
     })
 }
 
-/// A second read-back beside the image says where the drive differs, or that it now matches: a drive or
-/// reader that returns different data on two reads.
 pub(super) fn locate_mismatch(
     err: VerifyError,
     image: &ImageFile,
@@ -138,8 +133,6 @@ pub(super) fn locate_mismatch(
     }
 }
 
-/// A failure does not stop the operation, it is only logged: the read-back may then read the system cache
-/// rather than the drive.
 pub(super) fn drop_cache_before_verify(device: &mut dyn BlockDevice) {
     if let Err(e) = device.drop_cache() {
         log::warn!(target: "bonk::write", error = e.to_string().as_str(); "cache not dropped: the verification may read cached data");
@@ -152,7 +145,6 @@ pub(super) fn warn_if_cache_kept(report: &engine::VerifyReport) {
     }
 }
 
-/// Empty if unreadable: the main read reports the error.
 fn repair_ranges(image: &ImageFile) -> Vec<std::ops::Range<u64>> {
     use std::io::Read;
 

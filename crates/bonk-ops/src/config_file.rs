@@ -23,8 +23,6 @@ pub enum UpdateError {
     Io(io::Error),
 }
 
-/// # Errors
-/// The file exists but cannot be read or parsed; a missing file is the default.
 pub fn load(path: &Path) -> Result<Stored, String> {
     let Some(text) = read(path)? else {
         return Ok(Stored::default());
@@ -59,8 +57,6 @@ fn without_login(address: &str) -> Option<String> {
     Some(format!("{scheme}://{endpoint}"))
 }
 
-/// # Errors
-/// The folder or the lock file cannot be created.
 pub fn lock(path: &Path) -> io::Result<fs::File> {
     let lock = path.with_extension("lock");
     let fail =
@@ -71,8 +67,6 @@ pub fn lock(path: &Path) -> io::Result<fs::File> {
     bonk_hal::private_file::lock_exclusive(&lock).map_err(fail)
 }
 
-/// # Errors
-/// The folder, the temporary file or the rename fails.
 pub fn save(path: &Path, stored: &Stored) -> io::Result<()> {
     let mut values = stored.values.clone();
     let with_login = values.get_mut(PROXY).and_then(|address| {
@@ -119,10 +113,6 @@ fn remove(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Read, change and write under one exclusive lock: two writers never lose each other's change.
-///
-/// # Errors
-/// The file cannot be read, locked or written; an unreadable file is left as it is.
 pub fn update(path: &Path, change: impl FnOnce(&mut Stored)) -> Result<(), UpdateError> {
     let _lock = lock(path).map_err(UpdateError::Io)?;
     let mut stored = load(path).map_err(UpdateError::Unreadable)?;
@@ -144,22 +134,14 @@ pub fn flag(text: &str) -> Option<bool> {
     }
 }
 
-/// Where the proxy comes from, before its address is parsed: each interface refuses a bad one its own way,
-/// never by going direct.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProxyValue {
     None,
-    /// `BONK_PROXY`, which outranks the file and its pause.
     Variable(String),
-    Saved {
-        text: String,
-        paused: bool,
-    },
-    /// The file cannot be read, so its proxy is unknown: the network stays closed.
+    Saved { text: String, paused: bool },
     Unreadable(String),
 }
 
-/// `BONK_PROXY`, else the saved proxy, which waits while paused; empty means unset.
 #[must_use]
 pub fn proxy_value(stored: Result<&Stored, &str>, vars: &[(String, String)]) -> ProxyValue {
     let present = |text: &str| {

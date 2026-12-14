@@ -53,8 +53,7 @@ fn verify_command_compares_without_writing() {
     );
     scenario
         .device
-        .0
-        .borrow_mut()
+        .clone()
         .write_at(0, &[0xAA; 512])
         .expect("test write");
     let (code, _, err) = scenario.run(&["verify", "usb-a", &source.arg(), "--progress", "none"]);
@@ -119,8 +118,7 @@ fn verify_of_a_gpt_image_succeeds_after_gpt_repair() {
     assert_eq!((code, err.as_str()), (0, ""), "{out}");
     scenario
         .device
-        .0
-        .borrow_mut()
+        .clone()
         .write_at(4096, &[0xAA; 512])
         .expect("test write");
     let (code, _, err) = scenario.run(&["verify", "usb-a", &source.arg(), "--progress", "none"]);
@@ -149,8 +147,6 @@ fn wrong_then_right_read_back_says_the_media_is_unstable() {
     assert!(err.contains("returns unstable data"), "{err}");
 }
 
-/// Without dropping the cache before the read-back, the check reads the kernel, not the drive (2,193 MB/s
-/// measured on a USB 2.0 key): a write the key lost would go unseen.
 #[test]
 fn check_read_back_never_reads_the_cache() {
     let source = TempSource::new("cache", 1 << 20);

@@ -53,6 +53,15 @@
       "disk_id": "usb-S1-001-002",
       "do": "vault",
       "iso": null
+    },
+    {
+      "device": "/dev/bus/usb/001/004",
+      "do": "burn",
+      "drive_id": "usb-001-004",
+      "erase": false,
+      "hash": "",
+      "image": "/x.iso",
+      "size_bytes": null
     }
   ],
   "messages": [
@@ -76,6 +85,29 @@
         }
       ],
       "type": "disks"
+    },
+    {
+      "burners": [
+        {
+          "device": "/dev/bus/usb/001/004",
+          "disc": {
+            "profile": 9,
+            "state": "blank"
+          },
+          "model": "HL-DT-ST DVDRAM GP65NB60",
+          "records": [
+            9,
+            10,
+            17
+          ],
+          "serial": ""
+        }
+      ],
+      "type": "burners"
+    },
+    {
+      "on": true,
+      "type": "erase"
     },
     {
       "type": "tick"
@@ -334,6 +366,7 @@
   "states": [
     {
       "browse": null,
+      "burners": null,
       "catalog_button": "Catalogue",
       "disks": [],
       "empty": "Aucun disque proposé. Branchez une clé USB ou une carte SD avec un adaptateur.",
@@ -354,6 +387,7 @@
     },
     {
       "browse": null,
+      "burners": null,
       "catalog_button": "Catalogue",
       "disks": [
         {
@@ -448,6 +482,7 @@
     },
     {
       "browse": null,
+      "burners": null,
       "catalog_button": "Catalogue",
       "disks": [
         {
@@ -485,6 +520,7 @@
     },
     {
       "browse": null,
+      "burners": null,
       "catalog_button": "Catalogue",
       "disks": [
         {
@@ -521,6 +557,7 @@
     },
     {
       "browse": null,
+      "burners": null,
       "catalog_button": "Catalogue",
       "disks": [
         {
@@ -643,6 +680,7 @@
     },
     {
       "browse": null,
+      "burners": null,
       "catalog_button": "Catalogue",
       "disks": [
         {
@@ -812,6 +850,7 @@
         "notice": null,
         "title": "Catalogue"
       },
+      "burners": null,
       "catalog_button": "Catalogue",
       "disks": [
         {
@@ -955,6 +994,7 @@
         },
         "title": "Catalogue"
       },
+      "burners": null,
       "catalog_button": "Catalogue",
       "disks": [
         {
@@ -1065,6 +1105,7 @@
     },
     {
       "browse": null,
+      "burners": null,
       "catalog_button": "Catalogue",
       "disks": [],
       "empty": "Aucun disque proposé. Branchez une clé USB ou une carte SD avec un adaptateur.",
@@ -1174,6 +1215,63 @@
         "show_all_label": "Afficher aussi les disques écartés",
         "title": "Paramètres"
       },
+      "settings_button": "Paramètres",
+      "status": "0 disque(s) affiché(s) sur 0 détecté(s). Actualisation automatique toutes les 2 s.",
+      "vault": null
+    },
+    {
+      "browse": null,
+      "burners": {
+        "cards": [
+          {
+            "badge": "GRAVEUR",
+            "details": [],
+            "details_button": "Détails techniques",
+            "device": "/dev/bus/usb/001/004",
+            "facts": "CD, DVD   USB",
+            "id": "usb-001-004",
+            "model": "HL-DT-ST DVDRAM GP65NB60",
+            "selected": true,
+            "state": "Disque : CD-R, vierge"
+          }
+        ],
+        "heading": "GRAVEURS"
+      },
+      "catalog_button": "Catalogue",
+      "disks": [],
+      "empty": "Aucun disque proposé. Branchez une clé USB ou une carte SD avec un adaptateur.",
+      "incognito": {
+        "available": false,
+        "label": "Incognito : aucun Tor en marche. Lancez Orbot.",
+        "link": "orbot.app",
+        "on": false
+      },
+      "lang": "fr",
+      "notice": null,
+      "panel": {
+        "advanced": false,
+        "advanced_button": "Autre image ou options...",
+        "button": "Graver ce disque",
+        "disc_line": "Disque : CD-R, vierge",
+        "drive_line": "Graveur : HL-DT-ST DVDRAM GP65NB60",
+        "enabled": true,
+        "erase": false,
+        "erase_label": "Effacer un disque réinscriptible qui contient des données, puis graver",
+        "hash": "",
+        "hash_hint": "Empreinte SHA-256 du fichier (facultative)",
+        "image_line": "Image : x.iso",
+        "kind": "burn_draft",
+        "menu": {
+          "line": "Lecture de la liste des systèmes...",
+          "ready": false
+        },
+        "pick": "Choisir l'image...",
+        "refusal": null,
+        "title": "GRAVER UNE IMAGE SUR LE DISQUE DE CE GRAVEUR",
+        "warning": "Un disque inscriptible une seule fois ne se grave qu'une fois : une gravure interrompue le rend inutilisable."
+      },
+      "running": false,
+      "settings": null,
       "settings_button": "Paramètres",
       "status": "0 disque(s) affiché(s) sur 0 détecté(s). Actualisation automatique toutes les 2 s.",
       "vault": null

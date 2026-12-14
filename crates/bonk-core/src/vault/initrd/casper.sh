@@ -32,7 +32,6 @@ for x in $(cat /proc/cmdline); do
 done
 if [ "$offset" ]; then
     wait_for_devs
-    # A USB drive can show up after udev settles: casper itself looks for its medium for a minute.
     tries=0
     until vault=$(/sbin/blkid -L BonkVault) || [ "$tries" -ge 60 ]; do
         sleep 1

@@ -22,7 +22,6 @@ fn cache_dir_for(os: &str, var: &dyn Fn(&str) -> Option<String>) -> Option<PathB
     }
 }
 
-/// Takes the OS as input, so each system's rule is tested everywhere.
 fn config_file_for(os: &str, var: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
     match os {
         "windows" => var("APPDATA").map(|dir| PathBuf::from(dir).join("Bonk").join("config.json")),
@@ -86,7 +85,6 @@ mod tests {
             path("linux", &[("XDG_CONFIG_HOME", "X"), ("HOME", "H")]),
             Some(PathBuf::from("X").join("bonk").join("config.json"))
         );
-        // An empty variable counts as unset (XDG specification).
         assert_eq!(
             path("linux", &[("XDG_CONFIG_HOME", ""), ("HOME", "H")]),
             Some(

@@ -14,7 +14,6 @@ const CENTRAL: u32 = 0x0201_4B50;
 const CENTRAL_LEN: usize = 46;
 pub(super) const LOCAL: u32 = 0x0403_4B50;
 pub(super) const LOCAL_LEN: usize = 30;
-/// A directory of a million entries stays under this; the size is read from the archive before allocating.
 const MAX_DIRECTORY: u64 = 64 << 20;
 const ZIP64_EXTRA: u16 = 1;
 const ENCRYPTED: u16 = 1;
@@ -119,8 +118,6 @@ fn zip64_directory(source: &dyn ReadAt, end_offset: u64) -> Result<Directory, Co
     })
 }
 
-/// # Errors
-/// The archive has no readable central directory, or is split over several files.
 pub fn entries(source: &dyn ReadAt, len: u64) -> Result<Vec<Entry>, CodecError> {
     let found = directory(source, len)?;
     let mut bytes = vec![0u8; index(found.size)?];
@@ -153,7 +150,6 @@ pub fn entries(source: &dyn ReadAt, len: u64) -> Result<Vec<Entry>, CodecError> 
     Ok(entries)
 }
 
-/// The zip64 extra field holds, in this order, only the values that overflow their 32-bit field.
 fn widen(entry: &mut Entry, extra: &[u8]) -> Result<(), CodecError> {
     let mut rest = extra;
     while rest.len() >= 4 {

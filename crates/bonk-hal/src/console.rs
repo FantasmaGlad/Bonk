@@ -1,6 +1,5 @@
 use std::process::Command;
 
-/// In a terminal the shell also occupies the console, so the process keeps it.
 #[must_use]
 pub fn detach_if_alone() -> bool {
     #[cfg(windows)]

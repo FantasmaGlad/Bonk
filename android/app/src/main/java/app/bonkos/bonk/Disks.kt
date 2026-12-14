@@ -22,6 +22,13 @@ internal fun Disks(state: ScreenState, send: (ToRust) -> Unit) {
             Draft(panel, send)
         }
     }
+    state.burners?.let { burners ->
+        Small(burners.heading)
+        burners.cards.forEach { burner ->
+            DiskCard(burner, send)
+            if (burner.selected && panel is BurnDraftPanel) BurnDraft(panel, send)
+        }
+    }
 }
 
 @Composable
@@ -42,6 +49,5 @@ private fun DiskCard(disk: DiskView, send: (ToRust) -> Unit) {
         Small(disk.state)
         disk.details.forEach { Small(it) }
     }
-    // Outside the card: one control never sits inside another.
     disk.detailsButton?.let { label -> Secondary(label) { send(ToggleDetails) } }
 }

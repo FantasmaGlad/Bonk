@@ -21,8 +21,6 @@ fn unavailable(what: &str) -> BlockError {
     )))
 }
 
-/// `open` opens the key the app handed over. No unmount and no table reread: Android detached its driver when
-/// handing the key, and takes it back when the app returns it.
 pub(crate) fn android_io(
     disks: impl Fn() -> Vec<Disk> + 'static,
     open: impl Fn() -> Result<Box<dyn BlockDevice>, BlockError> + 'static,
@@ -46,6 +44,7 @@ pub(crate) fn android_io(
         rescan: Box::new(|_, _| Ok(())),
         pause: Box::new(|| std::thread::sleep(std::time::Duration::from_millis(200))),
         awake: Box::new(bonk_hal::awake::keep_awake),
+        awake_advice: None,
     }
 }
 
@@ -77,7 +76,6 @@ pub(crate) fn report(update: &Progress) -> Control {
 
 pub(crate) struct Request<'a> {
     pub(crate) disk_id: &'a str,
-    /// What the app really opened: USB device name and its serial (empty without one).
     pub(crate) device: &'a str,
     pub(crate) serial: &'a str,
     pub(crate) source: &'a str,
@@ -87,8 +85,6 @@ pub(crate) struct Request<'a> {
     pub(crate) hybrid: bool,
 }
 
-/// The engine re-check compares the list with itself on Android (the enumeration is the screen's): only this
-/// comparison ties the chosen disk to the device the app just opened.
 pub(crate) fn same_drive(
     disks: &[Disk],
     disk_id: &str,
@@ -110,7 +106,6 @@ pub(crate) fn same_drive(
     Ok(())
 }
 
-/// The app shows no expert option: verification and GPT repair always run.
 fn write_job(request: &Request<'_>) -> WriteJob {
     WriteJob {
         target: Target::Disk(request.disk_id.to_owned()),
@@ -140,7 +135,6 @@ fn write_job(request: &Request<'_>) -> WriteJob {
     }
 }
 
-/// Writes and verifies end to end, blocking: the app calls it off the UI thread and reads progress elsewhere.
 pub(crate) fn write(
     request: &Request<'_>,
     open: impl Fn() -> Result<Box<dyn BlockDevice>, BlockError> + 'static,
@@ -161,7 +155,6 @@ pub(crate) fn write(
         io: &io,
     };
     let job = write_job(request);
-    // Null when unserializable: read back as an unreadable result.
     let result = job::write(&job, &deps, &mut report).map(|outcome| {
         match outcome {
             WriteOutcome::Done(done) => serde_json::to_value(done),

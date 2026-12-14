@@ -7,15 +7,13 @@ fn holding_written() -> Fake {
     f
 }
 
-fn image_of(label: &str, bytes: &[u8]) -> TempImage {
-    let image = TempImage::new(label, 0);
-    std::fs::write(&image.0, bytes).unwrap();
-    image
+fn image_of(label: &str, bytes: &[u8]) -> TempSource {
+    TempSource::from_bytes(label, bytes)
 }
 
 #[test]
 fn disc_burn_follows_the_burn_then_reports_the_disc() {
-    let source = TempImage::new("disc", 5000);
+    let source = TempSource::new("disc", 5000);
     let path = source.0.display().to_string();
     let burn = format!(
         r#"{{"id":1,"method":"disc.burn","params":{{"target":{DRIVE_ID:?},"source":{path:?},"yes":true}}}}"#
@@ -37,10 +35,41 @@ fn disc_burn_follows_the_burn_then_reports_the_disc() {
 }
 
 #[test]
+fn disc_burn_takes_a_test_burn_a_speed_and_copies() {
+    let source = TempSource::new("disc-test", 5000);
+    let path = source.0.display().to_string();
+    let request = |id: u64, params: &str| {
+        format!(
+            r#"{{"id":{id},"method":"disc.burn","params":{{"target":{DRIVE_ID:?},"source":{path:?},"yes":true,{params}}}}}"#
+        )
+    };
+    let f = fake(false, fixed());
+    let out = session_until(&[&request(1, r#""test":true"#)], &f.cfg, r#""id":1"#);
+    let result = &response(&out, 1)["result"];
+    assert_eq!(result["event"], "result", "{out:?}");
+    assert_eq!(result["test"], true);
+    assert_eq!(result["burned"]["blocks"], 3);
+    assert_eq!(result["verified"], false);
+    assert_eq!(result["tray"], Value::Null);
+    let both = request(2, r#""test":true,"erase":true"#);
+    let out = session_until(&[&both], &f.cfg, r#""id":2"#);
+    assert_eq!(response(&out, 2)["error"]["code"], "E0001", "{out:?}");
+    let out = session_until(&[&request(3, r#""speed":4"#)], &f.cfg, r#""id":3"#);
+    assert_eq!(response(&out, 3)["result"]["speed"], 4, "{out:?}");
+    assert_eq!(response(&out, 3)["result"]["verified"], true);
+    let copies = &response(&out, 3)["result"]["copies"];
+    assert_eq!(*copies, json!({"asked": 1, "burned": 1}));
+    let out = session_until(&[&request(4, r#""copies":0"#)], &f.cfg, r#""id":4"#);
+    let error = &response(&out, 4)["error"];
+    assert_eq!(error["code"], "E0001", "{out:?}");
+    assert_eq!(error["message"], "a burn makes one copy or more");
+}
+
+#[test]
 fn disc_verify_compares_the_disc_in_a_drive_with_an_image() {
     let same = image_of("disc-verify", &[0x5A; 5000]);
     let other = image_of("disc-verify-other", &[0xA5; 5000]);
-    let request = |id: u64, image: &TempImage| {
+    let request = |id: u64, image: &TempSource| {
         let path = image.0.display().to_string();
         format!(
             r#"{{"id":{id},"method":"disc.verify","params":{{"target":{DRIVE_ID:?},"source":{path:?}}}}}"#
@@ -127,7 +156,7 @@ fn disc_backup_copies_the_disc_in_a_drive_to_a_new_file() {
 
 #[test]
 fn disc_burn_keeps_the_safeguards_of_bonk_burn() {
-    let source = TempImage::new("disc-refused", 5000);
+    let source = TempSource::new("disc-refused", 5000);
     let path = source.0.display().to_string();
     let request = |id: u64, params: &str| {
         format!(r#"{{"id":{id},"method":"disc.burn","params":{{"source":{path:?},{params}}}}}"#)

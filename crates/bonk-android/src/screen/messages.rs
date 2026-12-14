@@ -1,10 +1,12 @@
 use bonk_ui::browse::BrowseMessage;
+use bonk_ui::burn::BurnMessage;
 use bonk_ui::catalog::CatalogState;
 use bonk_ui::event::{Event, Outcome};
 use bonk_ui::model::{Message, Model};
 use bonk_ui::vault::VaultMessage;
 use serde_json::Value;
 
+use super::burners::burner_of;
 use super::drives::disk_of;
 
 fn vault_message(action: &str) -> Option<VaultMessage> {
@@ -20,7 +22,6 @@ fn vault_message(action: &str) -> Option<VaultMessage> {
     })
 }
 
-/// An event names no task: it goes to the download, the vault action or the write, whichever runs.
 pub(super) fn drive_event(model: &Model, event: Event) -> Message {
     if crate::browse::download::running(model) {
         Message::Browse(BrowseMessage::DownloadEvent(event))
@@ -40,6 +41,12 @@ pub(super) fn message_of(input: &Value, model: &Model) -> Option<Message> {
             .iter()
             .filter_map(disk_of)
             .collect())),
+        "burners" => Message::Burn(BurnMessage::Drives(Ok(input["burners"]
+            .as_array()?
+            .iter()
+            .filter_map(burner_of)
+            .collect()))),
+        "erase" => Message::Burn(BurnMessage::ToggleErase(flag())),
         "tick" => Message::Tick,
         "clock" => Message::Clock,
         "select" => Message::Select(text_of("id")?),
@@ -93,7 +100,6 @@ fn starts_vault_work(input: &Value) -> bool {
     )
 }
 
-/// The processor whose label the app shows: labels are translated, the filter keeps the identifier.
 fn arch_of(model: &Model, shown: &str) -> Option<String> {
     let CatalogState::Ready(systems) = &model.catalog else {
         return None;
@@ -115,8 +121,6 @@ fn chosen(input: &Value, model: &Model) -> Option<Message> {
     Some(Message::MenuChose(Box::new(choice.clone())))
 }
 
-/// A failure born in the app (key gone, file refused): its code, when it has one, shows the translated
-/// title, as for an engine error.
 fn failure(input: &Value) -> Option<Event> {
     Some(Event::Finished(Outcome::Failed {
         code: input["code"].as_str().map(str::to_owned),

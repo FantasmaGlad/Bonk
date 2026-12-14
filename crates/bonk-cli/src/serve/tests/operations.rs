@@ -2,9 +2,9 @@ use super::*;
 
 #[test]
 fn write_with_progress_then_result() {
-    let source = TempImage::new("write", 9 << 20);
+    let source = TempSource::new("write", 9 << 20);
     let Fake { device, cfg } = fake(false, fixed());
-    let small = TempImage::new("petite", 6 << 20);
+    let small = TempSource::new("petite", 6 << 20);
     let request = format!(
         r#"{{"id":7,"method":"disk.write","params":{{"mode":"raw","target":"usb-a","source":{:?},"yes":true}}}}"#,
         small.0.display().to_string()
@@ -23,7 +23,7 @@ fn write_with_progress_then_result() {
     let progress: Vec<&Value> = out.iter().filter(|m| m["event"] == "progress").collect();
     assert!(progress.len() >= 4 && progress.iter().all(|p| p["request_id"] == 7));
     assert_eq!(out.last().unwrap()["id"], 7);
-    let written = device.memory.lock().unwrap().as_bytes()[..6 << 20].to_vec();
+    let written = device.with_bytes(|bytes| bytes[..6 << 20].to_vec());
     assert_eq!(written, std::fs::read(&small.0).unwrap());
     let refused = session(&[&too_big], &fake(false, fixed()).cfg, Duration::ZERO);
     assert_eq!(response(&refused, 8)["error"]["code"], "E3003");
@@ -31,7 +31,7 @@ fn write_with_progress_then_result() {
 
 #[test]
 fn cli_safeguards_apply_to_the_service() {
-    let source = TempImage::new("kept", 1 << 20);
+    let source = TempSource::new("kept", 1 << 20);
     let path = source.0.display().to_string();
     let without_yes = format!(
         r#"{{"id":1,"method":"disk.write","params":{{"mode":"raw","target":"usb-a","source":{path:?}}}}}"#
@@ -67,20 +67,12 @@ fn cli_safeguards_apply_to_the_service() {
     }
     let out = session(&[&plan], &f.cfg, Duration::ZERO);
     assert_eq!(response(&out, 3)["result"]["event"], "plan");
-    assert!(
-        f.device
-            .memory
-            .lock()
-            .unwrap()
-            .as_bytes()
-            .iter()
-            .all(|b| *b == 0)
-    );
+    assert!(f.device.with_bytes(|bytes| bytes.iter().all(|b| *b == 0)));
 }
 
 #[test]
 fn cancel_and_one_operation_at_a_time() {
-    let source = TempImage::new("cancel", 7 << 20);
+    let source = TempSource::new("cancel", 7 << 20);
     let path = source.0.display().to_string();
     let write = |id: u64| {
         format!(
@@ -104,21 +96,12 @@ fn cancel_and_one_operation_at_a_time() {
     let first = response(&out, 1);
     assert_eq!(first["error"]["code"], "E4003", "{first}");
     assert_eq!(first["error"]["exit_code"], 5);
-    let written = device
-        .memory
-        .lock()
-        .unwrap()
-        .as_bytes()
-        .iter()
-        .filter(|b| **b != 0)
-        .count();
+    let written = device.with_bytes(|bytes| bytes.iter().filter(|b| **b != 0).count());
     assert!(written < 7 << 20, "the write should have stopped midway");
     let idle = quick_session(&[r#"{"id":1,"method":"cancel"}"#]);
     assert_eq!(response(&idle, 1)["result"]["cancelling"], false);
 }
 
-/// Input the client keeps open: nothing comes after the requests. It closes by itself after `deadline`, so a
-/// service that never stops fails the test instead of hanging it.
 struct KeptOpen {
     inner: Cursor<Vec<u8>>,
     deadline: std::time::Instant,
@@ -152,7 +135,7 @@ impl BufRead for KeptOpen {
 
 #[test]
 fn stop_signal_cancels_the_operation_and_returns() {
-    let source = TempImage::new("signal", 7 << 20);
+    let source = TempSource::new("signal", 7 << 20);
     let path = source.0.display().to_string();
     let write = format!(
         r#"{{"id":1,"method":"disk.write","params":{{"mode":"raw","target":"usb-a","source":{path:?},"yes":true,"no_verify":true}}}}"#
@@ -180,7 +163,7 @@ fn stop_signal_cancels_the_operation_and_returns() {
 
 #[test]
 fn closing_input_cancels_the_operation_and_returns() {
-    let source = TempImage::new("eof", 7 << 20);
+    let source = TempSource::new("eof", 7 << 20);
     let path = source.0.display().to_string();
     let write = format!(
         r#"{{"id":1,"method":"disk.write","params":{{"mode":"raw","target":"usb-a","source":{path:?},"yes":true,"no_verify":true}}}}"#
@@ -213,11 +196,10 @@ fn vault_through_the_service() {
 
     let mut f = fake(false, fixed());
     f.cfg.catalog = served_catalog(Some(GRUB)).access();
-    let image = std::env::temp_dir().join(format!("bonk-serve-vault-{}.img", std::process::id()));
-    let _ = std::fs::remove_file(&image);
-    let cache = std::env::temp_dir().join(format!("bonk-serve-vault-cache-{}", std::process::id()));
-    let target = format!("{:?}", image.display().to_string());
-    let cache_arg = format!("{:?}", cache.display().to_string());
+    let image = TempSource::path("serve-vault.img");
+    let cache = TempSource::path("serve-vault-cache");
+    let target = format!("{:?}", image.arg());
+    let cache_arg = format!("{:?}", cache.arg());
     let request = |id: u64, method: &str, extra: &str| {
         format!(
             r#"{{"id":{id},"method":"{method}","params":{{"target":{target},"simulate":true,"catalog_url":"{BASE}","cache_dir":{cache_arg}{extra}}}}}"#
@@ -240,8 +222,6 @@ fn vault_through_the_service() {
     assert_eq!(update["result"]["up_to_date"], true, "{update}");
     let missing = run(4, "vault.add", r#","yes":true"#);
     assert_eq!(missing["error"]["code"], "E6001", "{missing}");
-    let _ = std::fs::remove_file(&image);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 #[test]

@@ -97,7 +97,6 @@ fn print_trace(
         .unwrap_or(0);
     let rule_width = rules.iter().map(|r| r.rule.len()).max().unwrap_or(0);
     for rule in rules {
-        // The bus rule refuses nothing: when it fires, it decides the offer.
         let mark = match (rule.rule, rule.fired) {
             ("bus", true) => "VERDICT  ",
             (_, true) => "APPLIED  ",

@@ -27,7 +27,6 @@ impl VaultAction {
     }
 }
 
-/// The vault panel's texts, the same in the window and on the phone.
 pub struct VaultWords {
     pub title: &'static str,
     pub not_vault: &'static str,
@@ -87,7 +86,6 @@ impl VaultWords {
     }
 }
 
-/// Each action is a `bonk vault` command line; an interface without the command runs it itself.
 #[derive(Debug, Default)]
 pub enum VaultState {
     #[default]
@@ -99,7 +97,6 @@ pub enum VaultState {
         phase: Option<Phase>,
         done: u64,
         total: Option<u64>,
-        /// Bytes per second.
         rate: f64,
     },
     NotVault {
@@ -144,14 +141,12 @@ pub enum VaultMessage {
     Prepare,
     ConfirmPrepare,
     Browse,
-    /// `None`: closed without a choice.
     Picked(Option<PathBuf>),
     Update,
     Cancel,
     Event(Event),
 }
 
-/// The command a vault action runs; `extra` holds the ISO of `add`.
 #[must_use]
 pub fn vault_args(
     action: VaultAction,
@@ -186,7 +181,6 @@ impl Model {
         action: VaultAction,
         extra: Option<&str>,
     ) -> Effects {
-        // Preparing and updating fetch GRUB: never without the route the user chose.
         if matches!(action, VaultAction::Prepare | VaultAction::Update) && self.network_closed() {
             return Vec::new();
         }
@@ -213,7 +207,6 @@ impl Model {
         vec![Effect::RunVault(args)]
     }
 
-    /// One drive process at a time: a running write keeps the vault closed, and the reverse.
     pub fn apply_vault(&mut self, message: VaultMessage) -> Effects {
         let writing = matches!(self.write, WriteState::Running { .. });
         match message {
@@ -265,7 +258,6 @@ impl Model {
         }
     }
 
-    /// Only on a read vault, and never while a write runs.
     fn on_ready_vault(&mut self, action: VaultAction, iso: Option<&str>) -> Effects {
         match &self.vault {
             VaultState::Ready { disk_id, .. }

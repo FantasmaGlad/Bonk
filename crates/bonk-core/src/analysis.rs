@@ -6,12 +6,10 @@ use crate::eltorito;
 use crate::iso9660::{self, PRIMARY_DESCRIPTOR, is_descriptor};
 use crate::partition::{ESP_GUID_TEXT, Layout, MBR_ESP, MBR_PROTECTIVE, inspect};
 
-/// Image head that [`analyze`] needs: some hybrid images put their partition tables far in.
 pub const HEAD_LEN: usize = 1 << 20;
 
 const ISO_SECTOR: usize = iso9660::SECTOR as usize;
 const ISO_DESCRIPTORS: usize = (iso9660::FIRST_DESCRIPTOR * iso9660::SECTOR) as usize;
-/// Enough descriptors to reach the UDF ones, which follow ISO 9660.
 const ISO_DESCRIPTORS_SCANNED: usize = 16;
 
 /// What the image is, written as is to a drive.
@@ -62,7 +60,6 @@ struct Iso {
     udf: bool,
 }
 
-/// ISO 9660 volume descriptors (ECMA-119 §8), and UDF recognition (ECMA-167).
 fn read_iso(head: &[u8]) -> Option<Iso> {
     let primary = head.get(ISO_DESCRIPTORS..ISO_DESCRIPTORS + ISO_SECTOR)?;
     if !is_descriptor(primary, PRIMARY_DESCRIPTOR) {
@@ -113,8 +110,6 @@ fn has_partition_table(layout: &Layout) -> bool {
             .is_some_and(|m| m.signature_valid && !m.entries.is_empty())
 }
 
-/// Content end from the GPT backup header or the MBR partitions in the sector size the GPT reveals (512
-/// without GPT); a protective MBR covers a whole disk, not the image, so it is ignored.
 fn declared_by_tables(layout: &Layout) -> Option<u64> {
     let block = u64::from(layout.logical_block_size);
     let by_gpt = layout
@@ -122,7 +117,6 @@ fn declared_by_tables(layout: &Layout) -> Option<u64> {
         .as_ref()
         .and_then(|g| g.primary.as_ref())
         .filter(|h| h.header_crc_ok && h.alternate_lba > 1)
-        // Read from the image: an overflow must not pass for a small size.
         .map(|h| h.alternate_lba.saturating_add(1).saturating_mul(block));
     let by_mbr = layout
         .mbr

@@ -44,7 +44,6 @@ pub(in crate::job) fn require_yes(operation: &str, yes: bool) -> Result<(), JobE
     }
 }
 
-/// Without this pass, trailing data or an oversized image shows only after the key is erased.
 pub(in crate::job) fn rehearse(
     image_file: &ImageFile,
     image: &ImageReport,
@@ -62,7 +61,6 @@ pub(in crate::job) fn rehearse(
     check_complete(image, len, mode)
 }
 
-/// Before any action: a wrong file must cost neither an unmount nor the key's content.
 pub(in crate::job) fn check_sha256(
     image: &ImageFile,
     path: &Path,
@@ -92,7 +90,6 @@ pub(in crate::job) fn check_sha256(
     }
 }
 
-/// Separate reader: the main stream must stay intact for the write.
 pub(in crate::job) fn analyze_source(
     image: &ImageFile,
     path: &Path,
@@ -112,7 +109,6 @@ pub(in crate::job) fn analyze_source(
                 format!("{}: {e}", path.display()),
             )
         })?;
-    // Whatever the mode: writing nothing and reporting success would be a lie.
     if head.is_empty() {
         return Err(fail(
             Code::SourceUnreadable,
@@ -137,8 +133,6 @@ pub(in crate::job) fn refused(refusal: Refusal) -> JobError {
     fail(refusal_code(&refusal), refusal.to_string())
 }
 
-/// When known before reading the whole image: a compressed image only gives what its structure declares,
-/// ignored in `Raw` mode, which does not trust the analysis.
 pub(in crate::job) fn needed_bytes(
     source: &SourceInfo,
     image: &ImageReport,
@@ -149,7 +143,6 @@ pub(in crate::job) fn needed_bytes(
         .or(image.declared_bytes.filter(|_| mode != WriteMode::Raw))
 }
 
-/// The read-back compares with the stream: a complete stream with cut content would pass it.
 pub(in crate::job) fn check_complete(
     image: &ImageReport,
     written: u64,
@@ -172,7 +165,6 @@ pub(in crate::job) fn check_complete(
     }
 }
 
-/// An internal disk needs `force`, not `yes`: erasing a machine's disk must not come from habit.
 pub(in crate::job) fn confirm_internal(
     chosen: &Chosen,
     options: FilterOptions,
@@ -212,7 +204,6 @@ pub(in crate::job) fn refuse_if_too_large(
     Ok(())
 }
 
-/// Simulating onto the image itself would overwrite it while reading: a compressed image would be destroyed.
 pub(in crate::job) fn refuse_source_as_target(job: &WriteJob) -> Result<(), JobError> {
     match &job.target {
         Target::Image { path, .. } if bonk_hal::same_file(path, &job.source) => Err(fail(

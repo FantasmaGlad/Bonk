@@ -5,7 +5,6 @@ use super::*;
 use ring::signature::{ED25519, UnparsedPublicKey};
 use serde::Deserialize;
 
-/// `YYYY-MM-DD` shape only: enough for text order to be date order.
 pub(super) fn is_date(text: &str) -> bool {
     let bytes = text.as_bytes();
     bytes.len() == 10
@@ -68,7 +67,6 @@ pub(super) fn check_family(family: &Family) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// An onion service already encrypts the whole path: the only `http://` allowed.
 pub(super) fn is_mirror(address: &str) -> bool {
     let onion = address
         .strip_prefix("http://")
@@ -115,10 +113,6 @@ pub(super) fn check_image(image: &Image) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// Checks the signature, and only then reads and validates the manifest.
-///
-/// # Errors
-/// Bad signature, unreadable or newer format, manifest expired or older than the last seen, invalid image.
 pub fn verify(
     manifest: &[u8],
     signature: &[u8],
@@ -154,7 +148,6 @@ pub fn verify(
     Ok(catalog)
 }
 
-/// Version first: a newer format may not parse as this one.
 pub(super) fn parse(manifest: &[u8]) -> Result<Catalog, CatalogError> {
     #[derive(Deserialize)]
     struct Header {

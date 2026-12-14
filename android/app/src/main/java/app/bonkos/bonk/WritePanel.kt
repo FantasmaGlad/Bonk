@@ -26,14 +26,8 @@ internal fun Draft(panel: DraftPanel, send: (ToRust) -> Unit) {
             TextInput(panel.image, { send(ImageInput(it)) }, Modifier.fillMaxWidth(), label = panel.imageHint)
             Secondary(panel.pick) { send(Browse) }
             TextInput(panel.hash, { send(HashInput(it)) }, Modifier.fillMaxWidth(), label = panel.hashHint)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(panel.raw, { send(Raw(it)) })
-                Small(panel.rawLabel, LocalPalette.current.ink)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(panel.mbr, { send(Mbr(it)) })
-                Small(panel.mbrLabel, LocalPalette.current.ink)
-            }
+            Choice(panel.raw, panel.rawLabel) { send(Raw(it)) }
+            Choice(panel.mbr, panel.mbrLabel) { send(Mbr(it)) }
         }
         OneLine(panel.imageLine)
         panel.bootLine?.let { Body(it) }
@@ -45,7 +39,15 @@ internal fun Draft(panel: DraftPanel, send: (ToRust) -> Unit) {
 }
 
 @Composable
-private fun Warning(text: String) {
+internal fun Choice(checked: Boolean, label: String, change: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked, change)
+        Small(label, LocalPalette.current.ink)
+    }
+}
+
+@Composable
+internal fun Warning(text: String) {
     Text(
         text,
         fontSize = Tokens.TEXT_SMALL.sp,
@@ -67,7 +69,6 @@ internal fun Running(panel: RunningPanel, send: (ToRust) -> Unit) {
     }
 }
 
-/** Without a known total the bar scrolls instead of lying about progress. */
 @Composable
 internal fun ProgressBar(fraction: Float?) {
     if (fraction == null) {

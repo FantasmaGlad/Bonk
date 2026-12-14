@@ -138,7 +138,7 @@ pub(crate) struct AddArgs {
     image: Option<String>,
 
     /// Catalog address (`BONK_CATALOG_URL`); its signature is checked wherever it comes from
-    #[arg(long, value_name = "URL", requires = "image")]
+    #[arg(long, value_name = "URL", requires = "image", conflicts_with = "iso")]
     catalog_url: Option<String>,
 
     /// Download directory, where the saved catalog gives the vault families; by default the user's cache

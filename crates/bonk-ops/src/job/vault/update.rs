@@ -40,10 +40,7 @@ pub struct VaultUpdateDone {
     pub verified: bool,
 }
 
-/// # Errors
-/// Not a vault, missing confirmation, write or read-back failure.
 pub fn vault_update(job: &VaultUpdateJob, deps: &Deps<'_>) -> Result<VaultUpdateDone, JobError> {
-    // Without --yes the update is described, never refused.
     let dry_run = job.dry_run || !job.yes;
     let access = if dry_run {
         Access::ReadOnly

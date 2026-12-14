@@ -40,8 +40,6 @@ pub fn default_families() -> Vec<VaultFamily> {
     serde_json::from_str(include_str!("families.json")).unwrap_or_default()
 }
 
-// A family served in a shape this Bonk does not read, or with a refused value, is left out; none left, the
-// families this Bonk knows.
 #[must_use]
 pub fn families_from(served: &[serde_json::Value]) -> Vec<VaultFamily> {
     let families: Vec<VaultFamily> = served
@@ -65,7 +63,6 @@ pub fn families_from(served: &[serde_json::Value]) -> Vec<VaultFamily> {
     }
 }
 
-// The families the vault's own menu starts; a vault prepared before they were written has the defaults.
 #[must_use]
 pub fn vault_families(dev: &dyn BlockDevice, plan: &VaultPlan) -> Vec<VaultFamily> {
     let reader = OnDevice(dev);
@@ -79,8 +76,6 @@ pub fn vault_families(dev: &dyn BlockDevice, plan: &VaultPlan) -> Vec<VaultFamil
     served.map_or_else(default_families, |served| families_from(&served))
 }
 
-// Written into the GRUB menu and the kernel line: a value that could close a quote, name a variable or chain a
-// command is refused, whoever serves it.
 #[must_use]
 pub fn family_errors(family: &VaultFamily) -> Vec<String> {
     let mut errors = Vec::new();
@@ -154,7 +149,6 @@ fn without_placeholders(text: &str) -> String {
         })
 }
 
-// One `*` in the file name, for a kernel named after its version: GRUB expands it, nothing else does.
 fn is_path(path: &str, cpu: bool) -> bool {
     let plain = if cpu {
         path.replace("{cpu}", "x")

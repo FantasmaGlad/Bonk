@@ -16,7 +16,6 @@ pub fn facts(lang: Lang, disk: &Disk) -> String {
     parts.join("   ")
 }
 
-/// Device node, identifiers and partitions: shown on demand, never by default.
 #[must_use]
 pub fn details(lang: Lang, disk: &Disk) -> Vec<String> {
     let mut lines = vec![

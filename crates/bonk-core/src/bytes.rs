@@ -26,7 +26,6 @@ pub(crate) fn get_u64(b: &[u8], at: usize) -> Option<u64> {
     array(b, at).map(u64::from_le_bytes)
 }
 
-/// For a buffer whose length is already checked: out of range is a bug and panics.
 pub(crate) fn u16_le(b: &[u8], at: usize) -> u16 {
     u16::from_le_bytes([b[at], b[at + 1]])
 }

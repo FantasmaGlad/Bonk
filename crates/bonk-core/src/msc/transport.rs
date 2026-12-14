@@ -17,22 +17,9 @@ pub enum BulkError {
 }
 
 pub trait BulkTransport {
-    /// # Errors
-    /// Endpoint stall, unplug, or system error.
     fn send(&mut self, data: &[u8]) -> Result<(), BulkError>;
-    /// Receives at most `buf.len()` bytes. Fewer means the device ended the transfer (short packet): a
-    /// transport that splits transfers chains them until `buf` is full or a short packet arrives.
-    ///
-    /// # Errors
-    /// Endpoint stall, unplug, or system error.
     fn receive(&mut self, buf: &mut [u8]) -> Result<usize, BulkError>;
-    /// # Errors
-    /// Unplug or system error.
     fn clear_halt(&mut self, direction: Direction) -> Result<(), BulkError>;
-    /// Mass storage reset: class request, then both halts cleared.
-    ///
-    /// # Errors
-    /// Unplug or system error.
     fn reset(&mut self) -> Result<(), BulkError>;
 }
 
@@ -47,14 +34,9 @@ pub struct Sense {
 pub enum MscError {
     Bulk(BulkError),
     Protocol(&'static str),
-    /// The exchange is lost; the device was reset.
     Phase,
-    /// `None` when the sense could not be read.
     Check(Option<Sense>),
-    Short {
-        expected: usize,
-        done: usize,
-    },
+    Short { expected: usize, done: usize },
 }
 
 impl fmt::Display for MscError {
@@ -86,12 +68,18 @@ impl From<BulkError> for MscError {
     }
 }
 
-impl From<MscError> for BlockError {
+impl From<MscError> for io::Error {
     fn from(error: MscError) -> Self {
         let kind = match &error {
             MscError::Bulk(BulkError::Disconnected) => io::ErrorKind::NotConnected,
             _ => io::ErrorKind::Other,
         };
-        Self::Io(io::Error::new(kind, error))
+        Self::new(kind, error)
+    }
+}
+
+impl From<MscError> for BlockError {
+    fn from(error: MscError) -> Self {
+        Self::Io(error.into())
     }
 }

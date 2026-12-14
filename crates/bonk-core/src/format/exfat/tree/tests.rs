@@ -13,20 +13,26 @@ fn volume() -> Volume<'static> {
     }
 }
 
-fn file(path: &str, size: u64) -> NewFile {
-    NewFile {
-        path: path.split('/').map(str::to_owned).collect(),
-        size,
-    }
-}
-
 #[test]
 fn two_names_equal_in_uppercase_are_refused() {
     let v = volume();
-    let refused = layout(&v, 512, &[file("café.iso", 1), file("CAFÉ.ISO", 1)], &[]);
+    let refused = layout(
+        &v,
+        512,
+        &[NewFile::new("café.iso", 1), NewFile::new("CAFÉ.ISO", 1)],
+        &[],
+    );
     assert!(matches!(refused, Err(FormatError::Name(_))));
-    assert!(layout(&v, 512, &[file("a:b", 1)], &[]).is_err());
-    assert!(layout(&v, 512, &[file("café.iso", 1), file("cafe.iso", 1)], &[]).is_ok());
+    assert!(layout(&v, 512, &[NewFile::new("a:b", 1)], &[]).is_err());
+    assert!(
+        layout(
+            &v,
+            512,
+            &[NewFile::new("café.iso", 1), NewFile::new("cafe.iso", 1)],
+            &[]
+        )
+        .is_ok()
+    );
 }
 
 #[test]
@@ -49,7 +55,6 @@ fn entry_set_per_the_specification() {
         sum = (if sum & 1 == 1 { 0x8000 } else { 0 }) + (sum >> 1) + u16::from(*byte);
     }
     assert_eq!(u16::from_le_bytes([set[2], set[3]]), sum);
-    // Name hash of `DEBIAN-13.ISO`, computed apart from this code.
     assert_eq!(u16::from_le_bytes([set[36], set[37]]), 0x0205);
 }
 
@@ -57,8 +62,8 @@ fn entry_set_per_the_specification() {
 fn copy_and_read_back_detect_a_changed_byte() {
     let content: Vec<u8> = (0..100_000u32).map(|i| i as u8).collect();
     let files = [
-        file("isos/debian/debian.iso", content.len() as u64),
-        file("empty.txt", 0),
+        NewFile::new("isos/debian/debian.iso", content.len() as u64),
+        NewFile::new("empty.txt", 0),
     ];
     let v = volume();
     let plan = layout(&v, 512, &files, &[vec!["boot".to_owned()]]).unwrap();
@@ -86,7 +91,7 @@ fn copy_and_read_back_detect_a_changed_byte() {
 fn volume_too_small_for_the_files_is_refused() {
     let v = volume();
     assert!(matches!(
-        layout(&v, 512, &[file("big.iso", 1 << 30)], &[]),
+        layout(&v, 512, &[NewFile::new("big.iso", 1 << 30)], &[]),
         Err(FormatError::TooSmall(_))
     ));
 }
@@ -97,6 +102,6 @@ fn file_over_4_gib_is_accepted() {
         sectors: (8u64 << 30) / 512,
         ..volume()
     };
-    let plan = layout(&v, 512, &[file("windows.iso", 5 << 30)], &[]).unwrap();
+    let plan = layout(&v, 512, &[NewFile::new("windows.iso", 5 << 30)], &[]).unwrap();
     assert_eq!(plan.data_bytes(), 5 << 30);
 }

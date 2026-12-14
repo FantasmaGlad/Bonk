@@ -56,7 +56,6 @@ mod imp {
             .and_then(|n| n.to_str())
             .ok_or_else(|| invalid("unreadable device name"))?
             .to_owned();
-        // A partition has a `partition` file in sysfs: only whole disks are written.
         if is_partition(roots, &name) {
             return Err(invalid("the path is a partition, not a whole disk"));
         }
@@ -64,11 +63,6 @@ mod imp {
     }
 
     impl BlockNode {
-        /// `O_EXCL` for writing: the kernel refuses a disk in use.
-        ///
-        /// # Errors
-        /// [`BlockError::Io`]: `InvalidInput` if the path is not a whole disk (file, partition, character
-        /// device), `PermissionDenied` without rights, `EBUSY` if the disk is in use.
         pub fn open(path: &Path, access: Access) -> Result<Self, BlockError> {
             let resolved = fs::canonicalize(path)?;
             let name = whole_disk_name(&LinuxRoots::system(), &resolved)?;
@@ -81,12 +75,6 @@ mod imp {
             Self::finish(options.open(&resolved)?, resolved, name, read_only)
         }
 
-        /// Takes a descriptor opened by the system service and trusts nothing: it must be a whole disk and
-        /// the same device as `path`. It does not prove it is the chosen one: `path` may point to another
-        /// disk after the re-check.
-        ///
-        /// # Errors
-        /// [`BlockError::Io`]: `InvalidInput` if the descriptor is not that disk.
         pub(crate) fn from_fd(
             fd: OwnedFd,
             path: &Path,
@@ -108,7 +96,6 @@ mod imp {
             name: String,
             read_only: bool,
         ) -> Result<Self, BlockError> {
-            // A block device size is not in its metadata.
             let size = file.seek(SeekFrom::End(0))?;
             let block_size = logical_block_size(&LinuxRoots::system(), &name);
             check_geometry(size, block_size)?;
@@ -149,8 +136,6 @@ mod imp {
             crate::image::flush_checked(&self.file, self.read_only)
         }
 
-        /// `posix_fadvise(DONTNEED)` drops the device's clean pages so the read-back reads the drive; unlike
-        /// `BLKFLSBUF` it needs no privilege.
         fn drop_cache(&mut self) -> Result<(), BlockError> {
             use std::os::fd::AsRawFd;
 
@@ -213,7 +198,6 @@ mod tests {
         }
     }
 
-    /// No test opens a real disk: only what `BlockNode` refuses is checked.
     #[test]
     fn refuses_anything_but_a_whole_disk() {
         let kind = |path: &str| match BlockNode::open(Path::new(path), Access::ReadOnly) {

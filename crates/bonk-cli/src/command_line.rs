@@ -14,8 +14,6 @@ pub fn check_args(args: &[String]) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-/// POSIX-shell-like splitting: spaces, single quotes, double quotes. Variables and substitutions are not
-/// interpreted (the window produces none).
 pub(crate) fn split_words(line: &str) -> Result<Vec<String>, String> {
     let mut words = Vec::new();
     let mut current = String::new();
@@ -26,8 +24,6 @@ pub(crate) fn split_words(line: &str) -> Result<Vec<String>, String> {
         match (quote, c) {
             (Some(q), c) if c == q => quote = None,
             (Some(_), c) => current.push(c),
-            // Outside quotes a backslash makes the next character literal (`'\''` in the text of an id
-            // containing an apostrophe).
             (None, '\\') => {
                 current.push(chars.next().ok_or("trailing backslash")?);
                 in_word = true;

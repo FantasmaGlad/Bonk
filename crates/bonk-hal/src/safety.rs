@@ -3,11 +3,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::disk::{Bus, Disk, DiskKind, Partition};
 
-/// The mount must be under one of these: `/media` itself does not count.
 const USER_MOUNT_PREFIXES: [&str; 3] = ["/media/", "/run/media/", "/Volumes/"];
 
-/// RAID, LVM, ZFS and Storage Spaces member signatures, lower case. OS adapters map their names to `blkid`'s;
-/// Storage Spaces has none, hence `storage_spaces_member`.
 const AGGREGATE_SIGNATURES: [&str; 8] = [
     "ldm_member",
     "linux_raid_member",
@@ -88,13 +85,11 @@ pub enum Eligibility {
 }
 
 impl Eligibility {
-    /// The guard to call before any write.
     #[must_use]
     pub fn is_writable(&self) -> bool {
         matches!(self, Self::Offered { .. })
     }
 
-    /// Writable only once the user confirms erasing a disk inside the machine.
     #[must_use]
     pub fn is_internal(&self) -> bool {
         matches!(
@@ -111,8 +106,6 @@ pub fn evaluate(disk: &Disk, options: FilterOptions) -> Eligibility {
     decide(disk, options, &mut Tracer(None))
 }
 
-/// Also returns each rule's check, fired or not, with the facts read; same code as [`evaluate`], so the same
-/// verdict.
 #[must_use]
 pub fn evaluate_traced(disk: &Disk, options: FilterOptions) -> (Eligibility, Vec<RuleTrace>) {
     let mut trace = Vec::new();
@@ -168,7 +161,6 @@ fn decide(disk: &Disk, options: FilterOptions, tracer: &mut Tracer<'_>) -> Eligi
     } else {
         Eligibility::Excluded { reasons }
     };
-    // The bus rule only applies to a disk no exclusion removed.
     let excluded = matches!(verdict, Eligibility::Excluded { .. });
     tracer.note("bus", &disk.path, !excluded, || {
         format!(
@@ -199,7 +191,6 @@ fn exclusions(disk: &Disk, options: FilterOptions, tracer: &mut Tracer<'_>) -> V
     if virtual_disk {
         reasons.push(Exclusion::VirtualDisk { kind: disk.kind });
     }
-    // Swap on the whole disk, without a partition: the partition rule does not see it.
     let swap = disk
         .fs_type
         .as_deref()
@@ -353,10 +344,7 @@ fn is_one_of(signature: &str, list: &[&str]) -> bool {
         .any(|known| signature.eq_ignore_ascii_case(known))
 }
 
-/// Under `/media`, `/run/media` or `/Volumes`, or the root of a drive letter on a removable bus. A letter on
-/// an internal bus is a system mount: a letter alone does not tell data from system.
 pub fn is_user_mount(mount: &str, bus: Bus) -> bool {
-    // A real mount point is canonical; `..` can only be an escape attempt or corrupt data: refuse both.
     if mount.split(['/', '\\']).any(|part| part == "..") {
         return false;
     }
@@ -368,7 +356,6 @@ pub fn is_user_mount(mount: &str, bus: Bus) -> bool {
     is_drive_letter_root(mount) && bus.is_removable()
 }
 
-/// `E:`, `E:\` or `E:/`, not a folder mounted under a letter.
 fn is_drive_letter_root(mount: &str) -> bool {
     let bytes = mount.as_bytes();
     matches!(bytes, [letter, b':'] | [letter, b':', b'\\' | b'/'] if letter.is_ascii_alphabetic())

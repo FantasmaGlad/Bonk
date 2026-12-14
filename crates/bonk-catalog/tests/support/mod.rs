@@ -22,7 +22,6 @@ pub enum Reply {
     Gzip,
     Raw(Vec<u8>),
     Unsized,
-    /// `/image.iso` sends to `/mirror.iso`, as a mirror redirector does at each request.
     Redirect,
 }
 
@@ -91,7 +90,6 @@ fn answer_gzip(stream: &mut TcpStream, gzip: &[u8]) {
     let _ = stream.write_all(gzip);
 }
 
-/// Replies that ignore the requested range; `false` leaves the request to be served.
 fn answer_scripted(stream: &mut TcpStream, request: &str, body: &[u8], reply: &Reply) -> bool {
     match reply {
         Reply::Mute => std::thread::sleep(Duration::from_secs(5)),

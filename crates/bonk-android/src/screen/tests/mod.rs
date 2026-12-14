@@ -14,6 +14,7 @@ use super::messages::*;
 use super::state::vault_state;
 use super::*;
 
+mod burn;
 mod disks;
 mod download;
 mod protocol;

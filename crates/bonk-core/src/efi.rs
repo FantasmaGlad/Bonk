@@ -9,19 +9,16 @@ use crate::pe::{self, Machine, Signer};
 use crate::read_at::ReadAt;
 
 pub const LOADER_LIMIT: u64 = 64 << 20;
-// Removable-media file names, UEFI specification, section 3.5.1.1.
 pub const LOADERS: [RemovableLoader; 4] = [
     RemovableLoader::new("x86_64", "BOOTX64.EFI", Machine::X86_64),
     RemovableLoader::new("aarch64", "BOOTAA64.EFI", Machine::Arm64),
     RemovableLoader::new("i686", "BOOTIA32.EFI", Machine::X86),
     RemovableLoader::new("riscv64", "BOOTRISCV64.EFI", Machine::Riscv64),
 ];
-// Firmware looks for the removable-media loader on any FAT partition, not only on type 0xEF.
 const MBR_FAT: [u8; 7] = [0x01, 0x04, 0x06, 0x0B, 0x0C, 0x0E, MBR_ESP];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RemovableLoader {
-    /// Processor as Rust and the catalog name it.
     pub arch: &'static str,
     pub file: &'static str,
     pub machine: Machine,

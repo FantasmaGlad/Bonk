@@ -4,7 +4,7 @@ mod tests;
 
 use bonk_hal::linux::{LinuxRoots, UdevRecord, devices};
 
-use crate::disc::{Disc, DiscState, KINDS, Kind, Recording};
+use crate::disc::{Disc, DiscState, KINDS, Kind, recordable};
 use crate::drive::Drive;
 use crate::error::OpticalError;
 
@@ -32,12 +32,7 @@ fn flag(udev: &UdevRecord, prefix: &str, profile: &str) -> bool {
 }
 
 fn records(udev: &UdevRecord) -> Vec<&'static Kind> {
-    let mut kinds: Vec<&'static Kind> = KINDS
-        .iter()
-        .filter(|kind| kind.recording != Recording::Pressed && flag(udev, "ID_CDROM", kind.profile))
-        .collect();
-    kinds.dedup_by_key(|kind| kind.label);
-    kinds
+    recordable(|kind| flag(udev, "ID_CDROM", kind.profile))
 }
 
 fn disc(udev: &UdevRecord, size_bytes: Option<u64>) -> Option<Disc> {

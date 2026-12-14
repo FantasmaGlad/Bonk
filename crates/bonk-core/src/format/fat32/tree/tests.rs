@@ -16,13 +16,6 @@ fn volume() -> Volume<'static> {
     }
 }
 
-fn file(path: &str, size: u64) -> NewFile {
-    NewFile {
-        path: path.split('/').map(str::to_owned).collect(),
-        size,
-    }
-}
-
 #[test]
 fn valid_short_name_stays_as_is_others_get_a_unique_name() {
     let mut taken = BTreeSet::new();
@@ -34,7 +27,6 @@ fn valid_short_name_stays_as_is_others_get_a_unique_name() {
     assert_eq!(&b, b"BOOTMG~2EFI");
 }
 
-/// The BIOS second stage looks for `BOOTMGR`; Windows ISOs name it in lower case.
 #[test]
 fn lowercase_short_name_keeps_its_uppercase_name() {
     let mut taken = BTreeSet::new();
@@ -66,15 +58,15 @@ fn long_entries_follow_the_format() {
 fn refusals_come_before_any_write() {
     let tiny = |f: &[NewFile]| layout(&volume(), 512, f, &[]);
     assert!(matches!(
-        tiny(&[file("a", 1 << 32)]),
+        tiny(&[NewFile::new("a", 1 << 32)]),
         Err(FormatError::TooLarge(_))
     ));
     assert!(matches!(
-        tiny(&[file("a", 1 << 31)]),
+        tiny(&[NewFile::new("a", 1 << 31)]),
         Err(FormatError::TooSmall(_))
     ));
     assert!(matches!(
-        tiny(&[file("A.txt", 1), file("a.TXT", 1)]),
+        tiny(&[NewFile::new("A.txt", 1), NewFile::new("a.TXT", 1)]),
         Err(FormatError::Name(_))
     ));
 }
@@ -83,8 +75,8 @@ fn refusals_come_before_any_write() {
 fn copy_and_read_back_detect_a_changed_byte() {
     let content: Vec<u8> = (0..100_000u32).map(|i| i as u8).collect();
     let files = [
-        file("sources/install.swm", content.len() as u64),
-        file("empty.txt", 0),
+        NewFile::new("sources/install.swm", content.len() as u64),
+        NewFile::new("empty.txt", 0),
     ];
     let v = volume();
     let plan = layout(&v, 512, &files, &[vec!["boot".to_owned()]]).unwrap();
@@ -116,7 +108,7 @@ fn copy_and_read_back_detect_a_changed_byte() {
 #[test]
 fn file_shorter_than_announced_is_an_error() {
     let v = volume();
-    let plan = layout(&v, 512, &[file("a", 1000)], &[]).unwrap();
+    let plan = layout(&v, 512, &[NewFile::new("a", 1000)], &[]).unwrap();
     let mut dev = MemoryDevice::new(80 << 20, 512).unwrap();
     plan.write_structures(&mut dev).unwrap();
     assert!(matches!(

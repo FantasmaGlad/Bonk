@@ -1,16 +1,19 @@
-use std::time::Duration;
-
 use crate::mmc::{BLOCK, be32};
-use crate::scsi::{Data, Scsi, ScsiError, Sense};
+use crate::scsi::{ScsiError, Sense};
 
+mod commands;
 mod replies;
 
 const EMPTY: u8 = 0;
 const INCOMPLETE: u8 = 1;
 pub(crate) const COMPLETE: u8 = 2;
 const OVERWRITABLE: u8 = 3;
+const TEST_WRITE: u8 = 1 << 4;
 pub const TRAY: u8 = 0b001;
 pub const POP_UP: u8 = 0b010;
+const RECORDS: [u16; 11] = [
+    0x08, 0x09, 0x0A, 0x10, 0x11, 0x13, 0x14, 0x15, 0x1A, 0x1B, 0x2B,
+];
 
 pub struct Sim {
     pub(crate) profile: u16,
@@ -32,6 +35,11 @@ pub struct Sim {
     pub(crate) closing: Vec<Option<u16>>,
     pub(crate) erasing: Vec<Option<u16>>,
     pub(crate) atip_excess: u32,
+    pub(crate) simulated: u32,
+    pub(crate) speeds: Vec<(u8, u32)>,
+    refused: Vec<u8>,
+    inserts: Vec<bool>,
+    keeps_test: bool,
     busy: Vec<Option<u16>>,
 }
 
@@ -66,6 +74,11 @@ impl Sim {
             closing: Vec::new(),
             erasing: Vec::new(),
             atip_excess: 0,
+            simulated: 0,
+            speeds: Vec::new(),
+            refused: Vec::new(),
+            inserts: Vec::new(),
+            keeps_test: true,
             busy: Vec::new(),
         }
     }
@@ -117,12 +130,34 @@ impl Sim {
     }
 
     #[must_use]
+    pub fn dropping_test_write(mut self) -> Self {
+        self.keeps_test = false;
+        self
+    }
+
+    #[must_use]
+    pub fn inserting(mut self, blanks: &[bool]) -> Self {
+        self.inserts = blanks.to_vec();
+        self
+    }
+
+    #[must_use]
+    pub fn refusing(mut self, opcode: u8) -> Self {
+        self.refused.push(opcode);
+        self
+    }
+
+    #[must_use]
     pub fn is_open(&self) -> bool {
         self.open
     }
 
     fn written_blocks(&self) -> u32 {
         u32::try_from(self.data.len() / BLOCK).unwrap_or(u32::MAX)
+    }
+
+    fn testing(&self) -> bool {
+        self.page[2] & TEST_WRITE != 0
     }
 
     fn erase(&mut self, flags: u8) -> Result<usize, ScsiError> {
@@ -146,6 +181,22 @@ impl Sim {
     }
 
     fn test_unit_ready(&mut self) -> Result<usize, ScsiError> {
+        if self.open {
+            if self.inserts.is_empty() {
+                return Err(check(0x02, 0x3A, 0x02));
+            }
+            let blank = self.inserts.remove(0);
+            if blank {
+                self.data.clear();
+                self.reserved = None;
+                self.status = if sequential(self.profile) {
+                    EMPTY
+                } else {
+                    OVERWRITABLE
+                };
+            }
+            self.open = !blank && !self.inserts.is_empty();
+        }
         if self.busy.is_empty() {
             return Ok(0);
         }
@@ -160,6 +211,10 @@ impl Sim {
             return Err(check(0x05, 0x26, 0));
         }
         self.page = list[8..].to_vec();
+        self.simulated = 0;
+        if !self.keeps_test {
+            self.page[2] &= !TEST_WRITE;
+        }
         Ok(list.len())
     }
 
@@ -174,7 +229,7 @@ impl Sim {
         if sequence_error {
             Some(check(0x05, 0x2C, 0))
         } else if sequential(self.profile)
-            && (self.status > INCOMPLETE || lba != self.written_blocks())
+            && (self.status > INCOMPLETE || lba != self.written_blocks() + self.simulated)
         {
             Some(check(0x05, 0x21, 0x02))
         } else if lba.saturating_add(count) > self.capacity {
@@ -198,6 +253,10 @@ impl Sim {
         }
         if let Some(error) = self.refuses_write(lba, count) {
             return Err(error);
+        }
+        if self.testing() {
+            self.simulated += count;
+            return Ok(buf.len());
         }
         let start = lba as usize * BLOCK;
         if self.data.len() < start + buf.len() {
@@ -248,62 +307,13 @@ impl Sim {
     fn close(&mut self, function: u8) {
         self.closes.push(function);
         self.busy.append(&mut self.closing);
+        if self.testing() {
+            return;
+        }
         match function {
             0b010 if self.profile == 0x1A => self.background = 3,
             0b010 | 0b101 | 0b110 if sequential(self.profile) => self.status = COMPLETE,
             _ => {}
-        }
-    }
-}
-
-impl Scsi for Sim {
-    fn execute(
-        &mut self,
-        cdb: &[u8],
-        data: Data<'_>,
-        _timeout: Duration,
-    ) -> Result<usize, ScsiError> {
-        self.log.push(cdb[0]);
-        if self.profile == 0 {
-            return Err(check(0x02, 0x3A, 0));
-        }
-        match (cdb[0], data) {
-            (0x00, Data::None) => self.test_unit_ready(),
-            (0x35, Data::None) => {
-                self.synchronize();
-                Ok(0)
-            }
-            (0x1B, Data::None) => self.start_stop(cdb[4]),
-            (0x46, Data::In(buf)) => Ok(reply(buf, &self.configuration())),
-            (0x51, Data::In(buf)) => Ok(reply(buf, &self.disc_info())),
-            (0x52, Data::In(buf)) => Ok(reply(buf, &self.track_info())),
-            (0x23, Data::In(buf)) => Ok(reply(buf, &self.format_capacities())),
-            (0x25, Data::In(buf)) => Ok(reply(buf, &self.capacity_reply())),
-            (0x43, Data::In(buf)) if cdb[2] == 4 && matches!(self.profile, 0x09 | 0x0A) => {
-                Ok(reply(buf, &self.atip()))
-            }
-            (0xA1, Data::None) => self.erase(cdb[1]),
-            (0x5A, Data::In(buf)) => Ok(reply(buf, &self.mode_sense(cdb))),
-            (0x55, Data::Out(list)) => self.mode_select(cdb, list),
-            (0x53, Data::None) => {
-                self.reserved = Some(be32(&cdb[5..9]));
-                Ok(0)
-            }
-            (0x1E, Data::None) => {
-                self.locked = cdb[4] & 1 != 0;
-                Ok(0)
-            }
-            (0x2A, Data::Out(buf)) => self.write(cdb, buf),
-            (0x28, Data::In(buf)) => self.read(cdb, buf),
-            (0x04, Data::Out(list)) if list.get(8) == Some(&(0x26 << 2)) => {
-                self.background = 2;
-                Ok(list.len())
-            }
-            (0x5B, Data::None) => {
-                self.close(cdb[2] & 0x07);
-                Ok(0)
-            }
-            _ => Err(check(0x05, 0x20, 0)),
         }
     }
 }

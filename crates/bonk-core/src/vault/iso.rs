@@ -25,7 +25,6 @@ impl IsoArch {
         }
     }
 
-    /// Processor as kernel folders of an ISO name it.
     pub(super) fn kernel_cpu(self) -> &'static str {
         match self {
             Self::X86_64 => "x86_64",
@@ -35,9 +34,6 @@ impl IsoArch {
     }
 }
 
-/// Tested in the menu's order: Kiwi kernel folders name their processor, Debian and Ubuntu share a layout
-/// across processors so their UEFI loader tells, and these are spelled as the images spell them since GRUB
-/// compares Rock Ridge names with case and Bonk without.
 pub(super) const ARCH_RULES: &[(&str, IsoArch)] = &[
     ("boot/aarch64/loader/linux", IsoArch::Aarch64),
     ("boot/x86_64/loader/linux", IsoArch::X86_64),
@@ -61,10 +57,6 @@ pub struct VaultMatch {
     pub arch: IsoArch,
 }
 
-/// `None` for an image that is not an ISO 9660 one, or that no family starts.
-///
-/// # Errors
-/// Unreadable image.
 pub fn vault_match<S: ReadAt + ?Sized>(
     source: &S,
     len: u64,
@@ -89,15 +81,10 @@ pub fn vault_match<S: ReadAt + ?Sized>(
     }))
 }
 
-/// What the vault menu would start, `None` for an ISO it shows as not supported.
-///
-/// # Errors
-/// Not an ISO 9660 image, or unreadable.
 pub fn iso_kind<R: std::io::Read + std::io::Seek>(
     iso: &mut Iso<R>,
     families: &[VaultFamily],
 ) -> std::io::Result<Option<IsoKind>> {
-    // Families sharing a layout (Kiwi) differ by their label: one that does not fit lets the next one try.
     for family in families {
         let label_fits = family
             .label_prefix
@@ -139,7 +126,6 @@ fn has_any_set<R: std::io::Read + std::io::Seek>(
     Ok(false)
 }
 
-// GRUB expands a pattern into every match: the kernel line holds one path only when one file fits.
 fn present<R: std::io::Read + std::io::Seek>(
     iso: &mut Iso<R>,
     file: &str,

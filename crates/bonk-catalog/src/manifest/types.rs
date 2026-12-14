@@ -148,7 +148,6 @@ pub struct Proved {
     pub bench: String,
 }
 
-// A field added later must not make an older Bonk refuse the whole catalog.
 fn lenient<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Boot>, D::Error> {
     let value = serde_json::Value::deserialize(deserializer)?;
     Ok(serde_json::from_value(value).ok())

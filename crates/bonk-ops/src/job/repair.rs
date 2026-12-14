@@ -18,7 +18,6 @@ pub struct RepairJob {
     pub dry_run: bool,
     pub yes: bool,
     pub elevation: Elevation,
-    /// Implies `yes` and allows an internal disk the filter options already admit.
     pub force: bool,
 }
 
@@ -67,7 +66,6 @@ pub fn repair(job: &RepairJob, deps: &Deps<'_>) -> Result<RepairDone, JobError> 
         refuse_unkept_repair(&after)?;
     }
     drop(device);
-    // The system rereads the changed table, otherwise it keeps the old one until replug.
     if needed && matches!(job.target, Target::Disk(_)) {
         reread_table(Path::new(&info.path), job.elevation, deps);
     }
@@ -99,7 +97,6 @@ fn plan(job: &RepairJob, deps: &Deps<'_>) -> Result<RepairDone, JobError> {
     })
 }
 
-/// Read back after flushing: a key that did not keep the tables must not look repaired.
 fn repair_and_read_back(device: &mut dyn BlockDevice) -> Result<RepairReport, JobError> {
     let report = repair_gpt(device).map_err(|e| {
         let code = match e {

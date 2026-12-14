@@ -1,7 +1,6 @@
 use bonk_catalog::manifest::{Taxonomy, Term};
 use bonk_hal::Lang;
 
-/// Used when the catalog carries no taxonomy: one published before it, or a saved copy of one.
 const USES: [(&str, &str, &str); 18] = [
     ("office", "Office and everyday", "Bureautique"),
     ("beginner", "Beginners", "Débutant"),

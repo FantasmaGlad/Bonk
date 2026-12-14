@@ -21,18 +21,12 @@ pub(super) fn seen_sequence(dir: &Path) -> u64 {
         .unwrap_or(0)
 }
 
-/// Never leaves a half-written file: a cut keeps the old one.
 pub(crate) fn replace(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let partial = path.with_extension("part");
     fs::write(&partial, bytes)?;
     fs::rename(&partial, path)
 }
 
-/// Under `base` or, when only the network failed, the last verified copy. A file received but refused stays
-/// an error: silently falling back would hide tampering.
-///
-/// # Errors
-/// File refused by [`verify`], or neither network nor copy.
 pub fn load(
     base: &str,
     dir: &Path,
@@ -50,7 +44,6 @@ pub fn load(
     match received {
         Ok((manifest, signature)) => {
             let catalog = verify(&manifest, &signature, &trust)?;
-            // The cache is only a fallback: failing to write it does not stop reading the catalog.
             let saved = fs::create_dir_all(dir)
                 .and_then(|()| replace(&dir.join(MANIFEST), &manifest))
                 .and_then(|()| replace(&dir.join(SIGNATURE), &signature))
@@ -77,10 +70,6 @@ pub fn load(
     }
 }
 
-/// The copy the last [`load`] kept, checked as a received one, without the network.
-///
-/// # Errors
-/// No copy, or a copy refused by [`verify`].
 pub fn saved(dir: &Path, now_unix: u64, keys: &[[u8; 32]]) -> Result<Catalog, CatalogError> {
     saved_with(
         dir,

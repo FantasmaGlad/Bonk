@@ -18,10 +18,8 @@ pub use remote::RemoteFile;
 use transfer::fill;
 
 const CHUNK: usize = 256 * 1024;
-/// Chunks queued between the two threads: bounds memory when the disk is slower than the network.
 const QUEUED_CHUNKS: usize = 8;
 pub const SILENCE_LIMIT: Duration = Duration::from_secs(60);
-/// A checksum file fits well within this; the cap guards against a wrong URL.
 const TEXT_LIMIT: u64 = 1 << 20;
 
 #[derive(Debug)]
@@ -52,8 +50,6 @@ impl fmt::Display for DownloadError {
 impl std::error::Error for DownloadError {}
 
 impl DownloadError {
-    /// A rolling distribution deletes yesterday's snapshot as it publishes today's: the signed catalog only
-    /// names the new file at its next publication.
     #[must_use]
     pub fn of_catalog_image(&self) -> String {
         match self {
@@ -90,15 +86,9 @@ pub struct Hooks<'a> {
     pub cancelled: &'a dyn Fn() -> bool,
     pub pause: &'a dyn Fn(u32),
     pub silence_limit: Duration,
-    /// Size the file may not exceed, when a trusted source gives it: a server cannot fill the disk.
     pub size_limit: Option<u64>,
 }
 
-/// Resumes `<dest>.part` if present. Retries alone while the network gives new bytes; after a final cut the
-/// partial file stays for next time.
-///
-/// # Errors
-/// Refused address or response, network after every attempt, local write, or cancel.
 pub fn download(url: &str, dest: &Path, hooks: &mut Hooks<'_>) -> Result<u64, DownloadError> {
     let agent = bonk_net::agent(https_required(url)?)?;
     if let Some(parent) = dest.parent() {
@@ -112,11 +102,6 @@ pub fn download(url: &str, dest: &Path, hooks: &mut Hooks<'_>) -> Result<u64, Do
     Ok(done)
 }
 
-/// [`download`] into a file the caller opened for reading and writing, such as one a phone's shared storage
-/// hands over: resumed from its length, never renamed.
-///
-/// # Errors
-/// As [`download`].
 pub fn download_into(url: &str, file: File, hooks: &mut Hooks<'_>) -> Result<u64, DownloadError> {
     let agent = bonk_net::agent(https_required(url)?)?;
     let mut partial = Partial::adopt(file)?;

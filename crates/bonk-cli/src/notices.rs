@@ -49,7 +49,6 @@ impl Notices {
         result
     }
 
-    /// `done` gives no step when nothing was done (a plan).
     pub(crate) fn end<T>(
         &mut self,
         result: &Result<T, JobError>,

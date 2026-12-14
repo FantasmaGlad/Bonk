@@ -19,7 +19,6 @@ impl ReadAt for Remote {
     }
 }
 
-// An address is read by range requests: only the parts the analysis needs travel.
 fn image_file(target: &str) -> Result<ImageFile, JobError> {
     if !bonk_catalog::is_url(target) {
         return ImageFile::open(Path::new(target));

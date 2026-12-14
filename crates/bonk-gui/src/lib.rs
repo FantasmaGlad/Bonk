@@ -27,8 +27,6 @@ pub fn run(
     image: Option<String>,
     proxy: bonk_net::ProxySetting,
 ) -> Result<(), String> {
-    // Iced panics without a display instead of returning an error: detect it first so Bonk falls back cleanly
-    // to the command line (SSH, server).
     if !display_available(|name| std::env::var_os(name)) {
         return Err("no graphical display (neither WAYLAND_DISPLAY nor DISPLAY)".to_owned());
     }

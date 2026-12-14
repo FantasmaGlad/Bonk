@@ -25,11 +25,30 @@ pub enum OpticalError {
     Profile(u16),
     NotBlank,
     NeedsErase,
+    TestProfile(u16),
+    TestErase,
+    TestIgnored,
+    NoSpeed,
     TooSmall {
         needed: u64,
         available: u64,
     },
     Image(io::Error),
+}
+
+impl OpticalError {
+    #[must_use]
+    pub const fn awaits_another_disc(&self) -> bool {
+        matches!(
+            self,
+            Self::NoDisc
+                | Self::Profile(_)
+                | Self::NotBlank
+                | Self::NeedsErase
+                | Self::TestProfile(_)
+                | Self::TooSmall { .. }
+        )
+    }
 }
 
 impl fmt::Display for OpticalError {
@@ -54,6 +73,22 @@ impl fmt::Display for OpticalError {
             },
             Self::NotBlank => f.write_str("the disc is already written"),
             Self::NeedsErase => f.write_str("the rewritable disc already holds data"),
+            Self::TestProfile(profile) => {
+                match KINDS.iter().find(|kind| kind.mmc == *profile) {
+                    Some(kind) => write!(f, "a {} disc", kind.label),
+                    None => write!(f, "this kind of disc (profile {profile:04x}h)"),
+                }?;
+                write!(
+                    f,
+                    " cannot be burned in test mode: a test burn takes a blank {}",
+                    tested_labels()
+                )
+            }
+            Self::TestErase => f.write_str("a test burn writes nothing, so it erases nothing"),
+            Self::TestIgnored => {
+                f.write_str("the drive drops the Test Write bit: it cannot burn in test mode")
+            }
+            Self::NoSpeed => f.write_str("a burn speed is a multiple of 1x, from 1"),
             Self::TooSmall { needed, available } => write!(
                 f,
                 "the image takes {} and the disc holds {}",
@@ -62,6 +97,18 @@ impl fmt::Display for OpticalError {
             ),
             Self::Image(e) => write!(f, "the image could not be read: {e}"),
         }
+    }
+}
+
+fn tested_labels() -> String {
+    let labels: Vec<&str> = KINDS
+        .iter()
+        .filter(|kind| kind.tested())
+        .map(|kind| kind.label)
+        .collect();
+    match labels.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+        _ => labels.concat(),
     }
 }
 

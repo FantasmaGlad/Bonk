@@ -10,7 +10,6 @@ fn vault_button(label: &str, action: &str, primary: bool) -> Value {
     json!({"label": label, "action": action, "primary": primary})
 }
 
-/// Lines, progress fraction and buttons of a vault state.
 type VaultBody = (Vec<String>, Option<f32>, Vec<Value>);
 
 pub(in crate::screen) fn vault_state(model: &Model) -> Value {
@@ -54,7 +53,6 @@ pub(in crate::screen) fn vault_state(model: &Model) -> Value {
     })
 }
 
-/// `progress`: phase, bytes done, total, bytes per second; absent before the first event.
 fn vault_busy(
     lang: Lang,
     action: VaultAction,

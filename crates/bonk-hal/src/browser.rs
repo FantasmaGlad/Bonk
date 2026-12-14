@@ -12,7 +12,6 @@ pub fn open(url: &str) -> bool {
         .spawn();
     match started {
         Ok(mut child) => {
-            // Reaped in the background: the opener exits at once, the window keeps running.
             std::thread::spawn(move || child.wait());
             true
         }

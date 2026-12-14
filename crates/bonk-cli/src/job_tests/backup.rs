@@ -7,8 +7,7 @@ fn filled() -> Scenario {
     let content: Vec<u8> = (0..SIZE).map(|i| (i * 7 % 253) as u8).collect();
     scenario
         .device
-        .0
-        .borrow_mut()
+        .clone()
         .write_at(0, &content)
         .expect("test write");
     scenario
@@ -21,7 +20,7 @@ fn backup(scenario: &Scenario, file: &TempSource) -> (u8, String, String) {
 #[test]
 fn backup_copies_the_whole_drive_without_touching_it() {
     let scenario = filled();
-    let file = TempSource::dir("backup-copy");
+    let file = TempSource::path("backup-copy");
     let (code, out, err) = backup(&scenario, &file);
     assert_eq!((code, err.as_str()), (0, ""));
     assert_eq!(file.bytes(), scenario.written(SIZE as usize));
@@ -59,7 +58,7 @@ fn backup_refuses_and_leaves_no_partial_file() {
     for (label, spoil, code) in cases {
         let mut scenario = filled();
         spoil(&mut scenario);
-        let file = TempSource::dir(&format!("backup-{label}"));
+        let file = TempSource::path(&format!("backup-{label}"));
         let (exit, out, err) = backup(&scenario, &file);
         assert_ne!(exit, 0, "{label}");
         assert_eq!(out, "", "{label}");
@@ -99,7 +98,7 @@ fn backup_refuses_a_file_on_the_drive_itself() {
 #[test]
 fn backup_json_names_the_file_and_its_hash() {
     let scenario = filled();
-    let file = TempSource::dir("backup-json");
+    let file = TempSource::path("backup-json");
     let (code, out, _) = scenario.run(&[
         "backup",
         "usb-a",

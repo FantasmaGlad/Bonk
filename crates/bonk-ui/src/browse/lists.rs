@@ -57,7 +57,6 @@ impl FilterKind {
 pub struct FilterList {
     pub kind: FilterKind,
     pub all: &'static str,
-    /// Id and label, in the offered order.
     pub entries: Vec<(String, String)>,
     pub chosen: Option<String>,
 }

@@ -27,7 +27,6 @@ pub(super) fn header_text(
     headers.get(name)?.to_str().ok().map(str::to_owned)
 }
 
-// A weak ETag does not guarantee the same bytes: `If-Range` does not accept it.
 pub(super) fn range_validator(headers: &ureq::http::HeaderMap) -> Option<String> {
     header_text(headers, header::ETAG)
         .filter(|tag| !tag.starts_with("W/"))
@@ -56,7 +55,6 @@ pub(super) fn read_response(
     validator: Option<&str>,
     sender: &SyncSender<Event>,
 ) -> Result<(), String> {
-    // Range, Content-Length and the published hash all count the bytes of the file itself.
     let mut request = agent.get(url).header(header::ACCEPT_ENCODING, "identity");
     if from > 0 {
         request = request.header(header::RANGE, format!("bytes={from}-"));

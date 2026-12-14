@@ -69,7 +69,6 @@ pub(crate) fn schema_progress() -> serde_json::Value {
     serde_json::to_value(schemars::schema_for!(ProgressEvent)).unwrap_or_default()
 }
 
-/// `--quiet` removes the automatic progress line; an explicit `--progress json` stays.
 pub(crate) fn progress_mode(mode: ProgressMode, quiet: bool) -> ProgressMode {
     match mode {
         ProgressMode::Auto if quiet => ProgressMode::None,
@@ -103,7 +102,6 @@ pub(crate) fn sink<'a>(
     }
 }
 
-/// Every event goes out unthrottled: a tool reading the stream wants every step.
 fn json_progress(p: &Progress, out: &mut dyn Write) {
     let event = ProgressEvent {
         schema_version: job::SCHEMA_VERSION,

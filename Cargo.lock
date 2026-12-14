@@ -521,6 +521,7 @@ dependencies = [
 name = "bonk-optical"
 version = "0.1.14"
 dependencies = [
+ "bonk-core",
  "bonk-hal",
  "libc",
  "log",

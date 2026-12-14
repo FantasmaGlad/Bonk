@@ -33,7 +33,6 @@ use crate::windows_facts::disk_of;
 
 use super::*;
 
-/// One helper per disk: it serves no other, and the next disk asks for the rights again.
 pub(in crate::platform) struct Session {
     disk: u32,
     pipe: File,
@@ -52,8 +51,6 @@ pub(in crate::platform) fn start(disk: u32) -> io::Result<Session> {
     let process = launch_helper(&name, client, disk)?;
     // SAFETY: valid handle from `ShellExecuteExW`.
     let helper = unsafe { GetProcessId(process) };
-    // A helper that dies before connecting would leave `ConnectNamedPipe` blocked: this thread unblocks it,
-    // and the process id check rejects that connection.
     let (watched, watched_name) = (process as isize, name.clone());
     std::thread::spawn(move || {
         // SAFETY: handle kept open until exit, never closed here.
@@ -92,7 +89,6 @@ pub(in crate::platform) fn create_pipe(name: &str) -> io::Result<File> {
     Ok(unsafe { File::from_raw_handle(pipe) })
 }
 
-/// The helper is this executable, started with the `runas` verb: the system asks for the rights.
 pub(in crate::platform) fn launch_helper(name: &str, client: u32, disk: u32) -> io::Result<HANDLE> {
     let exe = wide(&std::env::current_exe()?.to_string_lossy());
     let verb = wide("runas");
@@ -123,7 +119,6 @@ pub(in crate::platform) fn launch_helper(name: &str, client: u32, disk: u32) -> 
     Ok(process)
 }
 
-/// Only the helper just started may hold the pipe.
 pub(in crate::platform) fn accept(pipe: &File, helper: u32) -> io::Result<()> {
     // SAFETY: valid pipe handle, not overlapped.
     if unsafe { ConnectNamedPipe(pipe.as_raw_handle(), null_mut()) } == 0 {
@@ -151,7 +146,6 @@ pub(in crate::platform) fn ask(path: &str, request: &Value) -> io::Result<Value>
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     if slot.as_ref().is_none_or(|session| session.disk != disk) {
-        // Dropped first: the helper of another disk stops when its pipe closes.
         *slot = None;
         *slot = Some(start(disk)?);
     }

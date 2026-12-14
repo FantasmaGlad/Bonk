@@ -24,7 +24,6 @@ impl fmt::Display for LinkError {
 
 impl std::error::Error for LinkError {}
 
-/// A link comes from a web page: outside this alphabet it could carry a path, a query or an option.
 #[must_use]
 pub fn is_image_id(id: &str) -> bool {
     (1..=MAX_ID).contains(&id.len())

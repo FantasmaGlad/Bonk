@@ -71,7 +71,6 @@ fn header(
     out
 }
 
-/// With `zip64`, every size and offset is given by the zip64 fields, as for an archive over 4 GiB.
 fn archive(files: &[Packed<'_>], zip64: bool) -> Vec<u8> {
     let mut out = Vec::new();
     let mut central = Vec::new();

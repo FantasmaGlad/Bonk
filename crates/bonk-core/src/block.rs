@@ -67,10 +67,8 @@ impl From<io::Error> for BlockError {
 }
 
 pub trait BlockDevice {
-    /// A multiple of [`Self::block_size`].
     fn size(&self) -> u64;
 
-    /// A power of two, at least 512.
     fn block_size(&self) -> u32;
 
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), BlockError>;
@@ -79,8 +77,6 @@ pub trait BlockDevice {
 
     fn flush(&mut self) -> Result<(), BlockError>;
 
-    /// Forgets cached copies so the read-back comes from the drive, not from kernel memory that would hide a
-    /// failed write. Call after [`Self::flush`].
     fn drop_cache(&mut self) -> Result<(), BlockError> {
         Ok(())
     }
@@ -97,7 +93,6 @@ pub fn check_geometry(size: u64, block_size: u32) -> Result<(), BlockError> {
     }
 }
 
-/// Every [`BlockDevice`] calls it before touching the drive.
 pub fn check_access(size: u64, block_size: u32, offset: u64, len: usize) -> Result<(), BlockError> {
     let len = len as u64;
     let block = u64::from(block_size);
@@ -153,7 +148,6 @@ impl BlockDevice for MemoryDevice {
 
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), BlockError> {
         check_access(self.size(), self.block_size, offset, buf.len())?;
-        // Bounds checked above: indexing cannot fail.
         let start = offset as usize;
         buf.copy_from_slice(&self.data[start..start + buf.len()]);
         Ok(())
@@ -170,6 +164,9 @@ impl BlockDevice for MemoryDevice {
         Ok(())
     }
 }
+
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 
 #[cfg(test)]
 mod tests {

@@ -17,8 +17,6 @@ use crate::platform::windows_disk;
 use crate::safety::{Eligibility, FilterOptions, evaluate};
 use crate::windows_facts::{FreshTable, disk_of, helper_refuses, partition_numbers};
 
-/// Enumerated with the widest options since the client is untrusted and the system disk stays refused anyway;
-/// a letter Windows gave to a partition of a table Bonk just wrote does not exclude the disk.
 pub(in crate::platform) fn check_allowed(path: &str, fresh: FreshTable) -> Result<(), String> {
     let disks = Windows.enumerate().map_err(|e| e.to_string())?;
     let disk = disks
@@ -39,7 +37,6 @@ pub(in crate::platform) fn check_allowed(path: &str, fresh: FreshTable) -> Resul
     Ok(())
 }
 
-/// The handle value only means something in the client.
 pub(in crate::platform) fn hand_over(file: &File, client: u32) -> io::Result<usize> {
     // SAFETY: plain process id.
     let target = unsafe { OpenProcess(PROCESS_DUP_HANDLE, 0, client) };
@@ -88,7 +85,6 @@ pub(in crate::platform) fn respond(
     disk: u32,
 ) -> Result<Value, String> {
     let path = request["path"].as_str().ok_or("no path")?;
-    // The rights were asked for one disk, named on the command line the system showed.
     if disk_of(path) != Some(disk) {
         return Err(format!("{path}: this helper only serves disk {disk}"));
     }
@@ -126,7 +122,6 @@ pub(in crate::platform) fn respond(
     }
 }
 
-/// When the pipe closes the process exits and its locks go.
 pub(in crate::platform) fn serve(client: u32, pipe: &str, disk: u32) -> Result<(), String> {
     let text = |e: io::Error| e.to_string();
     let mut writer = OpenOptions::new()

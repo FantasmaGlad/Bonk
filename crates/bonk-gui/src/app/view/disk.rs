@@ -78,7 +78,6 @@ impl App {
             .into()
     }
 
-    /// Under the selected card, outside it: one control never sits inside another.
     pub(super) fn details_toggle(&self) -> Element<'_, Message> {
         ring(
             button(text(disk_text::details_button(self.lang, self.details)).size(13))

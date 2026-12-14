@@ -13,7 +13,7 @@ fn verify(target: &Path, source: &Path) -> Result<Output, std::io::Error> {
 
 #[test]
 fn simulated_write_of_a_raw_image_then_verify() -> TestResult {
-    let dir = TempDir::new("raw")?;
+    let dir = Scratch::dir("raw")?;
     let (source, target) = (dir.file("src.img"), dir.file("out.img"));
     let data = image(3 * 1024 * 1024 + 123);
     fs::write(&source, &data)?;
@@ -52,7 +52,7 @@ fn simulated_write_of_a_raw_image_then_verify() -> TestResult {
 
 #[test]
 fn compressed_formats_made_by_system_tools() -> TestResult {
-    let dir = TempDir::new("formats")?;
+    let dir = Scratch::dir("formats")?;
     let source = dir.file("src.img");
     let data = image(2 * 1024 * 1024 + 7);
     fs::write(&source, &data)?;
@@ -115,7 +115,7 @@ fn compressed_formats_made_by_system_tools() -> TestResult {
 
 #[test]
 fn image_named_in_a_solid_7z_archive() -> TestResult {
-    let dir = TempDir::new("sevenzip")?;
+    let dir = Scratch::dir("sevenzip")?;
     let (archive, target) = (dir.file("images.7z"), dir.file("out.img"));
     fs::write(
         &archive,
@@ -157,7 +157,7 @@ fn image_named_in_a_solid_7z_archive() -> TestResult {
 
 #[test]
 fn dry_run_writes_nothing_and_confirmed_write_writes_everything() -> TestResult {
-    let dir = TempDir::new("plan")?;
+    let dir = Scratch::dir("plan")?;
     let (source, target) = (dir.file("src.img"), dir.file("out.img"));
     fs::write(&source, image(1 << 20))?;
     let (s, c) = (file_path(&source), file_path(&target));
@@ -184,7 +184,7 @@ fn dry_run_writes_nothing_and_confirmed_write_writes_everything() -> TestResult 
 
 #[test]
 fn json_progress_then_result() -> TestResult {
-    let dir = TempDir::new("progress")?;
+    let dir = Scratch::dir("progress")?;
     let (source, target) = (dir.file("src.img"), dir.file("out.img"));
     fs::write(&source, image(9 << 20))?;
     let output = bonk(&[

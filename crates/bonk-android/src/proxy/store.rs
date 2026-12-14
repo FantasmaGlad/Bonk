@@ -11,7 +11,6 @@ static FILE: Mutex<Option<PathBuf>> = Mutex::new(None);
 pub(super) fn open(files: &Path) -> ProxySetting {
     let path = files.join("config.json");
     let stored = config_file::load(&path);
-    // The app has no environment of its own: the file alone sets its proxy.
     let setting = setting_of(config_file::proxy_value(
         stored.as_ref().map_err(String::as_str),
         &[],
@@ -20,7 +19,6 @@ pub(super) fn open(files: &Path) -> ProxySetting {
     setting
 }
 
-/// A refused address closes the network rather than letting traffic out directly.
 fn setting_of(value: ProxyValue) -> ProxySetting {
     let parsed = |text: &str, saved: fn(ProxyAddress) -> ProxySetting| {
         ProxyAddress::parse(text).map_or_else(
@@ -43,7 +41,6 @@ fn setting_of(value: ProxyValue) -> ProxySetting {
     }
 }
 
-/// Saving or removing the proxy means using it: a pause left over must not hide it.
 pub(super) fn save(route: Option<&Secret>) -> Result<(), String> {
     write(|stored| {
         match route {

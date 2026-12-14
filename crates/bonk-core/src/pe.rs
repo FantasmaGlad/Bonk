@@ -8,7 +8,6 @@ const MACHINE_ARM64: u16 = 0xAA64;
 const MACHINE_RISCV64: u16 = 0x5064;
 const OPTIONAL_PE32: u16 = 0x10B;
 const OPTIONAL_PE32_PLUS: u16 = 0x20B;
-/// `commonName` in DER: OID 2.5.4.3.
 const COMMON_NAME_OID: [u8; 5] = [0x06, 0x03, 0x55, 0x04, 0x03];
 pub const PCA_2011: &str = "Microsoft Windows Production PCA 2011";
 pub const UEFI_CA_2023: &str = "Windows UEFI CA 2023";
@@ -88,7 +87,6 @@ fn coff_offset(file: &[u8]) -> Option<usize> {
     (file.get(pe..pe.checked_add(4)?)? == b"PE\0\0").then_some(pe + 4)
 }
 
-/// `None`: not a PE, or a machine no supported firmware boots.
 #[must_use]
 pub fn machine(file: &[u8]) -> Option<Machine> {
     match get_u16(file, coff_offset(file)?)? {
@@ -122,7 +120,6 @@ fn common_names(der: &[u8]) -> Vec<String> {
     names
 }
 
-/// Names read in the certificate table. The signature is not verified: a forged table reads the same.
 #[must_use]
 pub fn signer(file: &[u8]) -> Option<Signer> {
     let coff = coff_offset(file)?;
@@ -191,7 +188,6 @@ mod tests {
         assert!(signer(&pe(MACHINE_X86_64, &[])).is_some_and(|s| s.meaning().contains("unsigned")));
     }
 
-    // As Debian 13's shim: Microsoft's third-party authority of 2011 and 2023, its signer and timestamping.
     #[test]
     fn shim_signed_by_the_microsoft_third_party_authority_is_recognized() {
         let shim = [

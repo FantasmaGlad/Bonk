@@ -5,7 +5,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Every connection goes through the route Rust chooses (proxy, Tor or direct); a Kotlin socket would bypass it. */
 class NoNetworkTest {
     private val forbidden =
         Regex("""java\.net\.|javax\.net\.|okhttp|android\.net\.http|openConnection|HttpURLConnection|Socket\(""")

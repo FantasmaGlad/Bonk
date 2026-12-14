@@ -140,7 +140,6 @@ impl Model {
         Vec::new()
     }
 
-    /// The image waits for a drive as a `bonk://` link does: the user still picks the drive and confirms.
     fn write_from_catalog(&mut self, id: String, anyway: bool) -> Effects {
         let support = self.support();
         let writable = self.opened_system().is_some_and(|system| {

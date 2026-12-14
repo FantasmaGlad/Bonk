@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn wrong_hash_refuses_the_image_before_creating_the_target() -> TestResult {
-    let folder = TempDir::new("wrong-hash")?;
+    let folder = Scratch::dir("wrong-hash")?;
     let source = folder.file("image.img");
     std::fs::write(&source, image(1 << 20))?;
     let target = folder.file("key.img");
@@ -26,7 +26,7 @@ fn wrong_hash_refuses_the_image_before_creating_the_target() -> TestResult {
 
 #[test]
 fn right_hash_is_accepted_and_announced() -> TestResult {
-    let folder = TempDir::new("right-hash")?;
+    let folder = Scratch::dir("right-hash")?;
     let source = folder.file("image.img");
     std::fs::write(&source, image(1 << 20))?;
     let first = bonk(&[
@@ -63,7 +63,7 @@ fn right_hash_is_accepted_and_announced() -> TestResult {
 
 #[test]
 fn malformed_hash_is_a_usage_error() -> TestResult {
-    let folder = TempDir::new("hash-form")?;
+    let folder = Scratch::dir("hash-form")?;
     let source = folder.file("image.img");
     std::fs::write(&source, image(4096))?;
     let output = bonk(&[

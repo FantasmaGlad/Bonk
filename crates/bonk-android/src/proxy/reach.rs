@@ -7,15 +7,12 @@ use serde_json::json;
 
 use crate::screen::lock;
 
-/// `Some(None)`: the route in use; `Some(Some(_))`: an address typed, not saved.
 static ASKED: Mutex<Option<Option<Secret>>> = Mutex::new(None);
 
 pub(super) fn prepare(route: Option<Secret>) {
     *lock(&ASKED) = Some(route);
 }
 
-/// On a thread of the app, the message the screen reads: the catalog signature fetched each time, as
-/// `bonk network check` does.
 pub(crate) fn tested() -> String {
     let outcome = match lock(&ASKED).take() {
         Some(route) => reach(route.as_ref(), &format!("{DEFAULT_BASE}{SIGNATURE}")),
@@ -31,7 +28,6 @@ pub(crate) fn tested() -> String {
     .to_string()
 }
 
-/// A typed address serves this thread alone: the downloads running keep the route in use.
 fn reach(route: Option<&Secret>, url: &str) -> Result<Duration, String> {
     let started = Instant::now();
     let fetched = match route {

@@ -4,7 +4,9 @@ use std::cell::{Cell, RefCell};
 use std::io;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
+use bonk_core::block::testing::SharedDevice;
 use bonk_core::{BlockDevice, BlockError, MemoryDevice};
 use bonk_hal::awake::Awake;
 use bonk_hal::platform::{Capability, Missing};
@@ -20,6 +22,7 @@ use bonk_ops::job::Io;
 mod archive;
 mod backup;
 pub(crate) mod burn;
+mod burn_options;
 mod cache;
 mod catalog_check;
 mod compressed;
@@ -40,7 +43,7 @@ use notices::Shown;
 
 const DISK_SIZE: usize = 64 << 20;
 
-fn partition(path: &str, mounts: &[&str], system: bool) -> Partition {
+pub(crate) fn partition(path: &str, mounts: &[&str], system: bool) -> Partition {
     Partition {
         path: path.to_owned(),
         label: None,
@@ -81,34 +84,32 @@ fn system_disk() -> Disk {
     }
 }
 
-struct TempSource(PathBuf);
+pub(crate) struct TempSource(pub(crate) PathBuf);
 
 impl TempSource {
-    fn new(label: &str, len: usize) -> Self {
-        let path =
-            std::env::temp_dir().join(format!("bonk-job-{}-{label}.img", std::process::id()));
+    pub(crate) fn new(label: &str, len: usize) -> Self {
         let mut data: Vec<u8> = (0..len).map(|i| (i * 13 % 251) as u8).collect();
         if len >= 512 {
             data[446..510].fill(0);
             data[510] = 0x55;
             data[511] = 0xAA;
         }
-        std::fs::write(&path, data).expect("test image write");
-        Self(path)
+        Self::from_bytes(label, &data)
     }
-    fn dir(label: &str) -> Self {
-        Self(std::env::temp_dir().join(format!("bonk-job-{}-{label}", std::process::id())))
+    pub(crate) fn path(label: &str) -> Self {
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        Self(std::env::temp_dir().join(format!("bonk-test-{}-{n}-{label}", std::process::id())))
     }
-    fn from_bytes(label: &str, data: &[u8]) -> Self {
-        let path =
-            std::env::temp_dir().join(format!("bonk-job-{}-{label}.img", std::process::id()));
-        std::fs::write(&path, data).expect("test image write");
-        Self(path)
+    pub(crate) fn from_bytes(label: &str, data: &[u8]) -> Self {
+        let file = Self::path(&format!("{label}.img"));
+        std::fs::write(&file.0, data).expect("test image write");
+        file
     }
-    fn arg(&self) -> String {
+    pub(crate) fn arg(&self) -> String {
         self.0.display().to_string()
     }
-    fn bytes(&self) -> Vec<u8> {
+    pub(crate) fn bytes(&self) -> Vec<u8> {
         std::fs::read(&self.0).expect("test image read")
     }
 }
@@ -152,10 +153,8 @@ impl ServedCatalog {
 
 struct Scenario {
     log: Log,
-    device: Shared,
-    /// Successive enumerations: the n-th call returns the n-th list (the last one repeats).
+    device: SharedDevice,
     enumerations: Vec<Vec<Disk>>,
-    /// What the open handle shows; the last enumeration's disk at that path when `None`.
     held: Option<Disk>,
     prepare: Result<(), String>,
     unmount: Result<Vec<String>, String>,
@@ -178,7 +177,7 @@ impl Scenario {
     fn new() -> Self {
         Self {
             log: Rc::new(RefCell::new(Vec::new())),
-            device: Shared::new(),
+            device: SharedDevice::new(DISK_SIZE as u64, 512).expect("valid geometry"),
             enumerations: vec![vec![usb("S1"), system_disk()]],
             held: None,
             prepare: Ok(()),
@@ -203,7 +202,7 @@ impl Scenario {
         let mut key = usb("S1");
         key.size_bytes = size;
         Self {
-            device: Shared::sized(size),
+            device: SharedDevice::new(size, 512).expect("valid geometry"),
             enumerations: vec![vec![key, system_disk()]],
             ..Self::new()
         }
@@ -266,6 +265,7 @@ impl Scenario {
                 awake.borrow_mut().push(why.to_owned());
                 Awake::none()
             }),
+            awake_advice: None,
         }
     }
 
@@ -354,7 +354,6 @@ impl Scenario {
     fn rescan_hook(&self, open_devices: Rc<Cell<usize>>) -> bonk_ops::job::RescanFn {
         let (log, rescan_fails) = (Rc::clone(&self.log), self.rescan_fails);
         Box::new(move |path, _| {
-            // The service cannot reread the table of a disk still opened exclusively.
             let call = match open_devices.get() {
                 0 => "rescan",
                 _ => "rescan_disk_still_open",
@@ -372,7 +371,7 @@ impl Scenario {
     }
 
     fn written(&self, len: usize) -> Vec<u8> {
-        self.device.0.borrow().as_bytes()[..len].to_vec()
+        self.device.with_bytes(|bytes| bytes[..len].to_vec())
     }
 }
 

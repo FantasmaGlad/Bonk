@@ -14,7 +14,6 @@ use crate::screen::CANCEL;
 use crate::writer::{push, report};
 
 const HASH_CHUNK: usize = 4 << 20;
-/// Bytes between two progress events: the screen reads them at its own pace.
 const REPORT_STEP: u64 = 4 << 20;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -43,8 +42,6 @@ pub(crate) fn saved(result: Result<u64, Failure>) -> Value {
     }
 }
 
-/// Into `file`, opened by the app in its storage, through the process route; then checked against the
-/// signed hash. The app removes the file on any failure.
 pub(crate) fn download(
     file: File,
     url: &str,
@@ -74,7 +71,6 @@ pub(crate) fn download(
     Ok(bytes)
 }
 
-/// Into `file` only: the write that follows checks the hash, once.
 pub(crate) fn source(
     file: File,
     url: &str,
@@ -97,13 +93,11 @@ fn received(
             Code::DownloadFailed,
             format!("not enough free space on the phone: {total} bytes needed"),
         ),
-        // The app removes the file: nothing is left to resume, unlike on a computer.
         (DownloadError::Cancelled, None) => Failure::new(Code::Cancelled, "download cancelled"),
         (error, _) => Failure::new(Code::DownloadFailed, describe(&error)),
     })
 }
 
-/// `needed` gets the announced size when it does not fit in `free`, which stops the download.
 fn fetch(
     file: File,
     url: &str,

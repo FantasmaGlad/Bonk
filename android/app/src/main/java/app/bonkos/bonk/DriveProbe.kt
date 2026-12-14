@@ -7,6 +7,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 private const val RETRY_MS = 10_000L
+
+private fun UsbDevice.shownName() = "${manufacturerName.orEmpty()} ${productName.orEmpty()}".trim()
 private const val TAG = "Bonk"
 
 internal class DriveProbe(
@@ -19,10 +21,8 @@ internal class DriveProbe(
     private val enumerating = AtomicBoolean(false)
 
     private fun probe(device: UsbDevice): Probe? {
-        // A key written since the last probe has a new table: probe it again.
         if (Bridge.written.remove(device.deviceName)) probes.remove(device.deviceName)
         probes[device.deviceName]?.let { return it }
-        // Retrying without pause would keep taking the key from the system.
         val failed = failedAt[device.deviceName]
         if (failed != null && System.currentTimeMillis() - failed < RETRY_MS) return null
         return runCatching {
@@ -45,22 +45,32 @@ internal class DriveProbe(
         thread {
             try {
                 val drives = usb.drives()
+                val probed = drives.filter(usb::hasPermission).mapNotNull { device -> probe(device)?.let { device to it } }
                 val disks =
-                    drives.filter(usb::hasPermission).mapNotNull { device ->
-                        probe(device)?.let {
-                            Drive(
-                                device = device.deviceName,
-                                model = "${device.manufacturerName.orEmpty()} ${device.productName.orEmpty()}".trim(),
-                                serial = device.serialNumber.orEmpty(),
-                                sizeBytes = it.sizeBytes,
-                                partitions = it.partitions,
-                            )
-                        }
+                    probed.filterNot { (_, found) -> found.optical }.map { (device, found) ->
+                        Drive(
+                            device = device.deviceName,
+                            model = device.shownName(),
+                            serial = device.serialNumber.orEmpty(),
+                            sizeBytes = found.sizeBytes,
+                            partitions = found.partitions,
+                        )
+                    }
+                val burners =
+                    probed.filter { (_, found) -> found.optical }.map { (device, found) ->
+                        Burner(
+                            device = device.deviceName,
+                            serial = device.serialNumber.orEmpty(),
+                            model = found.model ?: device.shownName(),
+                            records = found.records,
+                            disc = found.disc,
+                        )
                     }
                 val present = drives.map { it.deviceName }.toSet()
                 probes.keys.retainAll(present)
                 failedAt.keys.retainAll(present)
                 send(Disks(disks))
+                send(Burners(burners))
             } finally {
                 enumerating.set(false)
             }

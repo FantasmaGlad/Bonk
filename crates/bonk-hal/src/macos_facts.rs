@@ -39,10 +39,6 @@ pub struct RawMedia {
     pub physical_stores: Vec<String>,
 }
 
-/// Reads `diskutil info -plist` output, converted to JSON.
-///
-/// # Errors
-/// No `DeviceIdentifier`: unexpected output.
 pub fn media_from_info(info: &Value) -> Result<RawMedia, EnumerateError> {
     let text = |key: &str| {
         info[key]
@@ -89,8 +85,6 @@ pub fn media_from_info(info: &Value) -> Result<RawMedia, EnumerateError> {
     })
 }
 
-/// `BusProtocol` values. An unknown bus stays internal, Thunderbolt included: it can also be an internal
-/// disk.
 fn bus_of(media: &RawMedia) -> (Bus, DiskKind) {
     let bus = match media.bus.as_deref() {
         Some("USB") => Bus::Usb,
@@ -118,13 +112,10 @@ fn stable_id(whole: &RawMedia, bus: Bus) -> String {
     id.split_whitespace().collect::<Vec<_>>().join("_")
 }
 
-/// Synthesized disks cannot be written: only their stores count.
 fn synthesized(m: &RawMedia) -> bool {
     !m.physical_stores.is_empty()
 }
 
-/// # Errors
-/// No physical disk carries the system.
 pub fn normalize(media: &[RawMedia]) -> Result<Vec<Disk>, EnumerateError> {
     let mut disks: Vec<Disk> = media
         .iter()
@@ -174,7 +165,6 @@ fn disk_of(media: &[RawMedia], whole: &RawMedia) -> Disk {
     }
 }
 
-/// Mount points of the APFS volumes stored on a partition count as its own.
 fn partition_of(media: &[RawMedia], part: &RawMedia) -> Partition {
     let mut mount_points: Vec<String> = part.mount.iter().cloned().collect();
     mount_points.extend(
@@ -195,7 +185,6 @@ fn partition_of(media: &[RawMedia], part: &RawMedia) -> Partition {
     }
 }
 
-/// The ESP of the system disk is the one the host booted from.
 fn mark_active_esp(media: &[RawMedia], disks: &mut [Disk]) {
     let esps: Vec<String> = media
         .iter()
@@ -211,8 +200,6 @@ fn mark_active_esp(media: &[RawMedia], disks: &mut [Disk]) {
     }
 }
 
-/// Serial numbers in `ioreg -r -l -w0 -c <class>` output: each top-level block is a device, and the whole
-/// disks it carries appear as `"BSD Name"`. Returns `(disk, serial)`.
 #[must_use]
 pub fn serials_from_ioreg(text: &str) -> Vec<(String, String)> {
     fn value_after<'a>(line: &'a str, key: &str) -> Option<&'a str> {
@@ -247,7 +234,6 @@ pub fn serials_from_ioreg(text: &str) -> Vec<(String, String)> {
     found
 }
 
-/// USB `locationID` of each whole disk in `ioreg -r -l -w0 -c IOUSBHostDevice` output: `(disk, location)`.
 #[must_use]
 pub fn locations_from_ioreg(text: &str) -> Vec<(String, String)> {
     let mut found = Vec::new();
