@@ -21,7 +21,9 @@ pub(crate) use output::{
     target_line,
 };
 pub(crate) use repair::run_repair;
-pub(crate) use verify::{run_verify, run_verify_disc, schema_verify_disc, verifies_a_disc};
+pub(crate) use verify::{
+    DiscSource, disc_reference, run_verify, run_verify_disc, schema_verify_disc, verifies_a_disc,
+};
 pub(crate) use write::run_write;
 
 #[cfg(test)]

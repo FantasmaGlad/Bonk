@@ -43,6 +43,8 @@ pub(super) fn quick(method: Method, params: &Value, cfg: &Config) -> Result<Valu
         | Method::DiskRepairGpt
         | Method::DiskFormat
         | Method::DiscBurn
+        | Method::DiscVerify
+        | Method::DiscBackup
         | Method::VaultList
         | Method::VaultInit
         | Method::VaultAdd

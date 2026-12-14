@@ -1,4 +1,5 @@
 use std::io::Write;
+use std::path::Path;
 
 use bonk_hal::format_size;
 
@@ -94,7 +95,14 @@ pub(crate) fn run_verify_disc(
     err: &mut dyn Write,
 ) -> u8 {
     bonk_hal::interrupt::install();
-    let job = match reference(args, &env.catalog) {
+    let given = DiscSource {
+        source: args.source.as_deref(),
+        entry: args.entry.as_deref(),
+        image: args.image.as_deref(),
+        catalog_url: args.catalog_url.as_deref(),
+        cache_dir: args.cache_dir.as_deref(),
+    };
+    let job = match disc_reference(&given, &env.catalog) {
         Ok(reference) => DiscVerifyJob {
             drive: args.common.target.clone(),
             reference,
@@ -116,18 +124,25 @@ pub(crate) fn run_verify_disc(
     finish(result, &args.common, out, err, disc_lines)
 }
 
-fn reference(args: &VerifyArgs, access: &catalog::Access) -> Result<DiscReference, JobError> {
-    let Some(id) = &args.image else {
+pub(crate) struct DiscSource<'a> {
+    pub(crate) source: Option<&'a Path>,
+    pub(crate) entry: Option<&'a str>,
+    pub(crate) image: Option<&'a str>,
+    pub(crate) catalog_url: Option<&'a str>,
+    pub(crate) cache_dir: Option<&'a Path>,
+}
+
+pub(crate) fn disc_reference(
+    given: &DiscSource<'_>,
+    access: &catalog::Access,
+) -> Result<DiscReference, JobError> {
+    let Some(id) = given.image else {
         return Ok(DiscReference::File {
-            path: args.source.clone().unwrap_or_default(),
-            entry: args.entry.clone(),
+            path: given.source.map(Path::to_path_buf).unwrap_or_default(),
+            entry: given.entry.map(str::to_owned),
         });
     };
-    let (loaded, _, _) = catalog::load_from(
-        access,
-        args.catalog_url.as_deref(),
-        args.cache_dir.as_deref(),
-    )?;
+    let (loaded, _, _) = catalog::load_from(access, given.catalog_url, given.cache_dir)?;
     let found = catalog::resolve_image(&loaded.catalog, id, catalog::Destination::Disc)?;
     if !found.disc_image {
         return Err(JobError {
@@ -138,7 +153,7 @@ fn reference(args: &VerifyArgs, access: &catalog::Access) -> Result<DiscReferenc
         });
     }
     Ok(DiscReference::Signed {
-        image: id.clone(),
+        image: id.to_owned(),
         size_bytes: found.size_bytes,
         sha256: found.sha256,
     })

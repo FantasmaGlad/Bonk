@@ -118,6 +118,7 @@ pub(super) struct TransferParams {
     /// `vault.init`, `vault.update`: folder holding the GRUB images (BOOTX64.EFI, BOOTAA64.EFI, bios/boot.img,
     /// bios/core.img), checked against the catalog.
     pub(super) grub_dir: Option<PathBuf>,
+    pub(super) destination: Option<PathBuf>,
 }
 
 impl TransferParams {
@@ -224,6 +225,12 @@ impl TransferParams {
                     )
                 }),
         }
+    }
+
+    pub(super) fn destination(&self) -> Result<PathBuf, Failure> {
+        self.destination
+            .clone()
+            .ok_or_else(|| failure(Code::ProtocolError, "parameter 'destination' required"))
     }
 
     pub(super) fn source(&self) -> Result<PathBuf, Failure> {
