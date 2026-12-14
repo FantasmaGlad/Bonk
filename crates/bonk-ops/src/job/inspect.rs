@@ -37,14 +37,10 @@ pub struct ImageInspection {
     pub vault: Option<VaultMatch>,
 }
 
-/// # Errors
-/// Unreadable or undecodable image.
 pub fn inspect(path: &Path, families: &[VaultFamily]) -> Result<ImageInspection, JobError> {
     inspect_image(&ImageFile::open(path)?, families)
 }
 
-/// # Errors
-/// Unreadable or undecodable image.
 pub fn inspect_image(
     file: &ImageFile,
     families: &[VaultFamily],
@@ -88,8 +84,6 @@ pub fn inspect_image(
     })
 }
 
-// A Windows installation Bonk cannot lay out on FAT32 is refused by `bonk write`: the report says why instead of
-// failing. An unreadable image stays an error.
 fn windows_of(file: &ImageFile) -> Result<(Option<WindowsImage>, Option<String>), JobError> {
     match extract::detect(file) {
         Ok(windows) => Ok((windows, None)),

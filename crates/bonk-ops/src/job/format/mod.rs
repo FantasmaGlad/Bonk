@@ -21,9 +21,7 @@ pub(super) use host::wait_for_partitions;
 use host::*;
 use native::*;
 
-/// Above this, `exfat` rather than `fat32`: the usual tool limit and what devices expect.
 const FAT32_DEFAULT_LIMIT: u64 = 32 << 30;
-/// Half a minute at 250 ms per look.
 const PARTITION_LOOKS: u32 = 120;
 
 pub struct FormatJob {
@@ -124,8 +122,6 @@ fn write_volume(
     ids: &Ids,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(PartitionPlan, Option<u32>), JobError> {
-    // Planned again on the opened drive, before the table: its sector size may differ from the reported one, and
-    // a table written for nothing would already have erased the key.
     let block = device.block_size();
     let planned = table::plan(device.size(), block, kind).map_err(format_error)?;
     let cluster_bytes =
@@ -164,8 +160,6 @@ fn settle(job: &FormatJob, chosen: &Chosen, deps: &Deps<'_>) -> Result<Settled, 
         .transpose()
         .map_err(|message| fail(Code::InvalidArgument, message))?;
     check_available(filesystem, chosen, deps)?;
-    // Geometry refusal before any action, with the sector size the system reports; it is read again at open,
-    // before writing the table.
     let block = chosen.block_size();
     let planned = table::plan(size, block, job.table).map_err(format_error)?;
     let cluster_bytes =
