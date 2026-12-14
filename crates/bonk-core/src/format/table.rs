@@ -19,7 +19,6 @@ pub enum TableKind {
 impl TableKind {
     pub const ALL: [Self; 2] = [Self::Gpt, Self::Mbr];
     pub const FORMAT_DEFAULT: Self = Self::Gpt;
-    /// MBR boots in BIOS and UEFI, up to 2 TiB.
     pub const WINDOWS_DEFAULT: Self = Self::Mbr;
     pub const VAULT_DEFAULT: Self = Self::Mbr;
 
@@ -50,15 +49,12 @@ const GPT_ENTRIES: u32 = 128;
 const GPT_ENTRY_SIZE: u32 = 128;
 const GPT_REVISION: u32 = 0x0001_0000;
 const GPT_ENTRIES_LBA: u64 = 2;
-/// "Basic data" (FAT, exFAT, NTFS): EBD0A0A2-B9E5-4433-87C0-68B6B72699C7.
 const GUID_BASIC_DATA: [u8; 16] = [
     0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44, 0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7,
 ];
-/// "Linux filesystem": 0FC63DAF-8483-4772-8E79-3D69D8477DE4.
 pub const GUID_LINUX: [u8; 16] = [
     0xAF, 0x3D, 0xC6, 0x0F, 0x83, 0x84, 0x72, 0x47, 0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4,
 ];
-/// "EFI System": C12A7328-F81F-11D2-BA4B-00A0C93EC93B.
 pub const GUID_ESP: [u8; 16] = [
     0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11, 0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B,
 ];
@@ -82,8 +78,6 @@ fn gpt_table_sectors(block: u64) -> u64 {
     (u64::from(GPT_ENTRIES) * u64::from(GPT_ENTRY_SIZE)).div_ceil(block)
 }
 
-/// Last sector a partition may use; `None` when the drive cannot even hold the table. MBR cannot address
-/// beyond 2^32 sectors.
 pub(crate) fn usable_end(
     size: u64,
     block: u32,
@@ -125,7 +119,6 @@ pub(crate) struct Slot<'a> {
     pub(crate) name: Option<&'a str>,
 }
 
-/// UEFI 2.10, 5.2.3: no disk signature, and an end CHS of 0xFFFFFF past what CHS addresses.
 fn protective_mbr(block: usize, last: u64) -> Vec<u8> {
     let sectors = u32::try_from(last).unwrap_or(u32::MAX);
     let mut sector = mbr_sector(block, 0, &[(MBR_PROTECTIVE, 1, sectors)]);
@@ -135,7 +128,6 @@ fn protective_mbr(block: usize, last: u64) -> Vec<u8> {
     sector
 }
 
-/// A name keeps the characters that fit in 36 UTF-16 units, never half of a surrogate pair.
 fn gpt_entries(slots: &[Slot<'_>], len: usize) -> Vec<u8> {
     let mut table = vec![0u8; len];
     for (slot, entry) in slots
@@ -185,8 +177,6 @@ fn write_gpt(dev: &mut dyn BlockDevice, slots: &[Slot<'_>], ids: &Ids) -> Result
         entry_size: GPT_ENTRY_SIZE,
         table_crc,
     };
-    // Backup first: an interrupted write leaves no valid primary table rather than one pointing to a missing
-    // backup.
     dev.write_at(backup_entries * block, &table)?;
     dev.write_at(
         last * block,
@@ -203,9 +193,6 @@ fn write_gpt(dev: &mut dyn BlockDevice, slots: &[Slot<'_>], ids: &Ids) -> Result
 
 const ACTIVE: u8 = 0x80;
 
-/// Wipes old tables and partition starts, then writes the table; a refused geometry writes nothing, flushing
-/// is the caller's job, and `bios_boot` writes [`crate::boot::MBR`] and marks the partition active on MBR
-/// only, as BIOS does not boot GPT.
 pub fn write_table(
     dev: &mut dyn BlockDevice,
     kind: TableKind,
@@ -231,7 +218,6 @@ pub fn write_table(
     Ok(part)
 }
 
-/// Partitions already placed by the caller, in disk order.
 pub(crate) fn write_slots(
     dev: &mut dyn BlockDevice,
     kind: TableKind,
@@ -241,8 +227,6 @@ pub(crate) fn write_slots(
 ) -> Result<(), FormatError> {
     let block = u64::from(dev.block_size());
     let size = dev.size();
-    // An old backup GPT at the end, or an old signature at a partition start, would make the system see
-    // what no longer exists.
     let first = slots.first().map_or(0, |slot| slot.part.first_lba * block);
     let wiped = (first + ALIGNMENT).min(size);
     zero_range(dev, 0, wiped)?;
@@ -255,7 +239,6 @@ pub(crate) fn write_slots(
     match kind {
         TableKind::Gpt => write_gpt(dev, slots, ids)?,
         TableKind::Mbr => {
-            // `plan` refuses an MBR beyond 2^32 sectors.
             let sector32 = |value: u64| {
                 u32::try_from(value).map_err(|_| {
                     FormatError::TooLarge(format!("sector {value}: beyond what MBR addresses"))
@@ -304,7 +287,6 @@ mod tests {
 
     const MIB: u64 = 1 << 20;
 
-    // Keeps only the sectors written: a disk past the CHS limit without its gigabytes in memory.
     struct Sparse {
         size: u64,
         sectors: BTreeMap<u64, Vec<u8>>,

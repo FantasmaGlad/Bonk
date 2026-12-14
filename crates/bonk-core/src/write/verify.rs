@@ -71,7 +71,6 @@ fn zero_ignored(buf: &mut [u8], offset: u64, ignore: &[Range<u64>]) {
     }
 }
 
-/// The `ignore` ranges are zeroed on both sides: the GPT repair legitimately rewrites a few fields.
 pub fn verify_ignoring(
     dev: &mut dyn BlockDevice,
     len: u64,
@@ -115,10 +114,6 @@ pub fn verify_ignoring(
     }
 }
 
-/// Offset of the first byte read back that differs from the image, `None` when they all match.
-///
-/// # Errors
-/// The image or the drive cannot be read, or the image ends before `len`.
 pub fn first_difference(
     src: &mut dyn Read,
     dev: &mut dyn BlockDevice,
@@ -198,7 +193,6 @@ fn hash_reader(
     Ok((total, hex(&hasher.finalize())))
 }
 
-/// The stream as is, compressed or not: publishers hash the downloaded file.
 pub fn hash_stream(
     src: &mut dyn Read,
     total: Option<u64>,

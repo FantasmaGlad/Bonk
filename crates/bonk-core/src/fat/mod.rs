@@ -71,7 +71,6 @@ impl Bpb {
     }
 }
 
-// Read-only FAT12, FAT16 and FAT32, Microsoft FAT specification, sections 3 and 4; offsets are relative to `base`.
 pub struct Fat<'a, R: ReadAt + ?Sized> {
     source: &'a R,
     base: u64,
@@ -126,7 +125,6 @@ impl<'a, R: ReadAt + ?Sized> Fat<'a, R> {
         self.kind
     }
 
-    // Short or long name, compared without case as firmware and Windows do.
     #[must_use]
     pub fn read(&self, path: &str, limit: u64) -> Option<Vec<u8>> {
         let mut directory = self.root_bytes()?;

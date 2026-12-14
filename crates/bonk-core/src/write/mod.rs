@@ -8,7 +8,6 @@ use sha2::{Digest, Sha256};
 
 use crate::block::{BlockDevice, BlockError};
 
-/// 4 MiB, like the `dd bs=4M` that throughput is compared to.
 pub const DEFAULT_CHUNK: usize = 4 << 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -62,7 +61,6 @@ pub enum Control {
 pub enum WriteError {
     Device(BlockError),
     Source(io::Error),
-    /// Nothing was written past the end of the device.
     TooLarge {
         device_size: u64,
         needed: Option<u64>,
@@ -115,13 +113,11 @@ pub struct WriteReport {
     pub bytes_per_second: f64,
 }
 
-/// Lowercase, as hashes are written in sums files and the catalog.
 #[must_use]
 pub fn hex(digest: &[u8]) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Either case: sums files and users write both.
 #[must_use]
 pub fn is_sha256(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit())
@@ -195,10 +191,6 @@ fn write_padded(
     Ok(padded)
 }
 
-/// If `size_hint` exceeds the drive, nothing is touched.
-///
-/// # Errors
-/// On cancel or I/O error the drive is partially written and must be rewritten whole.
 pub fn write_image(
     src: &mut dyn Read,
     dev: &mut dyn BlockDevice,

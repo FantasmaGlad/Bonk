@@ -7,15 +7,12 @@ use crate::format::{FormatError, Ids, fat32, guid};
 
 use super::*;
 
-/// A file of the boot partition: path from its root, `/` separated.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BootFile {
     pub path: String,
     pub data: Vec<u8>,
 }
 
-/// What a machine starts the vault from: the files of the boot partition, and GRUB for BIOS when the catalog
-/// offers it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct VaultBoot {
     pub files: Vec<BootFile>,
@@ -23,17 +20,12 @@ pub struct VaultBoot {
 }
 
 impl VaultBoot {
-    /// GRUB for BIOS counts 512-byte sectors: a drive with larger ones starts by UEFI only.
     #[must_use]
     pub fn bios_on(&self, block: u32) -> Option<&BiosGrub> {
         self.bios.as_ref().filter(|_| block as usize == SECTOR)
     }
 }
 
-/// GRUB images by architecture, then the menu and the files it uses.
-///
-/// # Errors
-/// [`FormatError::Unsupported`] for an architecture without an EFI removable-media name.
 pub fn boot_files(
     efi: &[(&str, Vec<u8>)],
     families: &[VaultFamily],
@@ -94,10 +86,6 @@ pub(super) fn fat32_volume(plan: &VaultPlan, ids: &Ids) -> fat32::Volume<'static
     }
 }
 
-/// Writes the boot partition and GRUB for BIOS: the data partition and its ISO images are not touched.
-///
-/// # Errors
-/// Write failure, boot files too large for the partition, or a GRUB for BIOS that does not fit before it.
 pub fn write_boot(
     dev: &mut dyn BlockDevice,
     plan: &VaultPlan,
@@ -117,11 +105,6 @@ pub fn write_boot(
     }
 }
 
-/// The boot partition reads back with exactly these files, each at the place Bonk would write it, and GRUB for
-/// BIOS as Bonk would link it. The volume id is not compared, as each preparation draws a new one.
-///
-/// # Errors
-/// Read failure, or a GRUB for BIOS that does not fit before the first partition.
 pub fn boot_matches(
     dev: &dyn BlockDevice,
     plan: &VaultPlan,
@@ -143,10 +126,6 @@ pub fn boot_matches(
     }
 }
 
-/// The boot partition and GRUB for BIOS read back as written.
-///
-/// # Errors
-/// Read failure or a difference.
 pub fn verify_boot(
     dev: &dyn BlockDevice,
     plan: &VaultPlan,

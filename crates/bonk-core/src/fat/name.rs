@@ -1,4 +1,3 @@
-// Microsoft FAT specification, section 6.1: what a short name may hold besides letters and digits.
 const SHORT_PUNCTUATION: &[u8] = b"$%'-_@~`!(){}^#&";
 
 pub(super) fn short_name(part: &str) -> Option<[u8; 11]> {
@@ -19,8 +18,6 @@ pub(super) fn short_name(part: &str) -> Option<[u8; 11]> {
     Some(name)
 }
 
-// Microsoft FAT specification, section 7: 13 UTF-16 units per entry at these offsets, stored last first, tied
-// to their short entry by its checksum.
 pub(crate) const LONG_NAME_SLOTS: [usize; 13] = [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30];
 #[derive(Debug, Default)]
 pub(super) struct LongName {

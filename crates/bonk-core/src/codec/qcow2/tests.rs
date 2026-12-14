@@ -30,7 +30,6 @@ fn packed(cluster: &[u8], kept: Kept) -> Vec<u8> {
     }
 }
 
-/// One first-level cluster, then the second-level tables, then the data; clusters of zeros are left out.
 fn disk(image: &[u8], kept: Kept, version: u32) -> Vec<u8> {
     let clusters: Vec<&[u8]> = image.chunks(CLUSTER).collect();
     let tables = clusters.len().div_ceil(CLUSTER / 8);

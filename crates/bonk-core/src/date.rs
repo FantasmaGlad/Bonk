@@ -1,4 +1,3 @@
-/// Howard Hinnant's `civil_from_days`: one date in a line of text does not justify a library.
 #[must_use]
 pub fn civil_from_days(days: u64) -> (i64, i64, i64) {
     let shifted = i64::try_from(days).unwrap_or(0) + 719_468;

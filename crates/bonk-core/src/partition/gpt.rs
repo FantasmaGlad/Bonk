@@ -56,7 +56,6 @@ pub(super) fn read_header(
     )))
 }
 
-/// `lba` may come from the primary header: no assumption on its size.
 fn sector_offset(dev: &dyn BlockDevice, lba: u64, block: u64) -> Option<u64> {
     lba.checked_mul(block).filter(|offset| {
         offset
@@ -74,7 +73,6 @@ fn header_crc_ok(sector: &[u8], header_size: u32) -> bool {
     }
 }
 
-/// An implausible table is not read: its fields may point anywhere.
 fn read_entries(
     dev: &dyn BlockDevice,
     block: u64,
@@ -295,7 +293,6 @@ fn check_entry(entry: &GptEntry, usable: Option<(u64, u64)>, block: u64, note: &
             ),
         );
     }
-    // Read from the drive: out of range, it was already reported above.
     let start = entry.first_lba.checked_mul(block);
     if start.is_some_and(|start| !start.is_multiple_of(ALIGNMENT_BYTES)) {
         note(

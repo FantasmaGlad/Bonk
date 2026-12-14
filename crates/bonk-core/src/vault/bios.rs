@@ -5,7 +5,6 @@ use crate::partition::inspect;
 
 use super::VaultPlan;
 
-// GRUB 2.14, include/grub/i386/pc/boot.h and util/setup.c, as grub-bios-setup lays them out.
 pub(super) const SECTOR: usize = 512;
 const BPB: std::ops::Range<usize> = 0x03..0x5A;
 const KERNEL_SECTOR: usize = 0x5C;
@@ -17,15 +16,12 @@ const KERNEL_SEGMENT: u16 = 0x820;
 const FIRST_ENTRY: usize = 0x1BE;
 const ACTIVE: u8 = 0x80;
 
-/// GRUB for BIOS machines: `boot.img` goes into the MBR, `core.img` right after the partition table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BiosGrub {
     pub boot: Vec<u8>,
     pub core: Vec<u8>,
 }
 
-// Linked as grub-bios-setup links them: boot.img names the first sector of core.img, whose block list names
-// the rest.
 fn bios_sectors(
     grub: &BiosGrub,
     sector0: &[u8; SECTOR],
@@ -51,7 +47,6 @@ fn bios_sectors(
     mbr[BPB].copy_from_slice(&sector0[BPB]);
     mbr[KERNEL_SECTOR..KERNEL_SECTOR + 8].copy_from_slice(&first_lba.to_le_bytes());
     mbr[BOOT_DRIVE] = 0xFF;
-    // A hard disk: the boot drive the BIOS passes is used even when a buggy BIOS reports 0x00.
     mbr[DRIVE_CHECK..DRIVE_CHECK + 2].copy_from_slice(&[0x90, 0x90]);
     mbr[TABLE].copy_from_slice(&sector0[TABLE]);
     let mut core = grub.core.clone();
@@ -104,7 +99,6 @@ fn expected(
     dev.read_at(0, &mut sector0)?;
     let (mut mbr, core) = bios_sectors(grub, &sector0, first, plan.vault.first_lba)?;
     if plan.table == TableKind::Mbr {
-        // Some BIOSes start a USB drive only when one of its partitions is marked active.
         mbr[FIRST_ENTRY] = ACTIVE;
     }
     Ok((first, mbr, core))

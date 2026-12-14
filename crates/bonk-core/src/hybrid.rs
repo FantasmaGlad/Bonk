@@ -55,7 +55,6 @@ pub fn hybrid_mbr(source: &(impl ReadAt + ?Sized)) -> Result<[u8; MBR_LEN], NotH
     Ok(mbr)
 }
 
-// Several images, one per architecture: each that holds a loader becomes its own EFI partition.
 fn efi_images(source: &(impl ReadAt + ?Sized)) -> Result<Vec<BootImage>, NotHybrid> {
     let mut images: Vec<BootImage> = boot_images(source)
         .into_iter()
@@ -88,7 +87,6 @@ fn efi_images(source: &(impl ReadAt + ?Sized)) -> Result<Vec<BootImage>, NotHybr
     }
 }
 
-// An El Torito entry counts sectors on 16 bits: past 65535, its FAT boot sector gives the size.
 fn sized(source: &(impl ReadAt + ?Sized), image: BootImage) -> Option<BootImage> {
     if image.sectors > 1 {
         return Some(image);
@@ -101,7 +99,6 @@ fn sized(source: &(impl ReadAt + ?Sized), image: BootImage) -> Option<BootImage>
     (sectors > 1).then_some(BootImage { sectors, ..image })
 }
 
-// BIOS parameter block, Microsoft FAT specification, section 3.1.
 fn fat_sectors(boot: &[u8; 512]) -> Option<u64> {
     if boot[510..] != [0x55, 0xAA] {
         return None;

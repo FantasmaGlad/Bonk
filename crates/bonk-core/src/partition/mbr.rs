@@ -3,11 +3,8 @@ use crate::bytes::put_u32;
 
 const CHS_HEADS: u64 = 255;
 const CHS_SECTORS: u64 = 63;
-/// Cylinder 1023, head 254, sector 63: what partitioning tools write past the 8 GB CHS limit.
 pub(crate) const CHS_PAST_LIMIT: [u8; 3] = [0xFE, 0xFF, 0xFF];
 
-/// The 3-byte CHS address of `lba` in an MBR entry, in the 255-head, 63-sector translation that BIOS and
-/// partitioning tools share.
 pub(crate) fn chs(lba: u64) -> [u8; 3] {
     let cylinder = lba / (CHS_HEADS * CHS_SECTORS);
     if cylinder > 1023 {
@@ -19,7 +16,6 @@ pub(crate) fn chs(lba: u64) -> [u8; 3] {
     [head, sector | (cylinder_high << 6), cylinder_low]
 }
 
-/// Signature and up to four entries `(type, first, sectors)`, no boot code.
 pub(crate) fn mbr_sector(block: usize, signature: u32, entries: &[(u8, u32, u32)]) -> Vec<u8> {
     let mut sector = vec![0u8; block];
     put_u32(&mut sector, 440, signature);

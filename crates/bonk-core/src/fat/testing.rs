@@ -93,7 +93,6 @@ fn entry(name: &str, directory: bool, cluster: u32, size: usize) -> [u8; 32] {
     raw
 }
 
-// FAT12 or FAT16 of 512-byte clusters, names given as they are stored, one cluster per directory.
 pub fn small(kind: Kind, files: &[(&str, &[u8])]) -> Small {
     let (total, entry_bits): (usize, usize) = match kind {
         Kind::Fat12 => (2880, 12),

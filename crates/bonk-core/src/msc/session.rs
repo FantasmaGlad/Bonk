@@ -34,7 +34,6 @@ impl<T: BulkTransport> MassStorage<T> {
         Self { transport, tag: 0 }
     }
 
-    /// `Check` does not carry the sense yet.
     pub fn execute(&mut self, cdb: &[u8], data: Data<'_>) -> Result<usize, MscError> {
         self.tag = self.tag.wrapping_add(1);
         let tag = self.tag;
@@ -60,7 +59,6 @@ impl<T: BulkTransport> MassStorage<T> {
         let done = self.transfer(data)?;
         let csw = self.read_status()?;
         self.check_status(&csw, tag)?;
-        // Trust the device residue too: a device may pad with zeros.
         let residue = u32::from_le_bytes([csw[8], csw[9], csw[10], csw[11]]) as usize;
         Ok(done.min(length.saturating_sub(residue)))
     }
@@ -87,7 +85,6 @@ impl<T: BulkTransport> MassStorage<T> {
             match self.transport.receive(&mut buf[done..]) {
                 Ok(read) => {
                     done += read;
-                    // Short packet: the data phase ended, the status follows.
                     if read < asked {
                         break;
                     }
@@ -119,7 +116,6 @@ impl<T: BulkTransport> MassStorage<T> {
         Err(failure)
     }
 
-    /// A stall during status is cleared once (bulk-only specification); the second time, reset.
     fn read_status(&mut self) -> Result<[u8; CSW_LEN], MscError> {
         let mut csw = [0u8; CSW_LEN];
         for attempt in 0..2 {
@@ -159,8 +155,6 @@ impl<T: BulkTransport> MassStorage<T> {
         })
     }
 
-    /// # Errors
-    /// Command failure.
     pub fn inquiry(&mut self) -> Result<Inquiry, MscError> {
         let mut reply = [0u8; 36];
         let done = self.command(&[0x12, 0, 0, 0, 36, 0], Data::In(&mut reply))?;
@@ -175,10 +169,6 @@ impl<T: BulkTransport> MassStorage<T> {
         })
     }
 
-    /// A freshly plugged key first reports its media change.
-    ///
-    /// # Errors
-    /// Still not ready after a few tries.
     pub fn wait_ready(&mut self) -> Result<(), MscError> {
         let mut last = MscError::Check(None);
         for _ in 0..READY_ATTEMPTS {
@@ -191,10 +181,6 @@ impl<T: BulkTransport> MassStorage<T> {
         Err(last)
     }
 
-    /// Block count and block size. `READ CAPACITY(16)` only when (10) is not enough.
-    ///
-    /// # Errors
-    /// Command failure, or short reply.
     pub fn capacity(&mut self) -> Result<(u64, u32), MscError> {
         let mut short = [0u8; 8];
         let done = self.command(&[0x25, 0, 0, 0, 0, 0, 0, 0, 0, 0], Data::In(&mut short))?;
@@ -277,8 +263,6 @@ impl<T: BulkTransport> MassStorage<T> {
 
     pub(super) fn synchronize(&mut self) -> Result<(), MscError> {
         match self.command(&[0x35, 0, 0, 0, 0, 0, 0, 0, 0, 0], Data::None) {
-            // Readers without a write cache reject the opcode itself (seen on a USB SD reader); the
-            // read-back stays the real check. Any other refusal is an error.
             Err(MscError::Check(Some(Sense {
                 key: SENSE_ILLEGAL_REQUEST,
                 code: ASC_INVALID_OPCODE,

@@ -27,7 +27,6 @@ fn valid_short_name_stays_as_is_others_get_a_unique_name() {
     assert_eq!(&b, b"BOOTMG~2EFI");
 }
 
-/// The BIOS second stage looks for `BOOTMGR`; Windows ISOs name it in lower case.
 #[test]
 fn lowercase_short_name_keeps_its_uppercase_name() {
     let mut taken = BTreeSet::new();

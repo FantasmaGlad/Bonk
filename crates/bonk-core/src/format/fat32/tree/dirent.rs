@@ -41,7 +41,6 @@ pub(super) fn pack_short(base: &str, ext: &str) -> [u8; 11] {
     field
 }
 
-/// The upper-cased name if valid, else `BASE~N.EXT`. The flag says a long entry must keep the exact name.
 pub(super) fn short_name(
     name: &str,
     taken: &mut BTreeSet<[u8; 11]>,
@@ -68,7 +67,6 @@ pub(super) fn short_name(
     Err(FormatError::Name(format!("{name}: no free short name")))
 }
 
-/// Last to first, as the format requires.
 pub(super) fn long_entries(name: &str, short: &[u8; 11]) -> Result<Vec<[u8; ENTRY]>, FormatError> {
     let mut units: Vec<u16> = name.encode_utf16().collect();
     if units.len() > MAX_NAME_UNITS || name.chars().any(|c| "\"*/:<>?\\|".contains(c) || c < ' ') {
@@ -168,7 +166,6 @@ fn directory_head(
         }
     } else {
         let parent_first = match placed_dirs[&path[..path.len() - 1]].0 {
-            // `..` pointing to the root is written 0.
             ROOT_CLUSTER => 0,
             other => other,
         };

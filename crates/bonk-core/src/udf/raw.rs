@@ -1,7 +1,6 @@
 use super::UdfError;
 use crate::bytes::{get_u16, get_u32, get_u64};
 
-/// Optical media sector. The main anchor is always at sector 256.
 pub(super) const SECTOR: u64 = 2048;
 pub(super) const ANCHOR_SECTOR: u64 = 256;
 pub(super) const MAX_DESCRIPTORS: u64 = 4096;
@@ -38,7 +37,6 @@ pub(super) fn u64_at(data: &[u8], at: usize) -> Result<u64, UdfError> {
     get_u64(data, at).ok_or(OUTSIDE)
 }
 
-/// Id of a descriptor whose tag checksum is valid; the version byte is not checked.
 pub(super) fn tag_id(sector: &[u8]) -> Option<u16> {
     let head = sector.get(..16)?;
     let sum = head
@@ -60,7 +58,6 @@ pub(super) fn long_ad(data: &[u8], at: usize) -> Result<LongAd, UdfError> {
     })
 }
 
-/// The extent type is in the two high bits of the length; 0: recorded.
 pub(super) fn recorded_len(raw: u32) -> Result<u64, UdfError> {
     if raw >> 30 == 0 {
         Ok(u64::from(raw))
@@ -69,7 +66,6 @@ pub(super) fn recorded_len(raw: u32) -> Result<u64, UdfError> {
     }
 }
 
-/// First byte 8: Latin-1; 16: big-endian UTF-16.
 pub(super) fn decode_name(raw: &[u8]) -> Result<String, UdfError> {
     let name = match raw.split_first() {
         Some((8, rest)) => rest.iter().map(|b| char::from(*b)).collect(),
@@ -85,7 +81,6 @@ pub(super) fn decode_name(raw: &[u8]) -> Result<String, UdfError> {
         }
         _ => return Err(UdfError::Malformed("invalid file name")),
     };
-    // A name from the image becomes a path: it must not escape.
     if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\', '\0']) {
         return Err(UdfError::Malformed("invalid file name"));
     }

@@ -55,7 +55,6 @@ fn units(bytes: &[u8]) -> impl Iterator<Item = u16> + '_ {
         .map(|pair| u16::from_le_bytes(*pair))
 }
 
-/// Offsets relative to the volume.
 struct Fields {
     fat: u64,
     heap: u64,
@@ -96,7 +95,6 @@ fn fields(boot: &[u8], span: u64) -> Result<Fields, FormatError> {
     }
     let fats = boot[110];
     let fat_length = u64::from(u32_le(boot, 84)) * sector;
-    // TexFAT: the second FAT is the active one when the flag says so.
     let active = u64::from(fats == 2 && boot[106] & 1 == 1);
     let fat = u64::from(u32_le(boot, 80)) * sector + active * fat_length;
     let heap = u64::from(u32_le(boot, 88)) * sector;
@@ -117,7 +115,6 @@ fn fields(boot: &[u8], span: u64) -> Result<Fields, FormatError> {
 }
 
 impl<'a> Reader<'a> {
-    /// `first_lba` and `sectors` in device sectors: the partition holding the volume.
     pub fn open(
         dev: &'a dyn BlockDevice,
         first_lba: u64,
@@ -187,7 +184,6 @@ impl<'a> Reader<'a> {
         Ok(u32_le(&raw, 0))
     }
 
-    /// `length`: `None` for the root, whose size only the FAT chain gives.
     pub(super) fn read(
         &self,
         first: u32,
@@ -237,7 +233,6 @@ impl<'a> Reader<'a> {
         Ok(out)
     }
 
-    /// Entry sets whose checksum or shape is wrong are skipped, as systems do.
     pub(super) fn entries(directory: &[u8], label: &mut Option<String>) -> Vec<Raw> {
         let slots = directory.as_chunks::<ENTRY>().0;
         let mut found = Vec::new();
@@ -310,7 +305,6 @@ impl<'a> Reader<'a> {
         let mut seen = 0usize;
         let mut pending = vec![(String::new(), self.root, None, false, 0usize)];
         while let Some((prefix, first, length, contiguous, depth)) = pending.pop() {
-            // Read when taken: a pending directory holds no content.
             let directory = self.read(first, length, contiguous)?;
             for raw in Self::entries(&directory, &mut None) {
                 seen += 1;

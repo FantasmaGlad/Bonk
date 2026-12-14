@@ -12,7 +12,6 @@ const ENTRY_LEN: usize = 32;
 const MAX_METADATA: u64 = 1 << 20;
 const MIN_BLOCK: u64 = 1 << 20;
 const MAX_BLOCK: u64 = 256 << 20;
-/// 64 MiB of entries: blocks of the smallest size then map 8 TiB.
 const MAX_BLOCKS: u64 = (64 << 20) / 8;
 const HAS_PARENT: u32 = 1 << 1;
 const REQUIRED_ITEM: u32 = 1 << 2;
@@ -64,7 +63,6 @@ const LOGICAL_SECTOR: [u8; 16] = guid(
     [0xBA, 0x47, 0xF2, 0x33, 0xA8, 0xFA, 0xAB, 0x5F],
 );
 
-/// A GUID as the file stores it: its first three fields little-endian.
 const fn guid(a: u32, b: u16, c: u16, rest: [u8; 8]) -> [u8; 16] {
     let (a, b, c) = (a.to_le_bytes(), b.to_le_bytes(), c.to_le_bytes());
     [
@@ -89,7 +87,6 @@ fn u64_at(bytes: &[u8], at: usize) -> u64 {
     u64::from(u32_at(bytes, at)) | u64::from(u32_at(bytes, at + 4)) << 32
 }
 
-/// CRC-32C of `record`, its own checksum at bytes 4 to 7 counted as zeros.
 fn checksum_holds(record: &[u8]) -> bool {
     let mut crc = u32::MAX;
     for (index, byte) in record.iter().enumerate() {
@@ -101,7 +98,6 @@ fn checksum_holds(record: &[u8]) -> bool {
     !crc == u32_at(record, 4)
 }
 
-/// Each structure is stored twice; the copy with a wrong name or checksum is skipped.
 fn copies(source: &Positional, at: [u64; 2], len: usize, name: &[u8; 4]) -> Vec<Vec<u8>> {
     at.into_iter()
         .filter_map(|at| {
@@ -179,7 +175,6 @@ fn layout(source: &Positional, at: u64, len: u64) -> Result<Layout, CodecError> 
     }
 }
 
-/// The header with the highest sequence number is the current one.
 fn require_closed(source: &Positional) -> Result<(), CodecError> {
     let mut ident = [0u8; 8];
     source.read_exact_at(0, &mut ident)?;
@@ -196,7 +191,6 @@ fn require_closed(source: &Positional) -> Result<(), CodecError> {
     Ok(())
 }
 
-/// Entries of the block table and how many blocks lie between two sector bitmap entries.
 fn block_table(
     source: &Positional,
     len: u64,
@@ -226,10 +220,6 @@ fn block_table(
     ))
 }
 
-/// The disk of a VHDX file, fixed or dynamic, as a stream of its blocks, absent ones as zeros.
-///
-/// # Errors
-/// No valid header, a log to replay, a differencing disk, or tables that point outside the file.
 pub fn source(source: Positional, len: u64) -> Result<Source, CodecError> {
     require_closed(&source)?;
     let regions = copies(&source, REGIONS, REGIONS_LEN, b"regi")

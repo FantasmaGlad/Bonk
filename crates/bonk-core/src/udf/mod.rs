@@ -37,7 +37,6 @@ impl From<io::Error> for UdfError {
     }
 }
 
-/// Image offset and length, in bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Extent {
     pub offset: u64,
@@ -57,7 +56,6 @@ pub struct File {
     pub content: Content,
 }
 
-/// Empty directories included.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Tree {
     pub files: Vec<File>,
@@ -84,7 +82,6 @@ struct Entry {
     content: Content,
 }
 
-/// Single type-1 partition UDF, the case of Windows ISOs.
 pub struct Udf<'a, R: ReadAt + ?Sized> {
     reader: &'a R,
     partition_start: u64,
@@ -93,8 +90,6 @@ pub struct Udf<'a, R: ReadAt + ?Sized> {
 }
 
 impl<'a, R: ReadAt + ?Sized> Udf<'a, R> {
-    /// # Errors
-    /// [`UdfError::NotUdf`] without an anchor; [`UdfError::Malformed`] for an inconsistent structure.
     pub fn open(reader: &'a R) -> Result<Self, UdfError> {
         let mut anchor = [0; SECTOR as usize];
         if reader
@@ -219,15 +214,12 @@ impl<'a, R: ReadAt + ?Sized> Udf<'a, R> {
         Ok(bytes)
     }
 
-    /// # Errors
-    /// Inconsistent structure, unreadable image, or tree beyond the limits.
     pub fn tree(&self) -> Result<Tree, UdfError> {
         let mut tree = Tree::default();
         let mut pending = vec![(self.root, Vec::new())];
         let mut visited = HashSet::new();
         let mut read = 0u64;
         while let Some((at, path)) = pending.pop() {
-            // A directory has one parent: listed twice, it would be walked without end.
             if !visited.insert(at.block) {
                 return Err(UdfError::Malformed("directory listed twice"));
             }
@@ -296,10 +288,6 @@ impl<'a, R: ReadAt + ?Sized> Udf<'a, R> {
     }
 }
 
-/// Reads `buf.len()` bytes of a file from `offset`, across its extents.
-///
-/// # Errors
-/// Read failure, or past the end of the extents.
 pub fn read_content<R: ReadAt + ?Sized>(
     reader: &R,
     content: &Content,

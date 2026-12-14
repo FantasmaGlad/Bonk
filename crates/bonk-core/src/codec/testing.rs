@@ -16,13 +16,10 @@ pub(crate) fn gzip(data: &[u8]) -> Vec<u8> {
     encoder.finish().unwrap_or_default()
 }
 
-/// Minimal valid xz: header, one stored LZMA2 block, index, footer. Hand-written from the xz
-/// specification.
 pub(crate) fn xz_stored(data: &[u8]) -> Vec<u8> {
     xz_stored_with_dictionary(data, 0x16)
 }
 
-/// `dictionary` is the LZMA2 property byte: 0x16 is 8 MiB, 40 is 4 GiB.
 pub(crate) fn xz_stored_with_dictionary(data: &[u8], dictionary: u8) -> Vec<u8> {
     fn crc32(bytes: &[u8]) -> u32 {
         crate::partition::crc32(bytes)
@@ -41,7 +38,6 @@ pub(crate) fn xz_stored_with_dictionary(data: &[u8], dictionary: u8) -> Vec<u8> 
     out.extend_from_slice(&flags);
     out.extend_from_slice(&crc32(&flags).to_le_bytes());
 
-    // Stored LZMA2 chunks of at most 64 KiB, then 0x00.
     let mut lzma2 = Vec::new();
     for (i, chunk) in data.chunks(1 << 16).enumerate() {
         lzma2.push(if i == 0 { 0x01 } else { 0x02 });
@@ -50,7 +46,6 @@ pub(crate) fn xz_stored_with_dictionary(data: &[u8], dictionary: u8) -> Vec<u8> 
     }
     lzma2.push(0x00);
 
-    // Block header: size, one LZMA2 filter (id 0x21, one property byte).
     let mut header = vec![0x00, 0x00, 0x21, 0x01, dictionary];
     while (header.len() + 4) % 4 != 0 {
         header.push(0x00);
@@ -61,7 +56,6 @@ pub(crate) fn xz_stored_with_dictionary(data: &[u8], dictionary: u8) -> Vec<u8> 
     out.extend_from_slice(&header);
     out.extend_from_slice(&header_crc.to_le_bytes());
     out.extend_from_slice(&lzma2);
-    // Unpadded size: header with its checksum, and data.
     let unpadded = out.len() - block_start;
     while (out.len() - block_start) % 4 != 0 {
         out.push(0x00);

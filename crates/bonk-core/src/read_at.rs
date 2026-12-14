@@ -2,13 +2,10 @@ use std::io;
 
 use crate::block::{BlockDevice, BlockError};
 
-/// Rounds the read to the device block and returns exactly what was asked: the trait only accepts aligned
-/// access.
 pub fn read_range(dev: &dyn BlockDevice, offset: u64, len: u64) -> Result<Vec<u8>, BlockError> {
     let block = u64::from(dev.block_size());
     let size = dev.size();
     let out_of_range = || BlockError::OutOfRange { offset, len, size };
-    // Offsets come from on-disk metadata: refuse before allocating, not after.
     let end = offset
         .checked_add(len)
         .filter(|&end| end <= size)
@@ -49,7 +46,6 @@ impl ReadAt for OnDevice<'_> {
     }
 }
 
-/// `Read` and `Seek` over positional reads, for readers written against a stream.
 pub struct Cursor<'a, S: ReadAt + ?Sized> {
     source: &'a S,
     len: u64,
