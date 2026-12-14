@@ -69,6 +69,7 @@ pub struct BurnJob {
     pub verify: bool,
     pub erase: bool,
     pub test: bool,
+    pub speed: Option<u16>,
     pub dry_run: bool,
     pub yes: bool,
     pub elevation: Elevation,
@@ -80,6 +81,7 @@ impl BurnJob {
         BurnOptions {
             erase: self.erase,
             test: self.test,
+            speed: self.speed,
         }
     }
 }
@@ -208,6 +210,7 @@ fn write_disc(
     let options = BurnOptions {
         erase: done.disc.erase,
         test: done.test,
+        speed: done.speed,
     };
     let mut report = shown(done.image_bytes, options.erase, progress);
     burner

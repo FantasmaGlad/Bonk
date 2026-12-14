@@ -9,6 +9,7 @@ const CD_R_BLOCKS: u32 = 359_844;
 const ERASE: BurnOptions = BurnOptions {
     erase: true,
     test: false,
+    speed: None,
 };
 
 pub(super) fn drive(sim: Sim) -> Mmc<Sim> {
@@ -39,7 +40,11 @@ fn burn_with(
     let result = mmc.burn(
         &mut &image[..],
         image.len() as u64,
-        BurnOptions { erase, test: false },
+        BurnOptions {
+            erase,
+            test: false,
+            speed: None,
+        },
         &mut |phase| phases.push(phase),
     );
     (result, phases)

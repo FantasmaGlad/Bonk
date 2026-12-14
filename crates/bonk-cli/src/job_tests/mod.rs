@@ -20,6 +20,7 @@ use bonk_ops::job::Io;
 mod archive;
 mod backup;
 pub(crate) mod burn;
+mod burn_options;
 mod cache;
 mod catalog_check;
 mod compressed;

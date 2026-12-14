@@ -102,6 +102,7 @@ impl Bench {
             verify: true,
             erase: false,
             test: false,
+            speed: None,
             dry_run: false,
             yes: true,
             elevation: Elevation::Never,

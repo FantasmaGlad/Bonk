@@ -240,6 +240,7 @@ fn a_disc_is_asked_whether_it_takes_an_image_before_the_image_exists() {
     let erase = BurnOptions {
         erase: true,
         test: false,
+        speed: None,
     };
     assert!(disc_takes(DRIVE_ID, fits, erase, &written.optical()).is_ok());
     let unknown = disc_takes("usb-a", fits, BurnOptions::default(), &blank.optical());
@@ -436,4 +437,32 @@ fn a_burn_waiting_for_its_confirmation_says_a_write_once_disc_is_lost_if_interru
         "{}",
         error.message
     );
+}
+
+#[test]
+fn a_burn_at_a_speed_reports_it_and_a_refused_speed_stops_the_burn() {
+    let bench = Bench::new(Sim::blank(CD_R, CD_R_BLOCKS), "burn-speed", &image(5000));
+    let at_4x = |bench: &Bench| BurnJob {
+        speed: Some(4),
+        ..bench.job()
+    };
+    let done = bench.run(&at_4x(&bench)).0.unwrap();
+    assert_eq!(done.speed, Some(4));
+    assert!(done.verified);
+    let sim = Sim::blank(CD_R, CD_R_BLOCKS).refusing(0xBB);
+    let refusing = Bench::new(sim, "burn-speed-refused", &image(5000));
+    let refusal = refusing.run(&at_4x(&refusing)).0.err().unwrap();
+    assert_eq!(refusal.code, Code::WriteFailed);
+    assert!(
+        refusal.message.starts_with("SET CD SPEED failed"),
+        "{}",
+        refusal.message
+    );
+    let null = BurnJob {
+        speed: Some(0),
+        ..bench.job()
+    };
+    let (result, phases) = bench.run(&null);
+    assert_eq!(code(result), Some(Code::InvalidArgument));
+    assert!(phases.is_empty());
 }

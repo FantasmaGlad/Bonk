@@ -8,7 +8,7 @@ use super::*;
 
 pub(crate) const DRIVE_ID: &str = "usb-Test_Burner_0001-0:0";
 const CD_R: u16 = 0x09;
-const CD_R_BLOCKS: u32 = 359_844;
+pub(super) const CD_R_BLOCKS: u32 = 359_844;
 
 fn drive() -> Drive {
     let kind = |mmc: u16| KINDS.iter().find(|kind| kind.mmc == mmc);
@@ -42,7 +42,7 @@ pub(crate) fn blank() -> Sim {
     Sim::blank(CD_R, CD_R_BLOCKS)
 }
 
-fn burn(disc: fn() -> Sim, args: &[&str]) -> (u8, String, String) {
+pub(super) fn burn(disc: fn() -> Sim, args: &[&str]) -> (u8, String, String) {
     let args: Vec<&str> = ["burn"].into_iter().chain(args.iter().copied()).collect();
     bonk(
         &Env {
@@ -159,57 +159,6 @@ fn burn_erases_a_rewritable_disc_that_holds_data_when_asked() {
     assert_eq!(done["burned"]["blocks"], 3);
     let (_, out, _) = burn(blank, &[DRIVE_ID, &source.arg(), "--erase", "--dry-run"]);
     assert!(!out.contains("erased"), "{out}");
-}
-
-#[test]
-fn burn_test_runs_the_burn_with_the_laser_off() {
-    let source = TempSource::new("burn-test", 5000);
-    let args = [DRIVE_ID, &source.arg(), "--test", "--yes"];
-    let (code, out, err) = burn(blank, &[&args[..], &["--json"]].concat());
-    assert_eq!((code, err.as_str()), (0, ""));
-    let done: serde_json::Value = serde_json::from_str(&out).unwrap();
-    assert_eq!(done["test"], true);
-    assert_eq!(done["burned"]["blocks"], 3);
-    assert_eq!(done["verified"], false);
-    assert_eq!(done["tray"], serde_json::Value::Null);
-    let (code, out, _) = burn(blank, &args);
-    assert_eq!(code, 0);
-    assert!(
-        out.starts_with("Test burn finished, nothing written: the drive took 3 blocks from block 0 with the laser off\n"),
-        "{out}"
-    );
-    assert!(
-        out.contains("  Mode: test, the drive runs the burn with the laser off\n"),
-        "{out}"
-    );
-    assert!(
-        out.contains("  Verification: none, the disc stays blank\n"),
-        "{out}"
-    );
-    assert!(!out.contains("Tray"), "{out}");
-}
-
-#[test]
-fn burn_test_refuses_an_erasure_and_a_disc_without_a_test_mode() {
-    let source = TempSource::new("burn-test-refused", 5000);
-    let quiet = ["--yes", "--progress", "none"];
-    let args = [DRIVE_ID, &source.arg(), "--test", "--erase"];
-    let (code, _, err) = burn(blank, &[&args[..], &quiet[..]].concat());
-    assert_eq!(code, EXIT_USAGE);
-    assert!(
-        err.contains("a test burn writes nothing, so it erases nothing [E0001]"),
-        "{err}"
-    );
-    let dvd_plus_r = || Sim::blank(0x1B, CD_R_BLOCKS);
-    let (code, _, err) = burn(
-        dvd_plus_r,
-        &[DRIVE_ID, &source.arg(), "--test", "--dry-run"],
-    );
-    assert_eq!(code, EXIT_TARGET_REFUSED);
-    assert!(
-        err.contains("a DVD+R disc cannot be burned in test mode: a test burn takes a blank CD-R, CD-RW or DVD-R [E2006]"),
-        "{err}"
-    );
 }
 
 #[test]

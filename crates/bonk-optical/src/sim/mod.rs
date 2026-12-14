@@ -1,8 +1,7 @@
-use std::time::Duration;
-
 use crate::mmc::{BLOCK, be32};
-use crate::scsi::{Data, Scsi, ScsiError, Sense};
+use crate::scsi::{ScsiError, Sense};
 
+mod commands;
 mod replies;
 
 const EMPTY: u8 = 0;
@@ -34,6 +33,8 @@ pub struct Sim {
     pub(crate) erasing: Vec<Option<u16>>,
     pub(crate) atip_excess: u32,
     pub(crate) simulated: u32,
+    pub(crate) speeds: Vec<(u8, u32)>,
+    refused: Vec<u8>,
     keeps_test: bool,
     busy: Vec<Option<u16>>,
 }
@@ -70,6 +71,8 @@ impl Sim {
             erasing: Vec::new(),
             atip_excess: 0,
             simulated: 0,
+            speeds: Vec::new(),
+            refused: Vec::new(),
             keeps_test: true,
             busy: Vec::new(),
         }
@@ -124,6 +127,12 @@ impl Sim {
     #[must_use]
     pub fn dropping_test_write(mut self) -> Self {
         self.keeps_test = false;
+        self
+    }
+
+    #[must_use]
+    pub fn refusing(mut self, opcode: u8) -> Self {
+        self.refused.push(opcode);
         self
     }
 
@@ -278,58 +287,6 @@ impl Sim {
             0b010 if self.profile == 0x1A => self.background = 3,
             0b010 | 0b101 | 0b110 if sequential(self.profile) => self.status = COMPLETE,
             _ => {}
-        }
-    }
-}
-
-impl Scsi for Sim {
-    fn execute(
-        &mut self,
-        cdb: &[u8],
-        data: Data<'_>,
-        _timeout: Duration,
-    ) -> Result<usize, ScsiError> {
-        self.log.push(cdb[0]);
-        if self.profile == 0 {
-            return Err(check(0x02, 0x3A, 0));
-        }
-        match (cdb[0], data) {
-            (0x00, Data::None) => self.test_unit_ready(),
-            (0x35, Data::None) => {
-                self.synchronize();
-                Ok(0)
-            }
-            (0x1B, Data::None) => self.start_stop(cdb[4]),
-            (0x46, Data::In(buf)) => Ok(reply(buf, &self.configuration())),
-            (0x51, Data::In(buf)) => Ok(reply(buf, &self.disc_info())),
-            (0x52, Data::In(buf)) => Ok(reply(buf, &self.track_info())),
-            (0x23, Data::In(buf)) => Ok(reply(buf, &self.format_capacities())),
-            (0x25, Data::In(buf)) => Ok(reply(buf, &self.capacity_reply())),
-            (0x43, Data::In(buf)) if cdb[2] == 4 && matches!(self.profile, 0x09 | 0x0A) => {
-                Ok(reply(buf, &self.atip()))
-            }
-            (0xA1, Data::None) => self.erase(cdb[1]),
-            (0x5A, Data::In(buf)) => Ok(reply(buf, &self.mode_sense(cdb))),
-            (0x55, Data::Out(list)) => self.mode_select(cdb, list),
-            (0x53, Data::None) => {
-                self.reserved = Some(be32(&cdb[5..9]));
-                Ok(0)
-            }
-            (0x1E, Data::None) => {
-                self.locked = cdb[4] & 1 != 0;
-                Ok(0)
-            }
-            (0x2A, Data::Out(buf)) => self.write(cdb, buf),
-            (0x28, Data::In(buf)) => self.read(cdb, buf),
-            (0x04, Data::Out(list)) if list.get(8) == Some(&(0x26 << 2)) => {
-                self.background = 2;
-                Ok(list.len())
-            }
-            (0x5B, Data::None) => {
-                self.close(cdb[2] & 0x07);
-                Ok(0)
-            }
-            _ => Err(check(0x05, 0x20, 0)),
         }
     }
 }
