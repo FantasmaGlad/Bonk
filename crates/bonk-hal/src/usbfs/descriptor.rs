@@ -1,6 +1,6 @@
 use super::{
     ATTRIBUTES_BULK, CLASS_STORAGE, DESCRIPTOR_ENDPOINT, DESCRIPTOR_INTERFACE, DESCRIPTOR_STRING,
-    ENDPOINT_IN, PROTOCOL_BULK_ONLY, SUBCLASS_SCSI,
+    ENDPOINT_IN, PROTOCOL_BULK_ONLY, SUBCLASSES,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,8 +28,8 @@ pub(crate) fn find_storage_interface(descriptors: &[u8]) -> Option<StorageInterf
                 if current.is_some() {
                     break;
                 }
-                let wanted = (*class, *subclass, *protocol)
-                    == (CLASS_STORAGE, SUBCLASS_SCSI, PROTOCOL_BULK_ONLY);
+                let wanted = (*class, *protocol) == (CLASS_STORAGE, PROTOCOL_BULK_ONLY)
+                    && SUBCLASSES.contains(subclass);
                 current = wanted.then_some(*number);
             }
             (DESCRIPTOR_ENDPOINT, [_, _, address, attributes, ..])

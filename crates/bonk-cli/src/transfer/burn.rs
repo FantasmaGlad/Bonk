@@ -127,6 +127,10 @@ pub(crate) fn run_burn(
     err: &mut dyn Write,
 ) -> u8 {
     bonk_hal::interrupt::install();
+    let advice = deps.io.awake_advice;
+    if let Some(advice) = advice.filter(|_| !args.dry_run && !quiet) {
+        let _ = writeln!(err, "Warning: {advice}");
+    }
     let result = {
         let mut shown = sink(progress_mode(args.progress, quiet), &mut *out, &mut *err);
         notices.open(args.notify).watch(
@@ -140,7 +144,9 @@ pub(crate) fn run_burn(
         )
     };
     end_progress_line(args.progress, err);
-    print_outcome(result, args.progress, args.json, out, err, burn_lines)
+    print_outcome(result, args.progress, args.json, out, err, |done, out| {
+        burn_lines(done, advice, out)
+    })
 }
 
 fn burn(
@@ -204,7 +210,7 @@ pub(crate) fn schema_burn() -> serde_json::Value {
     serde_json::to_value(schemars::schema_for!(BurnDone)).unwrap_or_default()
 }
 
-fn burn_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
+fn burn_lines(done: &BurnDone, advice: Option<&str>, out: &mut dyn Write) -> io::Result<()> {
     match (&done.burned, done.test) {
         (None, _) => writeln!(out, "Plan (nothing is burned):")?,
         (Some(track), false) => writeln!(
@@ -219,6 +225,9 @@ fn burn_lines(done: &BurnDone, out: &mut dyn Write) -> io::Result<()> {
         )?,
     }
     disc_lines(done, out)?;
+    if let Some(advice) = advice.filter(|_| done.burned.is_none()) {
+        writeln!(out, "  Warning: {advice}")?;
+    }
     writeln!(
         out,
         "  Source: {} ({}, {})",

@@ -9,6 +9,12 @@ sealed interface ToRust
 @Serializable @SerialName("disks")
 data class Disks(val disks: List<Drive>) : ToRust
 
+@Serializable @SerialName("burners")
+data class Burners(val burners: List<Burner>) : ToRust
+
+@Serializable @SerialName("erase")
+data class Erase(val on: Boolean) : ToRust
+
 @Serializable @SerialName("tick")
 data object Tick : ToRust
 
@@ -144,6 +150,22 @@ data class Drive(
     val serial: String,
     @SerialName("size_bytes") val sizeBytes: Long,
     val partitions: List<PartitionInfo>,
+)
+
+@Serializable
+data class Burner(
+    val device: String,
+    val serial: String,
+    val model: String,
+    val records: List<Int>,
+    val disc: BurnerDisc? = null,
+)
+
+@Serializable
+data class BurnerDisc(
+    val profile: Int? = null,
+    val state: String? = null,
+    @SerialName("size_bytes") val sizeBytes: Long? = null,
 )
 
 @Serializable

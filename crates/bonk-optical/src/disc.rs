@@ -1,3 +1,5 @@
+use crate::mmc::Status;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Family {
     Cd,
@@ -164,6 +166,15 @@ pub static KINDS: [Kind; 20] = [
     ),
 ];
 
+pub(crate) fn recordable(records: impl Fn(&Kind) -> bool) -> Vec<&'static Kind> {
+    let mut kinds: Vec<&'static Kind> = KINDS
+        .iter()
+        .filter(|kind| kind.recording != Recording::Pressed && records(kind))
+        .collect();
+    kinds.dedup_by_key(|kind| kind.label);
+    kinds
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DiscState {
     Blank,
@@ -178,6 +189,15 @@ impl DiscState {
         [Self::Blank, Self::Appendable, Self::Complete, Self::Other]
             .into_iter()
             .find(|state| state.name() == value)
+    }
+
+    pub(crate) const fn of(status: Status) -> Self {
+        match status {
+            Status::Empty => Self::Blank,
+            Status::Incomplete => Self::Appendable,
+            Status::Complete => Self::Complete,
+            Status::Other => Self::Other,
+        }
     }
 
     #[must_use]

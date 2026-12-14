@@ -2,10 +2,12 @@ use bonk_ui::model::{Model, WriteState};
 use bonk_ui::text;
 use serde_json::{Value, json};
 
+mod burn;
 mod menu;
 mod panel;
 mod vault;
 
+use super::burners::burners_state;
 use super::drives::disks_state;
 use panel::panel_state;
 pub(in crate::screen) use vault::vault_state;
@@ -31,6 +33,7 @@ pub fn state(model: &Model) -> Value {
             "Aucun disque proposé. Branchez une clé USB ou une carte SD avec un adaptateur.",
         ),
         "disks": disks_state(model),
+        "burners": burners_state(model),
         "panel": panel_state(model),
         "vault": vault_state(model),
         "running": matches!(model.write, WriteState::Running { .. }) || model.vault.is_busy(),

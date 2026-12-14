@@ -53,7 +53,7 @@ pub(super) fn burn(disc: fn() -> Sim, args: &[&str]) -> (u8, String, String) {
     )
 }
 
-fn bonk(env: &Env, args: &[&str]) -> (u8, String, String) {
+pub(super) fn bonk(env: &Env, args: &[&str]) -> (u8, String, String) {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = execute(
         ["bonk"].into_iter().chain(args.iter().copied()),

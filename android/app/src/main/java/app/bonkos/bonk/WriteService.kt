@@ -19,12 +19,14 @@ class WriteService : OperationService() {
         try {
             when (request) {
                 is Write -> operations.runWrite(request)
+                is Burn -> operations.runBurn(request)
                 is VaultRun -> operations.runVault(request)
                 else -> {}
             }
         } finally {
             when (request) {
                 is Write -> request.device
+                is Burn -> request.device
                 is VaultRun -> request.device
                 else -> null
             }?.let(Bridge.written::add)

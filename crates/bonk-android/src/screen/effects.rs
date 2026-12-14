@@ -57,9 +57,7 @@ pub(super) fn effects_out(
 fn write_out(model: &mut Model, draft: Option<Value>) -> Option<Value> {
     CANCEL.store(false, Ordering::SeqCst);
     let _ = model.update(Message::Write(Event::Started(0)));
-    let mut write = draft?;
-    write["do"] = json!("write");
-    Some(write)
+    draft
 }
 
 /// Saving answers at once, and what the model asks next goes out with it.
@@ -118,12 +116,24 @@ pub(super) fn draft_of(model: &Model) -> Option<Value> {
     else {
         return None;
     };
+    if let Some(drive) = model.drive(disk_id) {
+        return Some(json!({
+            "do": "burn",
+            "drive_id": disk_id,
+            "device": drive.path,
+            "image": image.trim(),
+            "hash": hash.trim(),
+            "erase": model.burn.erase,
+            "size_bytes": model.catalog.signed_size(image.trim()),
+        }));
+    }
     let device = model
         .disks
         .iter()
         .find(|disk| &disk.id == disk_id)
         .map(|disk| disk.path.clone());
     Some(json!({
+        "do": "write",
         "disk_id": disk_id,
         "device": device,
         "image": image.trim(),

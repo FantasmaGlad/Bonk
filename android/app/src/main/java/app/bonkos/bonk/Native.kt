@@ -57,6 +57,17 @@ object Native {
         hybrid: Boolean,
     )
 
+    external fun burn(
+        fd: Int,
+        descriptors: ByteArray,
+        driveId: String,
+        device: String,
+        serial: String,
+        source: String,
+        sha256: String,
+        erase: Boolean,
+    )
+
     /** Blocks: `iso` and `name` for `add`; Rust fetches GRUB for `init` and `update`. */
     external fun vault(
         fd: Int,

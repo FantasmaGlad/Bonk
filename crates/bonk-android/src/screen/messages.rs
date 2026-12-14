@@ -1,10 +1,12 @@
 use bonk_ui::browse::BrowseMessage;
+use bonk_ui::burn::BurnMessage;
 use bonk_ui::catalog::CatalogState;
 use bonk_ui::event::{Event, Outcome};
 use bonk_ui::model::{Message, Model};
 use bonk_ui::vault::VaultMessage;
 use serde_json::Value;
 
+use super::burners::burner_of;
 use super::drives::disk_of;
 
 fn vault_message(action: &str) -> Option<VaultMessage> {
@@ -40,6 +42,12 @@ pub(super) fn message_of(input: &Value, model: &Model) -> Option<Message> {
             .iter()
             .filter_map(disk_of)
             .collect())),
+        "burners" => Message::Burn(BurnMessage::Drives(Ok(input["burners"]
+            .as_array()?
+            .iter()
+            .filter_map(burner_of)
+            .collect()))),
+        "erase" => Message::Burn(BurnMessage::ToggleErase(flag())),
         "tick" => Message::Tick,
         "clock" => Message::Clock,
         "select" => Message::Select(text_of("id")?),

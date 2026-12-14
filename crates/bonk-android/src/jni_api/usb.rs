@@ -1,9 +1,11 @@
 use std::fs::File;
+use std::io;
 use std::os::fd::{FromRawFd, RawFd};
 
 use bonk_core::msc::{BulkTransport, UsbDisk};
 use bonk_core::{BlockDevice, partition};
 use bonk_hal::usbfs::UsbfsTransport;
+use bonk_ops::job::{self, Optical};
 use jni::EnvUnowned;
 use jni::errors::Error;
 use jni::objects::{JByteArray, JClass, JString};
@@ -29,7 +31,16 @@ pub(super) fn transport(fd: RawFd, descriptors: &[u8]) -> Result<UsbfsTransport,
     Ok(transport)
 }
 
+pub(super) fn optical(fd: RawFd, descriptors: Vec<u8>, id: String, path: String) -> Optical {
+    let open = move || transport(fd, &descriptors).map_err(io::Error::other);
+    Optical::usb(open, id, path)
+}
+
 fn probe(fd: RawFd, descriptors: &[u8]) -> Result<serde_json::Value, String> {
+    let identified = job::usb_burner(transport(fd, descriptors)?);
+    if let Some(burner) = identified.map_err(|error| error.message)? {
+        return Ok(screen::probed(&burner));
+    }
     let disk = UsbDisk::open(transport(fd, descriptors)?).map_err(|error| error.to_string())?;
     let layout = partition::inspect(&disk).map_err(|error| error.to_string())?;
     Ok(serde_json::json!({

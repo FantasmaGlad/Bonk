@@ -60,6 +60,7 @@ pub struct Io {
     pub rescan: RescanFn,
     pub pause: Box<dyn Fn()>,
     pub awake: AwakeFn,
+    pub awake_advice: Option<&'static str>,
 }
 
 impl Default for Io {
@@ -97,6 +98,7 @@ impl Io {
             }),
             pause: Box::new(|| std::thread::sleep(std::time::Duration::from_millis(250))),
             awake: Box::new(bonk_hal::awake::keep_awake),
+            awake_advice: bonk_hal::platform::current().awake_advice(),
             cancelled: Box::new(move || cancelled()),
         }
     }

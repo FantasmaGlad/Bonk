@@ -13,6 +13,7 @@ mod report;
 mod tests;
 #[cfg(test)]
 mod trial_tests;
+mod usb;
 mod verify;
 #[cfg(test)]
 mod verify_tests;
@@ -33,6 +34,7 @@ pub use backup::{DiscBackupDone, DiscBackupJob, backup_disc};
 use copies::Copies;
 use disc::refused;
 pub use report::*;
+pub use usb::{UsbBurner, UsbDisc, usb_burner};
 pub use verify::{DiscReference, DiscVerifyDone, DiscVerifyJob, is_optical_drive, verify_disc};
 
 const WRITE_ONCE_LOST: &str = "an interrupted burn leaves a write-once disc unusable";

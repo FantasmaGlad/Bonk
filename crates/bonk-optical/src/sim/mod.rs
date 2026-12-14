@@ -11,6 +11,9 @@ const OVERWRITABLE: u8 = 3;
 const TEST_WRITE: u8 = 1 << 4;
 pub const TRAY: u8 = 0b001;
 pub const POP_UP: u8 = 0b010;
+const RECORDS: [u16; 11] = [
+    0x08, 0x09, 0x0A, 0x10, 0x11, 0x13, 0x14, 0x15, 0x1A, 0x1B, 0x2B,
+];
 
 pub struct Sim {
     pub(crate) profile: u16,

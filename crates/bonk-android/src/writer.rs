@@ -46,6 +46,7 @@ pub(crate) fn android_io(
         rescan: Box::new(|_, _| Ok(())),
         pause: Box::new(|| std::thread::sleep(std::time::Duration::from_millis(200))),
         awake: Box::new(bonk_hal::awake::keep_awake),
+        awake_advice: None,
     }
 }
 

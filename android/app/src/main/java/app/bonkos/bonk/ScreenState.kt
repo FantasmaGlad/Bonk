@@ -22,6 +22,7 @@ data class ScreenState(
     val notice: String? = null,
     val empty: String = "",
     val disks: List<DiskView> = emptyList(),
+    val burners: BurnersView? = null,
     val panel: Panel? = null,
     /** The vault panel of the chosen disk; it takes the place of the write panel. */
     val vault: VaultView? = null,
@@ -112,6 +113,9 @@ data class DiskView(
     @SerialName("details_button") val detailsButton: String? = null,
 )
 
+@Serializable
+data class BurnersView(val heading: String, val cards: List<DiskView>)
+
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 @JsonClassDiscriminator("kind")
@@ -141,6 +145,26 @@ data class DraftPanel(
     val button: String,
     val enabled: Boolean,
     @SerialName("vault_button") val vaultButton: String,
+) : Panel
+
+@Serializable @SerialName("burn_draft")
+data class BurnDraftPanel(
+    val title: String,
+    @SerialName("image_line") val imageLine: String,
+    @SerialName("drive_line") val driveLine: String,
+    @SerialName("disc_line") val discLine: String,
+    val warning: String,
+    val menu: MenuView,
+    val advanced: Boolean,
+    @SerialName("advanced_button") val advancedButton: String,
+    val pick: String,
+    val hash: String,
+    @SerialName("hash_hint") val hashHint: String,
+    val erase: Boolean,
+    @SerialName("erase_label") val eraseLabel: String,
+    val button: String,
+    val enabled: Boolean,
+    val refusal: String? = null,
 ) : Panel
 
 @Serializable @SerialName("running")

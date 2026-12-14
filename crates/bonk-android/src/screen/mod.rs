@@ -9,6 +9,7 @@ use bonk_ui::incognito::TorSource;
 use bonk_ui::model::{Effect, Model};
 use serde_json::{Value, json};
 
+mod burners;
 mod drives;
 mod effects;
 mod messages;
@@ -16,6 +17,7 @@ mod state;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use burners::probed;
 pub(crate) use drives::{partitions, partitions_of};
 pub use state::state;
 

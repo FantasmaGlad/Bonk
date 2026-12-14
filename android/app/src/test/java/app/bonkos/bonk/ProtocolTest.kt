@@ -33,6 +33,7 @@ class ProtocolTest {
                 OpenLink("https://orbot.app/"),
                 VaultRun("add", "usb-S1-001-002", "/dev/bus/usb/001/002", "/proc/self/fd/43"),
                 VaultRun("update", "usb-S1-001-002", "/dev/bus/usb/001/002"),
+                Burn("usb-001-004", "/dev/bus/usb/001/004", "/x.iso", "", erase = false),
             ),
             answer.effects,
         )
@@ -59,6 +60,18 @@ class ProtocolTest {
                         ),
                     ),
                 ),
+                Burners(
+                    listOf(
+                        Burner(
+                            "/dev/bus/usb/001/004",
+                            "",
+                            "HL-DT-ST DVDRAM GP65NB60",
+                            listOf(9, 10, 17),
+                            BurnerDisc(9, "blank"),
+                        ),
+                    ),
+                ),
+                Erase(true),
                 Tick,
                 Clock,
                 Select("usb-S1-001-002"),
@@ -137,7 +150,7 @@ class ProtocolTest {
             samples.getValue("states").jsonArray.map {
                 Protocol.answer(JsonObject(mapOf("state" to it)).toString()).state
             }
-        assertEquals(9, states.size)
+        assertEquals(10, states.size)
         val (idle, draft, running, finished) = states
         val (vaultReady, vaultBusy, catalogGrid, catalogSystem) = states.drop(4)
         assertEquals(null, idle.browse)
@@ -182,6 +195,14 @@ class ProtocolTest {
         assertEquals(listOf("test", "save"), proxy.buttons.map { it.action })
         assertTrue(proxy.editable && proxy.buttons.all { it.enabled })
         assertTrue(checkNotNull(proxy.notice).startsWith("socks5://"))
+
+        val burning = states[9]
+        val burners = checkNotNull(burning.burners)
+        assertEquals("usb-001-004", burners.cards.single().id)
+        assertTrue(burners.cards.single().selected)
+        val burn = assertIs<BurnDraftPanel>(burning.panel)
+        assertTrue(burn.enabled && !burn.erase)
+        assertEquals(null, idle.burners)
     }
 
     @Test
@@ -208,11 +229,26 @@ class ProtocolTest {
         assertEquals(vault, Protocol.decodeTask(Protocol.encodeTask(vault)))
         val download = DownloadImage("https://d/x.iso", "ab", "x.iso", sizeBytes = 3_000_000_000)
         assertEquals(download, Protocol.decodeTask(Protocol.encodeTask(download)))
+        val burn = Burn("usb-001-004", "/dev/bus/usb/001/004", "https://x/y.iso", "ab", erase = true, sizeBytes = 700_000_000)
+        assertEquals(burn, Protocol.decodeTask(Protocol.encodeTask(burn)))
     }
 
     @Test
     fun aFailedProbeResponseParses() {
         assertEquals("claimInterface refused", Protocol.probe("""{"error":"claimInterface refused"}""").error)
         assertEquals(emptyList(), Protocol.probe("{}").partitions)
+    }
+
+    @Test
+    fun aBurnerProbeResponseParses() {
+        val probe =
+            Protocol.probe(
+                """{"optical":true,"model":"HL-DT-ST DVDRAM GP65NB60","records":[9,10,17],""" +
+                    """"disc":{"profile":9,"state":"blank","size_bytes":null}}""",
+            )
+        assertTrue(probe.optical)
+        assertEquals(listOf(9, 10, 17), probe.records)
+        assertEquals(BurnerDisc(9, "blank"), probe.disc)
+        assertTrue(!Protocol.probe("{}").optical)
     }
 }

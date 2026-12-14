@@ -10,6 +10,8 @@ mod macos;
 mod macos_disk;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 mod termux;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub use termux::{HandedOver, handed_over, usb_id, usb_port};
 #[cfg(target_os = "linux")]
 mod udisks;
 mod unsupported;
@@ -231,6 +233,10 @@ pub trait Platform: Send + Sync {
     fn is_privileged(&self) -> bool;
 
     fn kernel_release(&self) -> Option<String>;
+
+    fn awake_advice(&self) -> Option<&'static str> {
+        None
+    }
 }
 
 /// From its shape: `debug layout` must say so even when the path does not exist.

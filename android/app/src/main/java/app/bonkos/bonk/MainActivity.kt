@@ -155,6 +155,10 @@ class MainActivity : ComponentActivity() {
                 askNotificationsIfNeeded()
                 actions.write(effect)
             }
+            is Burn -> {
+                askNotificationsIfNeeded()
+                actions.burn(effect)
+            }
             is OpenLink -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, effect.url.toUri())) }
                 .onFailure { Log.w(TAG, "no browser for ${effect.url}", it) }
             is SaveSetting -> getPreferences(MODE_PRIVATE).edit { putString(effect.key, effect.value) }

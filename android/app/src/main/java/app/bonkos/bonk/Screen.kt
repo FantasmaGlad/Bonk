@@ -48,7 +48,7 @@ internal fun Screen(
                 Body(panel.message)
                 Primary(panel.close) { send(Dismiss) }
             }
-            is DraftPanel, null -> {}
+            is DraftPanel, is BurnDraftPanel, null -> {}
         }
         // Absent from the published build: only useful with the test key named at build time.
         if (BuildConfig.BENCH_SERIAL.isNotEmpty()) {

@@ -267,6 +267,7 @@ impl Scenario {
                 awake.borrow_mut().push(why.to_owned());
                 Awake::none()
             }),
+            awake_advice: None,
         }
     }
 
