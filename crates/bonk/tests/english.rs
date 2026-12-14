@@ -69,7 +69,6 @@ const COMMANDS: &[&[&str]] = &[
     &["debug", "layout", "missing-image.bin"],
 ];
 
-/// Common French words with no English homograph. Accents are checked separately.
 const WORDS: &[&str] = &[
     "le",
     "la",

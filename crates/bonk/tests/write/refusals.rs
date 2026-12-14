@@ -1,6 +1,5 @@
 use super::*;
 
-/// A refused write leaves the target untouched.
 const REFUSALS: [(&str, &[&str], i32, &str); 3] = [
     ("without --yes", &["--size", "2097152"], 2, "[E2004]"),
     (

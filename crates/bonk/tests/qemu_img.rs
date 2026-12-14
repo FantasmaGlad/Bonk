@@ -1,4 +1,3 @@
-// `qemu-img`, the reference for these formats, exists in CI on Linux only.
 #![cfg(target_os = "linux")]
 
 use std::fs;
@@ -11,7 +10,6 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const MIB: usize = 1 << 20;
 
-/// (extension and expected format, `qemu-img convert` arguments).
 const DISKS: [(&str, &[&str]); 8] = [
     ("qcow2", &["-O", "qcow2"]),
     ("qcow2", &["-O", "qcow2", "-c"]),
@@ -26,8 +24,6 @@ const DISKS: [(&str, &[&str]); 8] = [
     ("vmdk", &["-O", "vmdk", "-o", "subformat=streamOptimized"]),
 ];
 
-/// Data, a hole of zeros, then data again: allocated and absent blocks both occur. The first sector ends
-/// as a partition table does, which a written image must hold.
 fn disk() -> Vec<u8> {
     let mut data: Vec<u8> = (0..5 * MIB).map(|i| (i * 7 % 253) as u8).collect();
     data[MIB..3 * MIB].fill(0);
@@ -79,7 +75,6 @@ fn disks_made_by_qemu_img_are_written_as_qemu_img_reads_them() -> TestResult {
             .args(["convert", "-f", "raw"])
             .args(arguments)
             .args([&source, &packed]))?;
-        // Named, not probed: a fixed VHD is a raw disk with a footer, which probing takes for the disk.
         run(Command::new("qemu-img")
             .args(["convert", "-f", arguments[1], "-O", "raw"])
             .args([&packed, &reference]))?;

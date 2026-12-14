@@ -13,7 +13,6 @@ fn scratch(name: &str) -> std::io::Result<PathBuf> {
     Ok(dir)
 }
 
-/// A listener nothing may reach: every test checks that no direct connection happened.
 fn direct_target() -> std::io::Result<(TcpListener, String)> {
     let direct = TcpListener::bind("127.0.0.1:0")?;
     direct.set_nonblocking(true)?;

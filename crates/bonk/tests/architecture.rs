@@ -127,7 +127,6 @@ fn each_crate_depends_only_on_what_its_layer_allows() {
 }
 
 fn read(file: &Path) -> String {
-    // Windows checks out sources with CRLF line endings.
     fs::read_to_string(file)
         .unwrap_or_default()
         .replace("\r\n", "\n")
@@ -205,7 +204,6 @@ const SYSTEM_MARKERS: &[&str] = &[
     "std::os::",
 ];
 
-/// Known exceptions, each with its reason; an exception no longer needed fails the test.
 const SYSTEM_EXCEPTIONS: &[(&str, &[&str], &str)] = &[
     (
         "bonk-gui/src/lib.rs",
@@ -265,8 +263,6 @@ fn system_specific_code_stays_in_bonk_hal() {
     }
 }
 
-/// A single write door: only the bonk-ops jobs and the system layer open a disk for writing. The window, the
-/// shared screen, the catalog, the CLI and the Android app go through them.
 #[test]
 fn only_the_write_gate_opens_a_disk_for_writing() {
     for name in [
@@ -328,7 +324,6 @@ fn only_the_jobs_reach_an_optical_drive() {
     }
 }
 
-/// A file over this cap, tests apart, gets split: that is where catch-all files are born.
 #[test]
 fn no_production_file_exceeds_the_cap() {
     const CEILING: usize = 700;
@@ -416,7 +411,6 @@ fn catalog_url_is_written_only_once() {
     assert!(read(&definition).contains(&host));
 }
 
-/// Every host written in production code, with its use; image hosts come only from the signed catalog or the user.
 const KNOWN_HOSTS: &[(&str, &str)] = &[
     ("catalog.bonk-os.app", "catalog, its signature and logos"),
     (
@@ -519,7 +513,6 @@ const CONNECTION_MARKERS: &[&str] = &[
     "ureq::run(",
 ];
 
-/// Every caller of `bonk_net::agent`, the one way out, with what it fetches; an entry no longer needed fails.
 const ROUTE_USERS: &[(&str, &str)] = &[
     (
         "bonk-catalog/src/download/http.rs",
@@ -535,8 +528,6 @@ const ROUTE_USERS: &[(&str, &str)] = &[
     ),
 ];
 
-/// Only bonk-net connects, over the route it chose and its own tests prove; a new network feature calls
-/// `bonk_net::agent` and joins `ROUTE_USERS`.
 #[test]
 fn every_connection_takes_the_bonk_net_route() {
     let mut used = vec![false; ROUTE_USERS.len()];

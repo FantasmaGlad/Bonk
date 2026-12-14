@@ -14,7 +14,6 @@ bonk-gui = { workspace = true, optional = true }
 
 [features]
 default = ["gui"]
-# The window. Without it: command-line-only binary, `cargo build -p bonk --no-default-features`.
 gui = ["dep:bonk-gui"]
 
 [[test]]
@@ -33,14 +32,11 @@ serde_json.workspace = true
 [lints]
 workspace = true
 
-# Linux packages: the binary is self-contained, graphics libraries are loaded at run time when present.
 [package.metadata.deb]
 maintainer = "FantasmaGlad <193235053+FantasmaGlad@users.noreply.github.com>"
 section = "utils"
 priority = "optional"
 depends = "libc6"
-# Writing without sudo: UDisks2 opens the disk, polkit asks for authorization. `policykit-1` is polkit's
-# old package name.
 recommends = "udisks2, polkitd | policykit-1"
 extended-description = "Bootable media writer for USB drives, external disks, CD, DVD and BD, with a window and a command line."
 assets = [
@@ -57,7 +53,6 @@ assets = [
     ["assets/icons/256x256/bonk.png", "usr/share/icons/hicolor/256x256/apps/", "644"],
     ["assets/icons/512x512/bonk.png", "usr/share/icons/hicolor/512x512/apps/", "644"],
     ["assets/icons/scalable/bonk.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
-    # Written by the packaging workflow, absent from the repository.
     ["assets/man/*.1.gz", "usr/share/man/man1/", "644"],
 ]
 
@@ -79,7 +74,6 @@ assets = [
     { source = "assets/man/*.1.gz", dest = "/usr/share/man/man1/", mode = "644", doc = true },
 ]
 
-# Named here: the 32-bit package gets no automatic library requirement.
 [package.metadata.generate-rpm.requires]
 glibc = "*"
 

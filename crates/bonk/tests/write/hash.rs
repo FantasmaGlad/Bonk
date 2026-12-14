@@ -29,7 +29,6 @@ fn right_hash_is_accepted_and_announced() -> TestResult {
     let folder = TempDir::new("right-hash")?;
     let source = folder.file("image.img");
     std::fs::write(&source, image(1 << 20))?;
-    // Hash from a first unchecked write: the path under test is the checked one.
     let first = bonk(&[
         "write",
         "--simulate",

@@ -109,7 +109,6 @@ fn compressed_formats_made_by_system_tools() -> TestResult {
         tested += 1;
     }
     eprintln!("{tested} compressed format(s) tried");
-    // gzip is part of every system the tests run on: none at all means the loop proved nothing.
     assert!(tested > 0, "no compression tool found");
     Ok(())
 }

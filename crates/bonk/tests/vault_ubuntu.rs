@@ -14,8 +14,6 @@ fn executable(path: &Path, body: &str) -> std::io::Result<()> {
     fs::set_permissions(path, fs::Permissions::from_mode(0o755))
 }
 
-/// The initrd step with its fixed paths moved under `root`, and a `blkid` that finds the partition at its
-/// `found_at`-th call; `sleep` only counts, so the test never waits.
 fn run_step(
     root: &Path,
     found_at: u32,
