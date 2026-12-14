@@ -1,5 +1,3 @@
-/// Relaunches with software rendering when `open` panics and the fallback is allowed; both steps are injected
-/// so the Xvfb test reaches it, and an ordinary window error is never retried.
 pub(crate) fn run_with_fallback(
     open: impl FnOnce() -> Result<(), String> + std::panic::UnwindSafe,
     can_fall_back: bool,
@@ -8,7 +6,6 @@ pub(crate) fn run_with_fallback(
     match catching_panics(open) {
         Ok(result) => result,
         Err(message) if can_fall_back => {
-            // A driver's refusal can run to pages of shader source: the first line names it.
             log::warn!(
                 target: "bonk::gui", reason = message.lines().next().unwrap_or_default();
                 "window panicked, restarting with the software renderer"
@@ -20,22 +17,16 @@ pub(crate) fn run_with_fallback(
     }
 }
 
-/// Set on the process relaunched with software rendering: it does not relaunch itself.
 const FALLBACK_MARKER: &str = "BONK_RENDER_FALLBACK";
 
 pub(crate) fn fallback_allowed(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> bool {
     var("ICED_BACKEND").is_none() && var(FALLBACK_MARKER).is_none()
 }
 
-/// wgpu treats some driver errors as fatal (panic on the main thread) instead of letting Iced switch to
-/// software rendering: under a virtual display, some VMs or an incomplete driver, the surface cannot be
-/// configured.
 fn catching_panics(
     open: impl FnOnce() -> Result<(), String> + std::panic::UnwindSafe,
 ) -> Result<Result<(), String>, String> {
     let previous = std::panic::take_hook();
-    // Logged, not printed: it would duplicate the fallback, or be repeated in the final error if no fallback
-    // is possible.
     std::panic::set_hook(Box::new(|info| {
         log::debug!(target: "bonk::gui", "panic in the window: {info}");
     }));
@@ -52,9 +43,6 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
         .unwrap_or_else(|| "panic without a message".to_owned())
 }
 
-/// Same arguments, software renderer (`tiny-skia`), waits for it. A new process rather than a variable set
-/// here: changing the environment of a process that already has threads is unsafe, and the renderer state
-/// that just panicked is not reusable.
 pub(crate) fn relaunch_with_software_renderer() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| format!("fallback impossible: {e}"))?;
     let status = std::process::Command::new(exe)

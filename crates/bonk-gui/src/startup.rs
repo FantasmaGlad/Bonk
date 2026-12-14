@@ -5,7 +5,6 @@ use crate::app::{App, Start};
 use crate::link_macos;
 use crate::theme;
 
-/// Raw RGBA: Iced does not decode PNG without one more dependency.
 fn window_icon() -> Option<iced::window::Icon> {
     const SIDE: u32 = 64;
     let pixels = include_bytes!("../assets/bonk-64.rgba").to_vec();
@@ -20,8 +19,6 @@ pub(crate) fn system_theme() -> Option<bool> {
     dark
 }
 
-/// Wayland `app_id` and X11 `WM_CLASS`: the desktop shell finds the icon through the `.desktop` file of that
-/// name.
 #[cfg(target_os = "linux")]
 const APPLICATION_ID: &str = "bonk";
 
@@ -31,15 +28,12 @@ pub(crate) fn launch(start: Start) -> Result<(), String> {
     link_macos::listen();
     iced::application(move || App::new(start.clone()), App::update, App::view)
         .title("Bonk")
-        // Shipped in the binary (SIL OFL 1.1, assets/fonts/OFL.txt): nothing is read from the system or the
-        // network.
         .font(include_bytes!("../assets/fonts/FiraMono-Regular.ttf"))
         .default_font(iced::Font::with_name("Fira Sans"))
         .theme(App::theme)
         .subscription(App::subscription)
         .window(iced::window::Settings {
             icon: window_icon(),
-            // Below this the write panel's buttons no longer fit on one line.
             min_size: Some(Size::new(480.0, 480.0)),
             #[cfg(target_os = "linux")]
             platform_specific: iced::window::settings::PlatformSpecific {
@@ -54,8 +48,6 @@ pub(crate) fn launch(start: Start) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-/// On Unix other than macOS a graphical session is known by its environment variables; elsewhere the system
-/// always provides a display.
 #[cfg(all(unix, not(target_os = "macos")))]
 pub(crate) fn display_available(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> bool {
     ["WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY"]

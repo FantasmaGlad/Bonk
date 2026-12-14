@@ -3,7 +3,6 @@ use std::sync::{LazyLock, OnceLock};
 
 use iced::Color;
 
-/// The colors of one theme, read from `crates/bonk/assets/design/tokens.json`, the file Android reads too.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Colors {
     pub(crate) paper: Color,
@@ -24,7 +23,6 @@ const TOKENS: &str = include_str!("../../../bonk/assets/design/tokens.json");
 
 pub(crate) static RADIUS: LazyLock<f32> = LazyLock::new(|| {
     let tokens: serde_json::Value = serde_json::from_str(TOKENS).unwrap_or_default();
-    // An unreadable file draws square corners: the test below fails on it first.
     tokens["radius"].as_f64().unwrap_or_default() as f32
 });
 
@@ -56,7 +54,6 @@ impl Family {
     }
 }
 
-/// One family per run: the other is never built, and the window relaunches to change it.
 struct Chosen(OnceLock<Family>);
 
 impl Chosen {
@@ -76,7 +73,6 @@ impl Chosen {
 static CHOSEN: Chosen = Chosen::new();
 static INCOGNITO: AtomicBool = AtomicBool::new(false);
 
-/// Before the window opens; later calls change nothing.
 pub(crate) fn choose(dark: bool) {
     CHOSEN.choose(dark);
 }
@@ -138,7 +134,6 @@ pub(crate) mod tests {
         DRAWN.with(Cell::get)
     }
 
-    /// Captures draw on the test's own thread: each picks its palette without touching the run's.
     pub(crate) fn draw_with<T>(palette: &str, capture: impl FnOnce() -> T) -> T {
         let colors: &'static Colors = Box::leak(Box::new(read(palette)));
         DRAWN.with(|drawn| drawn.set(Some(colors)));
@@ -172,7 +167,6 @@ pub(crate) mod tests {
         assert_eq!(*light.colors(true), read("incognito_light"));
     }
 
-    /// WCAG 2.1 relative luminance.
     fn luminance(color: Color) -> f32 {
         let channel = |c: f32| {
             if c <= 0.039_28 {

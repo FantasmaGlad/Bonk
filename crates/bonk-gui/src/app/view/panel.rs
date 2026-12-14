@@ -31,13 +31,10 @@ impl App {
         else {
             return None;
         };
-        // One erasing action on screen at a time: the vault panel replaces the write panel of its disk.
         (disk_id == &disk.id && self.vault.disk_id() != Some(disk.id.as_str()))
             .then(|| boxed(self.draft_panel(disk, image, hash, (*raw, *mbr), *chosen)))
     }
 
-    /// Above the list, independent of it: the disk may be unplugged while the child still runs, and it must
-    /// stay cancellable.
     pub(super) fn active_panel(&self) -> Option<Element<'_, Message>> {
         match &self.write {
             WriteState::Running {
@@ -173,7 +170,6 @@ impl App {
         chosen: Instant,
     ) -> Element<'a, Message> {
         let lang = self.lang;
-        // One clock read per render: the countdown, the button state and its label cannot disagree.
         let elapsed = chosen.elapsed();
         let empty = image.trim().is_empty();
         let refused = self.refuses_address(image);
@@ -278,7 +274,6 @@ impl App {
         )
     }
 
-    /// `toggle`: absent when the option cannot be changed now.
     pub(super) fn option_box<'a>(
         &'a self,
         checked: bool,

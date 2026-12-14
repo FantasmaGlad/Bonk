@@ -43,7 +43,6 @@ use navigation::{LIST, map_key};
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Start {
     pub(crate) view: ViewOptions,
-    /// `None`: the system's language.
     pub(crate) lang: Option<Lang>,
     pub(crate) theme: ThemeChoice,
     pub(crate) dark: bool,
@@ -263,7 +262,6 @@ impl App {
     pub(crate) fn subscription(&self) -> Subscription<Message> {
         let mut subscriptions = vec![
             iced::time::every(REFRESH_EVERY).map(|_| Message::Tick),
-            // A key taken by an input field (the image path) is not a command.
             iced::event::listen_with(|event, status, _window| match event {
                 iced::Event::Keyboard(keyboard::Event::KeyPressed {
                     key,
@@ -271,7 +269,6 @@ impl App {
                     repeat,
                     ..
                 }) if status == iced::event::Status::Ignored => map_key(&key, modifiers, repeat),
-                // On Wayland, winit 0.30 delivers no dropped file: the picker stays the safe way.
                 iced::Event::Window(iced::window::Event::FileDropped(path)) => {
                     Some(Message::ImagePicked(Some(path)))
                 }

@@ -30,8 +30,6 @@ pub(crate) fn primary_button(_theme: &Theme, status: button::Status) -> button::
     }
 }
 
-/// A clickable card or choice: its own outline marks selection and hover, never a second frame around it.
-/// The outline keeps 3:1 against the page (WCAG 1.4.11).
 pub(crate) fn card_button(selected: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     card(selected, false)
 }
@@ -92,7 +90,6 @@ pub(crate) fn checkbox_style(_theme: &Theme, status: checkbox::Status) -> checkb
     }
 }
 
-/// Transparent without focus: the layout does not move when focus moves.
 pub(crate) fn focus_ring(focused: bool) -> impl Fn(&Theme) -> container::Style {
     move |_theme| container::Style {
         border: Border {
