@@ -1,7 +1,6 @@
 #![allow(clippy::expect_used)]
 
 use std::fs;
-use std::path::PathBuf;
 use std::process::{Command, Output};
 
 use bonk_core::udf::testing::build;
@@ -68,7 +67,7 @@ fn auto_recognizes_a_windows_iso_and_announces_extraction() {
     assert!(plan.status.success(), "{text}");
     assert!(text.contains("extraction, 4 files"), "{text}");
     assert!(text.contains("unsigned loader"), "{text}");
-    assert!(!PathBuf::from(&key).exists());
+    assert!(!std::path::Path::new(&key).exists());
 }
 
 #[cfg(target_os = "linux")]
