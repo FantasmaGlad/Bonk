@@ -17,7 +17,6 @@ fn a_body_that_stops_coming_fails_instead_of_waiting() -> Result<(), Box<dyn std
         let _ = stream.read(&mut request)?;
         stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nfirst bytes")?;
         stream.flush()?;
-        // The connection stays open and silent until the client has given up.
         let _ = held.recv();
         Ok(())
     });

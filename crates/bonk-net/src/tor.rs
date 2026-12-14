@@ -2,13 +2,11 @@ use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::time::Duration;
 
-// Tor and Orbot, Tor Browser, then the ports Orbot moves to when 9050 is taken.
 const PORTS: [u16; 11] = [
     9050, 9150, 9051, 9052, 9053, 9054, 9055, 9056, 9057, 9058, 9059,
 ];
 const HOST: Ipv4Addr = Ipv4Addr::LOCALHOST;
 const PATIENCE: Duration = Duration::from_millis(300);
-// RFC 1928: version 5, one method offered, no authentication.
 const GREETING: [u8; 3] = [5, 1, 0];
 const ACCEPTED: [u8; 2] = [5, 0];
 
@@ -31,13 +29,11 @@ fn first_socks(ports: &[u16]) -> Option<SocketAddr> {
         .find(speaks_socks5)
 }
 
-/// A SOCKS5 answer does not prove it is Tor: the caller offers it, never enables it.
 #[must_use]
 pub fn detect() -> Option<String> {
     first_socks(&PORTS).map(|address| format!("socks5h://{address}"))
 }
 
-/// Where [`detect`] looks, consecutive ports shown as one range.
 #[must_use]
 pub fn searched() -> String {
     let mut ports = PORTS;

@@ -3,7 +3,6 @@ use std::fmt;
 use super::address::MAX_ADDRESS;
 use super::credentials::MAX_LEN;
 
-/// No message repeats the address: it may hold a password.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProxyError {
     TooLong,

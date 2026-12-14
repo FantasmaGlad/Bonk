@@ -6,7 +6,6 @@ use crate::Secret;
 
 pub(super) const MAX_ADDRESS: usize = 2048;
 
-/// Shown with its password masked; only [`ProxyAddress::secret_url`] carries it, for the HTTP client.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ProxyAddress {
     scheme: Scheme,
@@ -16,8 +15,6 @@ pub struct ProxyAddress {
 }
 
 impl ProxyAddress {
-    /// # Errors
-    /// Too long, missing or refused scheme, path, malformed credentials, host or port.
     pub fn parse(text: &str) -> Result<Self, ProxyError> {
         let text = text.trim();
         if text.len() > MAX_ADDRESS {
@@ -42,10 +39,6 @@ impl ProxyAddress {
         })
     }
 
-    /// The address, then a user and a password as a person types them; empty fields add nothing.
-    ///
-    /// # Errors
-    /// Those of [`Self::parse`], a user given twice, a control character or an over-long field.
     pub fn with_login(address: &str, user: &str, password: &Secret) -> Result<Self, ProxyError> {
         let mut parsed = Self::parse(address)?;
         if user.is_empty() && password.is_empty() {
@@ -58,8 +51,6 @@ impl ProxyAddress {
         Ok(parsed)
     }
 
-    /// The three fields a person edits: the address without its login, the user and the password,
-    /// decoded. `None` when the login is not UTF-8 once decoded.
     #[must_use]
     pub fn login_fields(&self) -> Option<(String, String, Secret)> {
         let bare = Self {

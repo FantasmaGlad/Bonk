@@ -2,11 +2,9 @@ use std::fmt;
 
 use super::ProxyError;
 
-/// Each sends the destination name to the proxy: behind a proxy, Bonk never resolves a name itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scheme {
     Http,
-    /// CONNECT inside TLS: the proxy certificate is verified like a site's, the login travels encrypted.
     Https,
     Socks5h,
 }
@@ -24,8 +22,6 @@ impl Scheme {
     }
 }
 
-/// The same address with `socks5h://`, when it was written `socks5://` or `socks://`: the one change that
-/// keeps names away from this machine's resolver.
 #[must_use]
 pub fn socks5h_instead(text: &str) -> Option<String> {
     let text = text.trim();

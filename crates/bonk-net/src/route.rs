@@ -8,7 +8,6 @@ use crate::{ProxyAddress, ProxyError};
 
 enum Route {
     Direct,
-    /// The proxy and its address as shown, password masked.
     Proxy(Proxy, String),
     Blocked(String),
 }
@@ -19,7 +18,6 @@ thread_local! {
     static TRIED: RefCell<Option<Proxy>> = const { RefCell::new(None) };
 }
 
-/// The network is closed for the process: an unknown route must never fall back to a direct connection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Blocked(String);
 
@@ -31,22 +29,12 @@ impl fmt::Display for Blocked {
 
 impl std::error::Error for Blocked {}
 
-/// Every later request of the process goes through `address`; an unreachable proxy is an error, never a
-/// direct connection.
-///
-/// # Errors
-/// Address refused by the HTTP client.
 pub fn route_through(address: &ProxyAddress) -> Result<(), ProxyError> {
     let proxy = Proxy::new(address.secret_url().expose()).map_err(|_| ProxyError::Refused)?;
     set(Route::Proxy(proxy, address.to_string()));
     Ok(())
 }
 
-/// `run` reaches the network through `address` on this thread only; the route of the process, and every other
-/// thread, stay as they are.
-///
-/// # Errors
-/// Address refused by the HTTP client.
 pub fn through<T>(address: &ProxyAddress, run: impl FnOnce() -> T) -> Result<T, ProxyError> {
     struct Restore;
     impl Drop for Restore {
@@ -72,7 +60,6 @@ fn set(route: Route) {
     *ROUTE.write().unwrap_or_else(PoisonError::into_inner) = route;
 }
 
-/// The route of the process as a person reads it, the password masked.
 #[must_use]
 pub fn shown() -> String {
     match &*ROUTE.read().unwrap_or_else(PoisonError::into_inner) {

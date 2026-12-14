@@ -2,7 +2,6 @@ use std::fmt::Write;
 
 use crate::Secret;
 
-/// RFC 3986 percent-encoding of every byte but the unreserved ones.
 pub(super) fn encode(text: &str) -> Secret {
     let mut encoded = Secret::new(String::with_capacity(text.len() * 3));
     let out = encoded.edit();
@@ -16,7 +15,6 @@ pub(super) fn encode(text: &str) -> Secret {
     encoded
 }
 
-/// `text` holds only well-formed escapes; `None` when the bytes are not UTF-8.
 pub(super) fn decode(text: &str) -> Option<Secret> {
     let bytes = text.as_bytes();
     let mut decoded = zeroize::Zeroizing::new(Vec::with_capacity(bytes.len()));
@@ -40,7 +38,6 @@ pub(super) fn decode(text: &str) -> Option<Secret> {
     std::str::from_utf8(&decoded).ok().map(Secret::from)
 }
 
-/// Length once decoded; `text` holds only well-formed escapes.
 pub(super) fn decoded_len(text: &str) -> usize {
     text.len() - 2 * text.bytes().filter(|&b| b == b'%').count()
 }
