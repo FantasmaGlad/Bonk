@@ -9,7 +9,6 @@ pub fn ui_event(message: &Message) -> Option<(&'static str, String)> {
         Message::ToggleDetails => ("toggle_details", String::new()),
         Message::Nav(nav) => ("key", format!("{nav:?}")),
         Message::Copy => ("click_copy", String::new()),
-        // Length only: a path may say who the user is.
         Message::ImageInput(text) => (
             "type_image_path",
             format!("{} characters", text.chars().count()),
@@ -31,7 +30,6 @@ pub fn ui_event(message: &Message) -> Option<(&'static str, String)> {
         | Message::MenuBase(value)
         | Message::MenuSystem(value)
         | Message::MenuArch(value) => ("menu_filter", value.clone().unwrap_or_default()),
-        // One line per keystroke would drown the log: the text itself says nothing useful.
         Message::MenuSearch(_) => ("menu_search", String::new()),
         Message::MenuChose(choice) => ("menu_chose", choice.label.clone()),
         Message::ToggleAdvanced => ("click_advanced", String::new()),
@@ -93,7 +91,6 @@ pub(super) fn settings_event(
     })
 }
 
-/// Neither the address nor the login is logged: only what was done.
 pub(super) fn proxy_event(message: &crate::proxy::ProxyMessage) -> Option<(&'static str, String)> {
     use crate::proxy::ProxyMessage;
     Some(match message {

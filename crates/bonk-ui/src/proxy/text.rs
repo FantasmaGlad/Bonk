@@ -31,7 +31,6 @@ impl Model {
         }
     }
 
-    /// Where every connection goes now, without the login.
     #[must_use]
     pub fn route_line(&self) -> String {
         let lang = self.lang;
@@ -107,7 +106,6 @@ impl Model {
         }
     }
 
-    /// Why the test is off, or the outcome of the last test or save.
     #[must_use]
     pub fn proxy_status(&self) -> Option<String> {
         let lang = self.lang;

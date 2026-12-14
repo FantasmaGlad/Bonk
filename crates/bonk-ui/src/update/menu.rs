@@ -41,7 +41,6 @@ impl Model {
     }
 
     pub(super) fn on_catalog_loaded(&mut self, result: Result<catalog::Shelf, String>) -> Effects {
-        // A read started before the switch may still answer.
         if self.offline {
             return Vec::new();
         }
@@ -53,7 +52,6 @@ impl Model {
             }
             Err(error) => {
                 log::warn!(target: "bonk::gui", reason = error.as_str(); "catalog unavailable");
-                // Without a list the manual way is the only one: it shows itself.
                 self.advanced = true;
                 CatalogState::Failed(error)
             }
@@ -62,7 +60,6 @@ impl Model {
         Vec::new()
     }
 
-    /// The catalog is read at once, without waiting for a disk; offline the link is ignored.
     pub fn request_image(&mut self, id: String) -> Effects {
         if self.offline {
             log::info!(target: "bonk::gui", image = id.as_str(); "link ignored: offline mode");
@@ -79,7 +76,6 @@ impl Model {
         self.read_catalog()
     }
 
-    /// Only an empty draft: what the user typed or chose is never replaced.
     pub(super) fn fill_requested(&mut self) {
         let Some((_, crate::model::Requested::Ready(choice))) = self.requested() else {
             return;
@@ -105,7 +101,6 @@ impl Model {
         Vec::new()
     }
 
-    /// Reads the catalog when the write panel opens, and retries after a failed read.
     pub(crate) fn load_menu(&mut self) -> Effects {
         let needed = matches!(
             self.catalog,

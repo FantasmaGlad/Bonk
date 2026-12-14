@@ -1,6 +1,5 @@
 use bonk_hal::Lang;
 
-/// Id, English and French label, in the order the filter offers them; any other id is shown as it is.
 const DESKTOPS: [(&str, &str, &str); 19] = [
     ("gnome", "GNOME", "GNOME"),
     ("kde", "KDE Plasma", "KDE Plasma"),
@@ -50,7 +49,6 @@ pub fn media_label(id: &str, lang: Lang) -> String {
     label(&MEDIA, id, lang)
 }
 
-/// Known ids first, in their order, then the others sorted: a new catalog value still appears.
 pub(super) fn ordered<'a>(ids: impl Iterator<Item = &'a str>, known: Order) -> Vec<String> {
     let order: &[(&str, &str, &str)] = match known {
         Order::Desktops => &DESKTOPS,

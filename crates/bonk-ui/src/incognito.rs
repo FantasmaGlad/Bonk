@@ -1,7 +1,6 @@
 use crate::catalog::CatalogState;
 use crate::model::{Effect, Effects, Focus, Message, Model};
 
-/// Where to get a Tor that Bonk reaches, offered when none answers: Bonk never installs it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TorSource {
     pub link: &'static str,
@@ -18,7 +17,6 @@ impl TorSource {
             "Incognito : aucun Tor en marche. Ouvrez le navigateur Tor et connectez-le, ou lancez le service tor.",
         ],
     };
-    // Tor Browser for Android keeps its Tor to itself: other apps reach Tor through Orbot.
     pub const ANDROID: Self = Self {
         link: "https://orbot.app/",
         shown: "orbot.app",
@@ -41,7 +39,6 @@ impl Model {
         self.use_tor && self.tor.is_some() && !self.offline
     }
 
-    /// Incognito asked for while no Tor answers yet: nothing may reach the network meanwhile.
     #[must_use]
     pub fn tor_awaited(&self) -> bool {
         self.use_tor && self.tor.is_none() && !self.offline
@@ -63,7 +60,6 @@ impl Model {
         }
     }
 
-    /// The only way the catalog is asked for: never before Tor when incognito is waiting for it.
     pub(crate) fn read_catalog(&mut self) -> Effects {
         if self.tor_awaited() {
             self.catalog = CatalogState::Failed(
@@ -107,7 +103,6 @@ impl Model {
         })
     }
 
-    /// Turned on only with a Tor answering now: a setting nothing could honor would hold every start.
     #[must_use]
     pub fn can_start_incognito(&self) -> bool {
         self.incognito_at_start || self.tor.is_some()
@@ -131,7 +126,6 @@ impl Model {
         }
     }
 
-    /// Looked for at start and again at each refresh until one answers: Orbot or Tor may start after Bonk.
     pub(crate) fn watch_tor(&self) -> Option<Effect> {
         (!self.offline && self.tor.is_none()).then_some(Effect::DetectTor)
     }
@@ -151,7 +145,6 @@ impl Model {
             Message::ToggleTor(on) => {
                 self.focus = Some(Focus::Tor);
                 let before = (self.incognito(), self.tor_awaited());
-                // Turning it off is always possible, even while Tor is awaited.
                 self.use_tor = on && self.tor.is_some() && !self.offline;
                 if (self.incognito(), self.tor_awaited()) != before {
                     return self.reload_catalog();

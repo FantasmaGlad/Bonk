@@ -31,7 +31,6 @@ pub fn write_button(lang: Lang, elapsed: Duration, image_empty: bool) -> String 
     }
 }
 
-/// The kept file stands for an image, feminine in French.
 #[must_use]
 pub fn kept_line(lang: Lang, file_name: &str) -> String {
     match lang {

@@ -41,8 +41,6 @@ impl Model {
         Vec::new()
     }
 
-    /// Opens the write panel on an offered disk, closes it otherwise. A running write or its result does not
-    /// move: the disk may be gone, and it must still be possible to cancel or read the error code.
     pub fn sync_write(&mut self) {
         if matches!(
             self.write,
@@ -73,8 +71,6 @@ impl Model {
         }
     }
 
-    /// While the network is closed (offline, Tor awaited) an image is a local file: a web address would reach the
-    /// network.
     #[must_use]
     pub fn refuses_address(&self, image: &str) -> bool {
         let image = image.trim().to_ascii_lowercase();
@@ -99,8 +95,6 @@ impl Model {
         }
     }
 
-    /// An image, the cooling-off delay over, an address the route allows, and no vault action on a drive:
-    /// one drive process at a time. The caller reads the clock once, for the button and its label alike.
     #[must_use]
     pub fn write_ready(&self, image: &str, elapsed: Duration) -> bool {
         !image.trim().is_empty()

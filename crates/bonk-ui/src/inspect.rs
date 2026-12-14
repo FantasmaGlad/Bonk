@@ -24,7 +24,6 @@ pub fn signer_of(report: &Value) -> Option<Signer> {
         .ok()
 }
 
-// An address is read only once downloaded.
 fn is_local(image: &str) -> bool {
     !image.is_empty() && !image.contains("://")
 }

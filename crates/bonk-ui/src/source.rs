@@ -4,7 +4,6 @@ use bonk_core::format::table::TableKind;
 
 use crate::model::{Model, WriteState};
 
-/// Each fills the write panel the same way, so a new source needs no change to the views.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImageSource {
     Catalog { url: String, sha256: String },
@@ -13,7 +12,6 @@ pub enum ImageSource {
 }
 
 impl ImageSource {
-    /// The menu only names catalog images: any other source shows itself in the options.
     #[must_use]
     pub fn shows_options(&self) -> bool {
         !matches!(self, Self::Catalog { .. })
@@ -21,7 +19,6 @@ impl ImageSource {
 }
 
 impl Model {
-    /// A known hash gives the mode back to Bonk; a chosen file keeps the hash and mode the user set.
     pub fn fill_draft(&mut self, source: &ImageSource) {
         let (shown, known) = match source {
             ImageSource::Catalog { url, sha256 } => (url.clone(), Some(sha256)),

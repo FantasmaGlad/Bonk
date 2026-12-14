@@ -14,12 +14,9 @@ pub struct ViewOptions {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WriteView<'a> {
     pub image: &'a str,
-    /// Hex hash, or path or address of a checksum file; empty: none.
     pub hash: &'a str,
     pub raw: bool,
-    /// MBR for a Windows drive, the `bonk write` default; GPT otherwise.
     pub mbr: bool,
-    /// An internal disk, confirmed in the window: `bonk write` requires `--force` for it.
     pub force: bool,
     pub file_name: Option<&'a str>,
     pub hybrid: bool,
@@ -122,7 +119,6 @@ pub fn config_set_args(key: &str, value: &str) -> Vec<String> {
     ["config", "set", key, value].map(str::to_owned).into()
 }
 
-/// Without a value: `bonk config set` reads it from standard input, never from the arguments other users see.
 #[must_use]
 pub fn config_set_from_stdin_args(key: &str) -> Vec<String> {
     ["config", "set", key].map(str::to_owned).into()
@@ -133,7 +129,6 @@ pub fn proxy_pause_args(paused: bool) -> Vec<String> {
     config_set_args(PROXY_PAUSED, if paused { "true" } else { "false" })
 }
 
-/// Saving or removing the proxy from the window means using it: a pause left over must not hide it.
 #[must_use]
 pub fn proxy_unpause_args() -> Vec<String> {
     config_reset_args(PROXY_PAUSED)
@@ -184,7 +179,6 @@ pub fn equivalent_commands(
     commands
 }
 
-/// Quotes what would not be a safe shell word (POSIX; in PowerShell single quotes do the same).
 pub(crate) fn shell_quote(text: &str) -> String {
     let safe = !text.is_empty()
         && text
