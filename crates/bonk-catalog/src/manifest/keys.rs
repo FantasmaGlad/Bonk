@@ -1,4 +1,3 @@
-/// Current key, then an offline backup that outlives its loss without a new release.
 pub const TRUSTED_KEYS: [[u8; 32]; 2] = parse(include_str!("trusted-keys.txt"));
 
 const fn nibble(digit: u8) -> u8 {

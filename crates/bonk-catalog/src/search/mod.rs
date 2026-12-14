@@ -77,7 +77,6 @@ impl Query {
         self.keeps_kind(image) && self.names(family, image)
     }
 
-    /// Desktop, medium and processor must hold on one image together.
     #[must_use]
     pub fn keeps_kind(&self, image: ImageFacts<'_>) -> bool {
         same(self.desktop.as_deref(), image.desktop)
@@ -108,7 +107,6 @@ fn same(wanted: Option<&str>, value: Option<&str>) -> bool {
     wanted.is_none_or(|wanted| value == Some(wanted))
 }
 
-/// What the file is written to; a catalog without the field says so through `usb_boot`.
 #[must_use]
 pub fn media_of(declared: Option<&str>, usb_boot: bool) -> &str {
     match declared {
@@ -118,7 +116,6 @@ pub fn media_of(declared: Option<&str>, usb_boot: bool) -> &str {
     }
 }
 
-/// Lower case without the accents that Unicode decomposes, as `normalize("NFD")` then dropping the marks.
 #[must_use]
 pub fn fold(text: &str) -> String {
     text.to_lowercase()

@@ -3,8 +3,6 @@ use bonk_core::vault::{VaultFamily, family_errors};
 use super::CatalogError;
 use super::verify::{check_entries, check_grub, parse};
 
-/// The reader's rules without signature, expiry or sequence: what a publisher checks before signing.
-/// A vault family the reader would leave out is a problem too.
 #[must_use]
 pub fn check_unsigned(manifest: &[u8]) -> Vec<String> {
     let catalog = match parse(manifest) {

@@ -19,7 +19,6 @@ fn exchange(stream: &mut TcpStream, names: &mpsc::Sender<String>) -> std::io::Re
     stream.write_all(&[5, 0])?;
     let mut request = [0u8; 4];
     stream.read_exact(&mut request)?;
-    // RFC 1928 address type 3: the proxy resolves the name, DNS did not go direct.
     if request[3] != 3 {
         let _ = names.send(format!("address of type {}", request[3]));
         return Ok(());
