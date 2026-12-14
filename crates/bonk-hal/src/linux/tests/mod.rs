@@ -15,7 +15,6 @@ const USB_PATH: &str =
     "devices/pci0000:00/0000:00:14.0/usb1/1-1/1-1:1.0/host6/target6:0:0/6:0:0:0/block/sdb";
 const SATA_PATH: &str = "devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda";
 
-/// NVMe system disk, as read on a real machine.
 fn desktop(fake: &FakeRoot) -> Result<(), Box<dyn Error>> {
     fake.disk(
         "nvme0n1",

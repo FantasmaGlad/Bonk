@@ -7,16 +7,12 @@ use super::{Notice, Notifier};
 
 const SERVICE: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
-// A stuck notification daemon must not delay the next notice.
 const TIMEOUT: Duration = Duration::from_secs(2);
-/// Matches `bonk.desktop` and the window's `app_id`.
 const DESKTOP_ENTRY: &str = "bonk";
 
-/// The desktop notification service, freedesktop.org Desktop Notifications 1.2.
 #[derive(Default)]
 pub(super) struct SystemNotifier {
     connection: Option<Connection>,
-    /// The daemon's id of the notification on screen: the next one replaces it.
     shown: u32,
     failed: bool,
 }
@@ -48,7 +44,6 @@ impl Notifier for SystemNotifier {
         };
         let mut hints: HashMap<&str, Variant<'_>> = HashMap::new();
         hints.insert("desktop-entry", Variant::from(DESKTOP_ENTRY));
-        // Progress is low urgency; the end stays until the user sees it.
         hints.insert("urgency", Variant::U8(u8::from(notice.last)));
         if let Some(percent) = notice.percent {
             hints.insert("value", Variant::I32(i32::from(percent)));

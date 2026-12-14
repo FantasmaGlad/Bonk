@@ -106,7 +106,6 @@ impl Platform for Windows {
     fn capabilities(&self) -> Vec<Capability> {
         let mut all = native_capabilities(Capability::yes("elevate"));
         for capability in &mut all {
-            // NTFS goes through `Format-Volume`, present on every supported Windows.
             if capability.name == "format.ntfs" {
                 *capability = Capability::yes(&capability.name);
             }
@@ -145,15 +144,12 @@ impl Platform for Windows {
     }
 }
 
-/// Without rights and when elevation is allowed. `BONK_WINDOWS_HELPER=always` forces it on an elevated
-/// process: a CI runner cannot start Bonk without rights, and the full path must be tried there.
 fn through_helper(elevation: Elevation) -> bool {
     elevation == Elevation::Auto
         && (!is_elevated()
             || std::env::var_os("BONK_WINDOWS_HELPER").is_some_and(|v| v == "always"))
 }
 
-/// Unreadable counts as not elevated: the helper then asks for the rights.
 fn is_elevated() -> bool {
     use windows_sys::Win32::Security::{
         GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation,

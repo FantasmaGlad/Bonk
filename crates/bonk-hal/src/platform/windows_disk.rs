@@ -21,10 +21,8 @@ use crate::image::Access;
 use crate::target::OpenTargetError;
 use crate::windows_facts::{disk_number, partition_numbers};
 
-/// Alignment `FILE_FLAG_NO_BUFFERING` requires: the sector, at most 4 KiB on these drives.
 const MEMORY_ALIGN: usize = 4096;
 
-/// The label goes through the environment: PowerShell interprets nothing in it.
 pub(super) fn format_partition(
     partition: &Path,
     fs: Filesystem,
@@ -99,7 +97,6 @@ pub(super) fn prepare(path: &Path, access: Access) -> Result<(), BlockError> {
     }
 }
 
-/// Opened without system buffering: the read-back reads the drive.
 pub(super) struct WindowsDisk {
     file: File,
     size: u64,
@@ -112,7 +109,6 @@ pub(super) fn open(path: &Path, access: Access) -> Result<WindowsDisk, BlockErro
     from_file(open_file(path, access)?, access)
 }
 
-/// Opened here or by the helper. The size is read on the handle: it is that disk.
 pub(super) fn from_file(file: File, access: Access) -> Result<WindowsDisk, BlockError> {
     let geometry = ioctl_raw(
         file.as_raw_handle(),
@@ -136,7 +132,6 @@ pub(super) fn from_file(file: File, access: Access) -> Result<WindowsDisk, Block
     })
 }
 
-/// Aligned slice of a larger `Vec`: no `unsafe` for an API requirement.
 fn aligned(storage: &mut Vec<u8>, len: usize) -> &mut [u8] {
     storage.resize(len + MEMORY_ALIGN, 0);
     let start = storage.as_ptr().align_offset(MEMORY_ALIGN);

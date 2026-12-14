@@ -2,11 +2,6 @@ use std::fs::{File, OpenOptions};
 use std::io;
 use std::path::Path;
 
-/// Fails if `path` exists, symbolic link included. Mode 0600 where files have modes; on Windows the file
-/// inherits the ACL of the user's profile folder.
-///
-/// # Errors
-/// `path` exists, or cannot be created.
 pub fn create_private(path: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -18,10 +13,6 @@ pub fn create_private(path: &Path) -> io::Result<File> {
     options.open(path)
 }
 
-/// Held until the returned file is dropped, or the process ends. Never follows a symbolic link on Unix.
-///
-/// # Errors
-/// `path` cannot be opened or created, or the lock cannot be taken.
 pub fn lock_exclusive(path: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.write(true).create(true).truncate(false);

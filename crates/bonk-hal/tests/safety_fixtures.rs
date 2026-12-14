@@ -24,7 +24,6 @@ struct Scenario {
     #[serde(default)]
     options: FilterOptions,
     expected: Option<BTreeMap<String, Value>>,
-    /// Reuses another set's verdicts: open settings must not lift an exclusion.
     same_as: Option<String>,
 }
 

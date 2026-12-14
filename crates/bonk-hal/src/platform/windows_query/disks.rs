@@ -39,7 +39,6 @@ pub(super) fn layout(handle: &Handle) -> io::Result<Vec<RawPartition>> {
         unsafe { std::slice::from_raw_parts(header.PartitionEntry.as_ptr(), count.min(room)) };
     Ok(entries
         .iter()
-        // With MBR, Windows also lists empty entries numbered 0.
         .filter(|entry| entry.PartitionNumber != 0 && entry.PartitionLength > 0)
         .map(|entry| RawPartition {
             number: entry.PartitionNumber,
@@ -58,7 +57,6 @@ pub(super) fn layout(handle: &Handle) -> io::Result<Vec<RawPartition>> {
         .collect())
 }
 
-/// Size and sector size; `None` without a medium (empty card reader).
 fn geometry(handle: &Handle) -> io::Result<Option<(i64, u32)>> {
     let geometry = match ioctl(
         handle,
@@ -120,7 +118,6 @@ pub(super) fn read_disk(number: u32, instance: Option<String>) -> io::Result<Opt
     }))
 }
 
-/// Descriptive: without it the id falls back to the number.
 pub(super) fn disk_instances() -> HashMap<u32, String> {
     let mut found = HashMap::new();
     let class = GUID_DEVINTERFACE_DISK;
@@ -172,7 +169,6 @@ pub(super) fn interface_path(
     set: HDEVINFO,
     interface: &SP_DEVICE_INTERFACE_DATA,
 ) -> Option<String> {
-    // Aligned buffer: the struct header precedes the UTF-16 path.
     let mut buffer = vec![0u64; 512];
     let detail = buffer
         .as_mut_ptr()

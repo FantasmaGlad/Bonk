@@ -10,7 +10,6 @@ pub enum Access {
     ReadWrite,
 }
 
-/// `access(2)` does not touch the disk.
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "freebsd"))]
 pub(crate) fn has_access(path: &Path, access: Access) -> bool {
     use std::os::unix::ffi::OsStrExt;
@@ -26,8 +25,6 @@ pub(crate) fn has_access(path: &Path, access: Access) -> bool {
     unsafe { libc::access(name.as_ptr(), mode) == 0 }
 }
 
-/// Same file whatever the path: equal canonical paths or, on Unix, same device and inode (hard link). A
-/// missing file is never the same as another.
 #[must_use]
 pub fn same_file(a: &Path, b: &Path) -> bool {
     #[cfg(unix)]
@@ -51,8 +48,6 @@ pub struct FileDevice {
 }
 
 impl FileDevice {
-    /// Sparse, read-write. Refuses to overwrite an existing file: removing it is the caller's explicit
-    /// choice.
     pub fn create(path: &Path, size: u64, block_size: u32) -> Result<Self, BlockError> {
         check_geometry(size, block_size)?;
         let file = OpenOptions::new()
@@ -69,15 +64,10 @@ impl FileDevice {
         })
     }
 
-    /// The size must be a multiple of `block_size`. A path that is not a regular file is refused
-    /// (`InvalidInput`).
     pub fn open(path: &Path, access: Access, block_size: u32) -> Result<Self, BlockError> {
-        // Checked before opening: opening a pipe would block, and opening a device is what this type must
-        // prevent.
         ensure_regular_file(&fs::metadata(path)?)?;
         let read_only = access == Access::ReadOnly;
         let file = OpenOptions::new().read(true).write(!read_only).open(path)?;
-        // Checked again on the open descriptor: the path may have changed meanwhile.
         let metadata = file.metadata()?;
         ensure_regular_file(&metadata)?;
         let size = metadata.len();
@@ -163,14 +153,11 @@ pub(crate) fn write_checked(
     Ok(())
 }
 
-// Positional access: no caller relies on the file cursor.
-
 #[cfg(unix)]
 pub fn read_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<usize> {
     std::os::unix::fs::FileExt::read_at(file, buf, offset)
 }
 
-/// `seek_read` also moves the file cursor, which no reader uses.
 #[cfg(windows)]
 pub fn read_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<usize> {
     std::os::windows::fs::FileExt::seek_read(file, buf, offset)
@@ -185,8 +172,6 @@ pub fn read_exact_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<()>
 fn write_all_at(file: &File, data: &[u8], offset: u64) -> io::Result<()> {
     std::os::unix::fs::FileExt::write_all_at(file, data, offset)
 }
-
-// On Windows `seek_read` and `seek_write` may transfer less than asked: explicit loop.
 
 #[cfg(windows)]
 pub fn read_exact_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<()> {
