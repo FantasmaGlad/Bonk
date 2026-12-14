@@ -65,8 +65,9 @@ fn protocol_errors_with_their_code() {
 
 #[test]
 fn explain_schema_and_configuration() {
-    let file = std::env::temp_dir().join(format!("bonk-serve-config-{}.json", std::process::id()));
-    let _ = std::fs::remove_file(&file);
+    let dir = std::env::temp_dir().join(format!("bonk-serve-config-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let file = dir.join("config.json");
     let mut fake = fake(false, fixed());
     fake.cfg.config_path = Some(file.clone());
     let out = session(
@@ -106,7 +107,8 @@ fn explain_schema_and_configuration() {
         Some(&serde_json::json!("true"))
     );
     assert_eq!(response(&out, 8)["error"]["code"], "E5002");
-    let _ = std::fs::remove_file(&file);
+    assert!(dir.join("config.lock").exists());
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
