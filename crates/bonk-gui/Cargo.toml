@@ -18,12 +18,10 @@ bonk-ui.workspace = true
 sys-locale.workspace = true
 serde_json.workspace = true
 iced.workspace = true
-# Enables the PNG decoder for logos in Iced, which gets it through feature unification.
 image.workspace = true
 rfd.workspace = true
 log.workspace = true
 
-# Already in the tree through rfd: receives bonk:// links, which macOS sends as Apple events.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = [

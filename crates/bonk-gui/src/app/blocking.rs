@@ -1,7 +1,5 @@
 use iced::futures::channel::oneshot;
 
-/// The window's executor has a single thread (`smol` by default): a cold catalog read would hold every other
-/// task behind it. `None` if the work panicked.
 pub(super) fn off_thread<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> impl Future<Output = Option<T>> {
