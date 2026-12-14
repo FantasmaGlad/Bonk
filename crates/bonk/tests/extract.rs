@@ -8,25 +8,7 @@ use bonk_core::udf::testing::build;
 
 mod support;
 
-struct TempDir(PathBuf);
-
-impl TempDir {
-    fn new(label: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("bonk-win-{}-{label}", std::process::id()));
-        let _ = fs::remove_dir_all(&path);
-        fs::create_dir_all(&path).expect("test folder");
-        Self(path)
-    }
-    fn file(&self, name: &str) -> String {
-        self.0.join(name).display().to_string()
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
+use support::Scratch;
 
 fn bonk(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_bonk"))
@@ -60,9 +42,9 @@ fn windows_iso_with(loader_path: &str, machine: u16) -> Vec<u8> {
 }
 
 #[cfg(target_os = "linux")]
-fn volume_of(folder: &TempDir, image: &str) -> String {
+fn volume_of(folder: &Scratch, image: &str) -> String {
     let bytes = fs::read(image).expect("image read");
-    let path = folder.file("volume.fat");
+    let path = folder.file_arg("volume.fat");
     fs::write(&path, &bytes[1 << 20..]).expect("volume write");
     path
 }
@@ -70,8 +52,8 @@ fn volume_of(folder: &TempDir, image: &str) -> String {
 #[cfg(target_os = "linux")]
 #[test]
 fn auto_recognizes_a_windows_iso_and_announces_extraction() {
-    let d = TempDir::new("auto-plan");
-    let (iso, key) = (d.file("win.iso"), d.file("key.img"));
+    let d = Scratch::dir("auto-plan").expect("test folder");
+    let (iso, key) = (d.file_arg("win.iso"), d.file_arg("key.img"));
     fs::write(&iso, windows_iso(0x8664)).expect("ISO write");
     let plan = bonk(&[
         "write",
@@ -95,8 +77,8 @@ fn auto_writes_a_valid_fat32_volume() {
     if !support::tool_available("fsck.vfat") {
         return;
     }
-    let d = TempDir::new("auto");
-    let (iso, key) = (d.file("win.iso"), d.file("key.img"));
+    let d = Scratch::dir("auto").expect("test folder");
+    let (iso, key) = (d.file_arg("win.iso"), d.file_arg("key.img"));
     fs::write(&iso, windows_iso(0x8664)).expect("ISO write");
     let done = bonk(&[
         "write",
@@ -137,8 +119,8 @@ fn auto_writes_a_valid_fat32_volume() {
     assert!(listing.contains("files"), "{listing}");
 }
 
-fn plan(d: &TempDir, iso_bytes: Vec<u8>) -> Output {
-    let (iso, key) = (d.file("win.iso"), d.file("key.img"));
+fn plan(d: &Scratch, iso_bytes: Vec<u8>) -> Output {
+    let (iso, key) = (d.file_arg("win.iso"), d.file_arg("key.img"));
     fs::write(&iso, iso_bytes).expect("ISO write");
     bonk(&[
         "write",
@@ -158,7 +140,7 @@ fn arm64_or_x86_iso_is_written_with_its_architecture() {
         ("arm64", "efi/boot/bootaa64.efi", 0xAA64, "arm64"),
         ("x86", "efi/boot/bootia32.efi", 0x14C, "x86"),
     ] {
-        let d = TempDir::new(label);
+        let d = Scratch::dir(label).expect("test folder");
         let out = plan(&d, windows_iso_with(path, machine));
         let text = String::from_utf8_lossy(&out.stdout);
         assert!(out.status.success(), "{label}: {text}");
@@ -173,13 +155,13 @@ fn arm64_or_x86_iso_is_written_with_its_architecture() {
 
 #[test]
 fn loader_lying_about_its_chip_stays_refused() {
-    let d = TempDir::new("lie");
-    let iso = d.file("lie.iso");
+    let d = Scratch::dir("lie").expect("test folder");
+    let iso = d.file_arg("lie.iso");
     fs::write(&iso, windows_iso_with("efi/boot/bootaa64.efi", 0x8664)).expect("write");
     let forced = bonk(&[
         "write",
         "--simulate",
-        &d.file("key.img"),
+        &d.file_arg("key.img"),
         &iso,
         "--size",
         "134217728",
@@ -193,8 +175,8 @@ fn loader_lying_about_its_chip_stays_refused() {
 
 #[test]
 fn target_too_small_is_refused_without_writing() {
-    let d = TempDir::new("petite");
-    let (iso, key) = (d.file("win.iso"), d.file("key.img"));
+    let d = Scratch::dir("petite").expect("test folder");
+    let (iso, key) = (d.file_arg("win.iso"), d.file_arg("key.img"));
     fs::write(&iso, windows_iso(0x8664)).expect("ISO write");
     let out = bonk(&[
         "write",
@@ -223,8 +205,8 @@ fn windows_iso_bios(loader_path: &str, machine: u16) -> Vec<u8> {
 
 #[test]
 fn mbr_table_carries_bios_code_and_bootmgr_keeps_its_short_name() {
-    let d = TempDir::new("bios");
-    let (iso, key) = (d.file("win.iso"), d.file("key.img"));
+    let d = Scratch::dir("bios").expect("test folder");
+    let (iso, key) = (d.file_arg("win.iso"), d.file_arg("key.img"));
     fs::write(&iso, windows_iso_bios("efi/boot/bootx64.efi", 0x8664)).expect("ISO write");
     let write = |table: &str, extra: &[&str]| {
         let mut args = vec![
@@ -275,8 +257,8 @@ fn mbr_table_carries_bios_code_and_bootmgr_keeps_its_short_name() {
 
 #[test]
 fn iso_without_x86_bootmgr_stays_uefi_only() {
-    let d = TempDir::new("arm-bios");
-    let (iso, key) = (d.file("win.iso"), d.file("key.img"));
+    let d = Scratch::dir("arm-bios").expect("test folder");
+    let (iso, key) = (d.file_arg("win.iso"), d.file_arg("key.img"));
     fs::write(&iso, windows_iso_bios("efi/boot/bootaa64.efi", 0xAA64)).expect("write");
     let out = bonk(&[
         "write",
@@ -298,7 +280,7 @@ fn iso_without_x86_bootmgr_stays_uefi_only() {
 
 #[test]
 fn windows_key_uses_mbr_by_default() {
-    let d = TempDir::new("default");
+    let d = Scratch::dir("default").expect("test folder");
     let out = plan(&d, windows_iso_bios("efi/boot/bootx64.efi", 0x8664));
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(out.status.success(), "{text}");
@@ -312,8 +294,8 @@ fn windows_key_uses_mbr_by_default() {
 
 #[test]
 fn windows_pe_iso_is_written_by_extraction() {
-    let d = TempDir::new("winpe");
-    let (iso, key) = (d.file("pe.iso"), d.file("key.img"));
+    let d = Scratch::dir("winpe").expect("test folder");
+    let (iso, key) = (d.file_arg("pe.iso"), d.file_arg("key.img"));
     let content: Vec<u8> = (0..200_000u32).map(|i| i as u8).collect();
     let pe = build(&[
         ("efi/boot/bootx64.efi", &loader(0x8664)),

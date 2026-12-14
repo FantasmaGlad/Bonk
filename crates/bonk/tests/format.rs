@@ -1,26 +1,8 @@
 mod support;
 
-use std::path::PathBuf;
 use std::process::Command;
 
-use support::{assert_code, diagnostic};
-
-struct Image(PathBuf);
-
-impl Image {
-    fn new(label: &str) -> Self {
-        Self(std::env::temp_dir().join(format!("bonk-format-{}-{label}.img", std::process::id())))
-    }
-    fn arg(&self) -> &str {
-        self.0.to_str().unwrap_or_default()
-    }
-}
-
-impl Drop for Image {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
-}
+use support::{Scratch, assert_code, diagnostic};
 
 fn bonk(args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_bonk"))
@@ -35,7 +17,7 @@ mod read_back {
     use std::process::Command;
 
     use super::support::{assert_code, diagnostic, tool_available};
-    use super::{Image, bonk};
+    use super::{Scratch, bonk};
 
     fn tool(name: &str, args: &[&str]) -> std::process::Output {
         Command::new(name)
@@ -51,7 +33,7 @@ mod read_back {
         std::fs::write(out, &data[start..end]).unwrap_or_else(|e| panic!("{e}"));
     }
 
-    fn format_json(image: &Image, size: &str, extra: &[&str]) -> serde_json::Value {
+    fn format_json(image: &Scratch, size: &str, extra: &[&str]) -> serde_json::Value {
         let mut args = vec![
             "format",
             "--simulate",
@@ -67,10 +49,10 @@ mod read_back {
         serde_json::from_slice(&output.stdout).unwrap_or_else(|e| panic!("{e}"))
     }
 
-    fn check_fat(image: &Image, value: &serde_json::Value, label: &str) {
+    fn check_fat(image: &Scratch, value: &serde_json::Value, label: &str) {
         let first = value["partition"]["first_lba"].as_u64().unwrap_or(0);
         let last = value["partition"]["last_lba"].as_u64().unwrap_or(0);
-        let part = Image::new(&format!("{label}-partition"));
+        let part = Scratch::path(&format!("{label}-partition.img"));
         extract(&image.0, first, last - first + 1, &part.0);
         let fsck = tool("fsck.vfat", &["-n", part.arg()]);
         assert_eq!(fsck.status.code(), Some(0), "{}", diagnostic(&fsck));
@@ -82,7 +64,7 @@ mod read_back {
             return;
         }
         for (size, label) in [("67108864", "64m"), ("536870912", "512m")] {
-            let image = Image::new(label);
+            let image = Scratch::path(&format!("{label}.img"));
             let value = format_json(&image, size, &["--label", "bonk"]);
             let check = tool("sgdisk", &["--verify", image.arg()]);
             assert_code(&check, 0);
@@ -101,7 +83,7 @@ mod read_back {
             ("67108864", "gpt", "exfat-64m"),
             ("1073741824", "mbr", "exfat-1g"),
         ] {
-            let image = Image::new(label);
+            let image = Scratch::path(&format!("{label}.img"));
             let value = format_json(
                 &image,
                 size,
@@ -110,7 +92,7 @@ mod read_back {
             assert_eq!(value["written_by"], "bonk");
             let first = value["partition"]["first_lba"].as_u64().unwrap_or(0);
             let last = value["partition"]["last_lba"].as_u64().unwrap_or(0);
-            let part = Image::new(&format!("{label}-partition"));
+            let part = Scratch::path(&format!("{label}-partition.img"));
             extract(&image.0, first, last - first + 1, &part.0);
             let fsck = tool("fsck.exfat", &["-n", "-v", part.arg()]);
             assert_eq!(fsck.status.code(), Some(0), "{}", diagnostic(&fsck));
@@ -124,7 +106,7 @@ mod read_back {
         if !tool_available("fsck.vfat") {
             return;
         }
-        let image = Image::new("mbr");
+        let image = Scratch::path("mbr.img");
         let value = format_json(&image, "67108864", &["--table", "mbr"]);
         assert_eq!(value["table"], "mbr");
         check_fat(&image, &value, "mbr");
@@ -133,7 +115,7 @@ mod read_back {
 
 #[test]
 fn too_small_for_fat32_creates_no_written_file() {
-    let image = Image::new("small");
+    let image = Scratch::path("small.img");
     let output = bonk(&[
         "format",
         "--simulate",
@@ -153,7 +135,7 @@ fn too_small_for_fat32_creates_no_written_file() {
 
 #[test]
 fn host_systems_are_not_written_to_an_image_file() {
-    let image = Image::new("ntfs");
+    let image = Scratch::path("ntfs.img");
     let output = bonk(&[
         "format",
         "--simulate",

@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn gpt_repair_after_writing_to_larger_media() -> TestResult {
-    let dir = TempDir::new("gpt")?;
+    let dir = Scratch::dir("gpt")?;
     let (source, target) = (source_gpt(&dir)?, dir.file("out.img"));
     let c = file_path(&target);
     let output = write_gpt(&target, &source, "--json")?;
@@ -30,7 +30,7 @@ fn gpt_repair_after_writing_to_larger_media() -> TestResult {
 
 #[test]
 fn repair_gpt_repairs_a_write_made_without_repair_afterwards() -> TestResult {
-    let dir = TempDir::new("gpt-raw")?;
+    let dir = Scratch::dir("gpt-raw")?;
     let (source, brute) = (source_gpt(&dir)?, dir.file("brute.img"));
     let b = file_path(&brute);
     assert_eq!(
@@ -55,7 +55,7 @@ fn repair_gpt_repairs_a_write_made_without_repair_afterwards() -> TestResult {
     Ok(())
 }
 
-fn source_gpt(dir: &TempDir) -> Result<PathBuf, std::io::Error> {
+fn source_gpt(dir: &Scratch) -> Result<PathBuf, std::io::Error> {
     let source = dir.file("gpt.img");
     fs::write(
         &source,
