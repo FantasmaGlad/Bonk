@@ -1,7 +1,5 @@
 use super::*;
 
-/// Logs the cache drop and flags any read before it: on a real disk, a check read before the drop reads the
-/// kernel cache, not the drive.
 pub(super) struct Logged {
     pub(super) inner: Box<dyn BlockDevice>,
     pub(super) log: Log,

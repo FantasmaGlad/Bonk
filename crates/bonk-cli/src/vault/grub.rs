@@ -43,7 +43,6 @@ pub(crate) fn grub(
     let read = |file: GrubFile<'_>, asset: &manifest::Asset| {
         fetch(file_name(file), asset).map_err(|e| e.message)
     };
-    // A folder copied before the catalog offered GRUB for BIOS gives a vault that starts by UEFI only.
     let copied_without_bios = args
         .grub_dir
         .as_ref()

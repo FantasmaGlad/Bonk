@@ -9,7 +9,6 @@ use crate::{
     network, serve, transfer, vault,
 };
 
-/// Command name and generator of its output schema.
 type Entry = (&'static str, fn() -> Value);
 
 pub(crate) fn registry() -> Vec<Entry> {
@@ -124,8 +123,6 @@ mod tests {
             let schema = make();
             assert_eq!(schema["type"], "object", "{name}");
             let properties = schema["properties"].as_object();
-            // Service envelopes are versioned by the protocol (`ready` event), not by a field: only command
-            // outputs carry `schema_version`.
             let key = if name.starts_with("serve-") {
                 "id"
             } else {

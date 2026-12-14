@@ -11,7 +11,6 @@ use crate::errors::Code;
 
 use super::{JSON_SCHEMA_VERSION, LayoutArgs, Outcome};
 
-/// [`open_device`], traced on request: a real disk never has its bytes logged.
 pub(super) fn open_read_only(
     target: &Path,
     trace: Option<crate::transfer::TraceIoArg>,
@@ -27,7 +26,6 @@ pub(super) fn open_read_only(
     })
 }
 
-/// Neither a file nor a path: only the enumeration can name it, so its failure is the answer.
 pub(super) fn disk_named(
     wanted: &str,
     enumerate: impl FnOnce() -> Result<Vec<bonk_hal::Disk>, bonk_hal::EnumerateError>,
@@ -35,12 +33,10 @@ pub(super) fn disk_named(
     let disks = enumerate().map_err(|error| (Code::of_enumeration(&error), error.to_string()))?;
     Ok(disks
         .into_iter()
-        // On Windows a disk named by its path does not exist as a file.
         .find(|d| d.id == wanted || d.path.eq_ignore_ascii_case(wanted))
         .map(|d| PathBuf::from(d.path)))
 }
 
-/// An image, or a real disk by path or stable id, read-only: nothing writes through the returned type.
 fn open_device(target: &Path) -> Result<Box<dyn BlockDevice>, (Code, String)> {
     let platform = bonk_hal::platform::current();
     let disk_path = if target.is_file() || target.is_dir() {

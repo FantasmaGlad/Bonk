@@ -73,8 +73,6 @@ pub(crate) fn load_from(
     Ok((loaded, dir, base))
 }
 
-// No network: a command on a local file stays offline. No copy, or one refused, gives the families this
-// Bonk knows.
 pub(crate) fn saved_families(access: &Access, cache_dir: Option<&Path>) -> Vec<VaultFamily> {
     (access.saved)(cache_dir).map_or_else(default_families, |catalog| {
         families_from(&catalog.vault_families)
@@ -96,8 +94,6 @@ pub(crate) fn saved_catalog(cache_dir: Option<&Path>, keys: &[[u8; 32]]) -> Opti
         .ok()
 }
 
-/// # Errors
-/// Unreadable file, not a list of families, an empty list, or a family the menu would refuse.
 pub(crate) fn families_file(path: &Path) -> Result<Vec<VaultFamily>, JobError> {
     let invalid = |message: String| JobError {
         code: Code::InvalidArgument,
@@ -128,10 +124,8 @@ pub(crate) fn load(
 pub(crate) struct CatalogSource {
     pub(crate) url: PathBuf,
     pub(crate) sha256: String,
-    /// Set only when the address does not end with the file's name.
     pub(crate) file_name: Option<String>,
     pub(crate) size_bytes: u64,
-    /// Starts from a drive only written with `--mode hybrid`.
     pub(crate) hybrid: bool,
     pub(crate) disc_image: bool,
 }

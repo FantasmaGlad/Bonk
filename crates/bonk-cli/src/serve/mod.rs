@@ -33,7 +33,6 @@ use transport::{INTERRUPT_POLL, Incoming, REQUEST_LIMIT, read_lines};
 
 pub(crate) use protocol::{schema_request, schema_response};
 
-/// Bumped at each incompatible change.
 pub(crate) const PROTOCOL: u32 = 1;
 
 pub(crate) type EnumerateFn = Arc<dyn Fn() -> Result<Vec<Disk>, EnumerateError> + Send + Sync>;
@@ -55,14 +54,11 @@ pub(crate) struct Config {
 
 #[derive(Default)]
 struct State {
-    /// Released before the response (`slot.rs`), while `thread.is_finished()` only becomes true afterwards
-    /// and would wrongly refuse the next request.
     slot: JobSlot,
     job: Option<JobHandle>,
     watch: Option<WatchHandle>,
 }
 
-/// Answers an unreadable request or an unknown method itself.
 fn parse(line: &str, out: &Out) -> Option<(Request, Method)> {
     let request: Request = match serde_json::from_str(line) {
         Ok(request) => request,
@@ -174,8 +170,6 @@ pub(crate) fn serve(
     shut_down(&mut state, interrupted)
 }
 
-/// Client gone or stop asked: the running operation stops between two blocks and answers. One that panicked
-/// never sent its result: the service says so by its exit code.
 fn shut_down(state: &mut State, interrupted: bool) -> u8 {
     let mut panicked = false;
     if let Some(job) = state.job.take() {

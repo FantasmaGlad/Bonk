@@ -43,7 +43,6 @@ impl LogArgs {
     }
 }
 
-/// Rendering stays silent without `-v`: graphics libraries log as errors what Bonk recovers from.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Filter {
     default: LevelFilter,
@@ -52,8 +51,6 @@ pub(crate) struct Filter {
 }
 
 impl Filter {
-    /// `verbose` from `-v`, `spec` from `BONK_LOG`: `gui=debug,hal=trace`, or a single level (`debug`) for
-    /// every component.
     pub(crate) fn new(verbose: u8, spec: Option<&str>) -> Result<Self, String> {
         let (default, render) = match verbose {
             0 => (LevelFilter::Warn, LevelFilter::Off),
@@ -63,7 +60,6 @@ impl Filter {
         Self::with_levels(default, render, spec)
     }
 
-    /// `--quiet`: errors only. `BONK_LOG`, asked explicitly, has the last word.
     fn quiet(spec: Option<&str>) -> Result<Self, String> {
         Self::with_levels(LevelFilter::Error, LevelFilter::Error, spec)
     }
@@ -115,7 +111,6 @@ impl Filter {
             })
     }
 
-    /// For `log::set_max_level`: beyond it nothing is even built.
     fn max_level(&self) -> LevelFilter {
         self.per_component
             .values()
@@ -132,8 +127,6 @@ fn parse_level(text: &str) -> Result<LevelFilter, String> {
     })
 }
 
-/// An explicit `bonk::<component>` target, else the emitting crate; anything not ours (Iced, wgpu, winit...)
-/// is rendering.
 fn component_of(target: &str) -> &'static str {
     if let Some(explicit) = target.strip_prefix("bonk::") {
         let name = explicit.split("::").next().unwrap_or_default();
@@ -151,7 +144,6 @@ fn component_of(target: &str) -> &'static str {
     }
 }
 
-/// UTC ISO 8601 to the millisecond.
 pub(crate) fn iso8601(time: SystemTime) -> String {
     let since = time.duration_since(UNIX_EPOCH).unwrap_or_default();
     let secs = since.as_secs();
@@ -166,7 +158,6 @@ pub(crate) fn iso8601(time: SystemTime) -> String {
     )
 }
 
-/// Structured fields of an event (`id = "usb-key"; "message"`).
 #[derive(Default)]
 struct Fields(Vec<(String, serde_json::Value)>);
 
@@ -188,12 +179,10 @@ impl<'kvs> VisitSource<'kvs> for Fields {
 
 fn fields_of(record: &Record<'_>) -> Fields {
     let mut fields = Fields::default();
-    // A field read error must not lose the event itself.
     let _ = record.key_values().visit(&mut fields);
     fields
 }
 
-/// No trailing newline.
 pub(crate) fn format_event(
     format: LogFormat,
     time: SystemTime,
@@ -258,7 +247,6 @@ impl Log for Sink {
             return;
         }
         let line = format_event(self.format, SystemTime::now(), &self.session, record);
-        // A log that cannot be written must never stop the operation it describes.
         let _ = writeln!(io::stderr().lock(), "{line}");
         if let Some(file) = &self.file
             && let Ok(mut file) = file.lock()
@@ -283,7 +271,6 @@ pub(crate) struct Settings {
 }
 
 impl Settings {
-    /// `default_format` comes from `bonk config` (`log.format`); `--log-format` wins.
     pub(crate) fn from_args(
         args: &LogArgs,
         env_spec: Option<&str>,
@@ -344,7 +331,6 @@ mod tests {
     fn utc_dates() {
         assert_eq!(iso8601(at(0, 0)), "1970-01-01T00:00:00.000Z");
         assert_eq!(iso8601(at(1_700_000_000, 42)), "2023-11-14T22:13:20.042Z");
-        // 29 February of a leap year, and the 1 March after.
         assert_eq!(iso8601(at(951_782_400, 0)), "2000-02-29T00:00:00.000Z");
         assert_eq!(iso8601(at(951_868_800, 0)), "2000-03-01T00:00:00.000Z");
         assert_eq!(iso8601(at(4_102_444_799, 999)), "2099-12-31T23:59:59.999Z");

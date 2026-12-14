@@ -17,7 +17,6 @@ mod redact;
 
 use redact::{redact, sanitize_reads, serials};
 
-/// Bumped at each incompatible change.
 const SCHEMA_VERSION: u32 = 1;
 
 /// Support report (read-only, JSON)
@@ -138,7 +137,6 @@ pub(crate) fn build(
     build_with_capture(args, env, enumeration, None)
 }
 
-/// An enumeration failure is not a diagnosis failure: it is in the report.
 pub(crate) fn build_with_capture(
     args: &DiagnoseArgs,
     env: &Environment,

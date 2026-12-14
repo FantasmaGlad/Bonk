@@ -14,7 +14,6 @@ use crate::serve::protocol::{Failure, failure};
 
 use super::*;
 
-/// Every parameter is parsed whatever the operation, so a malformed one is always refused.
 pub(in crate::serve) struct DiskArgs {
     options: FilterOptions,
     target: Target,
@@ -97,7 +96,6 @@ pub(in crate::serve) struct WriteSource {
     pub(in crate::serve) hybrid: bool,
 }
 
-/// A catalog image takes its hash and file name from the signed catalog; no client value may replace them.
 pub(in crate::serve) fn write_source(p: &TransferParams) -> Result<WriteSource, Failure> {
     let Some(id) = &p.image else {
         if p.anyway {

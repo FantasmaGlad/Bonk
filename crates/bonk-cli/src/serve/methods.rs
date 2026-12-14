@@ -124,7 +124,6 @@ fn disk_info(params: &Value, cfg: &Config) -> Result<Value, Failure> {
     .map_err(json_error)
 }
 
-// The saved view options are not applied: the diagnosis shows the raw verdict.
 fn debug_filter(params: &Value, cfg: &Config) -> Result<Value, Failure> {
     let p: TargetParams = parse(params)?;
     debug::filter_value(&p.target, asked_options(&p), &enumerate(cfg)?)

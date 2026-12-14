@@ -39,7 +39,6 @@ impl ConfigAction {
     }
 }
 
-/// The value is never shown: it may hold a proxy password.
 impl fmt::Debug for ConfigAction {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

@@ -104,7 +104,6 @@ fn hash_reads_from_a_local_or_remote_sums_file() {
     let (distant, _) = serve_file(line.into_bytes());
     let empty = TempSource::from_bytes("empty-sums", b"# nothing\n");
     let scenario = Scenario::new();
-    // An empty checksum file names the image it misses.
     for (sums, expected) in [(local.arg(), 0), (distant, 0), (empty.arg(), EXIT_USAGE)] {
         let cache = TempSource::path("cache-sums");
         let (code, out, err) = scenario.run(&[

@@ -22,7 +22,6 @@ pub(crate) struct Env {
     pub(crate) catalog: catalog::Access,
     pub(crate) notices: crate::notices::Opener,
     pub(crate) privileged: bool,
-    /// Built without the window: with no command, the help is the expected answer.
     pub(crate) windowless: bool,
     pub(crate) installs_route: bool,
 }
@@ -47,8 +46,6 @@ impl Env {
     }
 }
 
-/// An unreadable file does not stop a read command (defaults, warning in the log); `bonk config` reports it
-/// itself.
 pub(crate) fn stored_settings(
     stored: Result<Option<config::Stored>, String>,
     env: &Env,
@@ -69,8 +66,6 @@ pub(crate) fn stored_settings(
     )
 }
 
-/// `--no-color` sets the parser's own output (help, usage errors), so it must be known before parsing.
-/// `NO_COLOR` and a non-terminal stream are already handled by clap.
 pub(crate) fn parse<I, T>(args: I) -> Result<Cli, clap::Error>
 where
     I: IntoIterator<Item = T>,
@@ -103,15 +98,12 @@ pub(crate) fn opens_window(cli: &Cli, env: &Env) -> bool {
         }
 }
 
-/// `Err` carries the exit code.
 fn parse_or_exit<I, T>(args: I) -> Result<Cli, u8>
 where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
     parse(args).map_err(|error| {
-        // `print` picks the right stream: help and version on stdout, errors on stderr. A write failure
-        // there must not hide the exit code.
         let _ = error.print();
         u8::try_from(error.exit_code()).unwrap_or(EXIT_USAGE)
     })
@@ -130,7 +122,6 @@ fn log_start(config_error: Option<&str>) {
     );
 }
 
-/// `Err` carries the exit code.
 pub(crate) fn prepare<I, T, E, L>(
     args: I,
     env: &Env,

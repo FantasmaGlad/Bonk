@@ -7,8 +7,6 @@ use bonk_core::write::{Control, Phase, Progress};
 use bonk_ops::errors::Code;
 use bonk_ops::job::{self, Deps, JobError, WriteJob, WriteOutcome};
 
-/// Short pauses per attempt before retrying a download: about 2 s more each time, for the network to come
-/// back.
 const RETRY_PAUSES: u32 = 8;
 
 pub(crate) struct Request<'a> {
@@ -43,11 +41,9 @@ impl Fetch {
 pub(crate) struct Named<'a> {
     pub(crate) url: &'a str,
     pub(crate) file_name: Option<&'a str>,
-    /// Given by the signed catalog only.
     pub(crate) size_bytes: Option<u64>,
 }
 
-/// A cache file to forget if it proves wrong: downloading it again is the only remedy.
 #[derive(Debug)]
 struct Downloaded(PathBuf);
 
@@ -112,7 +108,6 @@ pub(crate) fn write(
     result
 }
 
-/// Everything that would refuse the write is checked before downloading.
 fn resolve(
     request: &Request<'_>,
     job: &mut WriteJob,

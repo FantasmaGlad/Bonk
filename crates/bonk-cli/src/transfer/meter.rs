@@ -3,7 +3,6 @@ use bonk_hal::{Lang, format_size};
 
 const BAR_WIDTH: usize = 20;
 
-/// Terminal progress: one line per step, redrawn in place, a finished step kept on its own line.
 #[derive(Default)]
 pub(crate) struct Meter {
     step: u32,
@@ -13,8 +12,6 @@ pub(crate) struct Meter {
 }
 
 impl Meter {
-    /// `due`: the caller's throttle allows a redraw. A new step always redraws, after the final state of the
-    /// previous one.
     pub(crate) fn update(&mut self, p: &Progress, due: bool, route: &str) -> Option<String> {
         let previous = self.last.replace(p.clone());
         match previous {

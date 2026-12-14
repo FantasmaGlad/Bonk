@@ -4,8 +4,6 @@ use crate::errors::{Code, report};
 use crate::grammar::{Cli, Command, DiskAction};
 use crate::{debug, fixture};
 
-/// No default arm: a new command does not compile until it states here whether it can reach a real disk under
-/// `--fixture`.
 pub(crate) fn fixture_conflict(command: &Option<Command>) -> Option<&'static str> {
     const DISK: &str = "--fixture only simulates the enumeration: writing to and raw reading of a disk are refused (use --simulate or --dry-run)";
     const GUI: &str = "the window enumerates and writes to real disks: incompatible with --fixture";
@@ -43,8 +41,6 @@ pub(crate) fn fixture_conflict(command: &Option<Command>) -> Option<&'static str
         Command::Diagnose(a) if a.capture() => {
             Some("--capture reads the real system: incompatible with --fixture")
         }
-        // The service writes, formats and repairs the disks it enumerates: it would judge the captured ones
-        // and open real disks of the same name.
         Command::Serve => {
             Some("bonk serve writes to the disks it lists: incompatible with --fixture")
         }
@@ -80,7 +76,6 @@ pub(crate) fn fixture_conflict(command: &Option<Command>) -> Option<&'static str
     }
 }
 
-/// A replayed capture supplies the enumeration, and no command may then reach a real disk.
 pub(crate) fn fixture_reads<E: Write>(
     cli: &Cli,
     err: &mut E,

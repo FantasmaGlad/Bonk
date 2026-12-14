@@ -74,7 +74,6 @@ fn verify_lines(done: &job::VerifyDone, out: &mut dyn Write) -> std::io::Result<
         "  Excluded from the comparison: {excluded} bytes of GPT fields its repair rewrites"
     )?;
     cache_warning(done.verify.cache_dropped, out)?;
-    // Repaired bytes are zeroed on both sides, so this hash never matches the publisher's.
     writeln!(
         out,
         "  SHA-256 of the compared content, excluded bytes zeroed (it differs from the image's own hash): {}",

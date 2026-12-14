@@ -132,8 +132,6 @@ impl CommonArgs {
         view.widen(self.write_options())
     }
 
-    /// To write, only the command options count: a forgotten setting or variable sets the display, never
-    /// allows erasing one more disk.
     pub(crate) fn write_options(&self) -> FilterOptions {
         FilterOptions {
             show_internal: self.show_internal,

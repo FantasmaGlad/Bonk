@@ -10,7 +10,6 @@ use serde::Serialize;
 
 use crate::errors::{Code, report};
 
-/// Bumped at each incompatible change.
 const JSON_SCHEMA_VERSION: u32 = 1;
 
 /// Hashes of an image file, to compare with those its publisher lists

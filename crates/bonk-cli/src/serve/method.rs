@@ -1,4 +1,3 @@
-/// Declares each method once: the enum, `ALL`, names and descriptions cannot drift apart.
 macro_rules! methods {
     ($($variant:ident => $name:literal, $about:literal;)*) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -154,9 +154,7 @@ impl ServedCatalog {
 struct Scenario {
     log: Log,
     device: SharedDevice,
-    /// Successive enumerations: the n-th call returns the n-th list (the last one repeats).
     enumerations: Vec<Vec<Disk>>,
-    /// What the open handle shows; the last enumeration's disk at that path when `None`.
     held: Option<Disk>,
     prepare: Result<(), String>,
     unmount: Result<Vec<String>, String>,
@@ -356,7 +354,6 @@ impl Scenario {
     fn rescan_hook(&self, open_devices: Rc<Cell<usize>>) -> bonk_ops::job::RescanFn {
         let (log, rescan_fails) = (Rc::clone(&self.log), self.rescan_fails);
         Box::new(move |path, _| {
-            // The service cannot reread the table of a disk still opened exclusively.
             let call = match open_devices.get() {
                 0 => "rescan",
                 _ => "rescan_disk_still_open",
