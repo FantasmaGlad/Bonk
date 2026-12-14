@@ -4,7 +4,6 @@ use clap::CommandFactory;
 
 use crate::grammar::Cli;
 
-/// The packages take them from the folder named by `BONK_MAN_DIR`.
 #[test]
 fn manual_pages_cover_every_command() {
     let dir = match std::env::var_os("BONK_MAN_DIR") {

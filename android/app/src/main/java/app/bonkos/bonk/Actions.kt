@@ -13,13 +13,15 @@ class Actions(
     private val catalogs = CatalogSync(context, send)
     private val operations = Operations(context, send)
 
-    /** An allowed key is probed once: probing takes it from the system for a moment. */
     fun enumerate() = drives.enumerate()
 
     fun catalog() = catalogs.catalog()
 
-    /** The write belongs to the service: closing the screen does not stop it. */
     fun write(request: Write) {
+        WriteService.start(context, request)
+    }
+
+    fun burn(request: Burn) {
         WriteService.start(context, request)
     }
 

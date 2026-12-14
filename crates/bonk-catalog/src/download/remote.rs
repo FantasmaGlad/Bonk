@@ -10,11 +10,9 @@ use super::stream::{header_text, range_validator};
 use super::{DownloadError, https_required};
 
 const BLOCK: u64 = 256 * 1024;
-/// Bounds memory: the directories and boot images of an ISO fit well within it.
 const KEPT_BLOCKS: usize = 64;
 const ATTEMPTS: u32 = 3;
 
-/// A file on a server read by range requests, block by block, without downloading it.
 pub struct RemoteFile {
     agent: Agent,
     url: String,
@@ -51,7 +49,6 @@ impl Blocks {
 }
 
 struct Part {
-    /// Where the redirects ended.
     location: String,
     total: u64,
     validator: Option<String>,
@@ -59,8 +56,6 @@ struct Part {
 }
 
 impl RemoteFile {
-    /// # Errors
-    /// Refused address or status, network, or a server that does not answer range requests.
     pub fn open(url: &str) -> Result<Self, DownloadError> {
         let agent = bonk_net::agent(https_required(url)?)?;
         let first = fetch_part(&agent, url, 0, BLOCK, None)?;
@@ -68,8 +63,6 @@ impl RemoteFile {
         blocks.keep(0, first.bytes);
         Ok(Self {
             agent,
-            // A redirector may send each request to another mirror, whose validator differs: every block
-            // is asked of the mirror that answered first.
             url: first.location,
             len: first.total,
             validator: first.validator,
@@ -87,8 +80,6 @@ impl RemoteFile {
         self.len == 0
     }
 
-    /// # Errors
-    /// Beyond the end of the file, network, or a file changed on the server since it was opened.
     pub fn read_exact_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
         let end = offset
             .checked_add(buf.len() as u64)
@@ -213,7 +204,6 @@ fn read_body(body: &mut ureq::Body, url: &str, expected: u64) -> Result<Vec<u8>,
 }
 
 fn partial_status(status: StatusCode, url: &str, validated: bool) -> Result<(), DownloadError> {
-    // The whole file in answer: never read, an ISO is gigabytes.
     if status == StatusCode::OK {
         return Err(inconsistent(
             url,

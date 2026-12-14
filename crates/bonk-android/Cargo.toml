@@ -30,7 +30,6 @@ libc.workspace = true
 bonk-core = { workspace = true, features = ["testing"] }
 
 [features]
-# Destructive write test on the key named at build time: never in a published build.
 bench = []
 
 [lints]

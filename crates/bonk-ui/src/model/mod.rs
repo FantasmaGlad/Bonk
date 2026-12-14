@@ -27,7 +27,6 @@ pub enum Effect {
         key: &'static str,
         value: &'static str,
     },
-    /// Kept, then the interface starts again: language and theme never change while it runs.
     Relaunch {
         key: &'static str,
         value: &'static str,
@@ -42,13 +41,9 @@ pub enum Effect {
     ListKept,
     RemoveKept(String),
     InspectImage(String),
-    /// Opened in the user's browser; only fixed addresses of Bonk itself.
     OpenLink(&'static str),
-    /// `bonk network check` through this proxy, or through the route in use when `None`.
     TestProxy(Option<bonk_net::Secret>),
-    /// Written by `bonk config set proxy` from standard input; `None` removes the setting.
     SaveProxy(Option<bonk_net::Secret>),
-    /// `true` keeps the saved proxy unused, `false` routes through it again.
     PauseProxy(bool),
 }
 
@@ -67,7 +62,6 @@ pub type Effects = Vec<Effect>;
 #[derive(Debug, Clone)]
 pub enum Message {
     Tick,
-    /// The error is already text (`EnumerateError` is not `Clone`).
     Loaded(Result<Vec<Disk>, String>),
     ToggleInternal(bool),
     ToggleVirtual(bool),
@@ -85,7 +79,6 @@ pub enum Message {
     Browse(crate::browse::BrowseMessage),
     ToggleMbr(bool),
     BrowseImage,
-    /// `None`: closed without a choice.
     ImagePicked(Option<PathBuf>),
     Inspected(String, Option<serde_json::Value>),
     ToggleMenu,
@@ -109,7 +102,6 @@ pub enum Message {
     Settings(crate::settings::SettingsMessage),
     Library(crate::library::LibraryMessage),
     Proxy(crate::proxy::ProxyMessage),
-    /// A `bonk://install/` link opened while the window runs (macOS sends it to the running process).
     RequestImage(String),
 }
 
@@ -199,14 +191,12 @@ pub enum WriteState {
 pub struct Model {
     pub disks: Vec<Disk>,
     pub loading: bool,
-    /// A first answer arrived: periodic detection no longer shows on screen.
     pub answered: bool,
     pub error: Option<String>,
     pub show_internal: bool,
     pub allow_virtual: bool,
     pub show_all: bool,
     pub selected: Option<String>,
-    /// Technical details of the selected disk shown; closed for each new selection.
     pub details: bool,
     pub focus: Option<Focus>,
     pub write: WriteState,
@@ -216,7 +206,6 @@ pub struct Model {
     pub offline: bool,
     pub terms: crate::terms::Terms,
     pub menu_filter: crate::catalog::MenuFilter,
-    /// A local Tor, offered by the incognito button; never used without it.
     pub tor: Option<String>,
     pub tor_source: crate::incognito::TorSource,
     pub incognito_at_start: bool,
@@ -227,12 +216,8 @@ pub struct Model {
     pub menu_open: bool,
     pub menu_index: usize,
     pub advanced: bool,
-    /// When the window opens a single offered disk selects itself, once per disk: writing stays an explicit
-    /// act, with the disk named on screen.
     pub auto_select: bool,
     pub auto_selected: Option<String>,
-    /// Catalog image the window was opened for (`--image`, a link): it fills each draft until the user
-    /// chooses something else. It only ever names a catalog entry, and never starts a write.
     pub requested: Option<String>,
     pub inspection: Option<crate::inspect::Inspection>,
     pub vault: crate::vault::VaultState,

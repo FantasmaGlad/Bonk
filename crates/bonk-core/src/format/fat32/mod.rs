@@ -8,13 +8,11 @@ use crate::block::BlockDevice;
 use crate::format::{ALIGNMENT, FormatError, zero_range};
 use crate::read_at::read_range;
 
-/// Reserved sectors of a FAT32 volume as the specification suggests; alignment adds to them.
 const RESERVED: u64 = 32;
 pub(super) const FATS: u64 = 2;
 pub(super) const ROOT_CLUSTER: u32 = 2;
 const FSINFO_SECTOR: u64 = 1;
 const BACKUP_BOOT_SECTOR: u64 = 6;
-/// Below this, a compliant driver reads the volume as FAT16, from the cluster count alone.
 const MIN_CLUSTERS: u64 = 65_525;
 const MAX_CLUSTERS: u64 = 0x0FFF_FFF5;
 const MEDIA: u8 = 0xF8;
@@ -29,7 +27,6 @@ pub struct Geometry {
     pub fat_sectors: u64,
 }
 
-/// Cluster size from the specification table (`DskTableFAT32`).
 fn cluster_bytes_for(volume_bytes: u64) -> u32 {
     const SECTOR: u64 = 512;
     match volume_bytes / SECTOR {
@@ -41,8 +38,6 @@ fn cluster_bytes_for(volume_bytes: u64) -> u32 {
     }
 }
 
-/// # Errors
-/// [`FormatError::TooSmall`] under 65,525 clusters, [`FormatError::TooLarge`] beyond what FAT32 addresses.
 pub fn geometry(sectors: u64, block: u32) -> Result<Geometry, FormatError> {
     if !block.is_power_of_two() || !(512..=4096).contains(&block) {
         return Err(FormatError::Unsupported(format!(
@@ -59,7 +54,6 @@ pub fn geometry(sectors: u64, block: u32) -> Result<Geometry, FormatError> {
     let cluster_bytes = cluster_bytes_for(volume_bytes).max(block);
     let per_cluster = u64::from(cluster_bytes / block);
     let fat_sectors = super::fat_blocks(sectors, per_cluster, block64);
-    // Data area on a 1 MiB boundary, aligned with erase blocks.
     let start = RESERVED + FATS * fat_sectors;
     let aligned = (start * block64).next_multiple_of(ALIGNMENT) / block64;
     let reserved_sectors = RESERVED + (aligned - start);
@@ -82,12 +76,10 @@ pub fn geometry(sectors: u64, block: u32) -> Result<Geometry, FormatError> {
     })
 }
 
-/// FAT32 fields are fixed-width: a value that does not fit is refused, never truncated.
 pub(super) fn narrow<T: TryFrom<u64>>(value: u64) -> Result<T, FormatError> {
     T::try_from(value).map_err(|_| FormatError::TooLarge(format!("{value}: too large for FAT32")))
 }
 
-/// Space-padded; already checked by [`crate::format::normalize_label`].
 pub(super) fn label_field(label: Option<&str>) -> [u8; 11] {
     let mut field = *NO_LABEL;
     if let Some(label) = label {
@@ -143,8 +135,6 @@ fn boot_sector(block: u32, geo: &Geometry, volume: &Volume<'_>) -> Result<Vec<u8
     s[21] = MEDIA;
     put_u16(&mut s, 24, 63);
     put_u16(&mut s, 26, 255);
-    // Hidden sectors only serve boot code, which `check_bios_boot` refuses past 32 bits: beyond, the field
-    // stays 0.
     put_u32(&mut s, 28, u32::try_from(volume.first_lba).unwrap_or(0));
     put_u32(&mut s, 32, narrow(volume.sectors)?);
     put_u32(&mut s, 36, narrow(geo.fat_sectors)?);
@@ -172,7 +162,6 @@ fn fsinfo_sector(block: u32, free_clusters: u64, next_free: u32) -> Result<Vec<u
     Ok(s)
 }
 
-/// The reserved entries 0 and 1, then the root directory's end of chain.
 pub(super) const FAT_HEAD: [u32; 3] = [0x0FFF_FF00 | MEDIA as u32, 0x0FFF_FFFF, 0x0FFF_FFFF];
 
 fn first_fat_sector(block: u32) -> Vec<u8> {
@@ -183,8 +172,6 @@ fn first_fat_sector(block: u32) -> Vec<u8> {
     s
 }
 
-/// Writes the empty volume; a refused shape writes nothing, the boot sector goes last so an interrupted write
-/// never looks like a valid filesystem, and flushing is the caller's job.
 pub fn write(dev: &mut dyn BlockDevice, volume: &Volume<'_>) -> Result<Geometry, FormatError> {
     let block = dev.block_size();
     let block64 = u64::from(block);
@@ -344,7 +331,6 @@ mod tests {
             (10 * GIB, 8192),
             (20 * GIB, 16_384),
             (64 * GIB, 32_768),
-            // Beyond the 32 GiB the Windows tool limits FAT32 to.
             (512 * GIB, 32_768),
         ] {
             assert_eq!(

@@ -9,6 +9,12 @@ sealed interface ToRust
 @Serializable @SerialName("disks")
 data class Disks(val disks: List<Drive>) : ToRust
 
+@Serializable @SerialName("burners")
+data class Burners(val burners: List<Burner>) : ToRust
+
+@Serializable @SerialName("erase")
+data class Erase(val on: Boolean) : ToRust
+
 @Serializable @SerialName("tick")
 data object Tick : ToRust
 
@@ -24,11 +30,9 @@ data object ToggleDetails : ToRust
 @Serializable @SerialName("show_all")
 data class ShowAll(val on: Boolean) : ToRust
 
-/** A settings page action: `open`, `close`, `language` or `theme` with its stored value. */
 @Serializable @SerialName("settings")
 data class SettingsAction(val action: String, val value: String? = null) : ToRust
 
-/** A proxy relay action: `address`, `user`, `password` with the text typed, or a button's action. */
 @Serializable @SerialName("proxy")
 data class ProxyAction(val action: String, val value: String? = null) : ToRust
 
@@ -38,7 +42,6 @@ data class ProxyTested(val ms: Long? = null, val error: String? = null) : ToRust
 @Serializable @SerialName("menu")
 data object ToggleMenu : ToRust
 
-/** Image menu filter; without a value the filter is removed. */
 @Serializable @SerialName("category")
 data class CategoryFilter(val value: String? = null) : ToRust
 
@@ -96,11 +99,9 @@ data class Failed(val message: String, val code: String? = null) : ToRust
 @Serializable @SerialName("catalog_failed")
 data class CatalogFailed(val message: String) : ToRust
 
-/** A `bonk://install/<image>` link the app was opened with; Rust checks it and reads nothing else from it. */
 @Serializable @SerialName("open")
 data class Open(val link: String) : ToRust
 
-/** Rereads the state, after a write for instance; Rust ignores the type. */
 @Serializable @SerialName("refresh")
 data object Refresh : ToRust
 
@@ -116,18 +117,15 @@ data object ToggleIncognito : ToRust
 @Serializable @SerialName("tor_project")
 data object OpenTorProject : ToRust
 
-/** Catalog tab: `open`, `close`, `close_system`. */
 @Serializable @SerialName("catalog")
 data class CatalogAction(val action: String) : ToRust
 
 @Serializable @SerialName("catalog_search")
 data class CatalogSearch(val value: String) : ToRust
 
-/** Catalog download: `start` with the variant's `id`, `cancel`, `dismiss`. */
 @Serializable @SerialName("catalog_download")
 data class CatalogDownload(val action: String, val id: String? = null) : ToRust
 
-/** A filter by the label shown; without a value the filter is removed. */
 @Serializable @SerialName("catalog_filter")
 data class CatalogFilter(val kind: String, val value: String? = null) : ToRust
 
@@ -144,6 +142,22 @@ data class Drive(
     val serial: String,
     @SerialName("size_bytes") val sizeBytes: Long,
     val partitions: List<PartitionInfo>,
+)
+
+@Serializable
+data class Burner(
+    val device: String,
+    val serial: String,
+    val model: String,
+    val records: List<Int>,
+    val disc: BurnerDisc? = null,
+)
+
+@Serializable
+data class BurnerDisc(
+    val profile: Int? = null,
+    val state: String? = null,
+    @SerialName("size_bytes") val sizeBytes: Long? = null,
 )
 
 @Serializable

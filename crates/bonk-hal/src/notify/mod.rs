@@ -52,13 +52,11 @@ pub enum Step {
     Cancelled,
 }
 
-/// One operation has one notification, replaced in place at each notice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notice {
     pub title: String,
     pub body: String,
     pub percent: Option<u8>,
-    /// The operation ended: shown whatever the pace, and kept on screen.
     pub last: bool,
 }
 
@@ -77,7 +75,6 @@ pub trait Notifier {
 
 const IDLE_AFTER: Duration = Duration::from_secs(10);
 
-/// Notices go to a thread of their own: the system call may block, the caller never does.
 #[derive(Debug)]
 pub struct Notifications {
     sender: Option<Sender<Notice>>,
@@ -92,7 +89,6 @@ impl Notifications {
         Self::start_with(system)
     }
 
-    /// The notifier is made on the thread that shows the notices: a system connection need not move.
     #[must_use]
     pub fn start_with(notifier: impl FnOnce() -> Box<dyn Notifier> + Send + 'static) -> Self {
         let (sender, receiver) = mpsc::channel();
@@ -111,8 +107,6 @@ impl Notifications {
         }
     }
 
-    /// Dropped when it repeats the previous one or, unless it is the last, comes less than a second after it
-    /// within the same step.
     pub fn send(&mut self, notice: Notice) {
         if self.previous.as_ref() == Some(&notice) || !self.throttle.admit(&notice, Instant::now())
         {
@@ -125,7 +119,6 @@ impl Notifications {
     }
 }
 
-/// The last notice is shown before a command line process exits.
 impl Drop for Notifications {
     fn drop(&mut self) {
         self.sender = None;
@@ -151,7 +144,6 @@ fn system() -> Box<dyn Notifier> {
     Box::new(current::SystemNotifier::default())
 }
 
-/// macOS needs a signed application; Android shows its own from the app.
 #[cfg(not(any(target_os = "linux", windows)))]
 fn system() -> Box<dyn Notifier> {
     struct Silent;

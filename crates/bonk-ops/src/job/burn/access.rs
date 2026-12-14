@@ -1,5 +1,5 @@
 use bonk_hal::{Access, Disk, DiskKind, Elevation, Partition, is_user_mount};
-use bonk_optical::{BLOCK, Burner, Drive, Family, Fit, OpticalError};
+use bonk_optical::{BLOCK, BurnOptions, Burner, Drive, Family, Fit, KINDS, OpticalError};
 
 use super::Optical;
 use super::disc::refused;
@@ -12,19 +12,22 @@ const ERASE: &str = "add --erase to erase it before the burn";
 pub(super) fn check(
     drive: &Drive,
     bytes: u64,
-    erase: bool,
+    options: BurnOptions,
     optical: &Optical,
 ) -> Result<Fit, JobError> {
-    let mut burner =
-        (optical.open)(drive, Access::ReadOnly).map_err(|e| refused_disc(e, drive, bytes))?;
-    burner
-        .check(bytes, erase)
-        .map_err(|e| refused_disc(e, drive, bytes))
+    let refusal = |e| refused_disc(e, drive, bytes, options.test);
+    let mut burner = (optical.open)(drive, Access::ReadOnly).map_err(refusal)?;
+    burner.check(bytes, options).map_err(refusal)
 }
 
 pub(super) fn room(drive: &Drive, optical: &Optical) -> Option<u64> {
+    let erasing = BurnOptions {
+        erase: true,
+        test: false,
+        speed: None,
+    };
     let inserted =
-        (optical.open)(drive, Access::ReadOnly).and_then(|mut burner| burner.check(0, true));
+        (optical.open)(drive, Access::ReadOnly).and_then(|mut burner| burner.check(0, erasing));
     match inserted {
         Ok(fit) => Some(u64::from(fit.free_blocks) * BLOCK as u64),
         Err(error) => {
@@ -96,10 +99,12 @@ fn volume(drive: &Drive) -> Disk {
     }
 }
 
-fn refused_disc(error: OpticalError, drive: &Drive, bytes: u64) -> JobError {
+fn refused_disc(error: OpticalError, drive: &Drive, bytes: u64, test: bool) -> JobError {
     let advice = match error {
         OpticalError::NeedsErase => Some(ERASE.to_owned()),
-        OpticalError::NotBlank | OpticalError::TooSmall { .. } => Some(alternative(drive, bytes)),
+        OpticalError::NotBlank | OpticalError::TooSmall { .. } => {
+            Some(alternative(drive, bytes, test))
+        }
         _ => None,
     };
     let mut refusal = refused(error, Code::DiscRefused);
@@ -109,9 +114,13 @@ fn refused_disc(error: OpticalError, drive: &Drive, bytes: u64) -> JobError {
     refusal
 }
 
-fn alternative(drive: &Drive, bytes: u64) -> String {
+fn alternative(drive: &Drive, bytes: u64, test: bool) -> String {
+    let records =
+        |mmc: u16| drive.records.is_empty() || drive.records.iter().any(|kind| kind.mmc == mmc);
     let burns = |family: &Family| {
-        drive.records.is_empty() || drive.records.iter().any(|kind| kind.family == *family)
+        KINDS
+            .iter()
+            .any(|kind| kind.family == *family && (!test || kind.tested()) && records(kind.mmc))
     };
     let holding: Vec<&str> = Family::ALL
         .into_iter()
@@ -154,43 +163,63 @@ mod tests {
         let cd_dvd = recording(&[0x09, 0x0A, 0x11, 0x1B, 0x2B]);
         let gigabyte = 1 << 30;
         assert_eq!(
-            alternative(&cd_dvd, 1 << 20),
+            alternative(&cd_dvd, 1 << 20, false),
             "insert a blank CD, DVD or DVD DL"
         );
         assert_eq!(
-            alternative(&cd_dvd, gigabyte),
+            alternative(&cd_dvd, gigabyte, false),
             "insert a blank DVD or DVD DL"
         );
-        assert_eq!(alternative(&cd_dvd, 6 * gigabyte), "insert a blank DVD DL");
         assert_eq!(
-            alternative(&cd_dvd, 20 * gigabyte),
+            alternative(&cd_dvd, 6 * gigabyte, false),
+            "insert a blank DVD DL"
+        );
+        assert_eq!(
+            alternative(&cd_dvd, 20 * gigabyte, false),
             "no disc this drive burns holds the image"
         );
         assert_eq!(
-            alternative(&recording(&[0x09, 0x41]), 20 * gigabyte),
+            alternative(&recording(&[0x09, 0x41]), 20 * gigabyte, false),
             "insert a blank BD"
         );
         assert_eq!(
-            alternative(&recording(&[]), 20 * gigabyte),
+            alternative(&recording(&[]), 20 * gigabyte, false),
             "insert a blank BD"
+        );
+    }
+
+    #[test]
+    fn a_test_burn_names_only_the_discs_it_takes() {
+        let cd_dvd = recording(&[0x09, 0x0A, 0x11, 0x1B, 0x2B]);
+        assert_eq!(
+            alternative(&cd_dvd, 1 << 20, true),
+            "insert a blank CD or DVD"
+        );
+        assert_eq!(
+            alternative(&recording(&[0x09, 0x41]), 1 << 20, true),
+            "insert a blank CD"
+        );
+        assert_eq!(
+            alternative(&recording(&[0x1B, 0x41]), 1 << 20, true),
+            "no disc this drive burns holds the image"
         );
     }
 
     #[test]
     fn a_refused_disc_carries_its_alternative() {
         let cd = recording(&[0x09]);
-        let refusal = refused_disc(OpticalError::NotBlank, &cd, 1 << 20);
+        let refusal = refused_disc(OpticalError::NotBlank, &cd, 1 << 20, false);
         assert_eq!(refusal.code, Code::DiscRefused);
         assert_eq!(
             refusal.message,
             "the disc is already written: insert a blank CD"
         );
-        let refusal = refused_disc(OpticalError::NeedsErase, &cd, 1 << 20);
+        let refusal = refused_disc(OpticalError::NeedsErase, &cd, 1 << 20, false);
         assert_eq!(
             refusal.message,
             "the rewritable disc already holds data: add --erase to erase it before the burn"
         );
-        let refusal = refused_disc(OpticalError::NoDisc, &cd, 1 << 20);
+        let refusal = refused_disc(OpticalError::NoDisc, &cd, 1 << 20, false);
         assert_eq!(refusal.message, "the drive holds no disc");
     }
 }

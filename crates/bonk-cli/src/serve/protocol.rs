@@ -56,7 +56,6 @@ pub(super) fn failure(code: Code, message: impl std::fmt::Display) -> Failure {
     }
 }
 
-/// Shared output: each message is one line written in one piece.
 #[derive(Clone)]
 pub(super) struct Out(pub(super) Arc<Mutex<Box<dyn Write + Send>>>);
 

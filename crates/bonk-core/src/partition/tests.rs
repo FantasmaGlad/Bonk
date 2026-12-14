@@ -11,10 +11,8 @@ fn codes(layout: &Layout) -> Vec<&'static str> {
     layout.findings.iter().map(|f| f.code).collect()
 }
 
-/// LBA 1 is the 0x000200 of the UEFI protective MBR; LBA 2048 the 0/32/33 that `fdisk` shows.
 #[test]
 fn reference_chs_addresses() {
-    // (lba, head, sector and cylinder high bits, cylinder low bits)
     for (lba, expected) in [
         (0, [0x00, 0x01, 0x00]),
         (1, [0x00, 0x02, 0x00]),

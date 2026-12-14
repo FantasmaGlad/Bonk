@@ -10,7 +10,6 @@ use ioctl::*;
 pub(super) use ioctl::{Handle, ioctl_raw, wide};
 pub(super) use volumes::read_volumes;
 
-/// Windows does not number disks beyond this in practice; numbers may have gaps.
 const MAX_DISKS: u32 = 128;
 
 pub(super) fn collect() -> Result<WindowsFacts, EnumerateError> {

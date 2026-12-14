@@ -2,8 +2,6 @@ use bonk_hal::redact::{HIDDEN, SERIAL, USER};
 use bonk_hal::{Disk, SourceRead};
 use serde_json::Value;
 
-/// The reads count too: a failed enumeration returns no disk, but its reads keep the serials in
-/// their `by-id` links.
 pub(super) fn serials<'a>(disks: &'a [Disk], reads: Option<&'a [SourceRead]>) -> Vec<&'a str> {
     disks
         .iter()
@@ -13,7 +11,6 @@ pub(super) fn serials<'a>(disks: &'a [Disk], reads: Option<&'a [SourceRead]>) ->
         .collect()
 }
 
-/// udev keys that identify a hardware unit or a user: never in a capture.
 const UDEV_SENSITIVE_KEYS: [&str; 11] = [
     "ID_SERIAL",
     "ID_SERIAL_SHORT",
@@ -28,7 +25,6 @@ const UDEV_SENSITIVE_KEYS: [&str; 11] = [
     "ID_FS_LABEL_ENC",
 ];
 
-/// Keeps what replaying the enumeration needs: bus, signatures, partition types.
 fn sanitize_udev(text: &str) -> String {
     text.lines()
         .map(|line| {
@@ -100,7 +96,6 @@ pub(super) fn sanitize_reads(reads: &[SourceRead]) -> Vec<SourceRead> {
             if read.kind == "file" && read.path.contains(bonk_hal::UDEV_DATA) {
                 read.content = read.content.as_deref().map(sanitize_udev);
             }
-            // Without an enumerated disk `redact` knows no serial: this one is masked from its source.
             if read.kind == "file" && read.path.ends_with("/serial") && read.content.is_some() {
                 read.content = Some(SERIAL.to_owned());
             }
@@ -109,8 +104,6 @@ pub(super) fn sanitize_reads(reads: &[SourceRead]) -> Vec<SourceRead> {
         .collect()
 }
 
-/// Masks serials everywhere, `by-id` ids included, and the user name as a whole path component
-/// (`/run/media/alice/KEY`), so other words stay intact.
 pub(super) fn redact(value: &mut Value, serials: &[&str], user: Option<&str>) {
     match value {
         Value::String(text) => {

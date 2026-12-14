@@ -24,6 +24,9 @@ windows-sys = { workspace = true, features = ["Win32_Devices_DeviceAndDriverInst
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus.workspace = true
 
+[features]
+testing = []
+
 [dev-dependencies]
 
 [lints]

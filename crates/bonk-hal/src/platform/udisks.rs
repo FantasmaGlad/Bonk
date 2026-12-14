@@ -14,8 +14,6 @@ const MANAGER: &str = "org.freedesktop.UDisks2.Manager";
 const BLOCK: &str = "org.freedesktop.UDisks2.Block";
 const FILESYSTEM: &str = "org.freedesktop.UDisks2.Filesystem";
 const SUDO_HINT: &str = "run again with sudo";
-/// An unanswered authorization request is abandoned after this: nobody may be at the screen, and the
-/// operation must not wait forever.
 const AUTHORIZATION_LIMIT: Duration = Duration::from_secs(5 * 60);
 const AUTHORIZATION_POLL: Duration = Duration::from_millis(100);
 
@@ -80,7 +78,6 @@ fn resolve(connection: &Connection, device: &Path) -> Result<OwnedObjectPath, Bl
         .ok_or_else(|| denied(format!("{} unknown to UDisks2", device.display())))
 }
 
-/// UDisks2 learns of a new partition after the kernel: `ResolveDevice` fails until then.
 fn resolve_new(connection: &Connection, device: &Path) -> Result<OwnedObjectPath, BlockError> {
     const LOOKS: u32 = 40;
     const PAUSE: Duration = Duration::from_millis(250);
@@ -95,9 +92,6 @@ fn resolve_new(connection: &Connection, device: &Path) -> Result<OwnedObjectPath
     result
 }
 
-/// `mode`: `r` or `rw`; `flags`: `open(2)` flags without the mode. The call waits for the user's polkit
-/// answer on a separate thread, abandoned on cancel (`ErrorKind::Interrupted`) or after
-/// [`AUTHORIZATION_LIMIT`].
 pub(super) fn open(
     device: &Path,
     mode: &str,
@@ -107,7 +101,6 @@ pub(super) fn open(
     let (sender, answer) = mpsc::channel();
     let (device, mode) = (device.to_path_buf(), mode.to_owned());
     std::thread::spawn(move || {
-        // An answer after giving up is dropped: the received descriptor closes.
         let _ = sender.send(open_now(&device, &mode, flags));
     });
     let polls = u32::try_from(AUTHORIZATION_LIMIT.as_millis() / AUTHORIZATION_POLL.as_millis())
@@ -205,8 +198,6 @@ pub(super) fn can_format(kind: &str) -> Result<(), String> {
     }
 }
 
-/// Through the service, which runs `mkfs.*`. `take_ownership`: the filesystem belongs to the caller,
-/// otherwise an ext4 partition would be writable by root only.
 pub(super) fn format(
     partition: &Path,
     kind: &str,
@@ -237,8 +228,6 @@ pub(super) fn format(
     Ok(())
 }
 
-/// Through the service: the system call needs rights the caller lacks, and the kernel only does it in the
-/// background after an unbounded delay.
 pub(super) fn rescan(disk: &Path, interactive: bool) -> Result<(), BlockError> {
     let connection = connect()?;
     let object = resolve(&connection, disk)?;

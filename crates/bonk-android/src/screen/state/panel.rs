@@ -4,13 +4,17 @@ use bonk_ui::text;
 use bonk_ui::vault::VaultWords;
 use serde_json::{Value, json};
 
+use super::burn::burn_draft_state;
 use super::menu::menu_state;
 
 pub(in crate::screen) fn panel_state(model: &Model) -> Value {
     let lang = model.lang;
     match &model.write {
         WriteState::Idle => Value::Null,
-        WriteState::Draft { .. } => draft_state(model),
+        WriteState::Draft { disk_id, .. } => match model.drive(disk_id) {
+            Some(drive) => burn_draft_state(model, drive),
+            None => draft_state(model),
+        },
         WriteState::Running {
             phase,
             done,
@@ -34,7 +38,11 @@ pub(in crate::screen) fn panel_state(model: &Model) -> Value {
     }
 }
 
-fn advanced_button(model: &Model) -> &'static str {
+pub(super) fn pick_label(lang: bonk_hal::Lang) -> &'static str {
+    lang.pick("Choose the image...", "Choisir l'image...")
+}
+
+pub(super) fn advanced_button(model: &Model) -> &'static str {
     if model.advanced {
         model.lang.pick(
             "Hide the manual image and options",
@@ -76,7 +84,7 @@ fn draft_state(model: &Model) -> Value {
         "advanced_button": advanced_button(model),
         "image": image,
         "image_hint": lang.pick("https:// address of the image", "Adresse https:// de l'image"),
-        "pick": lang.pick("Choose the image...", "Choisir l'image..."),
+        "pick": pick_label(lang),
         "hash": hash,
         "hash_hint": lang.pick("SHA-256 hash (required for an address)", "Empreinte SHA-256 (exigée pour une adresse)"),
         "raw": raw,

@@ -7,7 +7,6 @@ use bonk_ui::event::write_args;
 pub(crate) use bonk_ui::event::{Event, Outcome, parse_failure, parse_line};
 use iced::futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 
-/// Reads happen on threads: the window never blocks.
 pub(crate) fn spawn(program: &Path, args: &[String]) -> UnboundedReceiver<Event> {
     let (sender, receiver) = unbounded();
     let (program, args) = (program.to_path_buf(), args.to_vec());
@@ -33,7 +32,6 @@ pub(crate) fn spawn(program: &Path, args: &[String]) -> UnboundedReceiver<Event>
             }
         };
         let _ = sender.unbounded_send(Event::Started(child.id()));
-        // stderr is read separately: a chatty process must not block on it.
         let stderr_reader = child.stderr.take().map(|mut pipe| {
             std::thread::spawn(move || {
                 let mut text = String::new();
@@ -73,7 +71,6 @@ fn relay(stdout: impl Read, sender: &UnboundedSender<Event>) -> Option<Outcome> 
     result
 }
 
-/// Clean stop: it stops between two blocks.
 pub(crate) fn cancel(pid: u32) {
     if let Err(error) = bonk_hal::interrupt::stop_process(pid) {
         log::warn!(target: "bonk::gui", pid = pid, error = error.to_string().as_str(); "write process not stopped");
@@ -84,7 +81,6 @@ pub(crate) fn cancel(pid: u32) {
 mod tests {
     #![allow(clippy::expect_used)]
 
-    // Only read by tests that start a real process (Unix).
     #[cfg(unix)]
     use iced::futures::StreamExt;
 

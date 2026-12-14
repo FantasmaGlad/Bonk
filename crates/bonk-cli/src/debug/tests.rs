@@ -2,6 +2,7 @@ use std::io;
 
 use super::hexdump::hexdump_lines;
 use super::*;
+use crate::job_tests::TempSource;
 
 #[test]
 fn decimal_and_hex_numbers() {
@@ -13,27 +14,14 @@ fn decimal_and_hex_numbers() {
     assert!(parse_number("-1").is_err());
 }
 
-struct TempImage(PathBuf);
-
-impl TempImage {
-    fn mbr(label: &str) -> Result<Self, io::Error> {
-        let path =
-            std::env::temp_dir().join(format!("bonk-debug-{}-{label}.img", std::process::id()));
-        let mut img = vec![0u8; 4096 * 512];
-        img[510] = 0x55;
-        img[511] = 0xAA;
-        img[446 + 4] = 0x83;
-        img[446 + 8..446 + 12].copy_from_slice(&2048u32.to_le_bytes());
-        img[446 + 12..446 + 16].copy_from_slice(&1000u32.to_le_bytes());
-        std::fs::write(&path, img)?;
-        Ok(Self(path))
-    }
-}
-
-impl Drop for TempImage {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
+fn mbr() -> Vec<u8> {
+    let mut img = vec![0u8; 4096 * 512];
+    img[510] = 0x55;
+    img[511] = 0xAA;
+    img[446 + 4] = 0x83;
+    img[446 + 8..446 + 12].copy_from_slice(&2048u32.to_le_bytes());
+    img[446 + 12..446 + 16].copy_from_slice(&1000u32.to_le_bytes());
+    img
 }
 
 fn as_text(out: Vec<u8>) -> String {
@@ -42,7 +30,7 @@ fn as_text(out: Vec<u8>) -> String {
 
 #[test]
 fn layout_of_an_mbr_image() -> Result<(), Box<dyn std::error::Error>> {
-    let image = TempImage::mbr("layout")?;
+    let image = TempSource::from_bytes("debug-layout", &mbr());
     let mut out = Vec::new();
     let args = LayoutArgs {
         image: image.0.clone(),
@@ -78,7 +66,7 @@ fn layout_of_an_mbr_image() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn debug_commands_never_change_the_image() -> Result<(), Box<dyn std::error::Error>> {
-    let image = TempImage::mbr("read-only")?;
+    let image = TempSource::from_bytes("debug-read-only", &mbr());
     let before = std::fs::read(&image.0)?;
     let mtime = std::fs::metadata(&image.0)?.modified()?;
     let mut sink = Vec::new();
@@ -114,7 +102,7 @@ fn debug_commands_never_change_the_image() -> Result<(), Box<dyn std::error::Err
 
 #[test]
 fn hexdump_is_bounded_and_reports_the_image_end() -> Result<(), Box<dyn std::error::Error>> {
-    let image = TempImage::mbr("hexdump")?;
+    let image = TempSource::from_bytes("debug-hexdump", &mbr());
     let hex = |offset, len| -> Result<(bool, String), io::Error> {
         let mut out = Vec::new();
         let done = matches!(

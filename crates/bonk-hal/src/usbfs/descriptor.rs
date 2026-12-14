@@ -1,6 +1,6 @@
 use super::{
     ATTRIBUTES_BULK, CLASS_STORAGE, DESCRIPTOR_ENDPOINT, DESCRIPTOR_INTERFACE, DESCRIPTOR_STRING,
-    ENDPOINT_IN, PROTOCOL_BULK_ONLY, SUBCLASS_SCSI,
+    ENDPOINT_IN, PROTOCOL_BULK_ONLY, SUBCLASSES,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -10,8 +10,6 @@ pub struct StorageInterface {
     pub endpoint_out: u8,
 }
 
-/// First bulk-only SCSI interface; a UAS-only key is not supported. Truncated descriptors give nothing rather
-/// than an out-of-bounds read.
 #[must_use]
 pub(crate) fn find_storage_interface(descriptors: &[u8]) -> Option<StorageInterface> {
     let mut current: Option<u8> = None;
@@ -28,8 +26,8 @@ pub(crate) fn find_storage_interface(descriptors: &[u8]) -> Option<StorageInterf
                 if current.is_some() {
                     break;
                 }
-                let wanted = (*class, *subclass, *protocol)
-                    == (CLASS_STORAGE, SUBCLASS_SCSI, PROTOCOL_BULK_ONLY);
+                let wanted = (*class, *protocol) == (CLASS_STORAGE, PROTOCOL_BULK_ONLY)
+                    && SUBCLASSES.contains(subclass);
                 current = wanted.then_some(*number);
             }
             (DESCRIPTOR_ENDPOINT, [_, _, address, attributes, ..])
@@ -52,7 +50,6 @@ pub(crate) fn find_storage_interface(descriptors: &[u8]) -> Option<StorageInterf
     })
 }
 
-/// Text of a string descriptor (UTF-16LE after a two-byte header); `None` when malformed or empty.
 pub(super) fn string_of(descriptor: &[u8]) -> Option<String> {
     let length = usize::from(*descriptor.first()?).min(descriptor.len());
     if length < 2 || descriptor.get(1) != Some(&(DESCRIPTOR_STRING as u8)) {

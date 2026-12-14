@@ -14,7 +14,6 @@ const FIXED: u32 = 2;
 const DYNAMIC: u32 = 3;
 const DIFFERENCING: u32 = 4;
 const UNALLOCATED: u32 = u32::MAX;
-/// Blocks are 2 MiB by default; a table this large maps 32 TiB of them.
 const MAX_TABLE_ENTRIES: u64 = 16 << 20;
 
 fn invalid(what: &str) -> CodecError {
@@ -32,7 +31,6 @@ fn u64_at(bytes: &[u8], at: usize) -> u64 {
     u64::from(u32_at(bytes, at)) << 32 | u64::from(u32_at(bytes, at + 4))
 }
 
-/// One's complement of the sum of every byte but the checksum's own.
 fn checksum_holds(record: &[u8], at: usize) -> bool {
     let sum = record
         .iter()
@@ -42,16 +40,11 @@ fn checksum_holds(record: &[u8], at: usize) -> bool {
     !sum == u32_at(record, at)
 }
 
-/// Whether `sector`, the last of a file, is the footer that ends every VHD.
 #[must_use]
 pub fn is_footer(sector: &[u8; FOOTER_LEN as usize]) -> bool {
     sector.starts_with(FOOTER) && checksum_holds(sector, FOOTER_CHECKSUM)
 }
 
-/// The disk of a VHD file, fixed or dynamic, as a stream of its sectors, unallocated ones as zeros.
-///
-/// # Errors
-/// No valid footer, a differencing disk, or tables that point outside the file.
 pub fn source(source: Positional, len: u64) -> Result<Source, CodecError> {
     let mut footer = [0u8; FOOTER_LEN as usize];
     let data_len = len
@@ -83,7 +76,6 @@ pub fn source(source: Positional, len: u64) -> Result<Source, CodecError> {
 
 struct Sparse {
     source: Positional,
-    /// First sector of each block in the file, bitmap first.
     table: Vec<u32>,
     block: u64,
     bitmap: u64,
@@ -125,7 +117,6 @@ fn sparse(source: Positional, data_len: u64, size: u64, at: u64) -> Result<Spars
             .map(|entry| u32::from_be_bytes(*entry))
             .collect(),
         block,
-        // One bit per sector of the block, padded to a whole sector.
         bitmap: (block / SECTOR).div_ceil(8).next_multiple_of(SECTOR),
         size,
         data_len,

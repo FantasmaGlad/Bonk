@@ -4,8 +4,6 @@ use super::*;
 
 const SECTOR: usize = 2048;
 
-/// An ISO head with a boot record pointing to a catalog at block 20 holding `entries`: (platform, block,
-/// 512-byte count); the first is the default entry.
 fn head(entries: &[(u8, u32, u16)]) -> Vec<u8> {
     let mut head = vec![0u8; 32 * SECTOR];
     let record = &mut head[17 * SECTOR..18 * SECTOR];
@@ -39,7 +37,6 @@ fn head(entries: &[(u8, u32, u16)]) -> Vec<u8> {
     head
 }
 
-/// As the published NixOS 25.11 aarch64 ISO: EFI image at block 55, 6144 sectors (`xorriso -report_el_torito`).
 #[test]
 fn efi_image_becomes_the_mbr_efi_partition() {
     let mbr = hybrid_mbr(head(&[(PLATFORM_EFI, 55, 6144)]).as_slice()).expect("hybrid");
@@ -64,8 +61,6 @@ fn fat_at(head: &mut [u8], block: usize, total: u32) {
     sector[511] = 0xAA;
 }
 
-/// As the published MikroTik RouterOS 7.25.1 ISO: a 69632-sector FAT32 image at block 34, past what the
-/// 16-bit count of its entry holds, so the entry says 0.
 #[test]
 fn efi_image_too_large_for_its_entry_takes_its_fat_size() {
     let mut iso = head(&[(0, 30, 4), (PLATFORM_EFI, 34, 0)]);

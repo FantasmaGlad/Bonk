@@ -1,3 +1,5 @@
+use crate::mmc::Status;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Family {
     Cd,
@@ -17,6 +19,16 @@ impl Family {
             Self::DvdDualLayer => "DVD DL",
             Self::BluRay => "BD",
         }
+    }
+
+    #[must_use]
+    pub fn kilobytes_per_second(self, multiple: u16) -> u32 {
+        let single: u64 = match self {
+            Self::Cd => 176_400,
+            Self::Dvd | Self::DvdDualLayer => 1_385_000,
+            Self::BluRay => 4_495_625,
+        };
+        u32::try_from((single * u64::from(multiple)).div_ceil(1000)).unwrap_or(u32::MAX)
     }
 
     #[must_use]
@@ -44,6 +56,15 @@ pub struct Kind {
     pub label: &'static str,
     pub family: Family,
     pub recording: Recording,
+}
+
+const TESTED: [u16; 3] = [0x09, 0x0A, 0x11];
+
+impl Kind {
+    #[must_use]
+    pub fn tested(&self) -> bool {
+        TESTED.contains(&self.mmc)
+    }
 }
 
 const fn kind(
@@ -145,6 +166,15 @@ pub static KINDS: [Kind; 20] = [
     ),
 ];
 
+pub(crate) fn recordable(records: impl Fn(&Kind) -> bool) -> Vec<&'static Kind> {
+    let mut kinds: Vec<&'static Kind> = KINDS
+        .iter()
+        .filter(|kind| kind.recording != Recording::Pressed && records(kind))
+        .collect();
+    kinds.dedup_by_key(|kind| kind.label);
+    kinds
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DiscState {
     Blank,
@@ -159,6 +189,15 @@ impl DiscState {
         [Self::Blank, Self::Appendable, Self::Complete, Self::Other]
             .into_iter()
             .find(|state| state.name() == value)
+    }
+
+    pub(crate) const fn of(status: Status) -> Self {
+        match status {
+            Status::Empty => Self::Blank,
+            Status::Incomplete => Self::Appendable,
+            Status::Complete => Self::Complete,
+            Status::Other => Self::Other,
+        }
     }
 
     #[must_use]

@@ -9,7 +9,6 @@ const SECTION_MORE: u8 = 0x90;
 const SECTION_LAST: u8 = 0x91;
 pub const PLATFORM_EFI: u8 = 0xEF;
 
-/// Sectors of 512 bytes, from the start of the ISO.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BootImage {
     pub platform: u8,
@@ -23,7 +22,6 @@ fn sector(source: &(impl ReadAt + ?Sized), offset: u64) -> Option<[u8; ISO_SECTO
     Some(bytes)
 }
 
-// Boot record volume descriptor, El Torito Bootable CD-ROM Format Specification 1.0, section 2.0.
 fn catalog_lba(record: &[u8; ISO_SECTOR]) -> Option<u64> {
     let is_el_torito = is_descriptor(record, BOOT_RECORD_DESCRIPTOR)
         && record[7..].starts_with(b"EL TORITO SPECIFICATION");

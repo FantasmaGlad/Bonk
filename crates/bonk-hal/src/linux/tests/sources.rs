@@ -2,9 +2,9 @@ use super::*;
 
 #[test]
 fn missing_udev_database_fails() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
-    fs::remove_dir_all(fake.base.join("run/udev/data"))?;
+    fs::remove_dir_all(fake.base().join("run/udev/data"))?;
     assert!(matches!(
         enumerate(&fake.roots()),
         Err(EnumerateError::Malformed { .. })
@@ -14,9 +14,9 @@ fn missing_udev_database_fails() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn unreadable_mounts_fail() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
-    fs::remove_file(fake.base.join("proc/self/mountinfo"))?;
+    fs::remove_file(fake.base().join("proc/self/mountinfo"))?;
     assert!(matches!(
         enumerate(&fake.roots()),
         Err(EnumerateError::Io { .. })
@@ -31,7 +31,7 @@ fn unreadable_mounts_fail() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn unreadable_size_fails() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     fake.put(&format!("sys/{NVME_PATH}/size"), "plenty\n")?;
     assert!(matches!(
@@ -43,7 +43,7 @@ fn unreadable_size_fails() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn source_reads_are_recorded_with_their_content() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     let (disks, reads) = enumerate_recorded(&fake.roots());
     assert_eq!(disks?.len(), 1);
@@ -82,13 +82,13 @@ fn source_reads_are_recorded_with_their_content() -> Result<(), Box<dyn Error>> 
 
 #[test]
 fn replayed_capture_gives_back_the_same_disks() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     usb_stick(&fake)?;
     fake.disk("loop3", "devices/virtual/block/loop3", "7:3", 2048, &[])?;
     fake.partition(NVME_PATH, "nvme0n1p3", 3, "259:3", 2048)?;
     fs::write(
-        fake.base
+        fake.base()
             .join("sys")
             .join(USB_PATH)
             .join("sdb1/holders/dm-0"),
@@ -154,9 +154,9 @@ fn capture_cannot_write_outside_its_tree() -> Result<(), Box<dyn Error>> {
         micros: 0,
         content: Some(content.to_owned()),
     };
-    let fake = Fake::new()?;
-    let base = fake.base.join("tree");
-    let outside = fake.base.join("outside");
+    let fake = FakeRoot::new("enum")?;
+    let base = fake.base().join("tree");
+    let outside = fake.base().join("outside");
     for reads in [
         vec![read("/sys/../../outside", "file", "x")],
         vec![read("/../outside", "file", "x")],

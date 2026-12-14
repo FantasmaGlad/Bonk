@@ -86,7 +86,6 @@ fn close<'a>(lang: Lang) -> Element<'a, Message> {
     )
 }
 
-/// `progress`: phase, bytes done, total, bytes per second; absent before the first event.
 fn busy<'a>(
     lang: Lang,
     action: VaultAction,

@@ -23,9 +23,6 @@ const REPAIRABLE: [&str; 8] = [
     "gpt_headers_not_pointing_to_each_other",
 ];
 
-/// Byte ranges [`repair_gpt`] rewrites on a larger drive, for verification to ignore: the protective MBR entry's
-/// start and size, the primary header checksum and its four positions; `head` is the image start, 8 KiB to
-/// cover 4 KiB sectors.
 #[must_use]
 pub fn ranges_rewritten_by_repair(head: &[u8]) -> Vec<Range<u64>> {
     for block in [512usize, 4096] {
@@ -49,7 +46,6 @@ pub fn ranges_rewritten_by_repair(head: &[u8]) -> Vec<Range<u64>> {
     Vec::new()
 }
 
-// An ISO keeps its tables as published: the media check of Fedora or RHEL hashes its first sectors too.
 #[must_use]
 pub fn repairs(image: &ImageReport) -> bool {
     !matches!(image.kind, ImageKind::HybridIso | ImageKind::PlainIso)
@@ -147,7 +143,6 @@ fn header_bytes(common: &Common<'_>, at: &Placement) -> Vec<u8> {
     )
 }
 
-/// Read back from the header: the text form has mixed-endian fields.
 fn disk_guid_bytes(
     dev: &dyn BlockDevice,
     header_lba: u64,
@@ -190,8 +185,6 @@ fn plan(dev: &dyn BlockDevice, gpt: &Gpt, block: u64) -> Result<Rebuild, RepairE
     let last_usable = backup_table_lba
         .checked_sub(1)
         .ok_or(RepairError::TooSmall)?;
-    // The primary table stays where the image put it (sector 12 on Debian's hybrid ISO); only a table
-    // restored from the backup goes to sector 2.
     let primary_entries_lba = if from_primary { model.entries_lba } else { 2 };
     let first_usable = model
         .first_usable_lba
@@ -221,7 +214,6 @@ fn plan(dev: &dyn BlockDevice, gpt: &Gpt, block: u64) -> Result<Rebuild, RepairE
     })
 }
 
-/// Nothing is written until a valid header is found.
 pub fn repair_gpt(dev: &mut dyn BlockDevice) -> Result<RepairReport, RepairError> {
     let layout = inspect(dev)?;
     let gpt = layout.gpt.as_ref().ok_or(RepairError::NotGpt)?;
@@ -239,7 +231,6 @@ pub fn repair_gpt(dev: &mut dyn BlockDevice) -> Result<RepairReport, RepairError
     })
 }
 
-/// Backup first: until it is current, the primary stays the only good copy.
 fn write_copies(
     dev: &mut dyn BlockDevice,
     r: &Rebuild,
@@ -322,7 +313,6 @@ mod tests {
         )
     }
 
-    /// Primary table at sector `lba`, as in hybrid images (Debian ISO: sector 12, 208 entries).
     fn image_table_at(lba: u64) -> Vec<u8> {
         let mut img = image();
         let count = u32::from_le_bytes([img[592], img[593], img[594], img[595]]) as usize;

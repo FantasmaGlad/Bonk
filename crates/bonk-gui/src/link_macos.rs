@@ -1,5 +1,3 @@
-//! macOS hands a `bonk://` link to the running application as an Apple event, never as an argument.
-
 use std::sync::Mutex;
 
 use objc2::rc::Retained;
@@ -7,7 +5,6 @@ use objc2::runtime::NSObject;
 use objc2::{ClassType, define_class, msg_send, sel};
 use objc2_foundation::{NSAppleEventDescriptor, NSAppleEventManager, NSObjectProtocol};
 
-/// `kInternetEventClass` and `kAEGetURL` are both 'GURL'; `keyDirectObject` is '----'.
 const GET_URL: u32 = u32::from_be_bytes(*b"GURL");
 const DIRECT_OBJECT: u32 = u32::from_be_bytes(*b"----");
 
@@ -42,7 +39,6 @@ define_class!(
     }
 );
 
-/// Must run before the event loop starts, or the link that launched the application is lost.
 pub(crate) fn listen() {
     // SAFETY: `new` returns a retained instance of a class defined above.
     let handler: Retained<LinkHandler> = unsafe { msg_send![LinkHandler::class(), new] };
@@ -57,7 +53,6 @@ pub(crate) fn listen() {
             andEventID: GET_URL
         ];
     }
-    // The manager does not retain its handler: it lives as long as the process.
     std::mem::forget(handler);
 }
 

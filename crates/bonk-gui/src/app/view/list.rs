@@ -10,7 +10,6 @@ use super::super::navigation::LIST;
 use super::super::{App, Message};
 
 impl App {
-    /// `panels`: the write and vault panels under their disk; without, beside the list.
     pub(super) fn disk_list<'a>(
         &'a self,
         entries: Vec<(&'a Disk, Eligibility)>,
@@ -30,7 +29,6 @@ impl App {
                 if selected {
                     cards.push(self.details_toggle());
                 }
-                // The write panel is outside the card: a click in it does not close the disk.
                 if !panels {
                     continue;
                 }

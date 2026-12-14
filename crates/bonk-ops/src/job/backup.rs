@@ -74,8 +74,6 @@ fn refuse_destination_on_the_drive(destination: &Path, mounts: &[String]) -> Res
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    // Links resolved, and the path as typed: on Windows the resolved one is a verbatim path that no mount
-    // point starts. A folder that cannot be read fails at creation, with the system's reason.
     let spellings = [
         Some(folder.to_path_buf()),
         std::path::absolute(folder).ok(),

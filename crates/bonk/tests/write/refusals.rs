@@ -14,7 +14,7 @@ const REFUSALS: [(&str, &[&str], i32, &str); 3] = [
 #[test]
 fn command_line_safeguards() -> TestResult {
     for (cases, extra, code, error) in REFUSALS {
-        let dir = TempDir::new("safeguards")?;
+        let dir = Scratch::dir("safeguards")?;
         let (source, target) = (dir.file("src.img"), dir.file("out.img"));
         fs::write(&source, image(1 << 20))?;
         let source = if cases == "missing source" {
@@ -36,7 +36,7 @@ fn command_line_safeguards() -> TestResult {
 
 #[test]
 fn damaged_bzip2_image_and_disk_named_by_path_are_refused() -> TestResult {
-    let dir = TempDir::new("refusal")?;
+    let dir = Scratch::dir("refusal")?;
     let (source, bz) = (dir.file("src.img"), dir.file("src.bz2"));
     fs::write(&source, image(1 << 20))?;
     fs::write(&bz, b"BZh91AY&SYxxxxxxxxxxxxxxxx")?;
@@ -66,7 +66,7 @@ fn boot_less_data() -> Vec<u8> {
 
 #[test]
 fn data_without_boot_code_is_refused_except_in_raw_mode() -> TestResult {
-    let folder = TempDir::new("no-boot-code")?;
+    let folder = Scratch::dir("no-boot-code")?;
     let source = folder.file("image.iso");
     std::fs::write(&source, boot_less_data())?;
     let target = folder.file("key.img");
@@ -94,7 +94,7 @@ fn data_without_boot_code_is_refused_except_in_raw_mode() -> TestResult {
 
 #[test]
 fn truncated_image_is_refused_even_on_larger_media() -> TestResult {
-    let folder = TempDir::new("truncated")?;
+    let folder = Scratch::dir("truncated")?;
     let mut data = image(1 << 20);
     let primary = 16 * 2048;
     data[primary] = 1;

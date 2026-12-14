@@ -38,7 +38,6 @@ impl Sha1 {
     }
 }
 
-// RFC 3174, section 6.1.
 fn compress(state: &mut [u32; 5], block: &[u8; BLOCK]) {
     let mut schedule = [0u32; 80];
     schedule[..16].copy_from_slice(&words(block, u32::from_be_bytes));

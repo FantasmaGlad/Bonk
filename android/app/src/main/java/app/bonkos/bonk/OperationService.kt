@@ -21,20 +21,14 @@ private const val REQUEST = "request"
 private const val ACTION_CANCEL = "app.bonkos.bonk.CANCEL"
 private const val NOTICE_MS = 1000L
 
-/** Safety net if the service never released the lock: nothing Bonk does lasts six hours. */
 private const val WAKE_LOCK_MS = 6 * 60 * 60 * 1000L
 
 private const val END_WAIT_MS = 3000L
 
-/**
- * One operation that must go on once the app is left: without a foreground service Android may freeze the
- * process. Its notification shows what Rust says of the operation, with a cancel button, then its end.
- */
 abstract class OperationService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private val running = AtomicBoolean(false)
 
-    /** The last start that launched nothing (a cancel, a refused request): stopping must cover it too. */
     private val idleStart = AtomicInteger(0)
 
     protected abstract val channel: String
@@ -42,12 +36,10 @@ abstract class OperationService : Service() {
     protected abstract val genericTitle: Int
     protected abstract val icon: Int
 
-    /** `ServiceInfo.FOREGROUND_SERVICE_TYPE_*`, as declared in the manifest. */
     @RequiresApi(Build.VERSION_CODES.Q)
     protected abstract fun serviceType(): Int
     protected abstract val cancel: ToRust
 
-    /** Blocks until the operation ends. */
     protected abstract fun perform(request: Effect)
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -58,8 +50,6 @@ abstract class OperationService : Service() {
         } else {
             startForeground(notificationId, build(null))
         }
-        // Foreground first, even to cancel: a service started with startForegroundService must call
-        // startForeground before it stops.
         if (intent?.action == ACTION_CANCEL) {
             Bridge.send(cancel)
             launchedNothing(startId)
@@ -81,7 +71,6 @@ abstract class OperationService : Service() {
         if (!running.get()) stopSelf(startId)
     }
 
-    // stopSelf(id) keeps the service when a later start launched a new operation.
     private fun run(request: Effect, startId: Int) {
         try {
             perform(request)
@@ -92,7 +81,6 @@ abstract class OperationService : Service() {
         }
     }
 
-    /** Rust reads the engine's events when asked: the clock asks, even with the screen gone. */
     private fun follow() {
         while (running.get()) {
             Bridge.send(Clock)
@@ -170,7 +158,6 @@ abstract class OperationService : Service() {
         }
     }
 
-    /** Android 15 stops a data sync after six hours a day: the operation is cancelled, never left half done. */
     override fun onTimeout(
         startId: Int,
         fgsType: Int,

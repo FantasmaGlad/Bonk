@@ -22,7 +22,6 @@ impl From<&Disk> for TargetIdentity {
     }
 }
 
-/// Without a serial number, two drives of the same model and size only differ by where they are plugged.
 impl PartialEq for TargetIdentity {
     fn eq(&self, other: &Self) -> bool {
         self.id == other.id
@@ -71,8 +70,6 @@ impl fmt::Display for OpenTargetError {
 
 impl std::error::Error for OpenTargetError {}
 
-/// Touches nothing: called at choice time and again right before opening, and only an offered verdict allows
-/// the target.
 pub fn reverify<'a>(
     expected: &TargetIdentity,
     disks: &'a [Disk],
@@ -103,7 +100,6 @@ pub fn mount_points(disk: &Disk) -> Vec<String> {
         .iter()
         .flat_map(|partition| partition.mount_points.iter().cloned())
         .collect();
-    // The value breaks ties of equal length: `dedup` only removes neighbors.
     mounts.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
     mounts.dedup();
     mounts

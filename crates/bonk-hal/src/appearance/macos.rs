@@ -15,7 +15,6 @@ pub(super) fn prefers_dark() -> Option<bool> {
     }
 }
 
-// The key exists only in dark mode: `defaults` fails on a light system.
 fn style_is_dark(found: bool, stdout: &[u8]) -> bool {
     found && stdout.trim_ascii() == b"Dark"
 }

@@ -1,5 +1,3 @@
-/// A name from the network or the catalog must not escape the cache directory: one path segment, not
-/// encoded. On Windows a colon names a drive (`C:x.iso`) or a stream of another file.
 #[must_use]
 pub fn is_plain_file_name(name: &str) -> bool {
     !name.is_empty()

@@ -3,7 +3,6 @@ use bonk_hal::{Lang, format_size};
 
 const BAR_WIDTH: usize = 20;
 
-/// Terminal progress: one line per step, redrawn in place, a finished step kept on its own line.
 #[derive(Default)]
 pub(crate) struct Meter {
     step: u32,
@@ -13,8 +12,6 @@ pub(crate) struct Meter {
 }
 
 impl Meter {
-    /// `due`: the caller's throttle allows a redraw. A new step always redraws, after the final state of the
-    /// previous one.
     pub(crate) fn update(&mut self, p: &Progress, due: bool, route: &str) -> Option<String> {
         let previous = self.last.replace(p.clone());
         match previous {
@@ -56,6 +53,7 @@ pub(crate) fn phase_name(phase: Phase) -> &'static str {
         Phase::Close => "closing the disc",
         Phase::Verify => "verification",
         Phase::Read => "reading the drive",
+        Phase::Insert => "insert the next blank disc",
     }
 }
 
@@ -65,10 +63,14 @@ fn describe(step: u32, p: &Progress, seconds: u64, route: &str) -> String {
     } else {
         String::new()
     };
-    let head = format!("step {step}, {}{via}", phase_name(p.phase));
+    let copy = p
+        .copy
+        .map(|copy| format!("copy {} of {}, ", copy.number, copy.of))
+        .unwrap_or_default();
+    let head = format!("step {step}, {copy}{}{via}", phase_name(p.phase));
     if matches!(
         p.phase,
-        Phase::Authorize | Phase::Erase | Phase::Flush | Phase::Close
+        Phase::Authorize | Phase::Erase | Phase::Flush | Phase::Close | Phase::Insert
     ) {
         return waiting(head, p, seconds);
     }
@@ -133,6 +135,8 @@ fn time_left(p: &Progress, total: u64) -> String {
 
 #[cfg(test)]
 mod tests {
+    use bonk_core::write::CopyNumber;
+
     use super::*;
 
     fn at(phase: Phase, done: u64, total: Option<u64>, rate: f64) -> Progress {
@@ -142,6 +146,7 @@ mod tests {
             bytes_total: total,
             bytes_per_second: rate,
             elapsed_ms: 0,
+            copy: None,
         }
     }
 
@@ -198,6 +203,27 @@ mod tests {
         assert_eq!(
             later_on.as_deref(),
             Some("\rstep 2, erasing the disc  20 s")
+        );
+    }
+
+    #[test]
+    fn a_disc_awaited_names_its_copy() {
+        let mut meter = Meter::default();
+        let awaited = |elapsed_ms| Progress {
+            copy: Some(CopyNumber { number: 2, of: 3 }),
+            ..later(at(Phase::Insert, 0, None, 0.0), elapsed_ms)
+        };
+        meter.update(&at(Phase::Verify, 100, Some(100), 1.0), true, "direct");
+        let started = meter
+            .update(&awaited(0), true, "direct")
+            .unwrap_or_default();
+        assert!(
+            started.ends_with("\rstep 2, copy 2 of 3, insert the next blank disc"),
+            "{started:?}"
+        );
+        assert_eq!(
+            meter.update(&awaited(12_000), true, "direct").as_deref(),
+            Some("\rstep 2, copy 2 of 3, insert the next blank disc  12 s")
         );
     }
 

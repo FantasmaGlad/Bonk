@@ -7,10 +7,6 @@ object Native {
 
     external fun dispatch(message: String): String
 
-    /**
-     * Choices kept in the preferences (`auto`, `en`, `fr`; `auto`, `light`, `dark`), the system language, and the
-     * app's private folder, where Rust keeps the proxy setting.
-     */
     external fun start(
         lang: String,
         theme: String,
@@ -22,19 +18,14 @@ object Native {
         files: String,
     )
 
-    /** Blocks: reaches the catalog server through the proxy the screen asked to test. */
     external fun testProxy(): String
 
-    /** The running write or download as its notification says it, `{title, body, percent, last}`, or `null`. */
     external fun notice(): String
 
-    /** Blocks: fetches and checks the signed catalog, or falls back to the last verified copy. */
     external fun syncCatalog(directory: String): String
 
-    /** The signed hashes of the logos of the loaded catalog still missing from `directory`. */
     external fun missingIcons(directory: String): String
 
-    /** Blocks: kept only if the bytes match the signed hash. */
     external fun fetchIcon(directory: String, sha256: String): String
 
     const val NO_SIGNED_SIZE = -1L
@@ -43,7 +34,6 @@ object Native {
 
     external fun downloadSource(fd: Int, url: String, sizeBytes: Long, free: Long): String
 
-    /** Blocks: Rust refuses if `device` and `serial` are not the chosen disk's. */
     external fun write(
         fd: Int,
         descriptors: ByteArray,
@@ -57,7 +47,17 @@ object Native {
         hybrid: Boolean,
     )
 
-    /** Blocks: `iso` and `name` for `add`; Rust fetches GRUB for `init` and `update`. */
+    external fun burn(
+        fd: Int,
+        descriptors: ByteArray,
+        driveId: String,
+        device: String,
+        serial: String,
+        source: String,
+        sha256: String,
+        erase: Boolean,
+    )
+
     external fun vault(
         fd: Int,
         descriptors: ByteArray,

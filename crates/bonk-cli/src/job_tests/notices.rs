@@ -54,7 +54,7 @@ fn a_long_command_notifies_only_when_asked() {
 fn write_verify_and_backup_name_their_end() {
     let source = TempSource::new("notify-end", 1 << 20);
     let scenario = Scenario::sized(2 << 20);
-    let saved = TempSource::dir("notify-saved");
+    let saved = TempSource::path("notify-saved");
     let (image, file) = (source.arg(), saved.arg());
     let cases: [(&[&str], &str, &str); 3] = [
         (
@@ -138,7 +138,7 @@ fn the_vault_notifies_when_ready_and_when_an_image_is_added() {
 #[test]
 fn a_catalog_download_that_fails_is_notified() {
     let scenario = Scenario::new();
-    let cache = TempSource::dir("notify-download");
+    let cache = TempSource::path("notify-download");
     let (code, _, _) = scenario.run(&[
         "catalog",
         "download",

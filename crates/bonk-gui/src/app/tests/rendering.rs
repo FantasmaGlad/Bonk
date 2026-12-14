@@ -132,8 +132,6 @@ fn failure_shows_in_plain_words() {
     assert!(shows(&app, "Udev database not found"));
 }
 
-/// Writes PNG captures of the window to the directory `BONK_GUI_CAPTURES` names, to look at. Without the
-/// variable the test does nothing: no image is compared or versioned.
 #[test]
 fn optional_captures() -> Result<(), Box<dyn std::error::Error>> {
     let Some(dir) = std::env::var_os("BONK_GUI_CAPTURES") else {

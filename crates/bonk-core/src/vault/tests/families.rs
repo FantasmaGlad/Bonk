@@ -103,7 +103,6 @@ fn processor_recognized_as_by_the_menu() -> std::io::Result<()> {
         arch("AlmaLinux-10-3-x86_64-dvd", &anaconda[..3])?,
         Some(IsoArch::X86_64)
     );
-    // Fedora's ARM64 image also carries an x86_64 loader: its kernel folder decides.
     let fedora = [
         ("boot/aarch64/loader/linux", 1),
         ("boot/aarch64/loader/initrd", 1),

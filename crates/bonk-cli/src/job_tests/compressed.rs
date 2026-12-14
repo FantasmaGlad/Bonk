@@ -66,7 +66,6 @@ fn empty_image_refused_even_in_raw_mode() {
     }
 }
 
-/// Longer than the head the analysis reads: only a full pass sees its end.
 const LONG_IMAGE: usize = 6 << 20;
 
 #[test]

@@ -18,6 +18,10 @@ fn serial_read_from_a_string_descriptor() {
 }
 
 fn storage_descriptor() -> Vec<u8> {
+    storage_descriptor_of(SUBCLASS_SCSI)
+}
+
+fn storage_descriptor_of(subclass: u8) -> Vec<u8> {
     let mut bytes = vec![18, 1];
     bytes.extend([0; 16]);
     bytes.extend([9, 2, 32, 0, 1, 1, 0, 0x80, 50]);
@@ -28,7 +32,7 @@ fn storage_descriptor() -> Vec<u8> {
         0,
         2,
         CLASS_STORAGE,
-        SUBCLASS_SCSI,
+        subclass,
         PROTOCOL_BULK_ONLY,
         0,
     ]);
@@ -153,4 +157,18 @@ fn system_errors_keep_their_meaning() {
     assert!(matches!(error(libc::EPIPE), BulkError::Stall));
     assert!(matches!(error(libc::ENODEV), BulkError::Disconnected));
     assert!(matches!(error(libc::EIO), BulkError::Other(_)));
+}
+
+#[test]
+fn takes_the_storage_subclasses_of_burners_and_no_other() {
+    for subclass in [SUBCLASS_MMC, SUBCLASS_SFF_8070I] {
+        let found = find_storage_interface(&storage_descriptor_of(subclass));
+        assert_eq!(found.map(|i| i.number), Some(3), "{subclass}");
+    }
+    for subclass in [0x01, 0x04] {
+        assert_eq!(
+            find_storage_interface(&storage_descriptor_of(subclass)),
+            None
+        );
+    }
 }

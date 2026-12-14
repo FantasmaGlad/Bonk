@@ -9,8 +9,6 @@ pub fn technical(message: &str) -> String {
     })
 }
 
-/// In French the code follows the translated title and the engine's message closes the line; in English it
-/// follows the message.
 #[must_use]
 pub fn failure_text(lang: Lang, code: Option<&str>, message: &str) -> String {
     let tag = code.map_or_else(String::new, |c| format!(" [{c}]"));

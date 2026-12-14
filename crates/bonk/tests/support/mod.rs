@@ -1,6 +1,7 @@
 // Each test crate uses only part of these helpers.
 #![allow(dead_code)]
 
+use std::path::PathBuf;
 use std::process::Command;
 
 pub fn in_ci() -> bool {
@@ -58,4 +59,38 @@ pub fn assert_code(output: &std::process::Output, expected: i32) {
         "{}",
         diagnostic(output)
     );
+}
+
+pub struct Scratch(pub PathBuf);
+
+impl Scratch {
+    pub fn path(label: &str) -> Self {
+        Self(std::env::temp_dir().join(format!("bonk-test-{}-{label}", std::process::id())))
+    }
+
+    pub fn dir(label: &str) -> Result<Self, std::io::Error> {
+        let dir = Self::path(label);
+        let _ = std::fs::remove_dir_all(&dir.0);
+        std::fs::create_dir_all(&dir.0)?;
+        Ok(dir)
+    }
+
+    pub fn file(&self, name: &str) -> PathBuf {
+        self.0.join(name)
+    }
+
+    pub fn file_arg(&self, name: &str) -> String {
+        self.file(name).display().to_string()
+    }
+
+    pub fn arg(&self) -> &str {
+        self.0.to_str().unwrap_or_default()
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }

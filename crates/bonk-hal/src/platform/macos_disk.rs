@@ -15,13 +15,10 @@ use crate::image::Access;
 use crate::macos_facts::raw_disk_path;
 use crate::target::OpenTargetError;
 
-/// `_IOR('d', 24, u32)` and `_IOR('d', 25, u64)` from `sys/disk.h`.
 const DKIOCGETBLOCKSIZE: libc::c_ulong = 0x4004_6418;
 const DKIOCGETBLOCKCOUNT: libc::c_ulong = 0x4008_6419;
-/// `_IO('d', 22)` from `sys/disk.h`.
 const DKIOCSYNCHRONIZECACHE: libc::c_ulong = 0x2000_6416;
 
-/// Read-only descriptor from `authopen` before the unmount, reused at open: a single prompt.
 static AUTHORIZED: Mutex<Option<(PathBuf, Access, OwnedFd)>> = Mutex::new(None);
 
 fn raw_path(path: &Path) -> Result<String, BlockError> {
@@ -36,7 +33,6 @@ fn raw_path(path: &Path) -> Result<String, BlockError> {
 fn receive_fd(socket: &UnixStream) -> io::Result<Option<OwnedFd>> {
     let mut byte = [0u8; 1];
     let mut slices = [IoSliceMut::new(&mut byte)];
-    // Room for one header and one descriptor, aligned as `cmsghdr` requires.
     let mut control = [0u64; 8];
     // SAFETY: zeroed plain struct, then fields valid for the whole call.
     let received = unsafe {
@@ -66,7 +62,6 @@ fn receive_fd(socket: &UnixStream) -> io::Result<Option<OwnedFd>> {
     Ok(received.map(|fd| unsafe { OwnedFd::from_raw_fd(fd) }))
 }
 
-// authopen opens the disk itself: its own message says why no descriptor came back.
 fn authopen_error(status: Option<i32>, said: &str) -> io::Error {
     let kind = if said.contains("Resource busy") {
         io::ErrorKind::ResourceBusy
@@ -115,7 +110,6 @@ fn authorize(
     if let Some(mut stderr) = child.stderr.take() {
         let _ = stderr.read_to_string(&mut said);
     }
-    // The child closed its copy: without a descriptor the read ends instead of blocking.
     receive_fd(&ours)?.ok_or_else(|| BlockError::Io(authopen_error(status.code(), said.trim())))
 }
 
@@ -141,8 +135,6 @@ pub(super) fn prepare(
     if crate::image::has_access(Path::new(&raw), access) {
         return Ok(());
     }
-    // The raw disk cannot be opened for writing while one of its volumes is mounted (EBUSY): writing asks
-    // for the right at open, after the unmount.
     if access == Access::ReadWrite && elevation != Elevation::Never {
         return Ok(());
     }

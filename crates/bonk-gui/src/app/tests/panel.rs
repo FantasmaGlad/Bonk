@@ -14,7 +14,6 @@ pub(super) fn freeze_the_countdown(app: &mut App) {
 
 pub(super) fn app_with_panel() -> App {
     let mut app = loaded(sample());
-    // Never the real binary: the launch fails at once, writing nothing.
     app.program = Some(PathBuf::from("/does/not/exist"));
     let _ = app.update(Message::Select("usb-key".to_owned()));
     app

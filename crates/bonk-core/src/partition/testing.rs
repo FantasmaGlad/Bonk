@@ -3,7 +3,6 @@ use crate::bytes::{put_u32, put_u64};
 
 pub use crate::format::table::{GUID_ESP as ESP, GUID_LINUX as LINUX};
 
-/// Valid GPT image of `sectors` 512-byte sectors with `(start, end, type, name)` partitions.
 pub fn gpt_image(sectors: u64, parts: &[(u64, u64, [u8; 16], &str)]) -> Vec<u8> {
     let bs = 512usize;
     let mut img = vec![0u8; usize::try_from(sectors).unwrap_or(0) * bs];

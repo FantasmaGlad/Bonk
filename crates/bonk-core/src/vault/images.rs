@@ -5,11 +5,6 @@ use crate::format::exfat::read::{FileEntry, Reader};
 
 use super::*;
 
-/// Adds an ISO at the root of the vault's data partition, contiguous; the caller flushes then calls
-/// [`verify_image`].
-///
-/// # Errors
-/// See [`exfat::edit::add_file`].
 pub fn add_image(
     dev: &mut dyn BlockDevice,
     plan: &VaultPlan,
@@ -37,8 +32,6 @@ pub fn add_image(
     Ok(added)
 }
 
-/// Suffix of the hidden file beside an ISO whose initramfs cannot read exFAT, recording where it starts on
-/// the data partition so the menu and Bonk's initrd step can map it.
 pub const LOCATION_SUFFIX: &str = ".bonk";
 
 pub(super) fn vault_span(plan: &VaultPlan) -> exfat::edit::Span {
@@ -52,8 +45,6 @@ pub(super) fn location_file(volume_offset: u64) -> Vec<u8> {
     format!("set bonk_offset={volume_offset}\n").into_bytes()
 }
 
-/// # Errors
-/// See [`exfat::edit::verify_file`].
 pub fn verify_image(
     dev: &dyn BlockDevice,
     plan: &VaultPlan,
@@ -64,10 +55,6 @@ pub fn verify_image(
     exfat::edit::verify_file(dev, vault_span(plan), name, sha256, advance)
 }
 
-/// Removes an ISO from the root of the data partition; returns its size.
-///
-/// # Errors
-/// See [`exfat::edit::remove_file`].
 pub fn remove_image(
     dev: &mut dyn BlockDevice,
     plan: &VaultPlan,
@@ -75,7 +62,6 @@ pub fn remove_image(
 ) -> Result<u64, FormatError> {
     let span = vault_span(plan);
     let freed = exfat::edit::remove_file(dev, span, name)?;
-    // Only families whose initramfs cannot read exFAT have one: its absence is the usual case.
     match exfat::edit::remove_file(dev, span, &format!("{name}{LOCATION_SUFFIX}")) {
         Ok(_) | Err(FormatError::Name(_)) => Ok(freed),
         Err(other) => Err(other),

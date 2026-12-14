@@ -8,7 +8,7 @@ use super::*;
 
 pub(crate) const DRIVE_ID: &str = "usb-Test_Burner_0001-0:0";
 const CD_R: u16 = 0x09;
-const CD_R_BLOCKS: u32 = 359_844;
+pub(super) const CD_R_BLOCKS: u32 = 359_844;
 
 fn drive() -> Drive {
     let kind = |mmc: u16| KINDS.iter().find(|kind| kind.mmc == mmc);
@@ -42,7 +42,7 @@ pub(crate) fn blank() -> Sim {
     Sim::blank(CD_R, CD_R_BLOCKS)
 }
 
-fn burn(disc: fn() -> Sim, args: &[&str]) -> (u8, String, String) {
+pub(super) fn burn(disc: fn() -> Sim, args: &[&str]) -> (u8, String, String) {
     let args: Vec<&str> = ["burn"].into_iter().chain(args.iter().copied()).collect();
     bonk(
         &Env {
@@ -53,7 +53,7 @@ fn burn(disc: fn() -> Sim, args: &[&str]) -> (u8, String, String) {
     )
 }
 
-fn bonk(env: &Env, args: &[&str]) -> (u8, String, String) {
+pub(super) fn bonk(env: &Env, args: &[&str]) -> (u8, String, String) {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = execute(
         ["bonk"].into_iter().chain(args.iter().copied()),
@@ -430,7 +430,7 @@ pub(crate) fn catalog_with(file: &str, sha256: &str) -> crate::catalog::Access {
 }
 
 fn verify_signed(catalog: crate::catalog::Access, extra: &[&str]) -> (u8, String, String) {
-    let cache = TempSource::dir("verify-signed-cache");
+    let cache = TempSource::path("verify-signed-cache");
     let cache = cache.arg();
     let env = Env {
         optical: burner(written),
@@ -504,7 +504,7 @@ fn backup_copies_the_disc_in_a_drive_without_its_run_out_blocks() {
         optical: burner(written),
         ..Env::default()
     };
-    let file = TempSource::dir("backup-disc.iso");
+    let file = TempSource::path("backup-disc.iso");
     let (code, out, err) = bonk(&env, &["backup", DRIVE_ID, &file.arg(), "--json"]);
     assert_eq!((code, err.as_str()), (0, ""));
     let done: serde_json::Value = serde_json::from_str(&out).unwrap();

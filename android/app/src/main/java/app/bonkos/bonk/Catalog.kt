@@ -161,7 +161,6 @@ private fun Variant(variant: VariantView, system: SystemView, send: (ToRust) -> 
     }
 }
 
-/** A system without a logo keeps the same room: names stay aligned. Decoded off the UI thread, so scrolling never waits for a file. */
 @Composable
 private fun Logo(path: String?, side: Int) {
     val bitmap by produceState<ImageBitmap?>(null, path) {

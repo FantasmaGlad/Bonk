@@ -151,7 +151,6 @@ pub(crate) fn fetch_found(
     })
 }
 
-/// A file that does not match its hash is removed: only a new download can repair it.
 fn check(
     path: &Path,
     expected: &str,

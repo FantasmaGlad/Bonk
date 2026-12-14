@@ -26,6 +26,7 @@ pub(in crate::job) fn announce_authorization(
         bytes_total: total,
         bytes_per_second: 0.0,
         elapsed_ms: 0,
+        copy: None,
     };
     if guarded(deps, progress)(&waiting) == Control::Cancel {
         return Err(fail(Code::Cancelled, "cancelled before opening the disk"));
@@ -110,8 +111,6 @@ pub(in crate::job) fn write_raw(
     })))
 }
 
-/// Once the ISO is written and read back: its first sector was empty, it becomes the MBR. A drive with
-/// 4096-byte sectors gets the whole first block, the rest of it unchanged.
 fn write_hybrid_mbr(device: &mut dyn BlockDevice, mbr: &[u8]) -> Result<(), JobError> {
     let failed =
         |e: bonk_core::block::BlockError| fail(Code::WriteFailed, format!("hybrid MBR: {e}"));
@@ -161,7 +160,6 @@ pub(in crate::job) fn verify_written(
     Ok(Some(report))
 }
 
-/// The drive is larger than the image: the backup GPT is no longer at the end.
 pub(in crate::job) fn repair_if_needed(
     device: &mut dyn BlockDevice,
 ) -> Result<Option<RepairReport>, JobError> {
@@ -170,8 +168,6 @@ pub(in crate::job) fn repair_if_needed(
         return Ok(None);
     }
     let report = repair_gpt(device).map_err(|e| fail(Code::GptRepairFailed, e))?;
-    // Read back after flushing: a drive that did not keep the tables would let a key without a backup GPT go
-    // out with a success.
     device.flush().map_err(|e| fail(Code::GptRepairFailed, e))?;
     drop_cache_before_verify(device);
     refuse_unkept_repair(&inspected(device)?)?;

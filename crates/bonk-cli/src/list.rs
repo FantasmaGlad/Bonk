@@ -15,7 +15,6 @@ use crate::config::ViewDefaults;
 use crate::errors::{Code, report};
 use crate::startup::Env;
 
-/// Bumped at each incompatible change.
 const JSON_SCHEMA_VERSION: u32 = 1;
 
 /// List the disks Bonk can write (read-only)

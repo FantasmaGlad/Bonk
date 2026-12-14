@@ -8,7 +8,6 @@ import kotlinx.serialization.json.JsonClassDiscriminator
 @Serializable
 data class Answer(val state: ScreenState = ScreenState(), val effects: List<Effect> = emptyList())
 
-/** Everything the screen shows; texts already come in the chosen language. */
 @Serializable
 data class ScreenState(
     @SerialName("settings_button") val settingsButton: String = "",
@@ -16,14 +15,13 @@ data class ScreenState(
     val incognito: IncognitoView? = null,
     @SerialName("catalog_button") val catalogButton: String? = null,
     val browse: BrowseView? = null,
-    /** Language chosen in Bonk (`fr`, `en`): the app reads its own texts in it. */
     val lang: String = "en",
     val status: String = "",
     val notice: String? = null,
     val empty: String = "",
     val disks: List<DiskView> = emptyList(),
+    val burners: BurnersView? = null,
     val panel: Panel? = null,
-    /** The vault panel of the chosen disk; it takes the place of the write panel. */
     val vault: VaultView? = null,
     val running: Boolean = false,
 )
@@ -51,7 +49,6 @@ data class VaultAction(val label: String, val action: String, val primary: Boole
 data class SettingsView(
     val title: String,
     val back: String,
-    /** False while a drive is being written: a relaunch would end it. */
     val enabled: Boolean,
     val sections: List<SettingsSection>,
     @SerialName("disks_title") val disksTitle: String,
@@ -72,7 +69,6 @@ data class SettingsView(
     @SerialName("notify_note") val notifyNote: String = "",
 )
 
-/** The proxy relay section: Rust decides which buttons show and whether they act. */
 @Serializable
 data class ProxyView(
     val title: String,
@@ -112,6 +108,9 @@ data class DiskView(
     @SerialName("details_button") val detailsButton: String? = null,
 )
 
+@Serializable
+data class BurnersView(val heading: String, val cards: List<DiskView>)
+
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 @JsonClassDiscriminator("kind")
@@ -120,7 +119,6 @@ sealed interface Panel
 @Serializable @SerialName("draft")
 data class DraftPanel(
     val title: String,
-    /** The erased disk, in the recap; absent if it just left the list. */
     val summary: String? = null,
     @SerialName("image_line") val imageLine: String = "",
     @SerialName("boot_line") val bootLine: String? = null,
@@ -141,6 +139,26 @@ data class DraftPanel(
     val button: String,
     val enabled: Boolean,
     @SerialName("vault_button") val vaultButton: String,
+) : Panel
+
+@Serializable @SerialName("burn_draft")
+data class BurnDraftPanel(
+    val title: String,
+    @SerialName("image_line") val imageLine: String,
+    @SerialName("drive_line") val driveLine: String,
+    @SerialName("disc_line") val discLine: String,
+    val warning: String,
+    val menu: MenuView,
+    val advanced: Boolean,
+    @SerialName("advanced_button") val advancedButton: String,
+    val pick: String,
+    val hash: String,
+    @SerialName("hash_hint") val hashHint: String,
+    val erase: Boolean,
+    @SerialName("erase_label") val eraseLabel: String,
+    val button: String,
+    val enabled: Boolean,
+    val refusal: String? = null,
 ) : Panel
 
 @Serializable @SerialName("running")
@@ -172,6 +190,5 @@ data class MenuView(
     val rows: List<MenuRow> = emptyList(),
 )
 
-/** A menu image; without `index` it is shown but cannot be chosen. */
 @Serializable
 data class MenuRow(val title: String, val note: String? = null, val index: Int? = null)

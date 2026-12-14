@@ -32,8 +32,6 @@ fn block(b: usize) -> usize {
     (P + b) * BLOCK
 }
 
-/// Anchor at sector 256 pointing to the descriptor sequence at 257: partition at block `P`, one
-/// logical volume, terminator.
 fn volume_descriptors(img: &mut [u8]) {
     let s = 256 * BLOCK;
     img[s + 16..s + 20].copy_from_slice(&(16 * 2048u32).to_le_bytes());
@@ -69,7 +67,6 @@ fn extent_entry(img: &mut [u8], entry: usize, data: usize, bytes: &[u8], directo
     tag(&mut img[s..s + BLOCK], TAG_FILE_ENTRY);
 }
 
-// Extents of at most 1 GiB, all on the file's first data block, until the declared size is covered.
 fn declare(img: &mut [u8], entry: usize, stored: u64, declared: u64) {
     const MAX_EXTENT: u64 = (1 << 30) - BLOCK as u64;
     let s = block(entry);
@@ -116,8 +113,6 @@ pub fn build(files: &[(&str, &[u8])]) -> Vec<u8> {
     build_declared(&sized)
 }
 
-/// Like [`build`], each file declaring the given size while only its bytes are stored: a file too large for
-/// FAT32 without gigabytes in the test.
 #[must_use]
 pub fn build_declared(files: &[(&str, &[u8], u64)]) -> Vec<u8> {
     let paths: Vec<(&str, &[u8])> = files.iter().map(|(path, data, _)| (*path, *data)).collect();

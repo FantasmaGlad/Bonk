@@ -9,7 +9,6 @@ use crate::safety::Exclusion;
 pub const SOURCE: &str = "windows:facts";
 
 const GPT_ESP: &str = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
-/// Dynamic disk GPT types (metadata and data).
 const GPT_LDM: [&str; 2] = [
     "5808c8aa-7e8f-42e0-85d2-e1e90434cfb3",
     "af9b60a0-1431-4f62-bc68-3311714a69ad",
@@ -73,7 +72,6 @@ pub struct RawExtent {
     pub offset: u64,
 }
 
-/// `STORAGE_BUS_TYPE` values. An unknown bus, or a storage space, stays internal.
 fn bus_of(bus_type: i32) -> (Bus, DiskKind) {
     let bus = match bus_type {
         7 => Bus::Usb,
@@ -113,8 +111,6 @@ fn is_on_drive(mount: &str, drive: &str) -> bool {
         && matches!(&mount[drive.len()..], "" | "\\" | "/")
 }
 
-/// `\\?\usbstor#disk&ven_x#7&1&0#{guid}` gives `usbstor-disk-ven_x-7-1-0`: readable, nothing for a shell to
-/// interpret. The final GUID is the class one, common to all.
 fn instance_id(instance: &str) -> String {
     let path = instance.strip_prefix(r"\\?\").unwrap_or(instance);
     let path = path.rsplit_once("#{").map_or(path, |(head, _)| head);
@@ -142,8 +138,6 @@ fn stable_id(disk: &RawDisk, bus: Bus) -> String {
     base.split_whitespace().collect::<Vec<_>>().join("_")
 }
 
-/// # Errors
-/// Unknown `%SystemDrive%`, or on no volume of an enumerated disk.
 pub fn normalize(facts: &WindowsFacts) -> Result<Vec<Disk>, EnumerateError> {
     let malformed = |detail: &str| EnumerateError::Malformed {
         what: SOURCE.to_owned(),
@@ -215,8 +209,6 @@ impl Host<'_> {
         }
     }
 
-    /// A volume in several extents, or starting on no known partition, is stacked on the disk: neither the
-    /// partition nor the disk is free.
     fn holders(&self, raw: &RawDisk) -> Vec<String> {
         self.facts
             .volumes
@@ -259,7 +251,6 @@ impl Host<'_> {
     }
 }
 
-/// Some USB bridges give all their units the same serial: an ambiguous id could name the wrong disk.
 fn disambiguate(disks: &mut [Disk]) {
     let ids: Vec<String> = disks.iter().map(|d| d.id.clone()).collect();
     for disk in disks.iter_mut() {
@@ -270,7 +261,6 @@ fn disambiguate(disks: &mut [Disk]) {
     }
 }
 
-/// `N` of an exact `\\.\PhysicalDriveN`: never a partition or another device.
 #[must_use]
 pub fn disk_number(path: &str) -> Option<u32> {
     let digits = path.strip_prefix(r"\\.\PhysicalDrive")?;
@@ -294,13 +284,10 @@ pub fn disk_of(path: &str) -> Option<u32> {
     disk_number(path).or_else(|| partition_numbers(path).map(|(disk, _)| disk))
 }
 
-/// How far a table Bonk just wrote lifts the exclusion of a partition the system mounted on its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FreshTable {
     No,
-    /// After writing the table: every partition on it is new.
     Whole,
-    /// Formatting this partition number: only its own mount is tolerated.
     Partition(u32),
 }
 
@@ -320,8 +307,6 @@ pub(crate) fn from_capture(reads: &[SourceRead]) -> Option<Result<Vec<Disk>, Enu
         .map(|facts| facts.and_then(|facts| normalize(&facts)))
 }
 
-/// Capture content without what identifies a hardware unit or its owner. Unreadable content is dropped: its
-/// content is unknown.
 #[must_use]
 pub fn sanitize(content: &str) -> String {
     let Ok(mut facts) = serde_json::from_str::<WindowsFacts>(content) else {

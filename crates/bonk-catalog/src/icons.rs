@@ -25,10 +25,6 @@ pub fn cached(dir: &Path, family: &Family) -> Option<PathBuf> {
         .then_some(path)
 }
 
-/// Kept only if the bytes match the signed hash.
-///
-/// # Errors
-/// The bytes are not the signed logo, or the cache cannot be written.
 pub fn store(dir: &Path, family: &Family, bytes: &[u8]) -> Result<PathBuf, String> {
     if !matches(family, bytes) {
         return Err(format!(
@@ -46,7 +42,6 @@ pub fn store(dir: &Path, family: &Family, bytes: &[u8]) -> Result<PathBuf, Strin
 
 pub type Fetch<'a> = dyn Fn(&str) -> Result<Vec<u8>, String> + Sync + 'a;
 
-/// A logo shared by two families is fetched once: two threads never write the same file.
 pub fn paths(
     base: &str,
     dir: &Path,
@@ -86,7 +81,6 @@ fn fetch_all(
         let handles: Vec<_> = (0..workers.clamp(1, families.len().max(1)))
             .map(|_| scope.spawn(worker))
             .collect();
-        // A worker that panicked leaves its logos absent: the list still shows the systems.
         handles
             .into_iter()
             .flat_map(|handle| handle.join().unwrap_or_default())
@@ -115,7 +109,6 @@ mod tests {
         dir
     }
 
-    /// Parallelism is shown by downloads that overlap, never by a duration: a slow machine must not fail it.
     #[test]
     fn logos_arrive_in_parallel_and_once_each() {
         use std::sync::atomic::AtomicUsize;

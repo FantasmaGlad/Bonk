@@ -17,13 +17,12 @@ internal fun WaitingDrives(state: ScreenState, usb: UsbManager, revision: Int, e
             Small(error, LocalPalette.current.ink)
         }
     }
-    if (state.disks.isEmpty() && waiting.isEmpty() && errors.isEmpty()) {
+    if (state.disks.isEmpty() && state.burners == null && waiting.isEmpty() && errors.isEmpty()) {
         Body(state.empty)
         if (onChromeOs()) Small(stringResource(R.string.chromeos_share))
     }
 }
 
-/** ChromeOS hands a USB drive to its Android system only once the user shares it, and never asks. */
 @Composable
 private fun onChromeOs(): Boolean {
     val packages = LocalContext.current.packageManager

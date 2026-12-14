@@ -1,7 +1,6 @@
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Lang {
     En,
-    /// Development language; a real launch always picks one explicitly.
     #[default]
     Fr,
 }
@@ -16,7 +15,6 @@ impl Lang {
     }
 }
 
-/// Decimal units, as vendors state sizes. Truncated, never rounded up: a drive never looks bigger than it is.
 #[must_use]
 pub fn format_size(bytes: u64, lang: Lang) -> String {
     let (units, separator, byte) = match lang {
@@ -26,7 +24,6 @@ pub fn format_size(bytes: u64, lang: Lang) -> String {
     let factors = [1_000_000_000_000, 1_000_000_000, 1_000_000, 1_000];
     for (factor, unit) in factors.into_iter().zip(units) {
         if bytes >= factor {
-            // Computed wide: `bytes * 10` overflows a u64 above 1.8 EB.
             let tenths = u128::from(bytes) * 10 / u128::from(factor);
             return format!("{}{separator}{} {unit}", tenths / 10, tenths % 10);
         }

@@ -1,10 +1,7 @@
 use super::*;
 
-/// A stderr lock held while the window is open would block forever every other thread that logs (enumeration,
-/// timer) under `bonk -v`.
 #[test]
 fn another_thread_can_log_while_the_window_is_open() {
-    // Elevated (Windows runner), the window refuses to open before reaching what is tested here.
     if bonk_hal::platform::current().is_privileged() {
         return;
     }
@@ -103,7 +100,6 @@ fn log_that_cannot_be_installed_is_a_runtime_error() {
     assert!(out.is_empty());
 }
 
-/// Exit code, the image handed to the window (`None` if it did not open), and the error text.
 fn requested_window(args: &[&str]) -> (u8, Option<Option<String>>, String) {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let received = RefCell::new(None);

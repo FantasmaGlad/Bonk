@@ -8,7 +8,6 @@ use serde_json::{Value, json};
 
 use super::*;
 
-/// What Kotlin must do; what Rust can do alone does not leave here.
 pub(super) fn effects_out(
     model: &mut Model,
     effects: Vec<Effect>,
@@ -35,7 +34,6 @@ pub(super) fn effects_out(
                 out.extend(vault_effect(model, &args));
             }
             Effect::PickVaultIso => out.push(json!({"do": "vault_pick"})),
-            // No download cache on Android: the library is a desktop page.
             Effect::ListKept | Effect::RemoveKept(_) => {}
             Effect::OpenLink(url) => out.push(json!({"do": "open_link", "url": url})),
             Effect::RunDownload(args) => {
@@ -57,12 +55,9 @@ pub(super) fn effects_out(
 fn write_out(model: &mut Model, draft: Option<Value>) -> Option<Value> {
     CANCEL.store(false, Ordering::SeqCst);
     let _ = model.update(Message::Write(Event::Started(0)));
-    let mut write = draft?;
-    write["do"] = json!("write");
-    Some(write)
+    draft
 }
 
-/// Saving answers at once, and what the model asks next goes out with it.
 fn proxy_out(model: &mut Model, effect: Effect) -> Vec<Value> {
     let (task, more) = crate::proxy::effect(model, effect);
     task.into_iter()
@@ -72,7 +67,6 @@ fn proxy_out(model: &mut Model, effect: Effect) -> Vec<Value> {
 
 fn in_rust(model: &mut Model, effect: Effect) {
     let message = match effect {
-        // Orbot listens on the phone's loopback, as Tor does on a computer.
         Effect::DetectTor => Message::TorDetected(bonk_net::tor::detect()),
         Effect::InspectImage(image) => {
             let report =
@@ -86,8 +80,6 @@ fn in_rust(model: &mut Model, effect: Effect) {
     let _ = model.update(message);
 }
 
-/// The vault command the model asks for, for Kotlin to run: the phone has no `bonk` command. Rust fetches
-/// GRUB itself for `init` and `update`.
 fn vault_effect(model: &Model, args: &[String]) -> Option<Value> {
     let action = args.get(1)?.as_str();
     let disk_id = args.get(2)?;
@@ -118,12 +110,24 @@ pub(super) fn draft_of(model: &Model) -> Option<Value> {
     else {
         return None;
     };
+    if let Some(drive) = model.drive(disk_id) {
+        return Some(json!({
+            "do": "burn",
+            "drive_id": disk_id,
+            "device": drive.path,
+            "image": image.trim(),
+            "hash": hash.trim(),
+            "erase": model.burn.erase,
+            "size_bytes": model.catalog.signed_size(image.trim()),
+        }));
+    }
     let device = model
         .disks
         .iter()
         .find(|disk| &disk.id == disk_id)
         .map(|disk| disk.path.clone());
     Some(json!({
+        "do": "write",
         "disk_id": disk_id,
         "device": device,
         "image": image.trim(),

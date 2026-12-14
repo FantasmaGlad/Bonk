@@ -8,7 +8,6 @@ pub(super) const MAGIC: &[u8; 4] = b"KDMV";
 pub(super) const DESCRIPTOR: &[u8] = b"# Disk DescriptorFile";
 const SECTOR: u64 = 512;
 const HEADER_LEN: usize = 512;
-/// A stream-optimized extent ends with a copy of its header, then an end-of-stream marker.
 const FOOTER_FROM_END: u64 = 2 * SECTOR;
 const DIRECTORY_AT_END: u64 = u64::MAX;
 const ZEROED_GRAINS: u32 = 1 << 2;
@@ -16,7 +15,6 @@ const COMPRESSED: u32 = 1 << 16;
 const DEFLATE: u16 = 1;
 const MARKER_LEN: u64 = 12;
 const ZEROED: u32 = 1;
-/// VMware writes 64 KiB grains; QEMU reads none over 64 MiB.
 const MAX_GRAIN_SECTORS: u64 = (64 << 20) / SECTOR;
 const MAX_TABLE_ENTRIES: u64 = 1 << 20;
 const MAX_DESCRIPTOR: u64 = 1 << 20;
@@ -66,7 +64,6 @@ fn header(source: &Positional, at: u64) -> Result<Header, CodecError> {
     })
 }
 
-/// A lone extent is the whole disk only if its own descriptor lists it alone and names no parent.
 fn check_descriptor(source: &Positional, header: &Header, len: u64) -> Result<(), CodecError> {
     let (at, sectors) = header.descriptor;
     let size = sectors.saturating_mul(SECTOR);
@@ -101,11 +98,6 @@ fn check_descriptor(source: &Positional, header: &Header, len: u64) -> Result<()
     Ok(())
 }
 
-/// The disk of a single-file sparse VMDK, stream-optimized included, as a stream of its grains.
-///
-/// # Errors
-/// No sparse extent header, a disk split over several files or backed by another, or tables that point
-/// outside the file.
 pub fn source(source: Positional, len: u64) -> Result<Source, CodecError> {
     let mut header = header(&source, 0)?;
     check_descriptor(&source, &header, len)?;
@@ -171,7 +163,6 @@ fn entries(source: &Positional, sector: u64, count: u64, len: u64) -> io::Result
 struct Grains {
     source: Positional,
     len: u64,
-    /// First sector of each grain table.
     directory: Vec<u32>,
     grain: u64,
     per_table: u64,
@@ -179,14 +170,11 @@ struct Grains {
     compressed: bool,
     zeroed: bool,
     position: u64,
-    /// The grain table last read, with its index in the directory.
     table: Option<(usize, Vec<u32>)>,
-    /// The compressed grain last inflated, with its index on the disk.
     unpacked: Option<(u64, Vec<u8>)>,
 }
 
 impl Grains {
-    /// Zero for a grain no table maps.
     fn entry(&mut self, index: u64) -> io::Result<u32> {
         let far = |_| invalid("offset too large");
         let held = usize::try_from(index / self.per_table).map_err(far)?;
@@ -202,7 +190,6 @@ impl Grains {
         Ok(self.table.as_ref().map_or(0, |(_, table)| table[within]))
     }
 
-    /// A compressed grain follows a marker: its first sector on the disk, then the length of its zlib stream.
     fn unpack(&mut self, index: u64, sector: u32) -> io::Result<()> {
         if self
             .unpacked
@@ -228,7 +215,6 @@ impl Grains {
             .take(self.grain + 1)
             .read_to_end(&mut plain)
             .map_err(|e| invalid(&format!("compressed grain: {e}")))?;
-        // Only the last grain of the disk may hold less than a full grain.
         let wanted = self.grain.min(self.size.saturating_sub(index * self.grain));
         let held = plain.len() as u64;
         if held > self.grain || held < wanted {

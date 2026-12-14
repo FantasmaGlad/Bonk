@@ -9,9 +9,7 @@ const HEADER_V2: usize = 72;
 const HEADER_V3: usize = 104;
 const SECTOR: u64 = 512;
 const MIN_CLUSTER_BITS: u32 = 9;
-/// QEMU opens no image with larger clusters.
 const MAX_CLUSTER_BITS: u32 = 21;
-/// QEMU's own limit on the first-level table, 32 MiB of entries.
 const MAX_L1_ENTRIES: u64 = (32 << 20) / 8;
 const DIRTY: u64 = 1;
 const CORRUPT: u64 = 1 << 1;
@@ -97,11 +95,6 @@ fn header(source: &Positional) -> Result<Header, CodecError> {
     })
 }
 
-/// The disk of a qcow2 file as a stream of its clusters, unallocated ones as zeros.
-///
-/// # Errors
-/// No qcow2 header, a disk Bonk does not read (encrypted, backed by another, external data, subclusters), or
-/// tables that point outside the file.
 pub fn source(source: Positional, len: u64) -> Result<Source, CodecError> {
     let header = header(&source)?;
     if !(MIN_CLUSTER_BITS..=MAX_CLUSTER_BITS).contains(&header.cluster_bits) {
@@ -152,9 +145,7 @@ struct Clusters {
     size: u64,
     packing: Packing,
     position: u64,
-    /// The second-level table last read, with its index in the first.
     l2: Option<(usize, Vec<u64>)>,
-    /// The compressed cluster last inflated, with its index on the disk.
     unpacked: Option<(u64, Vec<u8>)>,
 }
 
@@ -167,7 +158,6 @@ impl Clusters {
         usize::try_from(self.cluster()).map_err(|_| invalid("cluster too large"))
     }
 
-    /// Zero for a cluster no table maps.
     fn entry(&mut self, index: u64) -> io::Result<u64> {
         let per_table = self.cluster() / 8;
         let l1_index =
@@ -202,7 +192,6 @@ impl Clusters {
         let offset_bits = 62 - (self.cluster_bits - 8);
         let start = entry & ((1 << offset_bits) - 1);
         let sectors = (entry & (COMPRESSED - 1)) >> offset_bits;
-        // The file may end inside the last sector the entry counts.
         let end = ((start / SECTOR + 1 + sectors) * SECTOR).min(self.len);
         if start >= end {
             return Err(invalid("compressed cluster beyond the end of the file"));

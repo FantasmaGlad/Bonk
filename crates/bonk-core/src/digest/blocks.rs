@@ -1,6 +1,5 @@
 pub(super) const BLOCK: usize = 64;
 
-/// Cuts a stream into the 64-byte blocks MD5 and SHA-1 compress, and pads the last one.
 pub(super) struct Blocks {
     pending: [u8; BLOCK],
     filled: usize,
@@ -32,7 +31,6 @@ impl Blocks {
         }
     }
 
-    // Padding of RFC 1321 and RFC 3174: one 1 bit, zeros, then the bit length on 8 bytes.
     pub(super) fn finish(
         mut self,
         length_bytes: fn(u64) -> [u8; 8],

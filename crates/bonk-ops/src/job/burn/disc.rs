@@ -20,7 +20,10 @@ pub(super) fn refused(error: OpticalError, fallback: Code) -> JobError {
         OpticalError::NoDisc
         | OpticalError::Profile(_)
         | OpticalError::NotBlank
-        | OpticalError::NeedsErase => Code::DiscRefused,
+        | OpticalError::NeedsErase
+        | OpticalError::TestProfile(_)
+        | OpticalError::TestIgnored => Code::DiscRefused,
+        OpticalError::TestErase | OpticalError::NoSpeed => Code::InvalidArgument,
         OpticalError::TooSmall { .. } => Code::SourceTooLarge,
         OpticalError::Image(_) => Code::SourceUnreadable,
         OpticalError::Open { .. } | OpticalError::Command { .. } | OpticalError::Reply(_) => {
@@ -59,6 +62,7 @@ pub(super) fn shown<'a>(
             bytes_total: of,
             bytes_per_second: rate,
             elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
+            copy: None,
         });
     }
 }

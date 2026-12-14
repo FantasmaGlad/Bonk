@@ -18,8 +18,6 @@ impl Grub {
             .filter(|(arch, _)| bonk_core::efi::removable_file(arch).is_some())
     }
 
-    /// # Errors
-    /// A file `read` refuses, no image this Bonk can write, or files the vault cannot hold.
     pub fn vault_boot(
         &self,
         bios: Option<&GrubBios>,

@@ -127,7 +127,6 @@ fn written(outcome: &WriteOutcome) -> Option<Step> {
         WriteOutcome::Done(done) => Some(Step::Written {
             verified: done.verify.is_some(),
         }),
-        // A Windows drive is always read back file by file.
         WriteOutcome::Extracted(_) => Some(Step::Written { verified: true }),
     }
 }

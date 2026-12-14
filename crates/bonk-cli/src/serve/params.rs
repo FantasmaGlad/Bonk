@@ -82,10 +82,8 @@ pub(super) struct CatalogParams {
 pub(super) struct TransferParams {
     pub(super) target: String,
     pub(super) source: Option<PathBuf>,
-    /// `disk.write`, `disk.verify`: the image inside a zip archive that holds several files.
     pub(super) entry: Option<String>,
     pub(super) image: Option<String>,
-    /// Its signature is checked wherever it comes from.
     pub(super) catalog_url: Option<String>,
     pub(super) anyway: bool,
     pub(super) simulate: bool,
@@ -94,6 +92,9 @@ pub(super) struct TransferParams {
     pub(super) dry_run: bool,
     pub(super) no_verify: bool,
     pub(super) erase: bool,
+    pub(super) test: bool,
+    pub(super) speed: Option<u16>,
+    pub(super) copies: Option<u16>,
     pub(super) no_repair_gpt: bool,
     pub(super) show_internal: bool,
     pub(super) allow_virtual: bool,
@@ -102,21 +103,14 @@ pub(super) struct TransferParams {
     pub(super) sha256_file: Option<String>,
     pub(super) cache_dir: Option<PathBuf>,
     pub(super) file_name: Option<String>,
-    /// `auto` (default), `raw`, `extract` or `hybrid`.
     pub(super) mode: Option<String>,
-    /// `never` (default: nobody at the screen) or `auto`.
     pub(super) elevate: Option<String>,
     pub(super) force: bool,
     pub(super) fs: Option<String>,
-    /// `disk.format` table: `gpt` (default) or `mbr`.
     pub(super) table: Option<String>,
     pub(super) label: Option<String>,
-    /// `vault.add`: ISO image to copy.
     pub(super) iso: Option<PathBuf>,
-    /// `vault.remove`: name of the ISO on the vault.
     pub(super) name: Option<String>,
-    /// `vault.init`, `vault.update`: folder holding the GRUB images (BOOTX64.EFI, BOOTAA64.EFI, bios/boot.img,
-    /// bios/core.img), checked against the catalog.
     pub(super) grub_dir: Option<PathBuf>,
     pub(super) destination: Option<PathBuf>,
 }
@@ -126,7 +120,6 @@ impl TransferParams {
         view.widen(self.write_options())
     }
 
-    /// To write, only the request counts: a setting never allows erasing one more disk.
     pub(super) fn write_options(&self) -> FilterOptions {
         FilterOptions {
             show_internal: self.show_internal,
@@ -208,7 +201,6 @@ impl TransferParams {
         }
     }
 
-    /// `default` when the request gives none: MBR for a Windows drive, GPT for a format.
     pub(super) fn table(&self, default: TableKind) -> Result<TableKind, Failure> {
         match self.table.as_deref() {
             None => Ok(default),

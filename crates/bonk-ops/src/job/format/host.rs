@@ -8,8 +8,6 @@ use crate::errors::Code;
 use crate::job::target::{enumerate, map_open_target, reread_table};
 use crate::job::types::{Deps, JobError, fail};
 
-/// Recognized by its size: the system may keep the old table for a while, and formatting an old partition at
-/// the same place would destroy the wrong area.
 pub(super) fn wait_for_partition(
     id: &str,
     expected_bytes: u64,
@@ -51,7 +49,6 @@ pub(in crate::job) fn wait_for_partitions(
     Ok(None)
 }
 
-/// The host tool's output is not parsed: the system must at least recognize the result.
 pub(super) fn wait_for_filesystem(
     id: &str,
     fs: Filesystem,
@@ -103,7 +100,6 @@ pub(super) fn hand_over_to_host(
                 "the system does not show the new partition: nothing was formatted on it",
             )
         })?;
-        // No full filter here: the system just mounted the new partition, and that mount is ours.
         let disks = enumerate(deps)?;
         let found = disks
             .iter()

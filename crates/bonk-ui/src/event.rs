@@ -40,20 +40,12 @@ pub enum Outcome {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VaultDone {
-    /// ISO images at the root: name and size.
     Listed(Vec<(String, u64)>),
     Prepared,
-    Added {
-        name: String,
-        bytes: u64,
-    },
-    /// `false`: the boot partition already held the catalog's files.
-    Updated {
-        changed: bool,
-    },
+    Added { name: String, bytes: u64 },
+    Updated { changed: bool },
 }
 
-/// Each `vault` result has its own fields: the one present says which command answered.
 fn vault_done(value: &Value) -> Option<VaultDone> {
     if let Some(images) = value["images"].as_array() {
         let images = images
@@ -139,8 +131,6 @@ pub fn parse_line(line: &str) -> Option<Event> {
     }
 }
 
-/// A process that could not emit its `error` event (arguments refused, crash), read from stderr: the last
-/// `bonk: error: message [Exxxx]` line.
 pub fn parse_failure(stderr: &str, status: &str) -> Outcome {
     let line = stderr
         .lines()
@@ -159,8 +149,6 @@ pub fn parse_failure(stderr: &str, status: &str) -> Outcome {
                 message: message.to_owned(),
             }
         }
-        // Stopped without an error line (killed, crash): filed as a write failure, whose title the window
-        // shows in its language; the detail follows the engine's message language.
         None => Outcome::Failed {
             code: Some("E4001".to_owned()),
             message: format!("the write process stopped ({status})"),

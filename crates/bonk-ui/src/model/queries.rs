@@ -55,7 +55,6 @@ impl Model {
         }
     }
 
-    /// Without the image, whose path may say who the user is.
     pub fn logged_equivalents(&self) -> String {
         let disk = self
             .selected
@@ -133,7 +132,6 @@ impl Model {
             .any(|(disk, verdict)| disk.id == id && verdict.is_internal())
     }
 
-    /// The panel may have changed since the prompt opened.
     pub fn internal_to_confirm(&self) -> Option<&Disk> {
         let id = self.write.disk_id().filter(|_| {
             self.confirming_internal && matches!(self.write, WriteState::Draft { .. })

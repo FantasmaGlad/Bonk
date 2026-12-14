@@ -27,7 +27,6 @@ const LONG_NAME_UNITS: usize = 13;
 const MAX_NAME_UNITS: usize = 255;
 pub const MAX_FILE_BYTES: u64 = u32::MAX as u64;
 
-/// Long entries, short name, rank in its directory.
 type Row = (Vec<[u8; ENTRY]>, [u8; 11], usize);
 
 #[derive(Debug)]
@@ -41,8 +40,6 @@ pub struct Layout {
     used_clusters: u32,
 }
 
-/// # Errors
-/// Volume too small, file of 4 GiB or more, refused name, or duplicate.
 pub fn layout(
     volume: &Volume<'_>,
     block: u32,
@@ -92,7 +89,6 @@ pub fn layout(
 }
 
 impl Layout {
-    /// An empty file has no cluster: nothing is read or written there.
     fn file_offset(&self, placed: Placed) -> u64 {
         if placed.clusters == 0 {
             0
@@ -139,11 +135,6 @@ impl Layout {
         bytes
     }
 
-    /// Tables and directories without the boot sector, so an interrupted write never looks like a valid
-    /// volume.
-    ///
-    /// # Errors
-    /// Write failure.
     pub fn write_structures(&self, dev: &mut dyn BlockDevice) -> Result<(), FormatError> {
         let geo = self.geometry;
         let at = |sector: u64| (self.first_lba + sector) * self.block;
@@ -162,11 +153,6 @@ impl Layout {
         Ok(())
     }
 
-    /// Returns the SHA-256 of what was read. `advance` gets the bytes of each block and returns false to
-    /// stop.
-    ///
-    /// # Errors
-    /// Read or write failure, short file, or stop requested (`Interrupted`).
     pub fn write_file(
         &self,
         dev: &mut dyn BlockDevice,
@@ -178,8 +164,6 @@ impl Layout {
         write_contiguous(dev, self.file_offset(placed), size, reader, advance)
     }
 
-    /// # Errors
-    /// Read failure, hash mismatch, or stop requested.
     pub fn verify_file(
         &self,
         dev: &dyn BlockDevice,
@@ -198,10 +182,6 @@ impl Layout {
         )
     }
 
-    /// Boot sector and FSInfo, last.
-    ///
-    /// # Errors
-    /// Write failure.
     pub fn finish(
         &self,
         dev: &mut dyn BlockDevice,
@@ -216,8 +196,6 @@ impl Layout {
         )
     }
 
-    /// # Errors
-    /// Read failure, or mismatch.
     pub fn verify_structures(
         &self,
         dev: &dyn BlockDevice,

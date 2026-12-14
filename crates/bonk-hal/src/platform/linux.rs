@@ -49,8 +49,6 @@ impl Platform for Linux {
         if elevation == Elevation::Never {
             return Err(super::denied_without_elevation(path.display()));
         }
-        // Read-only whatever the need: same polkit action, remembered for a few minutes, and closing a write
-        // descriptor would make the kernel reread the disk.
         udisks::open(path, "r", libc::O_CLOEXEC, cancelled).map(drop)
     }
 
@@ -156,11 +154,9 @@ fn unmount_all_with(
         Ok(done) => return Ok(done),
         Err(error) => error,
     };
-    // The service may open an authorization prompt: never with nobody in front of the screen.
     if elevation == Elevation::Never {
         return Err(error);
     }
-    // `umount` may not unmount everything for a normal user; the service may.
     for partition in disk
         .partitions
         .iter()
@@ -178,8 +174,6 @@ fn unmount_all_with(
     Ok(mounts)
 }
 
-/// `umount` may have unmounted part of it before failing. An unreadable table proves nothing: the partition
-/// counts as mounted, and the service tries.
 fn still_mounted(partition: &Partition, table: io::Result<String>) -> bool {
     match table {
         Ok(table) => table

@@ -20,7 +20,6 @@ pub(crate) fn schema() -> serde_json::Value {
     serde_json::to_value(schemars::schema_for!(CatalogReport)).unwrap_or_default()
 }
 
-/// Logos downloaded at a time on a cold cache: enough to hide the latency, few enough for the server.
 const ICON_WORKERS: usize = 8;
 
 pub(crate) fn report_value(

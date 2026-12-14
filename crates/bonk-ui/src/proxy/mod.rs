@@ -12,7 +12,6 @@ mod text;
 pub use buttons::ProxyButton;
 pub use text::ProxyLabels;
 
-/// A new proxy is typed here; the one in use lives in `saved` and is never shown with its password.
 #[derive(Debug, Default)]
 pub struct ProxyForm {
     pub saved: ProxySetting,
@@ -22,7 +21,6 @@ pub struct ProxyForm {
     pub notice: Option<ProxyNotice>,
     pub status: ProxyStatus,
     pub confirm_remove: bool,
-    /// Installed once the command line has written it.
     pending: Option<ProxySetting>,
 }
 
@@ -80,7 +78,6 @@ impl ProxyForm {
         self.confirm_remove = false;
     }
 
-    /// A pasted address carrying its login fills the three fields; `socks5://` becomes `socks5h://`.
     fn type_address(&mut self, text: String) {
         self.notice = None;
         let text = match bonk_net::socks5h_instead(&text) {
@@ -107,13 +104,11 @@ impl ProxyForm {
 }
 
 impl Model {
-    /// `BONK_PROXY` outranks the setting: the window shows it and leaves it alone.
     #[must_use]
     pub fn proxy_editable(&self) -> bool {
         !matches!(self.proxy.saved, ProxySetting::Variable(_)) && !self.proxy.busy()
     }
 
-    /// Tor wins while incognito is on or awaited, and offline nothing is tried.
     #[must_use]
     pub fn proxy_testable(&self) -> bool {
         let something = self.proxy.draft().is_some() || self.proxy.saved.address().is_some();
@@ -130,7 +125,6 @@ impl Model {
             )
     }
 
-    /// `Some(true)`: the saved proxy can be paused; `Some(false)`: a paused one can resume.
     #[must_use]
     pub fn proxy_pause_switch(&self) -> Option<bool> {
         if !self.proxy_editable() {
@@ -194,7 +188,6 @@ impl Model {
         Vec::new()
     }
 
-    /// The draft when one is typed, otherwise the route in use; never a direct connection.
     fn test_proxy(&mut self) -> Effects {
         self.focus = Some(Focus::ProxyTest);
         if !self.proxy_testable() {
@@ -256,7 +249,6 @@ impl Model {
         }
     }
 
-    /// The commands the window runs read the new setting at once; the menu is read again through it.
     fn proxy_saved(&mut self, result: Result<(), String>) -> Effects {
         let pending = self.proxy.pending.take();
         match (result, pending) {

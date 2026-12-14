@@ -12,6 +12,7 @@ fn state_samples() -> Vec<Value> {
     samples.extend(vault_samples(&mut model));
     samples.extend(catalog_samples(&mut model));
     samples.push(settings_sample());
+    samples.push(state(&super::burn::chosen()));
     samples
 }
 
@@ -156,15 +157,19 @@ fn vault_samples(model: &mut Model) -> Vec<Value> {
     samples
 }
 
-/// `BONK_UPDATE_PROTOCOL=1` rewrites the samples the Kotlin tests read back, after an intended change.
 #[test]
 fn kotlin_protocol_follows_its_samples() -> Result<(), Box<dyn std::error::Error>> {
     let mut model = loaded();
     let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
-    let effects = effect_samples(&mut model);
+    let mut effects = effect_samples(&mut model);
+    let mut burner = super::burn::chosen();
+    let draft = draft_of(&burner);
+    effects.extend(effects_out(
+        &mut burner,
+        vec![Effect::StartWrite(Vec::new())],
+        draft,
+    ));
     let messages = message_samples();
-    // `choose` and `catalog_filter` only mean something with a loaded catalog, and `open` is not a screen
-    // message: their samples fix the shape only.
     for message in messages.iter().filter(|m| {
         !matches!(
             m["type"].as_str(),
@@ -231,6 +236,8 @@ fn message_samples() -> Vec<Value> {
             "size_bytes": 32_000_000_000_u64,
             "partitions": [{"label": "ESP", "size_bytes": 1_048_576}, {"label": null, "size_bytes": 2_097_152}],
         }]}),
+        json!({"type": "burners", "burners": [super::burn::probe()]}),
+        json!({"type": "erase", "on": true}),
         json!({"type": "tick"}),
         json!({"type": "clock"}),
         json!({"type": "select", "id": "usb-S1-001-002"}),

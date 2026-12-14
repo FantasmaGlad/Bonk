@@ -60,7 +60,6 @@ pub(super) fn run_add(
     })
 }
 
-// The download refreshes the saved catalog: its families are read after it.
 fn add(
     args: &AddArgs,
     access: &catalog::Access,
@@ -91,7 +90,6 @@ fn families(
     }
 }
 
-/// Nothing is downloaded without --yes.
 fn source(
     args: &AddArgs,
     deps: &Deps<'_>,

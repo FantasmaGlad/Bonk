@@ -17,8 +17,6 @@ use crate::errors::Code;
 
 pub(super) type OpenedTarget = (Box<dyn BlockDevice>, TargetInfo, Vec<String>);
 
-/// Its identity is fixed once, at choice time: that is what is re-checked before opening, never a later
-/// enumeration's (a disk swapped meanwhile would pass unnoticed).
 pub(super) struct Chosen {
     pub(super) info: TargetInfo,
     pub(super) place: Place,
@@ -42,7 +40,6 @@ impl Chosen {
         self.info.size_bytes.ok_or_else(size_unknown)
     }
 
-    /// What the plan must use before opening; 512 when the system does not say, or for an image file.
     pub(super) fn block_size(&self) -> u32 {
         self.disk()
             .and_then(|disk| disk.logical_block_size)
@@ -144,7 +141,6 @@ fn open_error(err: BlockError) -> JobError {
     }
 }
 
-/// Only once closed: the service skips disks opened exclusively, and a stale table lasts until replug.
 pub(super) fn reread_table(disk: &Path, elevation: Elevation, deps: &Deps<'_>) {
     if let Err(error) = (deps.io.rescan)(disk, elevation) {
         log::warn!(
@@ -209,8 +205,6 @@ pub(super) fn open_for_writing(
     })
 }
 
-/// Two formats must not give the same GUIDs. The only clock and randomness of formatting: `bonk-core` has
-/// none, so its tests stay deterministic.
 pub(super) fn fresh_seed(target: &str) -> Vec<u8> {
     use std::hash::{BuildHasher, RandomState};
 
@@ -270,13 +264,11 @@ fn open_disk(
         ..
     } = request;
     let identity = TargetIdentity::from(disk);
-    // Rights first: a refusal must leave the key neither unmounted nor touched.
     let prepared = (deps.io.prepare)(Path::new(&disk.path), access, elevation);
     if (deps.io.cancelled)() {
         return Err(fail(Code::Cancelled, "cancelled before opening the disk"));
     }
     prepared.map_err(open_error)?;
-    // Unmount only to write: reading a mounted volume does not disturb it.
     let unmounted = if access == Access::ReadWrite {
         (deps.io.unmount)(disk, elevation).map_err(map_open_target)?
     } else {
@@ -289,8 +281,6 @@ fn open_disk(
         return Err(fail(Code::Cancelled, "cancelled before opening the disk"));
     }
     let OpenedDisk { device, disk: held } = opened.map_err(open_error)?;
-    // The path may have been taken by another disk since the check above: only what the open handle
-    // shows decides.
     reverify(&identity, std::slice::from_ref(&held), options).map_err(map_open_target)?;
     if device.size() != identity.size_bytes {
         return Err(map_open_target(OpenTargetError::IdentityChanged {
@@ -328,7 +318,6 @@ fn open_image(
     Ok(Box::new(device))
 }
 
-/// Data of a real disk is never logged, even on request.
 fn traced(
     device: Box<dyn BlockDevice>,
     trace_io: Option<TraceIo>,

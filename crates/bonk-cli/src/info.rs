@@ -13,7 +13,6 @@ use crate::errors::{Code, report};
 use crate::list::{Entry, disks_or_exit};
 use crate::transfer;
 
-/// Bumped at each incompatible change.
 const JSON_SCHEMA_VERSION: u32 = 1;
 
 /// Detail of a disk (read-only)
@@ -57,7 +56,6 @@ pub(crate) fn disk_not_found(target: &str) -> String {
     format!("disk not found: '{target}' (identifiers: bonk list --all)")
 }
 
-/// Stable id first, path as a fallback, allowed for reads; write commands only accept the id.
 pub(crate) fn find<'a>(disks: &'a [Disk], target: &str) -> Option<&'a Disk> {
     disks
         .iter()

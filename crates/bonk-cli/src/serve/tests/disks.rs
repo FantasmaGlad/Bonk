@@ -52,8 +52,6 @@ fn disk_watching() {
         }
     });
     let f = fake(false, enumerate);
-    // Wait for the second event instead of a fixed delay: on a loaded runner (macOS in CI) the 100 ms interval
-    // can stretch.
     let out = session_until(
         &[r#"{"id":1,"method":"watch.start","params":{"interval_ms":100}}"#],
         &f.cfg,

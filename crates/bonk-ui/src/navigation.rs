@@ -31,7 +31,6 @@ impl Model {
                 self.card_focus(&drive.id, true, &mut order);
             }
         }
-        // Outside the list: the disk of a running or finished write may be gone.
         if matches!(
             self.write,
             WriteState::Running { .. } | WriteState::Finished { .. }
@@ -102,7 +101,6 @@ impl Model {
     }
 
     fn navigate_overlay(&mut self, nav: Nav) -> Option<Effects> {
-        // In front of the confirmation, the keyboard can only give up: Enter must not erase.
         if self.confirming_internal {
             return Some(if nav == Nav::Escape {
                 self.apply(Message::CloseInternal)
@@ -191,7 +189,6 @@ impl Model {
                     None => return Vec::new(),
                 }
             }
-            // The image field takes the keys itself: Space and Enter activate nothing there.
             Some(Focus::Image | Focus::Hash) | None => return Vec::new(),
             Some(Focus::Action) => match self.write {
                 WriteState::Draft { .. } => Message::StartWrite,
@@ -312,8 +309,6 @@ fn in_disk_area(focus: &Focus) -> bool {
     )
 }
 
-/// The list follows the focus: the card's position among the disks (approximate with open details, enough
-/// to keep it visible).
 fn follow(order: &[Focus], index: usize) -> Effects {
     let disk_positions: Vec<usize> = (0..order.len()).filter(|i| is_disk(order, *i)).collect();
     let rank = disk_positions.iter().position(|i| *i == index);

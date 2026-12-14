@@ -27,11 +27,9 @@ const ENTRY_UPCASE: u8 = 0x82;
 const ATTR_ARCHIVE: u16 = 0x20;
 const ALLOCATION_POSSIBLE: u8 = 0x01;
 const MAX_NAME_UNITS: usize = 255;
-/// 1 January 1980: nothing depends on the clock, two writes give the same bytes.
 const FIXED_TIMESTAMP: u32 = 0x0021_0000;
 const MEDIA: u32 = 0xFFFF_FFF8;
 
-/// Computed before the first write; files and non-root directories are contiguous, without a FAT chain.
 #[derive(Debug)]
 pub struct Layout {
     geometry: Geometry,
@@ -50,8 +48,6 @@ fn narrow(value: u64) -> Result<u32, FormatError> {
 
 type Names = BTreeMap<Vec<String>, Vec<Vec<u16>>>;
 
-/// # Errors
-/// Volume too small, refused name, names equal once upper-cased, or directory over 256 MiB.
 pub fn layout(
     volume: &Volume<'_>,
     block: u32,
@@ -81,7 +77,6 @@ pub fn layout(
         .iter()
         .map(|(path, units_of)| (placed_dirs[path], tree.directory(path, units_of)))
         .collect();
-    // Root first: only it is chained in the FAT.
     directories.sort_by_key(|(placed, _)| placed.first_cluster);
     Ok(Layout {
         geometry: geo,
@@ -115,8 +110,6 @@ impl Layout {
         (self.first_lba + sector) * u64::from(self.block)
     }
 
-    /// Entries 0 and 1, then the chains of the bitmap, up-case table and root. Contiguous files and
-    /// directories are not in it.
     fn fat_head(&self) -> Vec<u8> {
         let geo = &self.geometry;
         let mut entries = vec![MEDIA, END_OF_CHAIN];
@@ -184,10 +177,6 @@ impl Layout {
         parts
     }
 
-    /// Everything but the boot regions, so an interrupted write never looks like a valid volume.
-    ///
-    /// # Errors
-    /// Write failure.
     pub fn write_structures(&self, dev: &mut dyn BlockDevice) -> Result<(), FormatError> {
         let start = self.sector_offset(0);
         let end = self.cluster_offset(self.root.first_cluster)
@@ -208,11 +197,6 @@ impl Layout {
         }
     }
 
-    /// Returns the SHA-256 of what was read. `advance` gets the bytes of each block and returns false to
-    /// stop.
-    ///
-    /// # Errors
-    /// Read or write failure, short file, or stop requested (`Interrupted`).
     pub fn write_file(
         &self,
         dev: &mut dyn BlockDevice,
@@ -224,8 +208,6 @@ impl Layout {
         write_contiguous(dev, offset, self.sizes[index], reader, advance)
     }
 
-    /// # Errors
-    /// Read failure, hash mismatch, or stop requested.
     pub fn verify_file(
         &self,
         dev: &dyn BlockDevice,
@@ -248,10 +230,6 @@ impl Layout {
         )
     }
 
-    /// Boot regions last, backup first.
-    ///
-    /// # Errors
-    /// Write failure.
     pub fn finish(
         &self,
         dev: &mut dyn BlockDevice,
@@ -264,8 +242,6 @@ impl Layout {
         Ok(())
     }
 
-    /// # Errors
-    /// Read failure, or mismatch.
     pub fn verify_structures(
         &self,
         dev: &dyn BlockDevice,
