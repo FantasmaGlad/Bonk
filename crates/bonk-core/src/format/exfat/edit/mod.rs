@@ -20,7 +20,6 @@ const VOLUME_FLAGS: u64 = 106;
 const VOLUME_DIRTY: u8 = 0x02;
 const ATTR_HIDDEN: u8 = 0x02;
 
-/// Contiguous, without a FAT chain, so a live system can map it at once.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Added {
     pub name: String,
@@ -29,20 +28,12 @@ pub struct Added {
     pub volume_offset: u64,
 }
 
-/// The partition holding the volume, in device sectors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Span {
     pub first_lba: u64,
     pub sectors: u64,
 }
 
-/// Adds `name` (root, `size` bytes read from `reader`); the caller flushes and reads it back with
-/// [`verify_file`]. Data, then bitmap, then entries: interrupted, the volume holds at worst clusters marked used
-/// by no file.
-///
-/// # Errors
-/// [`FormatError::Name`] for a refused or existing name, [`FormatError::TooLarge`] without enough contiguous
-/// space or root slots, read or write failure, or stop requested.
 pub fn add_file(
     dev: &mut dyn BlockDevice,
     span: Span,
@@ -94,7 +85,6 @@ pub fn add_file(
     })
 }
 
-/// exFAT compares names upper-cased: two that differ only by case are the same file.
 fn refuse_taken(
     volume: &Volume,
     units: &[u16],
@@ -129,10 +119,6 @@ fn reserve(volume: &Volume, name: &str, size: u64) -> Result<Placed, FormatError
     })
 }
 
-/// Reads `name` back from the root and compares it with the SHA-256 it was written with.
-///
-/// # Errors
-/// [`FormatError::Name`] when absent, read failure, mismatch, or stop requested.
 pub fn verify_file(
     dev: &dyn BlockDevice,
     span: Span,
@@ -161,11 +147,6 @@ pub fn verify_file(
     )
 }
 
-/// Removes `name` from the root: its entries marked unused, its clusters freed in the bitmap. Returns the bytes
-/// freed.
-///
-/// # Errors
-/// [`FormatError::Name`] when the root has no such file, read or write failure.
 pub fn remove_file(dev: &mut dyn BlockDevice, span: Span, name: &str) -> Result<u64, FormatError> {
     let mut volume = Volume::read(dev, span.first_lba, span.sectors)?;
     let wanted = upcased(&name.encode_utf16().collect::<Vec<_>>(), &upcase_map());
@@ -209,7 +190,6 @@ struct Found {
     contiguous: bool,
 }
 
-/// `wanted` is the upper-cased name.
 fn find_root_file(slots: &[[u8; ENTRY]], wanted: &[u16]) -> Option<Found> {
     let upcase = upcase_map();
     let mut index = 0;

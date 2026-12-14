@@ -12,10 +12,8 @@ pub(super) struct Volume {
     pub(super) cluster_bytes: u64,
     pub(super) clusters: u32,
     pub(super) heap: u64,
-    /// Absolute offset of each root entry slot, in order.
     pub(super) root_slots: Vec<u64>,
     pub(super) root_bytes: Vec<u8>,
-    /// Absolute offset of each bitmap byte.
     pub(super) bitmap_offsets: Vec<u64>,
     pub(super) bitmap: Vec<u8>,
 }
@@ -152,7 +150,6 @@ impl Volume {
     }
 }
 
-/// Each range goes through a read and a write of whole device blocks: bitmap bytes and entries are scattered.
 pub(super) fn patch(
     dev: &mut dyn BlockDevice,
     writes: &[(u64, Vec<u8>)],
@@ -169,7 +166,6 @@ pub(super) fn patch(
     Ok(())
 }
 
-/// The dirty flag tells a system to check the volume if Bonk stops halfway; it is outside the boot checksum.
 pub(super) fn set_dirty(
     dev: &mut dyn BlockDevice,
     start: u64,

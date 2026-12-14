@@ -13,10 +13,6 @@ pub struct UsbDisk<T> {
 }
 
 impl<T: BulkTransport> UsbDisk<T> {
-    /// Waits for the key and reads its capacity.
-    ///
-    /// # Errors
-    /// No answer, or invalid geometry.
     pub fn open(transport: T) -> Result<Self, BlockError> {
         let mut session = MassStorage::new(transport);
         if session.inquiry().is_ok_and(|found| found.is_optical()) {
@@ -43,10 +39,6 @@ impl<T: BulkTransport> UsbDisk<T> {
         })
     }
 
-    /// Vendor and product as the drive names itself.
-    ///
-    /// # Errors
-    /// No answer, or a short reply.
     pub fn inquiry(&self) -> Result<Inquiry, MscError> {
         self.session.borrow_mut().inquiry()
     }

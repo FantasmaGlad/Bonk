@@ -15,9 +15,6 @@ use crate::block::BlockError;
 
 pub(crate) const ALIGNMENT: u64 = crate::partition::ALIGNMENT_BYTES;
 
-/// Blocks of a 4-byte-entry FAT (FAT32, exFAT) sized on the whole volume, the two reserved entries included:
-/// it always covers the clusters left after it, where an exact fit oscillates and a FAT a few entries short
-/// would corrupt the volume.
 pub(crate) fn fat_blocks(sectors: u64, per_cluster: u64, block: u64) -> u64 {
     ((sectors / per_cluster + 2) * 4).div_ceil(block)
 }
@@ -44,7 +41,6 @@ impl Filesystem {
         }
     }
 
-    /// FAT32 stores file sizes on 32 bits.
     #[must_use]
     pub fn file_size_limit(self) -> Option<u64> {
         (self == Self::Fat32).then_some(u64::from(u32::MAX))
@@ -55,7 +51,6 @@ impl Filesystem {
         matches!(self, Self::Fat32 | Self::Exfat)
     }
 
-    /// ASCII characters for FAT32, UTF-16 units for exFAT and NTFS, bytes for ext4.
     fn label_limit(self) -> usize {
         match self {
             Self::Fat32 | Self::Exfat => 11,
@@ -71,7 +66,6 @@ impl fmt::Display for Filesystem {
     }
 }
 
-/// Returns the label as written (upper case for FAT32).
 pub fn normalize_label(fs: Filesystem, label: &str) -> Result<String, String> {
     let limit = fs.label_limit();
     let length = match fs {
@@ -97,7 +91,6 @@ pub fn normalize_label(fs: Filesystem, label: &str) -> Result<String, String> {
     Ok(label.to_ascii_uppercase())
 }
 
-/// Derived from a seed: same seed, same bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ids {
     pub disk_guid: [u8; 16],
@@ -106,7 +99,6 @@ pub struct Ids {
     pub volume_id: u32,
 }
 
-/// RFC 4122 version 4, in GPT byte order.
 pub(crate) fn guid(bytes: &[u8]) -> [u8; 16] {
     let mut out = [0u8; 16];
     out.copy_from_slice(&bytes[..16]);
@@ -164,7 +156,6 @@ impl From<BlockError> for FormatError {
     }
 }
 
-/// In chunks: the FATs of a large drive do not fit in memory at once.
 pub(crate) fn zero_range(
     dev: &mut dyn crate::block::BlockDevice,
     offset: u64,

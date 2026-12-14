@@ -4,7 +4,6 @@ use crate::bytes::get_u32;
 
 pub(crate) const SECTOR: u64 = 2048;
 pub(crate) const FIRST_DESCRIPTOR: u64 = 16;
-/// Bounds what a damaged or hostile image makes Bonk read for one directory.
 const MAX_DIRECTORY_BYTES: u32 = 1 << 20;
 pub(crate) const PRIMARY_DESCRIPTOR: u8 = 1;
 pub(crate) const BOOT_RECORD_DESCRIPTOR: u8 = 0;
@@ -27,7 +26,6 @@ fn invalid(what: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, what.to_owned())
 }
 
-/// The Rock Ridge name (`NM`) when present, else the ISO 9660 name without its version.
 fn name_of(record: &[u8]) -> Option<String> {
     let length = usize::from(*record.get(32)?);
     let raw = record.get(33..33 + length)?;
@@ -57,14 +55,11 @@ fn record_of(record: &[u8]) -> Option<Record> {
     })
 }
 
-/// ECMA-119, section 8.1: a volume descriptor of this type, with the standard identifier.
 pub(crate) fn is_descriptor(record: &[u8], kind: u8) -> bool {
     record.first() == Some(&kind) && record.get(1..6) == Some(b"CD001".as_slice())
 }
 
 impl<R: Read + Seek> Iso<R> {
-    /// # Errors
-    /// Not an ISO 9660 image, or unreadable.
     pub fn open(mut reader: R) -> io::Result<Self> {
         let mut descriptor = [0u8; SECTOR as usize];
         reader.seek(SeekFrom::Start(FIRST_DESCRIPTOR * SECTOR))?;
@@ -83,7 +78,6 @@ impl<R: Read + Seek> Iso<R> {
         })
     }
 
-    /// The volume label, as `probe --label` gives it to GRUB.
     #[must_use]
     pub fn label(&self) -> &str {
         &self.label
@@ -102,14 +96,12 @@ impl<R: Read + Seek> Iso<R> {
         while at < data.len() {
             let length = usize::from(data[at]);
             if length == 0 {
-                // Records never cross a sector: the rest of this one is padding.
                 at = (at / SECTOR as usize + 1) * SECTOR as usize;
                 continue;
             }
             let record = data
                 .get(at..at + length)
                 .ok_or_else(|| invalid("directory record"))?;
-            // `.` and `..` are the one-byte names 0 and 1.
             let dot = record.get(32) == Some(&1) && matches!(record.get(33), Some(0 | 1));
             if !dot && let (Some(name), Some(entry)) = (name_of(record), record_of(record)) {
                 found.push((name, entry));
@@ -137,10 +129,6 @@ impl<R: Read + Seek> Iso<R> {
         Ok(Some(current))
     }
 
-    /// Size in bytes of the file at `path` (`/` separated, from the root); `None` when absent or a directory.
-    ///
-    /// # Errors
-    /// Unreadable or malformed directories.
     pub fn file_size(&mut self, path: &str) -> io::Result<Option<u64>> {
         Ok(self
             .record_at(path)?
@@ -148,10 +136,6 @@ impl<R: Read + Seek> Iso<R> {
             .map(|record| u64::from(record.size)))
     }
 
-    /// Paths of the files matching `pattern`, whose last part may hold one `*`, as GRUB expands it.
-    ///
-    /// # Errors
-    /// Unreadable or malformed directories.
     pub fn matching(&mut self, pattern: &str) -> io::Result<Vec<String>> {
         let (folder, name) = pattern.rsplit_once('/').unwrap_or(("", pattern));
         let Some(directory) = self.record_at(folder)?.filter(|record| record.directory) else {

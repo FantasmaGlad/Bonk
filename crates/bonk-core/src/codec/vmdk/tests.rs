@@ -11,7 +11,6 @@ const DESCRIPTOR: &str = "# Disk DescriptorFile\nversion=1\nCID=1\nparentCID=fff
 #[derive(Clone, Copy, PartialEq)]
 enum Layout {
     Sparse,
-    /// Compressed grains behind markers, tables after the grains, directory given by the footer.
     Stream,
 }
 
@@ -39,7 +38,6 @@ fn pad(out: &mut Vec<u8>) {
     out.resize(out.len().next_multiple_of(512), 0);
 }
 
-/// Grains of zeros are left out of the file.
 fn disk(image: &[u8], layout: Layout, descriptor: &str) -> Vec<u8> {
     let mut out = vec![0u8; 1024];
     out[512..512 + descriptor.len()].copy_from_slice(descriptor.as_bytes());

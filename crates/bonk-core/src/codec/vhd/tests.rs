@@ -30,7 +30,6 @@ fn fixed(image: &[u8]) -> Vec<u8> {
     [image, &footer(image.len() as u64, 2)].concat()
 }
 
-/// Blocks of zeros are left out of the file, as a dynamic disk leaves the blocks never written.
 fn dynamic(image: &[u8], kind: u32) -> Vec<u8> {
     let blocks: Vec<&[u8]> = image.chunks(BLOCK).collect();
     let mut header = vec![0u8; 1024];

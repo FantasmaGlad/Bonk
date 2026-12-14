@@ -36,7 +36,6 @@ pub(super) enum ChildKind {
     Directory(Vec<String>),
 }
 
-/// Each directory and its content; the root is the empty path.
 pub(super) type Children = BTreeMap<Vec<String>, Vec<Child>>;
 
 fn add_directory(children: &mut Children, path: &[String]) {
@@ -123,7 +122,6 @@ pub(super) fn check_room(used: u64, available: u64, cluster_bytes: u64) -> Resul
     Ok(())
 }
 
-/// `advance` gets the byte count of each chunk written and returns false to stop.
 pub(super) fn write_contiguous(
     dev: &mut dyn BlockDevice,
     offset: u64,

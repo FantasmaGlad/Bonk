@@ -22,10 +22,8 @@ use mbr::{check_mbr, parse_mbr};
 
 const GPT_SIGNATURE: &[u8; 8] = b"EFI PART";
 
-/// Minimum GPT header size (UEFI 2.x).
 const GPT_HEADER_MIN: usize = 92;
 
-/// Cap on the entry table read: 1 MiB, far above the usual 16 KiB.
 const GPT_ENTRIES_LIMIT: u64 = 1 << 20;
 
 pub(crate) const ALIGNMENT_BYTES: u64 = 1 << 20;
@@ -34,7 +32,6 @@ pub(crate) const MBR_PROTECTIVE: u8 = 0xEE;
 pub(crate) const MBR_ESP: u8 = 0xEF;
 pub const ESP_GUID_TEXT: &str = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B";
 
-/// CRC-32 (IEEE 802.3), as GPT uses it.
 #[must_use]
 pub fn crc32(data: &[u8]) -> u32 {
     let mut crc = !0u32;
@@ -132,7 +129,6 @@ pub struct Layout {
     pub findings: Vec<Finding>,
 }
 
-/// The GPT header is at sector 1, so 512 or 4096 bytes in.
 fn logical_block_size(dev: &dyn BlockDevice, size: u64) -> u32 {
     [512u32, 4096]
         .into_iter()
@@ -143,8 +139,6 @@ fn logical_block_size(dev: &dyn BlockDevice, size: u64) -> u32 {
         .unwrap_or(512)
 }
 
-/// A damaged primary header may name any sector: the last one is tried when the named one holds no valid
-/// header.
 fn read_backup(
     dev: &dyn BlockDevice,
     block: u64,
@@ -166,7 +160,6 @@ fn read_backup(
     Ok(fallback.or(found))
 }
 
-/// Entries come from the first copy whose table checksum holds, else from any readable copy.
 fn read_gpt(dev: &dyn BlockDevice, block: u64, last_lba: u64) -> Result<Option<Gpt>, BlockError> {
     let primary = read_header(dev, 1, block)?;
     let named = primary
@@ -192,7 +185,6 @@ fn read_gpt(dev: &dyn BlockDevice, block: u64, last_lba: u64) -> Result<Option<G
     }))
 }
 
-/// Unreadable or inconsistent content becomes a finding, not an error.
 pub fn inspect(dev: &dyn BlockDevice) -> Result<Layout, BlockError> {
     let size = dev.size();
     if size < 1024 {
@@ -267,7 +259,6 @@ fn check_size(size: u64, logical: u32, note: &mut impl FnMut(Severity, &'static 
     }
 }
 
-/// Usual text form; the first three fields are little-endian.
 fn guid(b: &[u8]) -> String {
     format!(
         "{:08X}-{:04X}-{:04X}-{:02X}{:02X}-{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}",

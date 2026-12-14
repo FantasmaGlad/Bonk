@@ -22,13 +22,9 @@ pub(super) const ATTR_DIRECTORY: u16 = 0x10;
 pub(super) const NO_FAT_CHAIN: u8 = 0x02;
 pub(super) const NAME_UNITS: usize = 15;
 pub(super) const END_OF_CHAIN: u32 = 0xFFFF_FFFF;
-/// One bound for writing and reading: Bonk never writes a directory it would refuse to read back, and a
-/// damaged or hostile volume cannot make it read more.
 pub(super) const MAX_DIRECTORY_BYTES: u64 = 32 << 20;
 const REVISION: u16 = 0x0100;
 
-/// Recommended up-case table of the exFAT specification, compressed, as Windows writes it. Its published
-/// checksum `E619D30D` is checked by a test.
 pub(super) const UPCASE: &[u8; 5836] = include_bytes!("upcase.bin");
 
 /// Volume shape, computed without touching the drive. Offsets and lengths in volume sectors.
@@ -41,7 +37,6 @@ pub struct Geometry {
     pub heap_offset: u32,
 }
 
-/// Windows default exFAT cluster sizes.
 fn cluster_bytes_for(volume_bytes: u64) -> u32 {
     const MIB: u64 = 1 << 20;
     match volume_bytes {
@@ -51,9 +46,6 @@ fn cluster_bytes_for(volume_bytes: u64) -> u32 {
     }
 }
 
-/// # Errors
-/// Sector size outside 512 to 4096 bytes, no room for the bitmap, up-case table and root, or a volume beyond
-/// the boot sector fields.
 pub fn geometry(sectors: u64, block: u32) -> Result<Geometry, FormatError> {
     if !block.is_power_of_two() || !(512..=4096).contains(&block) {
         return Err(FormatError::Unsupported(format!(
@@ -64,7 +56,6 @@ pub fn geometry(sectors: u64, block: u32) -> Result<Geometry, FormatError> {
     let volume_bytes = sectors.saturating_mul(block64);
     let cluster_bytes = cluster_bytes_for(volume_bytes).max(block);
     let per_cluster = u64::from(cluster_bytes / block);
-    // FAT and heap start on 1 MiB boundaries, aligned with erase blocks.
     let align = (ALIGNMENT / block64).max(1);
     let fat_offset = align.max(2 * BOOT_REGION);
     let fat_length = super::fat_blocks(sectors, per_cluster, block64);
@@ -99,7 +90,6 @@ impl Geometry {
         FIRST_CLUSTER
     }
 
-    /// The bitmap fits in the volume: the conversion cannot fail.
     pub(super) fn upcase_cluster(&self) -> u32 {
         self.bitmap_cluster()
             + u32::try_from(self.clusters_for(u64::from(self.bitmap_bytes()))).unwrap_or(0)
@@ -119,12 +109,10 @@ impl Geometry {
 pub struct Volume<'a> {
     pub first_lba: u64,
     pub sectors: u64,
-    /// Already checked by [`crate::format::normalize_label`]: at most 11 UTF-16 units.
     pub label: Option<&'a str>,
     pub volume_id: u32,
 }
 
-/// Boot region and up-case table checksum: rotate right, then add the byte.
 pub(super) fn checksum32(bytes: &[u8], skip: &[usize]) -> u32 {
     bytes
         .iter()
@@ -135,7 +123,6 @@ pub(super) fn checksum32(bytes: &[u8], skip: &[usize]) -> u32 {
         })
 }
 
-/// Entry set checksum and name hash: the same rotation on 16 bits.
 pub(super) fn checksum16(bytes: &[u8], skip: &[usize]) -> u16 {
     bytes
         .iter()
@@ -146,7 +133,6 @@ pub(super) fn checksum16(bytes: &[u8], skip: &[usize]) -> u16 {
         })
 }
 
-/// One value per UTF-16 unit. `FFFF` then a count marks unchanged units; the final `FFFF` maps `FFFF` itself.
 pub(super) fn upcase_map() -> Vec<u16> {
     let units: Vec<u16> = UPCASE
         .as_chunks::<2>()
@@ -198,7 +184,6 @@ pub(super) fn boot_region(
     s[110] = 1;
     s[111] = 0x80;
     s[112] = u8::try_from(u64::from(used) * 100 / u64::from(geo.clusters)).unwrap_or(0xFF);
-    // No boot code: HLT everywhere, as the specification asks.
     s[120..510].fill(0xF4);
     s[510] = 0x55;
     s[511] = 0xAA;
@@ -213,8 +198,6 @@ pub(super) fn boot_region(
     region
 }
 
-/// Writes the empty volume; a refused shape writes nothing, boot regions go last so an interrupted write
-/// never looks valid, and flushing is the caller's job.
 pub fn write(dev: &mut dyn BlockDevice, volume: &Volume<'_>) -> Result<Geometry, FormatError> {
     let layout = tree::layout(volume, dev.block_size(), &[], &[])?;
     layout.write_structures(dev)?;

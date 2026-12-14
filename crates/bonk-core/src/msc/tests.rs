@@ -40,7 +40,6 @@ struct Fake {
     max_blocks: usize,
     sense_key: u8,
     sense_code: u8,
-    /// Bytes returned to `INQUIRY`: fewer than 36 ends with a short packet.
     inquiry_len: usize,
     peripheral: u8,
 }
@@ -94,7 +93,6 @@ impl Fake {
                 self.status = 1;
             }
             Fault::StallStatusOnce => self.stall_status = true,
-            // A refused command has no data: the device stalls the endpoint.
             Fault::Phase => {
                 self.status = 2;
                 self.stall_in = length > 0;
@@ -250,7 +248,6 @@ impl BulkTransport for &mut Fake {
             self.stall_status = false;
             return Err(BulkError::Stall);
         }
-        // The status does not fit a smaller data buffer: the kernel returns EOVERFLOW.
         if buf.len() < CSW_LEN {
             return Err(BulkError::Other(io::Error::other(
                 "babble: status in data buffer",

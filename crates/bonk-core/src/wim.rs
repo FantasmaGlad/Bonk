@@ -4,7 +4,6 @@ const HEADER_LEN: usize = 208;
 const MAGIC: &[u8; 8] = b"MSWIM\0\0\0";
 const ENTRY_LEN: usize = 50;
 const RESOURCE_METADATA: u8 = 0x02;
-/// Files compressed together (LZMS, `install.esd`): splitting would mean recompressing.
 const RESOURCE_SOLID: u8 = 0x10;
 const FLAG_SPANNED: u32 = 0x08;
 
@@ -16,7 +15,6 @@ const AT_XML: usize = 72;
 const AT_BOOT: usize = 96;
 const AT_INTEGRITY: usize = 124;
 const RESOURCE_LEN: usize = 24;
-/// Five million resources: the table is read in one piece, and no install image comes close.
 const MAX_LOOKUP_BYTES: u64 = 256 << 20;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -112,9 +110,6 @@ pub struct Header {
     pub lookup_len: u64,
 }
 
-/// # Errors
-/// [`WimError::NotWim`] without a signature; a compressed table, an already split WIM or a table outside
-/// the file of `file_size` bytes is refused.
 pub fn read_header(header: &[u8], file_size: u64) -> Result<Header, WimError> {
     if header.len() < HEADER_LEN || &header[..8] != MAGIC {
         return Err(WimError::NotWim);
@@ -143,8 +138,6 @@ pub fn read_header(header: &[u8], file_size: u64) -> Result<Header, WimError> {
     })
 }
 
-/// # Errors
-/// Malformed table.
 pub(crate) fn has_solid_resources(lookup: &[u8]) -> Result<bool, WimError> {
     if !lookup.len().is_multiple_of(ENTRY_LEN) {
         return Err(WimError::Malformed("resource table"));
@@ -168,11 +161,6 @@ impl Part {
     }
 }
 
-/// Each item lists the segments of one file, in order (`install.swm`, `install2.swm`...). All metadata goes
-/// to the first part, which the installer reads first. No part exceeds `part_limit` bytes.
-///
-/// # Errors
-/// [`WimError::Solid`], [`WimError::ResourceTooLarge`], or an inconsistent structure.
 pub fn split(
     header: &[u8],
     lookup: &[u8],
@@ -229,7 +217,6 @@ fn metadata_first(lookup: &[u8], file_size: u64) -> Result<Vec<Entry>, WimError>
     Ok(metadata)
 }
 
-/// `fixed` is what every part carries besides its resources and table: header and XML.
 fn pack(items: Vec<Entry>, fixed: u64, part_limit: u64) -> Result<Vec<Part>, WimError> {
     let mut parts = vec![Part::default()];
     for item in items {
@@ -342,7 +329,6 @@ fn part_header(
     head[AT_LOOKUP..AT_LOOKUP + RESOURCE_LEN].copy_from_slice(&lookup.encode());
     head[AT_XML..AT_XML + RESOURCE_LEN].copy_from_slice(&xml.encode());
     head[AT_BOOT..AT_BOOT + RESOURCE_LEN].copy_from_slice(&boot.encode());
-    // Integrity hashes cover the source file: a part has none.
     head[AT_INTEGRITY..AT_INTEGRITY + RESOURCE_LEN].fill(0);
     head
 }

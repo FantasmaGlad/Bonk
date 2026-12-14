@@ -29,7 +29,6 @@ fn reseal(bytes: &mut [u8]) {
     }
 }
 
-/// Blocks of 1 MiB; blocks of zeros are left out. `sector` sets how often the table skips a bitmap entry.
 fn disk(image: &[u8], sector: u32) -> Vec<u8> {
     let mut out = vec![0u8; 4 * MIB];
     out[..8].copy_from_slice(MAGIC);
