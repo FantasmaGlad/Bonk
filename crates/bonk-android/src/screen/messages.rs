@@ -22,7 +22,6 @@ fn vault_message(action: &str) -> Option<VaultMessage> {
     })
 }
 
-/// An event names no task: it goes to the download, the vault action or the write, whichever runs.
 pub(super) fn drive_event(model: &Model, event: Event) -> Message {
     if crate::browse::download::running(model) {
         Message::Browse(BrowseMessage::DownloadEvent(event))
@@ -101,7 +100,6 @@ fn starts_vault_work(input: &Value) -> bool {
     )
 }
 
-/// The processor whose label the app shows: labels are translated, the filter keeps the identifier.
 fn arch_of(model: &Model, shown: &str) -> Option<String> {
     let CatalogState::Ready(systems) = &model.catalog else {
         return None;
@@ -123,8 +121,6 @@ fn chosen(input: &Value, model: &Model) -> Option<Message> {
     Some(Message::MenuChose(Box::new(choice.clone())))
 }
 
-/// A failure born in the app (key gone, file refused): its code, when it has one, shows the translated
-/// title, as for an engine error.
 fn failure(input: &Value) -> Option<Event> {
     Some(Event::Finished(Outcome::Failed {
         code: input["code"].as_str().map(str::to_owned),

@@ -157,7 +157,6 @@ fn vault_samples(model: &mut Model) -> Vec<Value> {
     samples
 }
 
-/// `BONK_UPDATE_PROTOCOL=1` rewrites the samples the Kotlin tests read back, after an intended change.
 #[test]
 fn kotlin_protocol_follows_its_samples() -> Result<(), Box<dyn std::error::Error>> {
     let mut model = loaded();
@@ -171,8 +170,6 @@ fn kotlin_protocol_follows_its_samples() -> Result<(), Box<dyn std::error::Error
         draft,
     ));
     let messages = message_samples();
-    // `choose` and `catalog_filter` only mean something with a loaded catalog, and `open` is not a screen
-    // message: their samples fix the shape only.
     for message in messages.iter().filter(|m| {
         !matches!(
             m["type"].as_str(),

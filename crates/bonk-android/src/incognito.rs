@@ -22,8 +22,6 @@ pub(crate) enum Route<'a> {
     Direct,
 }
 
-/// Every request of the app goes the way the screen shows: closed offline or while Tor is awaited, then Tor,
-/// then the saved proxy; a setting that cannot be honored closes the network.
 pub(crate) fn route(model: &Model) -> Route<'_> {
     if model.offline {
         return Route::Closed("offline");

@@ -3,14 +3,9 @@ use bonk_hal::{Bus, Disk, DiskKind, Partition, state_label, usb_id, usb_port, ve
 use bonk_ui::model::Model;
 use serde_json::{Value, json};
 
-/// A physical USB disk, as the safety filter judges: Android exposes neither the phone's internal storage nor
-/// its partitions.
 pub(super) fn disk_of(value: &Value) -> Option<Disk> {
     let serial = value["serial"].as_str().filter(|s| !s.is_empty());
     let name = value["device"].as_str()?;
-    // The serial alone is not enough: cloned keys share it, and the tapped card would then name the first in
-    // the list. The plug point tells them apart; replugging the key changes its id, and the draft starts over
-    // (empty image, new delay) instead of targeting whatever took the place.
     Some(Disk {
         id: usb_id(name, serial),
         location: Some(usb_port(name)),
@@ -34,8 +29,6 @@ pub(super) fn disk_of(value: &Value) -> Option<Disk> {
     })
 }
 
-/// Without them the summary before erasing would show a full key as empty. GPT first, else MBR without the
-/// protective entry.
 pub(crate) fn partitions_of(layout: &Layout) -> Vec<Value> {
     let block = u64::from(layout.logical_block_size);
     if let Some(gpt) = layout.gpt.as_ref().filter(|gpt| !gpt.entries.is_empty()) {

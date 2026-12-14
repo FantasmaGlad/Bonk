@@ -33,7 +33,6 @@ fn action_of(message: &ProxyMessage) -> Option<&'static str> {
         .map(|(name, _)| name)
 }
 
-/// The proxy relay section of the settings page; the password typed is shown back to the field that holds it.
 pub(crate) fn state(model: &Model) -> Value {
     let labels = model.proxy_labels();
     let buttons: Vec<Value> = model
@@ -61,7 +60,6 @@ pub(crate) fn state(model: &Model) -> Value {
     })
 }
 
-/// `{"type": "proxy", "action": ..., "value": ...}` from the settings page, or the outcome of a test.
 pub(crate) fn message_of(input: &Value) -> Option<Message> {
     let value = || input["value"].as_str().map(str::to_owned);
     let message = match input["type"].as_str()? {
@@ -79,7 +77,6 @@ pub(crate) fn message_of(input: &Value) -> Option<Message> {
     Some(Message::Proxy(message))
 }
 
-/// A test needs a thread of the app; saving is a local file write, done at once.
 pub(crate) fn effect(model: &mut Model, effect: Effect) -> (Option<Value>, Vec<Effect>) {
     let saved = match effect {
         Effect::TestProxy(route) => {

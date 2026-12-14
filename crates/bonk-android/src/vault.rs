@@ -44,7 +44,6 @@ pub(crate) fn families() -> Vec<core_vault::VaultFamily> {
     core_vault::families_from(&lock(&VAULT_FAMILIES))
 }
 
-/// Through the route installed for the whole process, bounded by the size the catalog gives.
 fn network(address: &str, size: u64) -> Result<Vec<u8>, String> {
     bonk_catalog::fetch_limited(address, size).map_err(|error| error.to_string())
 }
@@ -56,8 +55,6 @@ fn refused(message: impl std::fmt::Display) -> JobError {
     }
 }
 
-/// Kept from an earlier vault when its hash still matches, fetched otherwise; accepted only with the hash
-/// the signed catalog gives.
 fn boot(
     offered: Option<&Offered>,
     fetch: &FetchSized<'_>,
@@ -75,8 +72,6 @@ fn boot(
         .map_err(refused)
 }
 
-/// Android says nothing of a new table: the chosen disk's partitions are read on the drive itself, as the
-/// probe does, so the engine sees the vault it just wrote.
 fn as_on_drive(
     disks: &[Disk],
     id: &str,
@@ -95,15 +90,12 @@ fn as_on_drive(
 pub(crate) struct Request<'a> {
     pub(crate) action: &'a str,
     pub(crate) disk_id: &'a str,
-    /// What the app really opened: USB device name and its serial (empty without one).
     pub(crate) device: &'a str,
     pub(crate) serial: &'a str,
-    /// `add`: the ISO and the name it gets on the vault.
     pub(crate) iso: &'a str,
     pub(crate) name: &'a str,
 }
 
-/// Runs a vault action end to end, blocking: the app calls it off the UI thread and reads progress elsewhere.
 pub(crate) fn run(
     request: &Request<'_>,
     open: impl Fn() -> Result<Box<dyn BlockDevice>, BlockError> + 'static,
@@ -289,7 +281,6 @@ mod tests {
 
     type Served = BTreeMap<String, Vec<u8>>;
 
-    /// What the catalog server holds, `arm` standing for the aarch64 GRUB it hands out.
     fn served(arm: &[u8]) -> Served {
         let (boot, core) = bios_bytes();
         [

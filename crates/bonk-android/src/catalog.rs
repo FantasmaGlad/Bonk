@@ -12,12 +12,10 @@ static FAMILIES: Mutex<Vec<Family>> = Mutex::new(Vec::new());
 
 pub(crate) type Fetch = dyn Fn(&str) -> Result<Vec<u8>, String>;
 
-/// Through the route installed for the whole process.
 pub(crate) fn network(address: &str) -> Result<Vec<u8>, String> {
     bonk_catalog::fetch_bytes(address).map_err(|error| error.to_string())
 }
 
-/// A file not received makes `manifest::load` fall back to the last verified copy.
 pub(crate) fn load(dir: &str, fetch: &Fetch) -> Result<(), String> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -72,7 +70,6 @@ fn report(catalog: manifest::Catalog, saved_copy: bool, dir: &str) -> CatalogRep
     }
 }
 
-/// The signed hashes of the logos not yet in the cache, for Kotlin to spread over its workers.
 pub(crate) fn missing_icons(dir: &str) -> Value {
     let dir = Path::new(dir);
     let wanted: Vec<Value> = screen::lock(&FAMILIES)
@@ -83,7 +80,6 @@ pub(crate) fn missing_icons(dir: &str) -> Value {
     Value::Array(wanted)
 }
 
-/// Kept and shown only if the bytes match the signed hash.
 pub(crate) fn fetch_icon(dir: &str, sha256: &str, fetch: &Fetch) -> Result<(), String> {
     let family = screen::lock(&FAMILIES)
         .iter()
@@ -127,7 +123,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The only test that touches the shared model and family list.
     #[test]
     fn missing_logo_is_requested_then_kept_if_signed() -> Result<(), String> {
         let dir = std::env::temp_dir().join(format!("bonk-android-icons-{}", std::process::id()));

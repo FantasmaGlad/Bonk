@@ -14,7 +14,6 @@ use jni::sys::{jint, jlong};
 use super::answer;
 use crate::{bench, screen};
 
-/// Duplicates the descriptor: the app's own stays with the app and closes with its connection.
 pub(super) fn transport(fd: RawFd, descriptors: &[u8]) -> Result<UsbfsTransport, String> {
     // SAFETY: `dup` only touches the given descriptor, and a failure is checked right after.
     let copy = unsafe { libc::dup(fd) };
@@ -25,8 +24,6 @@ pub(super) fn transport(fd: RawFd, descriptors: &[u8]) -> Result<UsbfsTransport,
     let device = unsafe { File::from_raw_fd(copy) };
     let mut transport =
         UsbfsTransport::from_claimed(device, descriptors).map_err(|error| error.to_string())?;
-    // An interrupted exchange (app killed, key given back) leaves the key waiting for a sequel nobody sends.
-    // Some keys refuse this reset without needing it: a failure stops nothing.
     let _ = transport.reset();
     Ok(transport)
 }
