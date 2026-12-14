@@ -5,7 +5,7 @@ fn url_downloads_and_writes_then_serves_the_cache() {
     let body = vec![0xCD; 1 << 20];
     let (url, hits) = serve_file(body.clone());
     let sha = sha256_of(&body);
-    let cache = TempSource::dir("cache-ok");
+    let cache = TempSource::path("cache-ok");
     let scenario = Scenario::new();
     let args = [
         "write",
@@ -33,7 +33,7 @@ fn url_downloads_and_writes_then_serves_the_cache() {
 fn wrong_hash_writes_nothing_and_drops_the_file() {
     let (url, hits) = serve_file(vec![0xCD; 1 << 20]);
     let fake_sha = "0".repeat(64);
-    let cache = TempSource::dir("cache-fake");
+    let cache = TempSource::path("cache-fake");
     let scenario = Scenario::new();
     let args = [
         "write",
@@ -62,7 +62,7 @@ fn wrong_hash_writes_nothing_and_drops_the_file() {
 #[test]
 fn url_without_hash_or_confirmation_downloads_nothing() {
     let (url, hits) = serve_file(vec![0; 16]);
-    let cache = TempSource::dir("cache-refusal");
+    let cache = TempSource::path("cache-refusal");
     let scenario = Scenario::new();
     let (code, _, err) =
         scenario.run(&["write", "usb-a", &url, "--yes", "--cache-dir", &cache.arg()]);
@@ -106,7 +106,7 @@ fn hash_reads_from_a_local_or_remote_sums_file() {
     let scenario = Scenario::new();
     // An empty checksum file names the image it misses.
     for (sums, expected) in [(local.arg(), 0), (distant, 0), (empty.arg(), EXIT_USAGE)] {
-        let cache = TempSource::dir("cache-sums");
+        let cache = TempSource::path("cache-sums");
         let (code, out, err) = scenario.run(&[
             "write",
             "usb-a",
@@ -140,7 +140,7 @@ fn permanent_cut_is_reported_by_its_code_without_touching_the_media() {
     );
     drop(listener);
     let fake_sha = "0".repeat(64);
-    let cache = TempSource::dir("cache-coupe");
+    let cache = TempSource::path("cache-coupe");
     let scenario = Scenario::new();
     let (code, _, err) = scenario.run(&[
         "write",
@@ -191,7 +191,7 @@ fn share_url_is_kept_under_the_given_name() {
         ("GLF-OS-STABLE.iso", 0, Some("GLF-OS-STABLE.iso")),
         ("../evade.iso", EXIT_USAGE, None),
     ] {
-        let cache = TempSource::dir("cache-name");
+        let cache = TempSource::path("cache-name");
         let (code, out, err) = scenario.run(&[
             "write",
             "usb-a",
@@ -305,7 +305,7 @@ fn catalog_image_longer_than_its_signed_size_is_refused_and_not_kept() {
     let body = vec![0xCD; 1 << 20];
     let (url, _) = serve_file(body.clone());
     let sha = sha256_of(&body);
-    let cache = TempSource::dir("cache-over");
+    let cache = TempSource::path("cache-over");
     let scenario = Scenario::new();
     let (io, enumerate) = (scenario.io(), scenario.enumerate());
     let deps = bonk_ops::job::Deps {

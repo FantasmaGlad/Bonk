@@ -171,6 +171,9 @@ impl BlockDevice for MemoryDevice {
     }
 }
 
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
+
 #[cfg(test)]
 mod tests {
     use super::*;

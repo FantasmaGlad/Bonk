@@ -7,15 +7,13 @@ fn holding_written() -> Fake {
     f
 }
 
-fn image_of(label: &str, bytes: &[u8]) -> TempImage {
-    let image = TempImage::new(label, 0);
-    std::fs::write(&image.0, bytes).unwrap();
-    image
+fn image_of(label: &str, bytes: &[u8]) -> TempSource {
+    TempSource::from_bytes(label, bytes)
 }
 
 #[test]
 fn disc_burn_follows_the_burn_then_reports_the_disc() {
-    let source = TempImage::new("disc", 5000);
+    let source = TempSource::new("disc", 5000);
     let path = source.0.display().to_string();
     let burn = format!(
         r#"{{"id":1,"method":"disc.burn","params":{{"target":{DRIVE_ID:?},"source":{path:?},"yes":true}}}}"#
@@ -38,7 +36,7 @@ fn disc_burn_follows_the_burn_then_reports_the_disc() {
 
 #[test]
 fn disc_burn_takes_a_test_burn_a_speed_and_copies() {
-    let source = TempImage::new("disc-test", 5000);
+    let source = TempSource::new("disc-test", 5000);
     let path = source.0.display().to_string();
     let request = |id: u64, params: &str| {
         format!(
@@ -71,7 +69,7 @@ fn disc_burn_takes_a_test_burn_a_speed_and_copies() {
 fn disc_verify_compares_the_disc_in_a_drive_with_an_image() {
     let same = image_of("disc-verify", &[0x5A; 5000]);
     let other = image_of("disc-verify-other", &[0xA5; 5000]);
-    let request = |id: u64, image: &TempImage| {
+    let request = |id: u64, image: &TempSource| {
         let path = image.0.display().to_string();
         format!(
             r#"{{"id":{id},"method":"disc.verify","params":{{"target":{DRIVE_ID:?},"source":{path:?}}}}}"#
@@ -158,7 +156,7 @@ fn disc_backup_copies_the_disc_in_a_drive_to_a_new_file() {
 
 #[test]
 fn disc_burn_keeps_the_safeguards_of_bonk_burn() {
-    let source = TempImage::new("disc-refused", 5000);
+    let source = TempSource::new("disc-refused", 5000);
     let path = source.0.display().to_string();
     let request = |id: u64, params: &str| {
         format!(r#"{{"id":{id},"method":"disc.burn","params":{{"source":{path:?},{params}}}}}"#)

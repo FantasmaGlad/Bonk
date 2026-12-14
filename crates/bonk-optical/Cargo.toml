@@ -17,5 +17,8 @@ bonk-hal.workspace = true
 libc.workspace = true
 log.workspace = true
 
+[dev-dependencies]
+bonk-hal = { workspace = true, features = ["testing"] }
+
 [features]
 testing = []

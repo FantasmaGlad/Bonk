@@ -5,7 +5,7 @@ fn cache_lists_and_clears_without_touching_the_rest() {
     let body = vec![0xCD; 1 << 20];
     let (url, _) = serve_file(body.clone());
     let sha = sha256_of(&body);
-    let cache = TempSource::dir("cache-commands");
+    let cache = TempSource::path("cache-commands");
     let scenario = Scenario::new();
     let (code, out, err) = scenario.run(&[
         "write",
@@ -49,7 +49,7 @@ fn cache_lists_and_clears_without_touching_the_rest() {
 
 #[test]
 fn one_cached_image_is_removed_and_each_has_its_date() {
-    let cache = TempSource::dir("cache-one");
+    let cache = TempSource::path("cache-one");
     let images = std::path::Path::new(&cache.arg()).join("images");
     let (kept_sha, removed_sha) = ("a".repeat(64), "b".repeat(64));
     for (sha, name) in [(&kept_sha, "kept.iso"), (&removed_sha, "removed.iso")] {

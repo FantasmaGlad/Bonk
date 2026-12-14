@@ -33,7 +33,7 @@ fn vault_menu_follows_the_catalog_families() {
     );
     let mut scenario = Scenario::sized(VAULT_DISK);
     scenario.catalog = served_catalog_with(&[("x86_64", GRUB)], None, &served);
-    let cache = TempSource::dir("cache-families");
+    let cache = TempSource::path("cache-families");
     let cache = cache.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &[]));
     assert_eq!(code, 0, "{err}");
@@ -83,7 +83,7 @@ fn add_recognizes_a_family_only_the_saved_catalog_knows() {
     );
     let mut scenario = Scenario::sized(VAULT_DISK);
     scenario.catalog = served_catalog_with(&[("x86_64", GRUB)], None, &served);
-    let cache = TempSource::dir("cache-served-family");
+    let cache = TempSource::path("cache-served-family");
     let cache = cache.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &[]));
     assert_eq!(code, 0, "{err}");
@@ -132,7 +132,7 @@ fn with_mint() -> Vec<bonk_core::vault::VaultFamily> {
 fn candidate_families_from_a_file_prepare_the_vault_and_admit_the_iso() {
     let mut scenario = Scenario::sized(VAULT_DISK);
     scenario.catalog = served_catalog_with(&[("x86_64", GRUB)], None, "");
-    let cache = TempSource::dir("cache-candidate-families");
+    let cache = TempSource::path("cache-candidate-families");
     let cache = cache.arg();
     let file = TempSource::from_bytes(
         "candidate-families.json",
@@ -185,7 +185,7 @@ fn refused_or_unreadable_families_file_writes_nothing() {
     for (name, text) in cases {
         let mut scenario = Scenario::sized(VAULT_DISK);
         scenario.catalog = served_catalog_with(&[("x86_64", GRUB)], None, "");
-        let cache = TempSource::dir(&format!("cache-{name}"));
+        let cache = TempSource::path(&format!("cache-{name}"));
         let cache = cache.arg();
         let file = TempSource::from_bytes(name, text.as_bytes());
         let file = file.arg();

@@ -233,18 +233,14 @@ fn formatted_key_is_not_a_vault() -> Result<(), Box<dyn std::error::Error>> {
 fn lists_isos_without_the_other_files() -> Result<(), Box<dyn std::error::Error>> {
     let mut dev = MemoryDevice::new(256 * MIB, 512)?;
     let plan = init(&mut dev, TableKind::Mbr)?;
-    let file = |path: &str, size| NewFile {
-        path: path.split('/').map(str::to_owned).collect(),
-        size,
-    };
     let volume = exfat_volume(&plan, &ids());
     let layout = tree::layout(
         &volume,
         512,
         &[
-            file("debian-13.iso", 4 * MIB),
-            file("Linux/Fedora.ISO", MIB),
-            file("Linux/readme.txt", 10),
+            NewFile::new("debian-13.iso", 4 * MIB),
+            NewFile::new("Linux/Fedora.ISO", MIB),
+            NewFile::new("Linux/readme.txt", 10),
         ],
         &[],
     )?;

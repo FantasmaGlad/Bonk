@@ -1,38 +1,5 @@
 use super::*;
 
-#[derive(Clone)]
-pub(super) struct Shared(pub(super) Rc<RefCell<MemoryDevice>>);
-
-impl Shared {
-    pub(super) fn new() -> Self {
-        Self::sized(DISK_SIZE as u64)
-    }
-
-    pub(super) fn sized(size: u64) -> Self {
-        Self(Rc::new(RefCell::new(
-            MemoryDevice::new(size, 512).expect("valid geometry"),
-        )))
-    }
-}
-
-impl BlockDevice for Shared {
-    fn size(&self) -> u64 {
-        self.0.borrow().size()
-    }
-    fn block_size(&self) -> u32 {
-        512
-    }
-    fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), BlockError> {
-        self.0.borrow().read_at(offset, buf)
-    }
-    fn write_at(&mut self, offset: u64, data: &[u8]) -> Result<(), BlockError> {
-        self.0.borrow_mut().write_at(offset, data)
-    }
-    fn flush(&mut self) -> Result<(), BlockError> {
-        Ok(())
-    }
-}
-
 /// Logs the cache drop and flags any read before it: on a real disk, a check read before the drop reads the
 /// kernel cache, not the drive.
 pub(super) struct Logged {
@@ -88,7 +55,7 @@ pub(super) struct Faults {
 }
 
 pub(super) struct Faulty {
-    pub(super) inner: Shared,
+    pub(super) inner: SharedDevice,
     pub(super) faults: Faults,
     pub(super) written: u64,
     pub(super) first_read_done: Cell<bool>,

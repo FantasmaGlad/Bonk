@@ -266,8 +266,7 @@ fn key_to_repair() -> Scenario {
     let scenario = Scenario::new();
     scenario
         .device
-        .0
-        .borrow_mut()
+        .clone()
         .write_at(0, image.as_bytes())
         .expect("copy");
     scenario

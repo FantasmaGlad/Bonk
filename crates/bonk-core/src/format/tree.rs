@@ -14,6 +14,16 @@ pub struct NewFile {
     pub size: u64,
 }
 
+impl NewFile {
+    #[must_use]
+    pub fn new(path: &str, size: u64) -> Self {
+        Self {
+            path: path.split('/').map(str::to_owned).collect(),
+            size,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub(super) struct Child {
     pub(super) name: String,

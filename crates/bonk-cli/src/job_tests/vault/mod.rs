@@ -104,7 +104,7 @@ pub(crate) fn signed_catalog(fields: &str, mut files: HashMap<String, Vec<u8>>) 
 pub(super) fn vault_scenario(grub: Option<&[u8]>, cache: &str) -> (Scenario, TempSource) {
     let mut scenario = Scenario::sized(VAULT_DISK);
     scenario.catalog = served_catalog(grub);
-    (scenario, TempSource::dir(cache))
+    (scenario, TempSource::path(cache))
 }
 
 pub(super) fn init_args<'a>(cache: &'a str, extra: &[&'a str]) -> Vec<&'a str> {

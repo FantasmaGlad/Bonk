@@ -1,8 +1,10 @@
+use std::os::unix::fs::symlink;
+
 use super::*;
 
 #[test]
 fn nvme_system_disk_is_excluded() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     let disks = enumerate(&fake.roots())?;
     assert_eq!(disks.len(), 1);
@@ -33,10 +35,10 @@ fn nvme_system_disk_is_excluded() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn usb_key_mounted_by_the_user_is_offered() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     usb_stick(&fake)?;
-    let mut info = fs::read_to_string(fake.base.join("proc/self/mountinfo"))?;
+    let mut info = fs::read_to_string(fake.base().join("proc/self/mountinfo"))?;
     info.push_str("90 44 8:17 / /run/media/alice/KEY rw,nosuid shared:2 - vfat /dev/sdb1 rw\n");
     fake.mountinfo(&info)?;
     let disks = enumerate(&fake.roots())?;
@@ -58,7 +60,7 @@ fn usb_key_mounted_by_the_user_is_offered() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn zero_byte_device_is_hidden() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     fake.disk("loop25", "devices/virtual/block/loop25", "7:25", 0, &[])?;
     let disks = enumerate(&fake.roots())?;
@@ -78,7 +80,7 @@ fn zero_byte_device_is_hidden() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn unmounted_usb_key_is_offered() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     usb_stick(&fake)?;
     let disks = enumerate(&fake.roots())?;
@@ -88,7 +90,7 @@ fn unmounted_usb_key_is_offered() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn file_system_on_the_whole_disk_stays_visible() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     fake.disk(
         "sdc",
@@ -98,7 +100,7 @@ fn file_system_on_the_whole_disk_stays_visible() -> Result<(), Box<dyn Error>> {
         &[],
     )?;
     fake.udev("8:32", "E:ID_FS_TYPE=ext4\n")?;
-    let mut info = fs::read_to_string(fake.base.join("proc/self/mountinfo"))?;
+    let mut info = fs::read_to_string(fake.base().join("proc/self/mountinfo"))?;
     info.push_str("91 44 8:32 / /mnt/key rw - ext4 /dev/sdc rw\n");
     fake.mountinfo(&info)?;
     let disks = enumerate(&fake.roots())?;
@@ -111,13 +113,13 @@ fn file_system_on_the_whole_disk_stays_visible() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn btrfs_mount_found_by_its_source() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     usb_stick(&fake)?;
-    fs::create_dir_all(fake.base.join("dev/disk/by-uuid"))?;
-    fs::write(fake.base.join("dev/sdb1"), "")?;
-    symlink("../../sdb1", fake.base.join("dev/disk/by-uuid/abcd"))?;
-    let mut info = fs::read_to_string(fake.base.join("proc/self/mountinfo"))?;
+    fs::create_dir_all(fake.base().join("dev/disk/by-uuid"))?;
+    fs::write(fake.base().join("dev/sdb1"), "")?;
+    symlink("../../sdb1", fake.base().join("dev/disk/by-uuid/abcd"))?;
+    let mut info = fs::read_to_string(fake.base().join("proc/self/mountinfo"))?;
     info.push_str("92 44 0:50 /subvolume /mnt/data rw - btrfs /dev/disk/by-uuid/abcd rw\n");
     fake.mountinfo(&info)?;
     let disks = enumerate(&fake.roots())?;
@@ -129,10 +131,10 @@ fn btrfs_mount_found_by_its_source() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn mount_point_with_a_space() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     usb_stick(&fake)?;
-    let mut info = fs::read_to_string(fake.base.join("proc/self/mountinfo"))?;
+    let mut info = fs::read_to_string(fake.base().join("proc/self/mountinfo"))?;
     info.push_str("90 44 8:17 / /run/media/alice/MY\\040KEY rw - vfat /dev/sdb1 rw\n");
     fake.mountinfo(&info)?;
     let disks = enumerate(&fake.roots())?;
@@ -145,12 +147,12 @@ fn mount_point_with_a_space() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn open_encrypted_volume_is_stacked() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     usb_stick(&fake)?;
     fake.udev("8:17", "E:ID_FS_TYPE=crypto_LUKS\n")?;
     fs::write(
-        fake.base
+        fake.base()
             .join("sys")
             .join(USB_PATH)
             .join("sdb1/holders/dm-0"),
@@ -165,11 +167,11 @@ fn open_encrypted_volume_is_stacked() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn active_swap_detected_even_without_udev_signature() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     usb_stick(&fake)?;
     fake.udev("8:17", "")?;
-    fs::write(fake.base.join("dev/sdb1"), "")?;
+    fs::write(fake.base().join("dev/sdb1"), "")?;
     fake.put(
         "proc/swaps",
         "Filename\tType\tSize\tUsed\tPriority\n/dev/sdb1\tpartition\t1024\t0\t-2\n",
@@ -183,7 +185,7 @@ fn active_swap_detected_even_without_udev_signature() -> Result<(), Box<dyn Erro
 
 #[test]
 fn sata_disk_and_sd_card() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     fake.disk("sda", SATA_PATH, "8:0", 1_953_525_168, &[])?;
     let sd = "devices/pci0000:00/0000:00:1a.0/mmc_host/mmc0/mmc0:0001/block/mmcblk0";
@@ -213,7 +215,7 @@ fn sata_disk_and_sd_card() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn virtual_and_stacked_disks() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     for (name, devnum) in [("loop0", "7:0"), ("zram0", "251:0"), ("nbd0", "43:0")] {
         fake.disk(
@@ -254,7 +256,7 @@ fn virtual_and_stacked_disks() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn hidden_nvme_is_ignored() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     fake.disk(
         "nvme0c0n1",
@@ -269,7 +271,7 @@ fn hidden_nvme_is_ignored() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn natural_sort_of_disks() -> Result<(), Box<dyn Error>> {
-    let fake = Fake::new()?;
+    let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;
     for (i, name) in ["loop10", "loop2", "loop1"].iter().enumerate() {
         fake.disk(

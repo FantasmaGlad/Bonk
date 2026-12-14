@@ -53,8 +53,7 @@ fn verify_command_compares_without_writing() {
     );
     scenario
         .device
-        .0
-        .borrow_mut()
+        .clone()
         .write_at(0, &[0xAA; 512])
         .expect("test write");
     let (code, _, err) = scenario.run(&["verify", "usb-a", &source.arg(), "--progress", "none"]);
@@ -119,8 +118,7 @@ fn verify_of_a_gpt_image_succeeds_after_gpt_repair() {
     assert_eq!((code, err.as_str()), (0, ""), "{out}");
     scenario
         .device
-        .0
-        .borrow_mut()
+        .clone()
         .write_at(4096, &[0xAA; 512])
         .expect("test write");
     let (code, _, err) = scenario.run(&["verify", "usb-a", &source.arg(), "--progress", "none"]);

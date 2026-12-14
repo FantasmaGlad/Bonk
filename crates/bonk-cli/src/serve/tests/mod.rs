@@ -5,12 +5,13 @@ use std::path::Path;
 use std::sync::atomic::AtomicUsize;
 use std::time::Duration;
 
-use bonk_core::{BlockDevice, BlockError, MemoryDevice};
+use bonk_core::block::testing::SharedDevice;
 use bonk_hal::awake::Awake;
-use bonk_hal::{Bus, DiskKind, FilterOptions, OpenedDisk, Partition};
+use bonk_hal::{Bus, DiskKind, FilterOptions, OpenedDisk};
 
 use super::*;
 use crate::job_tests::burn::{DRIVE_ID, blank, burner};
+use crate::job_tests::{TempSource, partition};
 use crate::list;
 
 mod disc;
@@ -19,46 +20,6 @@ mod operations;
 mod protocol;
 
 const DISK_SIZE: usize = 8 << 20;
-
-#[derive(Clone)]
-struct Shared {
-    memory: Arc<Mutex<MemoryDevice>>,
-    slow: bool,
-}
-
-impl BlockDevice for Shared {
-    fn size(&self) -> u64 {
-        self.memory.lock().unwrap().size()
-    }
-    fn block_size(&self) -> u32 {
-        512
-    }
-    fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), BlockError> {
-        self.memory.lock().unwrap().read_at(offset, buf)
-    }
-    fn write_at(&mut self, offset: u64, data: &[u8]) -> Result<(), BlockError> {
-        if self.slow {
-            std::thread::sleep(Duration::from_millis(60));
-        }
-        self.memory.lock().unwrap().write_at(offset, data)
-    }
-    fn flush(&mut self) -> Result<(), BlockError> {
-        Ok(())
-    }
-}
-
-fn partition(path: &str, mounts: &[&str], system: bool) -> Partition {
-    Partition {
-        path: path.to_owned(),
-        label: None,
-        fs_type: Some("vfat".to_owned()),
-        size_bytes: 1 << 20,
-        mount_points: mounts.iter().map(|m| (*m).to_owned()).collect(),
-        holders: vec![],
-        is_system_volume: system,
-        is_active_esp: false,
-    }
-}
 
 fn usb(id: &str) -> Disk {
     Disk {
@@ -87,16 +48,16 @@ fn system() -> Disk {
 }
 
 struct Fake {
-    device: Shared,
+    device: SharedDevice,
     cfg: Config,
 }
 
 fn fake(slow: bool, enumerate: EnumerateFn) -> Fake {
-    let device = Shared {
-        memory: Arc::new(Mutex::new(
-            MemoryDevice::new(DISK_SIZE as u64, 512).unwrap(),
-        )),
-        slow,
+    let device = SharedDevice::new(DISK_SIZE as u64, 512).unwrap();
+    let device = if slow {
+        device.with_write_delay(Duration::from_millis(60))
+    } else {
+        device
     };
     let dev = device.clone();
     let listed = Arc::clone(&enumerate);
@@ -251,25 +212,4 @@ fn response(messages: &[Value], id: u64) -> &Value {
         .iter()
         .find(|m| m["id"] == id)
         .expect("response expected")
-}
-
-struct TempImage(PathBuf);
-
-impl TempImage {
-    fn new(label: &str, len: usize) -> Self {
-        let path =
-            std::env::temp_dir().join(format!("bonk-serve-{}-{label}.img", std::process::id()));
-        std::fs::write(
-            &path,
-            (0..len).map(|i| (i * 11 % 251) as u8).collect::<Vec<u8>>(),
-        )
-        .unwrap();
-        Self(path)
-    }
-}
-
-impl Drop for TempImage {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
 }

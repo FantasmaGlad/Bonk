@@ -2,6 +2,8 @@ mod device;
 mod mounts;
 mod replay;
 mod sources;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 #[cfg(test)]
 mod tests;
 mod udev;
