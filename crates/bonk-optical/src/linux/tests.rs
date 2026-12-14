@@ -104,14 +104,15 @@ fn blank_cd_r_in_a_usb_writer() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn mounted_dvd_keeps_its_reader_busy() -> Result<(), Box<dyn Error>> {
+fn mounted_dvd_keeps_its_reader_busy_and_names_its_volume_and_size() -> Result<(), Box<dyn Error>> {
     let fake = Fake::new()?;
     fake.block(
         "sr0",
         SATA,
         "11:0",
-        "E:ID_CDROM=1\nE:ID_CDROM_DVD=1\nE:ID_CDROM_MEDIA=1\nE:ID_CDROM_MEDIA_DVD=1\nE:ID_CDROM_MEDIA_STATE=complete\n",
+        "E:ID_CDROM=1\nE:ID_CDROM_DVD=1\nE:ID_CDROM_MEDIA=1\nE:ID_CDROM_MEDIA_DVD=1\nE:ID_CDROM_MEDIA_STATE=complete\nE:ID_FS_TYPE=iso9660\nE:ID_FS_LABEL=Debian_13.2.0_amd64_n\n",
     )?;
+    fake.put(&format!("sys/{SATA}/block/sr0/size"), "33888\n")?;
     fake.put(
         "proc/self/mountinfo",
         "36 25 11:0 / /media/disc ro,relatime - iso9660 /dev/sr0 ro\n",
@@ -124,6 +125,8 @@ fn mounted_dvd_keeps_its_reader_busy() -> Result<(), Box<dyn Error>> {
     let disc = drive.disc.as_ref().ok_or("no disc read")?;
     assert_eq!(disc.kind.map(|kind| kind.label), Some("DVD-ROM"));
     assert_eq!(disc.state, Some(DiscState::Complete));
+    assert_eq!(disc.volume.as_deref(), Some("Debian_13.2.0_amd64_n"));
+    assert_eq!(disc.size_bytes, Some(17_350_656));
     Ok(())
 }
 
@@ -145,7 +148,9 @@ fn empty_drive_and_disc_of_a_kind_left_out() -> Result<(), Box<dyn Error>> {
         drives[1].disc,
         Some(Disc {
             kind: None,
-            state: Some(DiscState::Complete)
+            state: Some(DiscState::Complete),
+            volume: None,
+            size_bytes: None,
         })
     );
     Ok(())

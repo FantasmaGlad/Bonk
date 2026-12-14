@@ -21,6 +21,8 @@ fn drive() -> Drive {
         disc: Some(Disc {
             kind: kind(CD_R),
             state: Some(DiscState::Blank),
+            volume: None,
+            size_bytes: None,
         }),
         mount_points: Vec::new(),
     }
@@ -258,7 +260,90 @@ fn list_shows_the_optical_drives_after_the_disks() {
     assert_eq!(drive["id"], DRIVE_ID);
     assert_eq!(drive["families"], json!(["CD"]));
     assert_eq!(drive["records"], json!(["CD-R", "CD-RW"]));
-    assert_eq!(drive["disc"], json!({"kind": "CD-R", "state": "blank"}));
+    assert_eq!(
+        drive["disc"],
+        json!({"kind": "CD-R", "state": "blank", "volume": null, "size_bytes": null, "catalog_image": null})
+    );
+}
+
+const TEMPLEOS_BYTES: u64 = 17_350_656;
+
+fn saved_catalog(images: serde_json::Value) -> crate::catalog::Access {
+    let saved: bonk_catalog::manifest::Catalog = serde_json::from_value(json!({
+        "schema_version": 2, "sequence": 1, "expires_unix": 0, "families": [], "images": images,
+    }))
+    .unwrap();
+    crate::catalog::Access {
+        saved: Box::new(move |_| Some(saved.clone())),
+        ..crate::catalog::Access::default()
+    }
+}
+
+fn templeos(id: &str, file: &str) -> serde_json::Value {
+    json!({
+        "id": id, "family": "templeos", "name": "TempleOS", "version": "5.03", "channel": "stable",
+        "released": "2026-01-10", "arch": "x86_64", "homepage": "https://templeos.org/", "media": "optical",
+        "usb_boot": false, "url": format!("https://e.org/{file}"), "sha256": "0".repeat(64),
+        "size_bytes": TEMPLEOS_BYTES,
+    })
+}
+
+fn holding_templeos(catalog: crate::catalog::Access) -> Env {
+    Env {
+        optical: Optical {
+            drives: Box::new(|| {
+                let mut holding = drive();
+                holding.disc = Some(Disc {
+                    kind: KINDS.iter().find(|kind| kind.mmc == CD_R),
+                    state: Some(DiscState::Complete),
+                    volume: Some("TEMPLEOS".to_owned()),
+                    size_bytes: Some(TEMPLEOS_BYTES),
+                });
+                Ok(vec![holding])
+            }),
+            ..Optical::default()
+        },
+        catalog,
+        ..Env::default()
+    }
+}
+
+#[test]
+fn list_names_the_volume_and_the_catalog_image_of_the_disc_in_a_drive() {
+    let env = holding_templeos(saved_catalog(json!([
+        templeos("templeos-5.03-x86_64", "TempleOS.ISO"),
+        templeos("templeos-5.03-raw", "TempleOS.img"),
+    ])));
+    let (code, out, err) = bonk(&env, &["list"]);
+    assert_eq!((code, err.as_str()), (0, ""));
+    let row = out.lines().find(|line| line.starts_with(DRIVE_ID));
+    let row = row.unwrap_or_else(|| panic!("{out}"));
+    assert!(
+        row.ends_with("  complete CD-R (TEMPLEOS)  templeos-5.03-x86_64"),
+        "{out}"
+    );
+    let (code, out, _) = bonk(&env, &["list", "--json"]);
+    assert_eq!(code, 0);
+    let listed: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let disc = &listed["optical_drives"][0]["disc"];
+    assert_eq!(disc["volume"], "TEMPLEOS");
+    assert_eq!(disc["size_bytes"], TEMPLEOS_BYTES);
+    assert_eq!(disc["catalog_image"], "templeos-5.03-x86_64");
+}
+
+#[test]
+fn list_names_no_catalog_image_for_two_disc_images_of_the_disc_size() {
+    let env = holding_templeos(saved_catalog(json!([
+        templeos("templeos-5.03-x86_64", "TempleOS.ISO"),
+        templeos("templeos-5.03-copy", "Copy.iso"),
+    ])));
+    let (code, out, _) = bonk(&env, &["list", "--json"]);
+    assert_eq!(code, 0);
+    let listed: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        listed["optical_drives"][0]["disc"]["catalog_image"],
+        json!(null)
+    );
 }
 
 #[test]

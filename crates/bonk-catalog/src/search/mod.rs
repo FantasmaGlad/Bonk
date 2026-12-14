@@ -1,7 +1,7 @@
 mod routes;
 
 pub(crate) use routes::is_disc_image;
-pub use routes::{Routes, Support};
+pub use routes::{Routes, Support, disc_image_of_size};
 
 use crate::manifest::{Family, Image};
 

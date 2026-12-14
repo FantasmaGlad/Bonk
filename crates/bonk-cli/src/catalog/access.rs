@@ -30,11 +30,13 @@ pub(crate) fn refused(message: impl std::fmt::Display) -> JobError {
 
 pub(crate) type FetchFn = Box<dyn Fn(&str) -> Result<Vec<u8>, String>>;
 pub(crate) type FetchFileFn = Box<dyn Fn(&str, u64) -> Result<Vec<u8>, String>>;
+pub(crate) type SavedFn = Box<dyn Fn(Option<&Path>) -> Option<Catalog>>;
 
 pub(crate) struct Access {
     pub(crate) keys: Vec<[u8; 32]>,
     pub(crate) fetch: FetchFn,
     pub(crate) fetch_file: FetchFileFn,
+    pub(crate) saved: SavedFn,
 }
 
 impl Default for Access {
@@ -47,6 +49,7 @@ impl Default for Access {
             fetch_file: Box::new(|address, size| {
                 bonk_catalog::fetch_limited(address, size).map_err(|e| e.to_string())
             }),
+            saved: Box::new(|cache_dir| saved_catalog(cache_dir, &TRUSTED_KEYS)),
         }
     }
 }
@@ -73,19 +76,24 @@ pub(crate) fn load_from(
 // No network: a command on a local file stays offline. No copy, or one refused, gives the families this
 // Bonk knows.
 pub(crate) fn saved_families(access: &Access, cache_dir: Option<&Path>) -> Vec<VaultFamily> {
+    (access.saved)(cache_dir).map_or_else(default_families, |catalog| {
+        families_from(&catalog.vault_families)
+    })
+}
+
+pub(crate) fn saved_catalog(cache_dir: Option<&Path>, keys: &[[u8; 32]]) -> Option<Catalog> {
     let Some(dir) = crate::cache::directory(cache_dir) else {
-        return default_families();
+        log::info!(target: "bonk::catalog", "no known cache directory: no saved catalog");
+        return None;
     };
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs());
-    match manifest::saved(&dir.join("catalog"), now, &access.keys) {
-        Ok(catalog) => families_from(&catalog.vault_families),
-        Err(error) => {
-            log::info!(target: "bonk::catalog", error = error.to_string().as_str(); "vault families of this Bonk");
-            default_families()
-        }
-    }
+    manifest::saved(&dir.join("catalog"), now, keys)
+        .inspect_err(|error| {
+            log::info!(target: "bonk::catalog", error = error.to_string().as_str(); "no saved catalog");
+        })
+        .ok()
 }
 
 /// # Errors

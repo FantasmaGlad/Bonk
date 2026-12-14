@@ -94,7 +94,7 @@ fn disk_list(params: &Value, cfg: &Config) -> Result<Value, Failure> {
         show_internal: p.show_internal,
         allow_virtual: p.allow_virtual,
     });
-    let drives = list::optical_drives(&(cfg.optical)());
+    let drives = list::optical_drives(&(cfg.optical)(), &cfg.catalog);
     list::report_value(
         options,
         p.all || cfg.view.show_all,

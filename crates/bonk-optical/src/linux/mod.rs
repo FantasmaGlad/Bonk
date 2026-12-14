@@ -17,7 +17,7 @@ pub(crate) fn drives(roots: &LinuxRoots) -> Result<Vec<Drive>, OpticalError> {
         .into_iter()
         .map(|device| Drive {
             records: records(&device.udev),
-            disc: disc(&device.udev),
+            disc: disc(&device.udev, device.size_bytes),
             id: device.id,
             path: device.path,
             model: device.model,
@@ -40,7 +40,7 @@ fn records(udev: &UdevRecord) -> Vec<&'static Kind> {
     kinds
 }
 
-fn disc(udev: &UdevRecord) -> Option<Disc> {
+fn disc(udev: &UdevRecord, size_bytes: Option<u64>) -> Option<Disc> {
     (udev.prop("ID_CDROM_MEDIA") == Some("1")).then(|| Disc {
         kind: KINDS
             .iter()
@@ -48,5 +48,7 @@ fn disc(udev: &UdevRecord) -> Option<Disc> {
         state: udev
             .prop("ID_CDROM_MEDIA_STATE")
             .and_then(DiscState::from_udev),
+        volume: udev.prop("ID_FS_LABEL").map(str::to_owned),
+        size_bytes,
     })
 }
