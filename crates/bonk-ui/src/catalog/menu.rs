@@ -19,7 +19,6 @@ pub struct MenuLists {
     pub categories: Vec<String>,
     pub bases: Vec<String>,
     pub systems: Vec<String>,
-    /// Processors of the catalog, the most common first.
     pub arches: Vec<String>,
 }
 
@@ -57,8 +56,6 @@ impl MenuFilter {
             .collect()
     }
 
-    /// Every shown row, in menu order; only writable rows carry an index, the one the keyboard and the
-    /// app's touched row refer to.
     pub fn rows<'a>(
         &self,
         systems: &'a [System],

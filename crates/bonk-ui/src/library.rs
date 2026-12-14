@@ -8,12 +8,9 @@ use crate::source::ImageSource;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Kept {
     pub name: String,
-    /// The official hash it was downloaded for; checked again before each write.
     pub sha256: String,
     pub bytes: u64,
-    /// An interrupted download: resumed by the next write of the same image, never written as is.
     pub partial: bool,
-    /// Seconds since 1970.
     pub modified: Option<u64>,
     pub path: PathBuf,
 }
@@ -96,7 +93,6 @@ impl Model {
         }
     }
 
-    /// A running write may be reading a kept file: nothing is removed meanwhile.
     #[must_use]
     pub fn can_remove_kept(&self) -> bool {
         self.library.removing.is_none() && !matches!(self.write, WriteState::Running { .. })
