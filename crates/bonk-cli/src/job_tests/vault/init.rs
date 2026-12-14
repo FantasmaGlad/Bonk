@@ -63,7 +63,7 @@ fn without_catalog_grub_nothing_is_written() {
 fn local_grub_checked_against_the_catalog() {
     let (scenario, cache) = vault_scenario(Some(GRUB), "cache-local");
     let cache = cache.arg();
-    let folder = TempSource::dir("grub-local");
+    let folder = TempSource::path("grub-local");
     std::fs::create_dir_all(&folder.0).expect("folder");
     std::fs::write(folder.0.join("BOOTX64.EFI"), b"other grub").expect("file");
     let dir = folder.arg();
@@ -82,7 +82,7 @@ fn grub_for_each_processor_written_and_checked() {
     let mut scenario = Scenario::sized(VAULT_DISK);
     scenario.catalog =
         served_catalog_for(&[("x86_64", GRUB), ("aarch64", ARM), ("mips64", b"MZ other")]);
-    let cache = TempSource::dir("cache-processors");
+    let cache = TempSource::path("cache-processors");
     let cache = cache.arg();
     let (code, out, err) = scenario.run(&init_args(&cache, &[]));
     assert_eq!(code, 0, "{err}");
@@ -93,7 +93,7 @@ fn grub_for_each_processor_written_and_checked() {
     );
     assert_eq!(value["verified"], true);
 
-    let folder = TempSource::dir("grub-processors");
+    let folder = TempSource::path("grub-processors");
     std::fs::create_dir_all(&folder.0).expect("folder");
     std::fs::write(folder.0.join("BOOTX64.EFI"), GRUB).expect("file");
     let dir = folder.arg();
@@ -126,7 +126,7 @@ fn without_confirmation_or_as_a_plan_nothing_is_written() {
 fn disk_too_small_or_system_is_refused_before_any_action() {
     let mut scenario = Scenario::new();
     scenario.catalog = served_catalog(Some(GRUB));
-    let cache = TempSource::dir("cache-small");
+    let cache = TempSource::path("cache-small");
     let cache = cache.arg();
     let (code, _, err) = scenario.run(&init_args(&cache, &[]));
     assert_eq!(code, 1, "{err}");

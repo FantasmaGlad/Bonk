@@ -4,6 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::io;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use bonk_core::block::testing::SharedDevice;
 use bonk_core::{BlockDevice, BlockError, MemoryDevice};
@@ -42,7 +43,7 @@ use notices::Shown;
 
 const DISK_SIZE: usize = 64 << 20;
 
-fn partition(path: &str, mounts: &[&str], system: bool) -> Partition {
+pub(crate) fn partition(path: &str, mounts: &[&str], system: bool) -> Partition {
     Partition {
         path: path.to_owned(),
         label: None,
@@ -83,34 +84,32 @@ fn system_disk() -> Disk {
     }
 }
 
-struct TempSource(PathBuf);
+pub(crate) struct TempSource(pub(crate) PathBuf);
 
 impl TempSource {
-    fn new(label: &str, len: usize) -> Self {
-        let path =
-            std::env::temp_dir().join(format!("bonk-job-{}-{label}.img", std::process::id()));
+    pub(crate) fn new(label: &str, len: usize) -> Self {
         let mut data: Vec<u8> = (0..len).map(|i| (i * 13 % 251) as u8).collect();
         if len >= 512 {
             data[446..510].fill(0);
             data[510] = 0x55;
             data[511] = 0xAA;
         }
-        std::fs::write(&path, data).expect("test image write");
-        Self(path)
+        Self::from_bytes(label, &data)
     }
-    fn dir(label: &str) -> Self {
-        Self(std::env::temp_dir().join(format!("bonk-job-{}-{label}", std::process::id())))
+    pub(crate) fn path(label: &str) -> Self {
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        Self(std::env::temp_dir().join(format!("bonk-test-{}-{n}-{label}", std::process::id())))
     }
-    fn from_bytes(label: &str, data: &[u8]) -> Self {
-        let path =
-            std::env::temp_dir().join(format!("bonk-job-{}-{label}.img", std::process::id()));
-        std::fs::write(&path, data).expect("test image write");
-        Self(path)
+    pub(crate) fn from_bytes(label: &str, data: &[u8]) -> Self {
+        let file = Self::path(&format!("{label}.img"));
+        std::fs::write(&file.0, data).expect("test image write");
+        file
     }
-    fn arg(&self) -> String {
+    pub(crate) fn arg(&self) -> String {
         self.0.display().to_string()
     }
-    fn bytes(&self) -> Vec<u8> {
+    pub(crate) fn bytes(&self) -> Vec<u8> {
         std::fs::read(&self.0).expect("test image read")
     }
 }

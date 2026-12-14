@@ -347,13 +347,6 @@ mod tests {
     use crate::format::exfat::tree;
     use crate::format::exfat::{self, Volume};
 
-    fn file(path: &str, size: u64) -> NewFile {
-        NewFile {
-            path: path.split('/').map(str::to_owned).collect(),
-            size,
-        }
-    }
-
     const MIB: u64 = 1 << 20;
 
     fn volume(label: Option<&str>) -> Volume<'_> {
@@ -381,9 +374,9 @@ mod tests {
         let mut dev = MemoryDevice::new(66 * MIB, 512)?;
         let vol = volume(None);
         let files = [
-            file("debian.iso", 3 * MIB),
-            file("linux/arch/archlinux-x86_64.iso", 5000),
-            file("linux/notes.txt", 0),
+            NewFile::new("debian.iso", 3 * MIB),
+            NewFile::new("linux/arch/archlinux-x86_64.iso", 5000),
+            NewFile::new("linux/notes.txt", 0),
         ];
         let layout = tree::layout(&vol, 512, &files, &[])?;
         layout.write_structures(&mut dev)?;

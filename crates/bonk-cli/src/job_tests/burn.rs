@@ -430,7 +430,7 @@ pub(crate) fn catalog_with(file: &str, sha256: &str) -> crate::catalog::Access {
 }
 
 fn verify_signed(catalog: crate::catalog::Access, extra: &[&str]) -> (u8, String, String) {
-    let cache = TempSource::dir("verify-signed-cache");
+    let cache = TempSource::path("verify-signed-cache");
     let cache = cache.arg();
     let env = Env {
         optical: burner(written),
@@ -504,7 +504,7 @@ fn backup_copies_the_disc_in_a_drive_without_its_run_out_blocks() {
         optical: burner(written),
         ..Env::default()
     };
-    let file = TempSource::dir("backup-disc.iso");
+    let file = TempSource::path("backup-disc.iso");
     let (code, out, err) = bonk(&env, &["backup", DRIVE_ID, &file.arg(), "--json"]);
     assert_eq!((code, err.as_str()), (0, ""));
     let done: serde_json::Value = serde_json::from_str(&out).unwrap();

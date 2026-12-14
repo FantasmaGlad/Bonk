@@ -178,10 +178,7 @@ pub fn fat32(files: &[(&str, &[u8])]) -> Vec<u8> {
     };
     let new: Vec<NewFile> = files
         .iter()
-        .map(|(path, data)| NewFile {
-            path: path.split('/').map(str::to_owned).collect(),
-            size: data.len() as u64,
-        })
+        .map(|(path, data)| NewFile::new(path, data.len() as u64))
         .collect();
     let layout = fat32::tree::layout(&volume, 512, &new, &[]).expect("layout");
     layout.write_structures(&mut dev).expect("structures");

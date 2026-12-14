@@ -101,7 +101,7 @@ fn vault_also_boots_bios_when_the_catalog_offers_bios_grub() {
         (true.into(), true.into())
     );
 
-    let folder = TempSource::dir("grub-local-without-bios");
+    let folder = TempSource::path("grub-local-without-bios");
     std::fs::create_dir_all(&folder.0).expect("folder");
     std::fs::write(folder.0.join("BOOTX64.EFI"), GRUB).expect("file");
     let dir = folder.arg();

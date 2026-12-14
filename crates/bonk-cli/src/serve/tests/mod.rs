@@ -7,10 +7,11 @@ use std::time::Duration;
 
 use bonk_core::block::testing::SharedDevice;
 use bonk_hal::awake::Awake;
-use bonk_hal::{Bus, DiskKind, FilterOptions, OpenedDisk, Partition};
+use bonk_hal::{Bus, DiskKind, FilterOptions, OpenedDisk};
 
 use super::*;
 use crate::job_tests::burn::{DRIVE_ID, blank, burner};
+use crate::job_tests::{TempSource, partition};
 use crate::list;
 
 mod disc;
@@ -19,19 +20,6 @@ mod operations;
 mod protocol;
 
 const DISK_SIZE: usize = 8 << 20;
-
-fn partition(path: &str, mounts: &[&str], system: bool) -> Partition {
-    Partition {
-        path: path.to_owned(),
-        label: None,
-        fs_type: Some("vfat".to_owned()),
-        size_bytes: 1 << 20,
-        mount_points: mounts.iter().map(|m| (*m).to_owned()).collect(),
-        holders: vec![],
-        is_system_volume: system,
-        is_active_esp: false,
-    }
-}
 
 fn usb(id: &str) -> Disk {
     Disk {
@@ -224,25 +212,4 @@ fn response(messages: &[Value], id: u64) -> &Value {
         .iter()
         .find(|m| m["id"] == id)
         .expect("response expected")
-}
-
-struct TempImage(PathBuf);
-
-impl TempImage {
-    fn new(label: &str, len: usize) -> Self {
-        let path =
-            std::env::temp_dir().join(format!("bonk-serve-{}-{label}.img", std::process::id()));
-        std::fs::write(
-            &path,
-            (0..len).map(|i| (i * 11 % 251) as u8).collect::<Vec<u8>>(),
-        )
-        .unwrap();
-        Self(path)
-    }
-}
-
-impl Drop for TempImage {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
 }

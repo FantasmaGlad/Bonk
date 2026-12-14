@@ -2,9 +2,9 @@ use super::*;
 
 #[test]
 fn write_with_progress_then_result() {
-    let source = TempImage::new("write", 9 << 20);
+    let source = TempSource::new("write", 9 << 20);
     let Fake { device, cfg } = fake(false, fixed());
-    let small = TempImage::new("petite", 6 << 20);
+    let small = TempSource::new("petite", 6 << 20);
     let request = format!(
         r#"{{"id":7,"method":"disk.write","params":{{"mode":"raw","target":"usb-a","source":{:?},"yes":true}}}}"#,
         small.0.display().to_string()
@@ -31,7 +31,7 @@ fn write_with_progress_then_result() {
 
 #[test]
 fn cli_safeguards_apply_to_the_service() {
-    let source = TempImage::new("kept", 1 << 20);
+    let source = TempSource::new("kept", 1 << 20);
     let path = source.0.display().to_string();
     let without_yes = format!(
         r#"{{"id":1,"method":"disk.write","params":{{"mode":"raw","target":"usb-a","source":{path:?}}}}}"#
@@ -72,7 +72,7 @@ fn cli_safeguards_apply_to_the_service() {
 
 #[test]
 fn cancel_and_one_operation_at_a_time() {
-    let source = TempImage::new("cancel", 7 << 20);
+    let source = TempSource::new("cancel", 7 << 20);
     let path = source.0.display().to_string();
     let write = |id: u64| {
         format!(
@@ -137,7 +137,7 @@ impl BufRead for KeptOpen {
 
 #[test]
 fn stop_signal_cancels_the_operation_and_returns() {
-    let source = TempImage::new("signal", 7 << 20);
+    let source = TempSource::new("signal", 7 << 20);
     let path = source.0.display().to_string();
     let write = format!(
         r#"{{"id":1,"method":"disk.write","params":{{"mode":"raw","target":"usb-a","source":{path:?},"yes":true,"no_verify":true}}}}"#
@@ -165,7 +165,7 @@ fn stop_signal_cancels_the_operation_and_returns() {
 
 #[test]
 fn closing_input_cancels_the_operation_and_returns() {
-    let source = TempImage::new("eof", 7 << 20);
+    let source = TempSource::new("eof", 7 << 20);
     let path = source.0.display().to_string();
     let write = format!(
         r#"{{"id":1,"method":"disk.write","params":{{"mode":"raw","target":"usb-a","source":{path:?},"yes":true,"no_verify":true}}}}"#
@@ -198,11 +198,10 @@ fn vault_through_the_service() {
 
     let mut f = fake(false, fixed());
     f.cfg.catalog = served_catalog(Some(GRUB)).access();
-    let image = std::env::temp_dir().join(format!("bonk-serve-vault-{}.img", std::process::id()));
-    let _ = std::fs::remove_file(&image);
-    let cache = std::env::temp_dir().join(format!("bonk-serve-vault-cache-{}", std::process::id()));
-    let target = format!("{:?}", image.display().to_string());
-    let cache_arg = format!("{:?}", cache.display().to_string());
+    let image = TempSource::path("serve-vault.img");
+    let cache = TempSource::path("serve-vault-cache");
+    let target = format!("{:?}", image.arg());
+    let cache_arg = format!("{:?}", cache.arg());
     let request = |id: u64, method: &str, extra: &str| {
         format!(
             r#"{{"id":{id},"method":"{method}","params":{{"target":{target},"simulate":true,"catalog_url":"{BASE}","cache_dir":{cache_arg}{extra}}}}}"#
@@ -225,8 +224,6 @@ fn vault_through_the_service() {
     assert_eq!(update["result"]["up_to_date"], true, "{update}");
     let missing = run(4, "vault.add", r#","yes":true"#);
     assert_eq!(missing["error"]["code"], "E6001", "{missing}");
-    let _ = std::fs::remove_file(&image);
-    let _ = std::fs::remove_dir_all(&cache);
 }
 
 #[test]

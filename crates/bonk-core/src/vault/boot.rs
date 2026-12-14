@@ -71,10 +71,7 @@ pub(super) fn boot_layout(
 ) -> Result<fat32::tree::Layout, FormatError> {
     let new: Vec<NewFile> = files
         .iter()
-        .map(|file| NewFile {
-            path: file.path.split('/').map(str::to_owned).collect(),
-            size: file.data.len() as u64,
-        })
+        .map(|file| NewFile::new(&file.path, file.data.len() as u64))
         .collect();
     fat32::tree::layout(volume, dev_block, &new, &[])
 }
