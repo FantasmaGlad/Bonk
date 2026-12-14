@@ -53,3 +53,20 @@ fn spaces_in_an_iso_name_become_underscores() {
     let refused = vault_name(path, Some("image.img")).err();
     assert_eq!(refused.map(|e| e.code), Some(Code::IsoNotForVault));
 }
+
+#[test]
+fn an_iso_extension_the_menu_does_not_list_is_written_in_lower_case() {
+    use super::edit::vault_name;
+    let path = std::path::Path::new("/tmp/Debian 13.Iso");
+    assert_eq!(
+        vault_name(path, None).ok().as_deref(),
+        Some("Debian_13.iso")
+    );
+    for kept in ["live.iso", "live.ISO"] {
+        assert_eq!(vault_name(path, Some(kept)).ok().as_deref(), Some(kept));
+    }
+    assert_eq!(
+        vault_name(path, Some("live.iSo")).ok().as_deref(),
+        Some("live.iso")
+    );
+}

@@ -100,9 +100,13 @@ pub(super) fn vault_name(path: &Path, name: Option<&str>) -> Result<String, JobE
             format!("{given}: the vault menu only lists files ending in .iso"),
         ));
     }
-    let name = given.replace(' ', "_");
+    let mut name = given.replace(' ', "_");
+    let extension = name.len() - ".iso".len();
+    if !matches!(&name[extension..], ".iso" | ".ISO") {
+        name.replace_range(extension.., ".iso");
+    }
     if name != given {
-        log::info!(target: "bonk::vault", given = given, kept = name.as_str(); "spaces written as _");
+        log::info!(target: "bonk::vault", given = given, kept = name.as_str(); "name written as the vault menu lists it");
     }
     Ok(name)
 }
