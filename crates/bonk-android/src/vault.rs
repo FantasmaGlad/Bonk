@@ -229,7 +229,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use bonk_catalog::manifest::{Asset, GrubBios};
-    use bonk_core::MemoryDevice;
+    use bonk_core::block::testing::SharedDevice;
     use bonk_hal::{Bus, DiskKind};
     use bonk_ui::event::VaultDone;
 
@@ -237,26 +237,6 @@ mod tests {
 
     const GRUB_BYTES: &[u8] = b"MZ grub de test";
     const ARM_BYTES: &[u8] = b"MZ grub arm64 de test";
-
-    struct Shared(Rc<RefCell<MemoryDevice>>);
-
-    impl BlockDevice for Shared {
-        fn size(&self) -> u64 {
-            self.0.borrow().size()
-        }
-        fn block_size(&self) -> u32 {
-            self.0.borrow().block_size()
-        }
-        fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), BlockError> {
-            self.0.borrow().read_at(offset, buf)
-        }
-        fn write_at(&mut self, offset: u64, data: &[u8]) -> Result<(), BlockError> {
-            self.0.borrow_mut().write_at(offset, data)
-        }
-        fn flush(&mut self) -> Result<(), BlockError> {
-            Ok(())
-        }
-    }
 
     fn asset(path: &str, bytes: &[u8]) -> Asset {
         Asset {
@@ -376,24 +356,20 @@ mod tests {
         }
     }
 
-    type Drive = Rc<RefCell<MemoryDevice>>;
-
-    fn drive() -> Drive {
-        Rc::new(RefCell::new(
-            MemoryDevice::new(256 << 20, 512).expect("disk"),
-        ))
+    fn drive() -> SharedDevice {
+        SharedDevice::new(256 << 20, 512).expect("disk")
     }
 
     fn run(
-        drive: &Drive,
+        drive: &SharedDevice,
         offered: Option<&Offered>,
         fetch: &FetchSized<'_>,
         request: &Request<'_>,
     ) -> Event {
-        let drive = Rc::clone(drive);
+        let drive = drive.clone();
         let disks = vec![key(256 << 20)];
         outcome(disks, offered, fetch, request, move || {
-            Ok(Box::new(Shared(Rc::clone(&drive))) as Box<dyn BlockDevice>)
+            Ok(Box::new(drive.clone()) as Box<dyn BlockDevice>)
         })
     }
 
@@ -454,7 +430,7 @@ mod tests {
             )),
             refused(Code::CatalogRefused)
         );
-        assert!(key.borrow().as_bytes().iter().all(|&byte| byte == 0));
+        assert!(key.with_bytes(|bytes| bytes.iter().all(|&byte| byte == 0)));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -496,7 +472,11 @@ mod tests {
             run(&key, Some(&offered), &genuine, &request("init", "", "")),
             Event::Finished(Outcome::Vault(VaultDone::Prepared))
         );
-        assert_eq!(key.borrow().as_bytes()[..3], [0xEB; 3], "GRUB for BIOS");
+        assert_eq!(
+            key.with_bytes(|bytes| bytes[..3].to_vec()),
+            [0xEB; 3],
+            "GRUB for BIOS"
+        );
         assert!(
             started.elapsed() < Duration::from_secs(10),
             "{:?}",

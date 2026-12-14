@@ -1,102 +1,13 @@
 use std::error::Error;
 use std::fs;
-use std::os::unix::fs::symlink;
-use std::sync::atomic::{AtomicU32, Ordering as AtomicOrdering};
 
 use super::mounts::unescape_octal;
+use super::testing::FakeRoot;
 use super::*;
 use crate::safety::{Eligibility, Exclusion, FilterOptions, evaluate};
 
 mod filter;
 mod sources;
-
-struct Fake {
-    base: PathBuf,
-}
-
-impl Fake {
-    fn new() -> Result<Self, Box<dyn Error>> {
-        static COUNTER: AtomicU32 = AtomicU32::new(0);
-        let n = COUNTER.fetch_add(1, AtomicOrdering::Relaxed);
-        let base = std::env::temp_dir().join(format!("bonk-enum-{}-{n}", std::process::id()));
-        let fake = Self { base };
-        fake.put("proc/self/mountinfo", "")?;
-        fake.put(
-            "proc/swaps",
-            "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n",
-        )?;
-        fs::create_dir_all(fake.base.join("run/udev/data"))?;
-        fs::create_dir_all(fake.base.join("sys/block"))?;
-        fs::create_dir_all(fake.base.join("dev"))?;
-        Ok(fake)
-    }
-
-    fn roots(&self) -> LinuxRoots {
-        LinuxRoots::under(&self.base)
-    }
-
-    fn put(&self, rel: &str, content: &str) -> Result<(), Box<dyn Error>> {
-        let path = self.base.join(rel);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::write(path, content)?;
-        Ok(())
-    }
-
-    fn disk(
-        &self,
-        name: &str,
-        device_path: &str,
-        devnum: &str,
-        sectors: u64,
-        extra: &[(&str, &str)],
-    ) -> Result<(), Box<dyn Error>> {
-        let dir = format!("sys/{device_path}");
-        self.put(&format!("{dir}/dev"), &format!("{devnum}\n"))?;
-        self.put(&format!("{dir}/size"), &format!("{sectors}\n"))?;
-        self.put(&format!("{dir}/removable"), "0\n")?;
-        fs::create_dir_all(self.base.join(&dir).join("holders"))?;
-        for (file, content) in extra {
-            self.put(&format!("{dir}/{file}"), content)?;
-        }
-        symlink(
-            format!("../{device_path}"),
-            self.base.join("sys/block").join(name),
-        )?;
-        Ok(())
-    }
-
-    fn partition(
-        &self,
-        device_path: &str,
-        name: &str,
-        number: u32,
-        devnum: &str,
-        sectors: u64,
-    ) -> Result<(), Box<dyn Error>> {
-        let dir = format!("sys/{device_path}/{name}");
-        self.put(&format!("{dir}/dev"), &format!("{devnum}\n"))?;
-        self.put(&format!("{dir}/size"), &format!("{sectors}\n"))?;
-        self.put(&format!("{dir}/partition"), &format!("{number}\n"))?;
-        fs::create_dir_all(self.base.join(&dir).join("holders"))?;
-        Ok(())
-    }
-
-    fn udev(&self, devnum: &str, lines: &str) -> Result<(), Box<dyn Error>> {
-        self.put(&format!("run/udev/data/b{devnum}"), lines)
-    }
-
-    fn mountinfo(&self, text: &str) -> Result<(), Box<dyn Error>> {
-        self.put("proc/self/mountinfo", text)
-    }
-}
-
-impl Drop for Fake {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.base);
-    }
-}
 
 const NVME_PATH: &str = "devices/pci0000:00/0000:00:02.4/0000:02:00.0/nvme/nvme0/nvme0n1";
 
@@ -105,7 +16,7 @@ const USB_PATH: &str =
 const SATA_PATH: &str = "devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda";
 
 /// NVMe system disk, as read on a real machine.
-fn desktop(fake: &Fake) -> Result<(), Box<dyn Error>> {
+fn desktop(fake: &FakeRoot) -> Result<(), Box<dyn Error>> {
     fake.disk(
         "nvme0n1",
         NVME_PATH,
@@ -131,7 +42,7 @@ fn desktop(fake: &Fake) -> Result<(), Box<dyn Error>> {
     )
 }
 
-fn usb_stick(fake: &Fake) -> Result<(), Box<dyn Error>> {
+fn usb_stick(fake: &FakeRoot) -> Result<(), Box<dyn Error>> {
     fake.disk(
         "sdb",
         USB_PATH,

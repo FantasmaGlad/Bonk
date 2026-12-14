@@ -7,8 +7,7 @@ fn filled() -> Scenario {
     let content: Vec<u8> = (0..SIZE).map(|i| (i * 7 % 253) as u8).collect();
     scenario
         .device
-        .0
-        .borrow_mut()
+        .clone()
         .write_at(0, &content)
         .expect("test write");
     scenario

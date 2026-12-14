@@ -23,7 +23,7 @@ fn write_with_progress_then_result() {
     let progress: Vec<&Value> = out.iter().filter(|m| m["event"] == "progress").collect();
     assert!(progress.len() >= 4 && progress.iter().all(|p| p["request_id"] == 7));
     assert_eq!(out.last().unwrap()["id"], 7);
-    let written = device.memory.lock().unwrap().as_bytes()[..6 << 20].to_vec();
+    let written = device.with_bytes(|bytes| bytes[..6 << 20].to_vec());
     assert_eq!(written, std::fs::read(&small.0).unwrap());
     let refused = session(&[&too_big], &fake(false, fixed()).cfg, Duration::ZERO);
     assert_eq!(response(&refused, 8)["error"]["code"], "E3003");
@@ -67,15 +67,7 @@ fn cli_safeguards_apply_to_the_service() {
     }
     let out = session(&[&plan], &f.cfg, Duration::ZERO);
     assert_eq!(response(&out, 3)["result"]["event"], "plan");
-    assert!(
-        f.device
-            .memory
-            .lock()
-            .unwrap()
-            .as_bytes()
-            .iter()
-            .all(|b| *b == 0)
-    );
+    assert!(f.device.with_bytes(|bytes| bytes.iter().all(|b| *b == 0)));
 }
 
 #[test]
@@ -104,14 +96,7 @@ fn cancel_and_one_operation_at_a_time() {
     let first = response(&out, 1);
     assert_eq!(first["error"]["code"], "E4003", "{first}");
     assert_eq!(first["error"]["exit_code"], 5);
-    let written = device
-        .memory
-        .lock()
-        .unwrap()
-        .as_bytes()
-        .iter()
-        .filter(|b| **b != 0)
-        .count();
+    let written = device.with_bytes(|bytes| bytes.iter().filter(|b| **b != 0).count());
     assert!(written < 7 << 20, "the write should have stopped midway");
     let idle = quick_session(&[r#"{"id":1,"method":"cancel"}"#]);
     assert_eq!(response(&idle, 1)["result"]["cancelling"], false);

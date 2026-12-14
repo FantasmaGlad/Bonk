@@ -5,6 +5,7 @@ use std::io;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+use bonk_core::block::testing::SharedDevice;
 use bonk_core::{BlockDevice, BlockError, MemoryDevice};
 use bonk_hal::awake::Awake;
 use bonk_hal::platform::{Capability, Missing};
@@ -153,7 +154,7 @@ impl ServedCatalog {
 
 struct Scenario {
     log: Log,
-    device: Shared,
+    device: SharedDevice,
     /// Successive enumerations: the n-th call returns the n-th list (the last one repeats).
     enumerations: Vec<Vec<Disk>>,
     /// What the open handle shows; the last enumeration's disk at that path when `None`.
@@ -179,7 +180,7 @@ impl Scenario {
     fn new() -> Self {
         Self {
             log: Rc::new(RefCell::new(Vec::new())),
-            device: Shared::new(),
+            device: SharedDevice::new(DISK_SIZE as u64, 512).expect("valid geometry"),
             enumerations: vec![vec![usb("S1"), system_disk()]],
             held: None,
             prepare: Ok(()),
@@ -204,7 +205,7 @@ impl Scenario {
         let mut key = usb("S1");
         key.size_bytes = size;
         Self {
-            device: Shared::sized(size),
+            device: SharedDevice::new(size, 512).expect("valid geometry"),
             enumerations: vec![vec![key, system_disk()]],
             ..Self::new()
         }
@@ -374,7 +375,7 @@ impl Scenario {
     }
 
     fn written(&self, len: usize) -> Vec<u8> {
-        self.device.0.borrow().as_bytes()[..len].to_vec()
+        self.device.with_bytes(|bytes| bytes[..len].to_vec())
     }
 }
 
