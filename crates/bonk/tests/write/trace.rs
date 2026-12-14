@@ -18,7 +18,7 @@ fn write_trace(target: &Path, source: &Path, trace: &str) -> Result<Output, std:
 
 #[test]
 fn trace_io_logs_accesses_without_the_data() -> TestResult {
-    let dir = TempDir::new("trace")?;
+    let dir = Scratch::dir("trace")?;
     let (source, target) = (dir.file("src.img"), dir.file("out.img"));
     fs::write(&source, image(1 << 20))?;
     let output = write_trace(&target, &source, "--trace-io")?;
@@ -52,7 +52,7 @@ fn trace_io_logs_accesses_without_the_data() -> TestResult {
 
 #[test]
 fn trace_io_also_follows_debug_reads() -> TestResult {
-    let dir = TempDir::new("trace-debug")?;
+    let dir = Scratch::dir("trace-debug")?;
     let source = dir.file("src.img");
     fs::write(&source, image(1 << 20))?;
     for command in [&["debug", "hexdump"][..], &["debug", "layout"][..]] {
