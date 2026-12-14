@@ -11,7 +11,7 @@ pub mod sim;
 pub use disc::{Disc, DiscState, Family, KINDS, Kind, Recording};
 pub use drive::Drive;
 pub use error::OpticalError;
-pub use mmc::{BLOCK, Burned, DiscInfo, Fit, Mmc, Phase, Reload, Status, TrackInfo};
+pub use mmc::{BLOCK, BurnOptions, Burned, DiscInfo, Fit, Mmc, Phase, Reload, Status, TrackInfo};
 pub use scsi::{Data, Scsi, ScsiError, Sense};
 
 pub use bonk_hal::Access;

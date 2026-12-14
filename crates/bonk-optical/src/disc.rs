@@ -46,6 +46,15 @@ pub struct Kind {
     pub recording: Recording,
 }
 
+const TESTED: [u16; 3] = [0x09, 0x0A, 0x11];
+
+impl Kind {
+    #[must_use]
+    pub fn tested(&self) -> bool {
+        TESTED.contains(&self.mmc)
+    }
+}
+
 const fn kind(
     profile: &'static str,
     mmc: u16,

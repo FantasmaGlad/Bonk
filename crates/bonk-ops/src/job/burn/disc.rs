@@ -20,7 +20,10 @@ pub(super) fn refused(error: OpticalError, fallback: Code) -> JobError {
         OpticalError::NoDisc
         | OpticalError::Profile(_)
         | OpticalError::NotBlank
-        | OpticalError::NeedsErase => Code::DiscRefused,
+        | OpticalError::NeedsErase
+        | OpticalError::TestProfile(_)
+        | OpticalError::TestIgnored => Code::DiscRefused,
+        OpticalError::TestErase => Code::InvalidArgument,
         OpticalError::TooSmall { .. } => Code::SourceTooLarge,
         OpticalError::Image(_) => Code::SourceUnreadable,
         OpticalError::Open { .. } | OpticalError::Command { .. } | OpticalError::Reply(_) => {

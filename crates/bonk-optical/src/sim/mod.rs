@@ -9,6 +9,7 @@ const EMPTY: u8 = 0;
 const INCOMPLETE: u8 = 1;
 pub(crate) const COMPLETE: u8 = 2;
 const OVERWRITABLE: u8 = 3;
+const TEST_WRITE: u8 = 1 << 4;
 pub const TRAY: u8 = 0b001;
 pub const POP_UP: u8 = 0b010;
 
@@ -32,6 +33,8 @@ pub struct Sim {
     pub(crate) closing: Vec<Option<u16>>,
     pub(crate) erasing: Vec<Option<u16>>,
     pub(crate) atip_excess: u32,
+    pub(crate) simulated: u32,
+    keeps_test: bool,
     busy: Vec<Option<u16>>,
 }
 
@@ -66,6 +69,8 @@ impl Sim {
             closing: Vec::new(),
             erasing: Vec::new(),
             atip_excess: 0,
+            simulated: 0,
+            keeps_test: true,
             busy: Vec::new(),
         }
     }
@@ -117,12 +122,22 @@ impl Sim {
     }
 
     #[must_use]
+    pub fn dropping_test_write(mut self) -> Self {
+        self.keeps_test = false;
+        self
+    }
+
+    #[must_use]
     pub fn is_open(&self) -> bool {
         self.open
     }
 
     fn written_blocks(&self) -> u32 {
         u32::try_from(self.data.len() / BLOCK).unwrap_or(u32::MAX)
+    }
+
+    fn testing(&self) -> bool {
+        self.page[2] & TEST_WRITE != 0
     }
 
     fn erase(&mut self, flags: u8) -> Result<usize, ScsiError> {
@@ -160,6 +175,10 @@ impl Sim {
             return Err(check(0x05, 0x26, 0));
         }
         self.page = list[8..].to_vec();
+        self.simulated = 0;
+        if !self.keeps_test {
+            self.page[2] &= !TEST_WRITE;
+        }
         Ok(list.len())
     }
 
@@ -174,7 +193,7 @@ impl Sim {
         if sequence_error {
             Some(check(0x05, 0x2C, 0))
         } else if sequential(self.profile)
-            && (self.status > INCOMPLETE || lba != self.written_blocks())
+            && (self.status > INCOMPLETE || lba != self.written_blocks() + self.simulated)
         {
             Some(check(0x05, 0x21, 0x02))
         } else if lba.saturating_add(count) > self.capacity {
@@ -198,6 +217,10 @@ impl Sim {
         }
         if let Some(error) = self.refuses_write(lba, count) {
             return Err(error);
+        }
+        if self.testing() {
+            self.simulated += count;
+            return Ok(buf.len());
         }
         let start = lba as usize * BLOCK;
         if self.data.len() < start + buf.len() {
@@ -248,6 +271,9 @@ impl Sim {
     fn close(&mut self, function: u8) {
         self.closes.push(function);
         self.busy.append(&mut self.closing);
+        if self.testing() {
+            return;
+        }
         match function {
             0b010 if self.profile == 0x1A => self.background = 3,
             0b010 | 0b101 | 0b110 if sequential(self.profile) => self.status = COMPLETE,

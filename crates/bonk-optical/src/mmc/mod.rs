@@ -5,12 +5,14 @@ mod method;
 #[cfg(test)]
 mod tests;
 mod tray;
+#[cfg(test)]
+mod trial_tests;
 
 use std::ops::Range;
 use std::thread;
 use std::time::{Duration, Instant};
 
-pub use burn::{Burned, Fit, Phase};
+pub use burn::{BurnOptions, Burned, Fit, Phase};
 pub(crate) use info::be32;
 pub use info::{DiscInfo, Status, TrackInfo};
 use method::Method;
