@@ -69,21 +69,14 @@ fn add_three(dev: &mut MemoryDevice, span: bonk_core::format::exfat::edit::Span)
     }
 }
 
-fn file(path: &str, size: u64) -> NewFile {
-    NewFile {
-        path: path.split('/').map(str::to_owned).collect(),
-        size,
-    }
-}
-
 #[test]
 fn exfat_tree_passes_fsck_exfat() {
     let long = "A file name long enough for several name entries, café 2026.iso";
     let content: Vec<u8> = (0..300_000u32).map(|i| (i * 31) as u8).collect();
     let files = [
-        file(&format!("isos/linux/{long}"), content.len() as u64),
-        file("isos/empty.txt", 0),
-        file("README.txt", 5),
+        NewFile::new(&format!("isos/linux/{long}"), content.len() as u64),
+        NewFile::new("isos/empty.txt", 0),
+        NewFile::new("README.txt", 5),
     ];
     let volume = vault_volume();
     let plan = layout(&volume, 512, &files, &[vec!["boot".to_owned()]]).expect("layout");
