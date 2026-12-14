@@ -1,6 +1,6 @@
 use bonk_optical::sim::Sim;
 
-use super::burn::{CD_R_BLOCKS, DRIVE_ID, blank, burn};
+use super::burn::{CD_R_BLOCKS, DRIVE_ID, blank, bonk, burn, burner};
 use super::*;
 
 #[test]
@@ -148,5 +148,31 @@ fn burn_copies_refuses_no_copy_and_test_copies() {
     assert!(
         err.contains("a test burn writes nothing, so it makes no copies [E0001]"),
         "{err}"
+    );
+}
+
+#[test]
+fn burn_advises_keeping_the_system_awake_where_bonk_cannot() {
+    let source = TempSource::new("burn-awake", 5000);
+    let advice = "Termux does not keep the phone awake: run termux-wake-lock";
+    let env = Env {
+        optical: burner(blank),
+        io: bonk_ops::job::Io {
+            awake_advice: Some(advice),
+            ..bonk_ops::job::Io::default()
+        },
+        ..Env::default()
+    };
+    let (code, out, err) = bonk(&env, &["burn", DRIVE_ID, &source.arg(), "--yes"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.starts_with(&format!("Warning: {advice}\n")), "{err}");
+    assert!(!out.contains(advice), "{out}");
+    let (_, out, err) = bonk(&env, &["burn", DRIVE_ID, &source.arg(), "--dry-run"]);
+    assert!(out.contains(&format!("  Warning: {advice}\n")), "{out}");
+    assert!(!err.contains(advice), "{err}");
+    let (_, out, err) = burn(blank, &[DRIVE_ID, &source.arg(), "--dry-run"]);
+    assert!(
+        !out.contains("Warning: Termux") && !err.contains("Termux"),
+        "{out}{err}"
     );
 }

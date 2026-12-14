@@ -124,6 +124,7 @@ fn fake(slow: bool, enumerate: EnumerateFn) -> Fake {
                     }),
                     cancelled: Box::new(move || cancel.load(Ordering::SeqCst)),
                     awake: Box::new(|_| Awake::none()),
+                    awake_advice: None,
                 }
             }),
             config_path: None,

@@ -233,6 +233,10 @@ pub trait Platform: Send + Sync {
     fn is_privileged(&self) -> bool;
 
     fn kernel_release(&self) -> Option<String>;
+
+    fn awake_advice(&self) -> Option<&'static str> {
+        None
+    }
 }
 
 /// From its shape: `debug layout` must say so even when the path does not exist.

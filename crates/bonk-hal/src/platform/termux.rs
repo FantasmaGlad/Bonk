@@ -235,6 +235,12 @@ impl Platform for Termux {
     fn kernel_release(&self) -> Option<String> {
         super::proc_kernel_release()
     }
+
+    fn awake_advice(&self) -> Option<&'static str> {
+        Some(
+            "Termux does not keep the phone awake: run termux-wake-lock before the operation and termux-wake-unlock after it",
+        )
+    }
 }
 
 #[cfg(test)]
@@ -248,6 +254,16 @@ mod tests {
         assert_eq!(parse_fd("-1"), None);
         assert_eq!(parse_fd("seven"), None);
         assert_eq!(parse_fd(""), None);
+    }
+
+    #[test]
+    fn termux_advises_its_own_wake_lock() {
+        let termux = Termux {
+            fd: 7,
+            node: "/dev/bus/usb/001/004".to_owned(),
+        };
+        let advice = termux.awake_advice().unwrap_or_default();
+        assert!(advice.contains("termux-wake-lock"), "{advice}");
     }
 
     #[test]
