@@ -14,8 +14,10 @@ workspace = true
 [dependencies]
 bonk-core.workspace = true
 bonk-hal.workspace = true
-libc.workspace = true
 log.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc.workspace = true
 
 [dev-dependencies]
 bonk-hal = { workspace = true, features = ["testing"] }
