@@ -7,7 +7,6 @@ use bonk_core::codec::qcow2::source;
 use bonk_core::read_at::ReadAt;
 use libfuzzer_sys::fuzz_target;
 
-/// Output cap: a disk declared huge is legitimate input, it must not exhaust the fuzzer's time.
 const MAX_OUTPUT: u64 = 16 * 1024 * 1024;
 
 struct Bytes(Vec<u8>);

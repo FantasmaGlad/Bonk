@@ -8,13 +8,10 @@ import time
 
 from qemu_machine import connect_monitor, firmware
 
-# The BIOS loader only writes to the screen: fixed wait, shorter than the menu countdown.
 BIOS_MENU_SECONDS = 25
 UEFI_BOOT_LIMIT_SECONDS = 180
-# The GRUB menu shows shortly after the firmware banner.
 GRUB_MENU_SECONDS = 8
 KEY_GAP_SECONDS = 0.15
-# The serial port is ttyS0 on a PC, ttyAMA0 on the `virt` ARM machine.
 SERIAL_CONSOLE = {"x86_64": "ttyS0", "aarch64": "ttyAMA0"}
 KEY_NAMES = {
     " ": "spc", ".": "dot", "=": "equal", "-": "minus", "_": "shift-minus", "/": "slash", ":": "shift-semicolon",
@@ -37,7 +34,6 @@ def serial_text():
         return ""
 
 
-# Printed only when a boot has failed for good: waiting the whole delay would prove nothing more.
 DEAD_ENDS = re.compile(
     r"Kernel panic - not syncing"
     r"|\(initramfs\) "
@@ -118,7 +114,6 @@ def main():
 
     image = os.path.abspath(args.image)
     os.makedirs(args.workdir, exist_ok=True)
-    # Relative paths: Unix socket path length is limited.
     os.chdir(args.workdir)
     for old in (SERIAL, MONITOR):
         if os.path.exists(old):
@@ -134,7 +129,6 @@ def main():
             "-monitor", f"unix:{MONITOR},server,nowait",
             "-drive", f"if=none,id=drive,format=raw,readonly=on,file={image}",
             "-device", "qemu-xhci", "-device", "usb-storage,drive=drive,bootindex=1",
-            # The ARM machine has no keyboard of its own: the boot menu is edited through this one.
             *(["-device", "usb-kbd"] if args.arch == "aarch64" else []),
         ],
         stdin=subprocess.DEVNULL,
@@ -146,7 +140,6 @@ def main():
         else:
             wait_for(r"BdsDxe: starting", UEFI_BOOT_LIMIT_SECONDS, qemu)
             time.sleep(args.wait if args.wait is not None else GRUB_MENU_SECONDS)
-        # ARM64 firmware names its serial port to the kernel (SPCR): nothing to add, and no screen to dump.
         if native:
             monitor.screen("menu.png")
             console = f" ignore_loglevel console={SERIAL_CONSOLE[args.arch]} {args.kernel_args}".rstrip()

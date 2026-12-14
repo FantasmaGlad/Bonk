@@ -1,7 +1,5 @@
 name: android
 
-# The app, its Rust library and everything it depends on: a bonk-ui or bonk-ops change can break the APK
-# without touching android/.
 on:
   pull_request:
     paths:
@@ -18,7 +16,6 @@ on:
       - "Cargo.lock"
       - "rust-toolchain.toml"
       - ".github/workflows/android.yml"
-  # Keeps main's Kotlin analysis current, the base that pull requests are compared with.
   schedule:
     - cron: "41 4 * * 3"
   workflow_dispatch:
@@ -42,7 +39,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The Gradle wrapper is a binary CI runs: its hash must be one Gradle publishes.
       - name: Validate the Gradle wrapper
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Restore the Gradle cache
@@ -58,7 +54,6 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
           rustup target add aarch64-linux-android x86_64-linux-android
-      # Kotlin is analyzed from a traced build; in-process keeps the compiler out of a separate Kotlin daemon.
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:

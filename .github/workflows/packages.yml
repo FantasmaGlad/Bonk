@@ -23,7 +23,6 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # Written once from the command definitions, then installed by every package.
   manual:
     name: manual pages
     runs-on: ubuntu-24.04
@@ -92,14 +91,10 @@ jobs:
         shell: bash
         run: |
           cargo deb -p bonk --no-build --target "$TARGET" --locked --output dist/
-          # cargo-generate-rpm writes a 32-bit library requirement as "libc.so.6()", a name no package provides.
           requirements=auto
           if [ "$NAME" = linux-i686 ]; then requirements=disabled; fi
-          # rpm names the processor as the release does, not as the Rust target does (riscv64gc).
           cargo generate-rpm -p crates/bonk --target "$TARGET" --arch "${NAME#linux-}" --auto-req "$requirements" --output dist/
-          # The app must show up in the desktop launcher.
           dpkg-deb -c dist/*.deb | grep usr/share/applications/bonk.desktop > /dev/null
-          # A bonk:// link clicked on the website must reach the window.
           dpkg-deb -c dist/*.deb | grep usr/share/applications/bonk-link.desktop > /dev/null
           dpkg-deb -c dist/*.deb | grep usr/share/icons/hicolor/256x256/apps/bonk.png > /dev/null
           dpkg-deb -c dist/*.deb | grep usr/share/icons/hicolor/scalable/apps/bonk.svg > /dev/null
@@ -161,7 +156,6 @@ jobs:
           bash .github/scripts/cli-packages.sh archives dist "$version" man
           cd dist
           sha256sum -- *.deb *.rpm *.pkg.tar.zst | tee packages-cli.sha256
-          # Container images skip man pages at install time: the package contents are checked instead.
           for package in *.deb; do dpkg-deb -c "$package" | grep usr/share/man/man1/bonk-write.1.gz > /dev/null; done
           for package in *.rpm; do rpm -qlp "$package" | grep /usr/share/man/man1/bonk-write.1.gz > /dev/null; done
           for package in *.pkg.tar.zst; do tar --zstd -tf "$package" | grep usr/share/man/man1/bonk-write.1.gz > /dev/null; done
@@ -172,7 +166,6 @@ jobs:
           docker run --rm --platform linux/386 --volume "$PWD/dist:/dist:ro" debian:12 sh -ec 'dpkg -i /dist/bonk-cli_*_i386.deb && bonk --version'
           docker run --rm --platform linux/riscv64 --volume "$PWD/dist:/dist:ro" debian:13 sh -ec 'dpkg -i /dist/bonk-cli_*_riscv64.deb && bonk --version'
           docker run --rm --platform linux/386 --volume "$PWD/dist:/dist:ro" opensuse/tumbleweed:latest sh -ec 'rpm -i --nosignature /dist/bonk-cli-*.i686.rpm && bonk --version'
-          # Release packages are unsigned: the package repository signs them.
           try_install fedora:latest 'rpm -i --nosignature /dist/bonk-cli-*.x86_64.rpm'
           try_install archlinux:latest 'pacman -U --noconfirm /dist/bonk-cli-*-x86_64.pkg.tar.zst'
       - name: Provenance attestation
@@ -191,7 +184,6 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ github.ref_type == 'tag' && 7 || 3 }}
 
-  # makepkg runs on x86_64 for every architecture: the package only places the prebuilt binary.
   arch:
     needs: manual
     name: arch ${{ matrix.pacman }} (pkg.tar.zst)
@@ -240,7 +232,6 @@ jobs:
             chown -R builder /build
             su builder -c "cd /build && makepkg --config /tmp/makepkg.conf --nodeps --noconfirm"
             cp /build/*.pkg.tar.zst /dist/
-            # Other architectures install in their own job.
             [ "$CARCH" = "$(uname -m)" ] || exit 0
             pacman -U --noconfirm /dist/*.pkg.tar.zst
             bonk --version
@@ -248,7 +239,6 @@ jobs:
             test -f /usr/share/applications/bonk-link.desktop
             test -f /usr/share/icons/hicolor/256x256/apps/bonk.png
             test -f /usr/share/icons/hicolor/scalable/apps/bonk.svg
-            # The image never extracts man pages (NoExtract): the package list says what it carries.
             pacman -Ql bonk | grep -q /usr/share/man/man1/bonk-write.1.gz
           '
           sudo chown -R "$USER" dist
@@ -268,7 +258,6 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ github.ref_type == 'tag' && 7 || 3 }}
 
-  # Arch Linux publishes its image for x86_64 only: the other processors install into the system of their port.
   arch-ports:
     needs: [cli, arch]
     name: ${{ matrix.name }} (pkg.tar.zst)
@@ -439,7 +428,6 @@ jobs:
           lipo -info "dist/$folder/bonk"
           "dist/$folder/bonk" --version
           version=$("dist/$folder/bonk" --version | cut -d' ' -f2)
-          # hdiutil answers "Resource temporarily unavailable" while the helper of the previous image is still closing.
           patient() { "$@" || { sleep 10; "$@"; } || { sleep 30; "$@"; }; }
           disk_image() {
             local binary=$1 image=$2 app="dmg-$2/Bonk.app/Contents"
@@ -488,7 +476,6 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ github.ref_type == 'tag' && 7 || 3 }}
 
-  # The universal files are assembled on Apple silicon: their x86_64 half runs here, on the last macOS Intel Macs get.
   macos-intel:
     needs: macos-universal
     name: macos-universal on Intel

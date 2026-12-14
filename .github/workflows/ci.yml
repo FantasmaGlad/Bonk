@@ -3,7 +3,6 @@ name: ci
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # Merged PRs were checked one by one; the weekly run checks them together, on every system.
   schedule:
     - cron: "37 4 * * 1"
   workflow_dispatch:
@@ -18,7 +17,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # No incremental build: it bloats the cache and is useless on a fresh machine.
   CARGO_INCREMENTAL: "0"
   CARGO_NET_RETRY: "10"
   RUST_BACKTRACE: "1"
@@ -48,7 +46,6 @@ jobs:
         run: cargo fmt --all --check
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      # Without linking, ring's C is unused: `true` stands in for the compiler.
       - name: Cross lint (Windows, macOS, Android, FreeBSD; compile only)
         env:
           CC_x86_64_pc_windows_gnu: "true"
@@ -80,15 +77,12 @@ jobs:
           cargo clippy --workspace --all-targets --locked --target aarch64-unknown-freebsd -- -D warnings
       - name: Tests
         run: cargo test --workspace --locked
-      # Off in published builds: checked here so it does not rot.
       - name: Android write bench
         run: |
           cargo clippy -p bonk-android --features bench --all-targets --locked -- -D warnings
           cargo test -p bonk-android --features bench --locked
-      # fuzz/ is outside the workspace: an API change in bonk-core would otherwise break it unnoticed.
       - name: Fuzz targets (compile)
         run: cargo check --manifest-path fuzz/Cargo.toml --locked
-      # The windowless build must not break silently, nor pull Iced in another way.
       - name: Command line only build
         shell: bash
         run: |
@@ -98,7 +92,6 @@ jobs:
             echo "the windowless build pulls a graphics library"
             exit 1
           fi
-      # Not on pull requests: slower, and the PR already proved the rest.
       - name: Build release
         if: github.event_name != 'pull_request'
         run: cargo build --workspace --release --locked
@@ -125,8 +118,6 @@ jobs:
           rustup toolchain install "$MSRV" --profile minimal
           cargo "+$MSRV" check --workspace --locked
 
-  # A macOS minute costs ten Linux ones: a PR runs the real systems only when it touches system code. The Linux
-  # job already lints Windows and macOS by cross-compiling.
   scope:
     name: systems to test
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -263,8 +254,6 @@ jobs:
           cargo zigbuild -p bonk --locked --target i686-unknown-freebsd
           .github/scripts/freebsd-write-test.sh target/i686-unknown-freebsd/debug/bonk "$RUNNER_TEMP/freebsd-i386.qcow2" "$RUNNER_TEMP/write-i386" i386
 
-  # The single required check: the matrix names change with the systems a PR touches. A skipped job counts as
-  # passed for a required check, so this job always runs and fails when any job it waits for failed or was cancelled.
   result:
     name: ci result
     needs: [scope, quality, msrv, portability, freebsd]

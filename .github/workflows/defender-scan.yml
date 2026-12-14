@@ -62,7 +62,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           Set-MpPreference -DisableRealtimeMonitoring $false -MAPSReporting Advanced -SubmitSamplesConsent SendAllSamples -ErrorAction Continue
-          # The x86_64 image ships with real-time protection off; it takes a moment to start.
           foreach ($try in 1..12) {
             if ((Get-MpComputerStatus).RealTimeProtectionEnabled) { break }
             Start-Sleep -Seconds 5
@@ -73,7 +72,6 @@ jobs:
             & $_.FullName --version
             & $_.FullName list
           }
-          # Cloud verdicts land after the process has exited.
           Start-Sleep -Seconds 60
           $detections = @(Get-MpThreatDetection)
           $detections | Format-List

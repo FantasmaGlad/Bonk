@@ -31,7 +31,6 @@ def exists(url: str) -> bool:
         raise
 
 
-# The mirror workflow copies the tag when it is pushed; it may still be running.
 def wait_for_tag(tag: str) -> None:
     for _ in range(TAG_ATTEMPTS):
         if exists(f"{API}/repository/tags/{tag}"):

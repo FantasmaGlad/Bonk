@@ -33,7 +33,6 @@ class Release:
         ext = "zip" if name.startswith("windows") else "tar.gz"
         return f"{package}-{self.version}-{name}.{ext}"
 
-    # A channel downloads through packages.bonk-os.app/dl/<channel>/, which redirects to GitHub and counts it.
     def url(self, name: str, package: str = "bonk", channel: str | None = None) -> str:
         if channel:
             return f"https://packages.bonk-os.app/dl/{channel}/{self.tag}/{self.archive(name, package)}"
@@ -110,7 +109,6 @@ end
 '''
 
 
-# The AUR names bonk, bonk-bin and bonk-cli-bin belong to unrelated projects that also install /usr/bin/bonk.
 AUR_CONFLICTS = "'bonk' 'bonk-bin' 'bonk-cli-bin'"
 
 

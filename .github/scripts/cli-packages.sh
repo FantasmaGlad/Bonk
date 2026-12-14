@@ -74,7 +74,6 @@ SPEC
   find "$work/rpm/RPMS" -name '*.rpm' -exec mv -t "$OUTPUT" {} +
 }
 
-# pacman expects .PKGINFO first in the archive.
 build_pacman() {
   local source=$1 arch=$2 root="$work/pacman-$2"
   install -Dm755 "$source/bonk" "$root/usr/bin/bonk"
@@ -97,7 +96,6 @@ INFO
   tar --zstd --owner=0 --group=0 --numeric-owner -C "$root" -cf "$OUTPUT/bonk-cli-$VERSION-1-$arch.pkg.tar.zst" .PKGINFO usr
 }
 
-# One line per windowless Linux target of the table; "|" keeps empty fields in place.
 packaged=$(jq -r '.[] | select(.deb) | [(.name | ltrimstr("linux-") | rtrimstr("-musl")), .deb, (.rpm // ""), (.pacman // "")] | join("|")' "$TARGETS")
 while IFS='|' read -r arch deb rpm pacman; do
   unpack "$arch"

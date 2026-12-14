@@ -24,12 +24,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # cargo-fuzz requires nightly.
       - name: Install nightly and cargo-fuzz
         run: |
           rustup toolchain install nightly --profile minimal
           cargo +nightly install --locked --version 0.13.2 cargo-fuzz
-      # Each run starts from the inputs earlier runs found: coverage grows instead of restarting from nothing.
       - name: Restore the corpus
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -41,8 +39,6 @@ jobs:
           { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-utils genisoimage gdisk exfatprogs zip xz-utils zstd bzip2 wimtools
-      # libFuzzer starts from nothing and keeps inputs under 4 KiB: without a real file of each format, a
-      # parser whose first structure lies further in is never reached.
       - name: Seed the corpus with files made by reference tools
         run: |
           work=$(mktemp -d)
@@ -98,15 +94,12 @@ jobs:
           seed wim_split "$work/stored.wim"
       - name: Fuzz each target
         env:
-          # A change to a parser gets a short run; the weekly one goes further.
           BUDGET: ${{ github.event_name == 'pull_request' && 900 || 2400 }}
         run: |
           targets=$(cargo +nightly fuzz list)
           test -n "$targets"
-          # A fixed budget shared by the targets: one more target must not outgrow the job's time limit.
           seconds=$((BUDGET / $(wc -w <<< "$targets")))
           for target in $targets; do
-            # Inputs may grow to the largest file known for the target.
             mkdir -p "fuzz/corpus/$target"
             largest=$(find "fuzz/corpus/$target" -type f -printf '%s\n' | sort -n | tail -1)
             cargo +nightly fuzz run "$target" -- -max_total_time="$seconds" -max_len="${largest:-4096}"

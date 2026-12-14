@@ -28,7 +28,6 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
-  # Built once: every boot below starts the same binary, and none spends minutes compiling it again.
   bonk:
     name: build bonk
     runs-on: ubuntu-24.04
@@ -49,7 +48,6 @@ jobs:
           path: target/release/bonk
           if-no-files-found: error
           retention-days: 1
-  # Downloaded once: a slow Ubuntu mirror would otherwise stall every boot below on the same packages.
   qemu:
     name: download QEMU
     runs-on: ubuntu-24.04
@@ -80,11 +78,9 @@ jobs:
       matrix:
         mode: [bios, uefi, secureboot]
         name: [Debian, Ubuntu, Fedora, Arch]
-        # Arch's loader is unsigned: Secure Boot refuses it, as expected.
         exclude:
           - { name: Arch, mode: secureboot }
         include:
-          # The text entry talks on the serial console.
           - name: Debian
             image: debian-13-netinst-x86_64
             proof: '\[!!\]'
@@ -100,7 +96,6 @@ jobs:
             proof: '[Aa]naconda'
             bios_loader: grub
             options: --line 2 --wait 4 --memory 3072 --timeout 300
-          # Countdown menus: keys are sent early.
           - name: Arch
             image: arch-rolling-x86_64
             proof: 'login:'
@@ -118,7 +113,6 @@ jobs:
         with:
           name: qemu-packages
           path: ${{ runner.temp }}/qemu-packages
-      # apt reuses a cached archive whose hash matches the index; only a package changed since is fetched.
       - name: Install QEMU, SeaBIOS and OVMF
         timeout-minutes: 10
         env:
@@ -128,7 +122,6 @@ jobs:
           sudo apt-get update
           sudo cp "$PACKAGES"/*.deb /var/cache/apt/archives/
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
-      # Without KVM, software emulation would exceed the timeout on a desktop image.
       - name: Open KVM to the runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -152,7 +145,6 @@ jobs:
           BIOS_WAIT: ${{ matrix.bios_wait }}
         run: |
           read -r -a options <<< "$OPTIONS"
-          # The last option given wins.
           if [ "$MODE" = bios ] && [ -n "$BIOS_WAIT" ]; then
             options+=(--wait "$BIOS_WAIT")
           fi
@@ -167,7 +159,6 @@ jobs:
             ${{ runner.temp }}/qemu/*.png
           retention-days: 7
 
-  # GRUB comes from the published catalog: the vault is checked as a user gets it.
   vault:
     name: Vault, ${{ matrix.name }} (${{ matrix.mode || 'uefi' }})
     needs: [bonk, qemu]
@@ -184,7 +175,6 @@ jobs:
             copy: bonk
             image: arch-rolling-x86_64
             options: --memory 2048 --timeout 300
-          # GRUB for BIOS shows the menu about a second after SeaBIOS and starts its first entry ten seconds later.
           - name: Debian live
             mode: bios
             image: debian-13-live-standard-x86_64
@@ -194,8 +184,6 @@ jobs:
             copy: bonk
             image: arch-rolling-x86_64
             options: --memory 2048 --timeout 300 --wait 5
-          # casper does not look into exFAT: the vault swaps in its own iso-scan step (newc: in the menu).
-          # Its entry sources the ISO's offset first: the kernel line comes one later.
           - name: Ubuntu
             copy: bonk
             image: ubuntu-26.04-desktop-x86_64
@@ -206,81 +194,68 @@ jobs:
             image: fedora-45-workstation-x86_64
             size: 4294967296
             options: --memory 4096 --timeout 600
-          # Linux Mint's casper takes Ubuntu's iso-scan step; its family is proved before the catalog serves it.
           - name: Linux Mint
             copy: bonk
             families: crates/bonk-core/src/vault/families.json
             image: linuxmint-22.3-cinnamon-x86_64
             size: 6442450944
             options: --line 4 --memory 4096 --timeout 900
-          # Garuda's dracut mounts the volume of its label: the vault's udev rule maps the ISO from its offset.
           - name: Garuda
             copy: bonk
             families: crates/bonk-core/src/vault/families.json
             image: garuda-cinnamon-x86_64
             size: 6442450944
             options: --line 4 --memory 4096 --timeout 900
-          # Manjaro's miso_loop_mnt finds the vault by its label and loops the ISO, as Arch does.
           - name: Manjaro
             copy: bonk
             families: crates/bonk-core/src/vault/families.json
             image: manjaro-xfce-x86_64
             size: 8589934592
             options: --memory 4096 --timeout 900
-          # OpenMandriva's initramfs has no exFAT driver: the vault's udev rule maps the ISO for its dracut,
-          # which takes root=live:LABEL only. Its kernel takes no serial console: the login prompt comes from a getty.
           - name: OpenMandriva
             copy: bonk
             families: crates/bonk-core/src/vault/families.json
             image: openmandriva-6.0-lxqt-x86_64
             size: 4294967296
             options: --line 4 --memory 4096 --timeout 900 --kernel-args systemd.wants=serial-getty@ttyS0.service
-          # Mageia's mgalive waits for the volume of its label: the vault's udev rule maps the ISO, as for OpenMandriva.
           - name: Mageia
             copy: bonk
             families: crates/bonk-core/src/vault/families.json
             image: mageia-10-live-xfce-x86_64
             size: 6442450944
             options: --line 4 --memory 4096 --timeout 900
-          # Agama, openSUSE's installer, is a Kiwi live image like Fedora's: told apart by its label.
           - name: openSUSE Agama
             copy: bonk
             families: crates/bonk-core/src/vault/families.json
             image: opensuse-leap-16.0-online-x86_64
             options: --memory 4096 --timeout 900
-          # Fedora derivatives built by livemedia-creator (Ultramarine, Nobara) take Fedora live's options.
           - name: Ultramarine
             copy: bonk
             families: crates/bonk-core/src/vault/families.json
             image: ultramarine-44-xfce-x86_64
             size: 6442450944
             options: --memory 4096 --timeout 900
-          # antiX's own initrd finds the vault by its label (blab) and loops the ISO (fromiso); MX Linux shares it.
           - name: antiX
             copy: bonk
             families: crates/bonk-core/src/vault/families.json
             image: antix-core-x86_64
             options: --memory 2048 --timeout 600
-          # Older casper (Ubuntu 22.04, Bodhi 7) takes Ubuntu's iso-scan step; its initrd is gzip-named.
           - name: Bodhi
             copy: bonk
             families: crates/bonk-core/src/vault/families.json
             image: bodhi-standard-x86_64
             options: --line 4 --memory 4096 --timeout 900
-          # Q4OS is Debian live with version-named kernel files: the family names them by a pattern GRUB expands.
           - name: Q4OS
             copy: bonk
             families: crates/bonk-core/src/vault/families.json
             image: q4os-plasma-x86_64
             options: --memory 4096 --timeout 600
-          # Fedora live before Kiwi (lorax, up to 42) takes Fedora live's options.
           - name: Fedora 40 live
             copy: bonk
             families: crates/bonk-core/src/vault/families.json
             image: fedora-40-workstation-x86_64
             size: 4294967296
             options: --memory 4096 --timeout 900
-          # Anaconda finds its medium by the ISO label: the vault's udev rule maps the ISO from its offset.
           - name: AlmaLinux
             copy: bonk
             image: almalinux-10-boot-x86_64
@@ -296,7 +271,6 @@ jobs:
         with:
           name: qemu-packages
           path: ${{ runner.temp }}/qemu-packages
-      # apt reuses a cached archive whose hash matches the index; only a package changed since is fetched.
       - name: Install QEMU, SeaBIOS and OVMF
         timeout-minutes: 10
         env:
@@ -318,7 +292,6 @@ jobs:
           path: target/release
       - name: Make Bonk executable
         run: chmod 755 target/release/bonk
-      # The kernel line is the fourth of the entry: GRUB shows its arguments first, as setparams.
       - name: Prepare the vault, copy the ISO, boot under QEMU
         env:
           IMAGE: ${{ matrix.image }}
@@ -328,7 +301,6 @@ jobs:
           COPY: ${{ matrix.copy }}
           FAMILIES: ${{ matrix.families }}
           MODE: ${{ matrix.mode || 'uefi' }}
-        # The runner's second disk, when mounted, holds the ISO and the vault: the system disk may be too small.
         run: |
           read -r -a options <<< "$OPTIONS"
           if mountpoint -q /mnt; then workdir=/mnt/vault; else workdir="$RUNNER_TEMP/vault"; fi
@@ -367,7 +339,6 @@ jobs:
         with:
           name: qemu-packages
           path: ${{ runner.temp }}/qemu-packages
-      # apt reuses a cached archive whose hash matches the index; only a package changed since is fetched.
       - name: Install QEMU, SeaBIOS and OVMF
         timeout-minutes: 10
         env:
@@ -389,7 +360,6 @@ jobs:
           path: target/release
       - name: Make Bonk executable
         run: chmod 755 target/release/bonk
-      # The runner's second disk, when mounted, holds the image and the drive: the system disk may be too small.
       - name: Write the drive
         env:
           IMAGE: ${{ matrix.image }}
