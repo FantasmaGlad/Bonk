@@ -12,7 +12,6 @@ use super::usb::{optical, transport};
 use super::{signed_size, text_of};
 use crate::{burner, image, vault, writer};
 
-/// Blocks until the write ends: call off the UI thread.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_app_bonkos_bonk_Native_write<'caller>(
     mut env: EnvUnowned<'caller>,
@@ -93,7 +92,6 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_burn<'caller>(
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-/// Blocks until the vault action ends: call off the UI thread.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_app_bonkos_bonk_Native_vault<'caller>(
     mut env: EnvUnowned<'caller>,
@@ -136,7 +134,6 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_vault<'caller>(
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-/// Blocks until the image at `url` is in `fd`; the write that follows checks its hash.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_app_bonkos_bonk_Native_downloadSource<'caller>(
     mut env: EnvUnowned<'caller>,

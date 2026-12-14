@@ -5,7 +5,6 @@ use serde_json::{Value, json};
 
 use crate::screen::{MODEL, lock};
 
-/// `{"type": "settings", "action": ..., "value": ...}` from the app.
 pub(crate) fn message_of(input: &Value) -> Option<Message> {
     let value = input["value"].as_str();
     let settings = match input["action"].as_str()? {
@@ -130,7 +129,6 @@ pub fn start(
     model.notify = notify;
 }
 
-/// What the notification of the running write or download says, as `{title, body, percent, last}`, or null.
 #[must_use]
 pub fn notice() -> String {
     let model = lock(&MODEL);

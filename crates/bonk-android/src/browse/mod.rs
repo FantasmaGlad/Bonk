@@ -6,7 +6,6 @@ use bonk_ui::model::{Message, Model};
 use bonk_ui::settings::Screen;
 use serde_json::{Value, json};
 
-/// The header button; `null` offline, where the catalog is never read.
 pub(crate) fn button(model: &Model) -> Value {
     if model.offline {
         return Value::Null;
@@ -130,7 +129,6 @@ pub(crate) fn message_of(input: &Value, model: &Model) -> Option<Message> {
     Some(Message::Browse(browse))
 }
 
-/// The app sends back the label it showed; no label removes the filter.
 fn filter_message(model: &Model, kind: &str, label: Option<String>) -> Option<BrowseMessage> {
     let CatalogState::Ready(systems) = &model.catalog else {
         return None;

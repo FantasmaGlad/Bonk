@@ -19,8 +19,6 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_dispatch<'caller>(
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-/// The choices kept in the app's preferences (`auto`, `en`, `fr`; `auto`, `light`, `dark`), the system's
-/// language for `auto`, and the app's private folder, which holds the proxy setting.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_app_bonkos_bonk_Native_start<'caller>(
     mut env: EnvUnowned<'caller>,
@@ -62,7 +60,6 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_notice<'caller>(
         .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-/// Blocks until the proxy answers or fails: called on a thread of the app.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_app_bonkos_bonk_Native_testProxy<'caller>(
     mut env: EnvUnowned<'caller>,

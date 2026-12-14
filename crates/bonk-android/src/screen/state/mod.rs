@@ -21,7 +21,6 @@ pub fn state(model: &Model) -> Value {
         "incognito": crate::incognito::state(model),
         "catalog_button": crate::browse::button(model),
         "browse": crate::browse::state(model),
-        // The app reads its own texts (Android resources, notification) in this language.
         "lang": lang.pick("en", "fr"),
         "status": model.status_line(model.entries().len()),
         "notice": model.requested().and_then(|(id, requested)| {

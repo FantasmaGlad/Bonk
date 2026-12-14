@@ -63,7 +63,6 @@ fn waiting_line(model: &Model) -> String {
 }
 
 fn rows(model: &Model, systems: &[System]) -> Vec<Value> {
-    // Long list: building and rereading it at every tick would slow the whole screen for nothing.
     if !model.menu_open {
         return Vec::new();
     }

@@ -54,8 +54,6 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_fetchIcon<'caller>(
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-/// Blocks until the image is downloaded and checked: call off the UI thread. `fd` is detached by the app,
-/// opened for reading and writing; `free` is what its storage still holds.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_app_bonkos_bonk_Native_downloadImage<'caller>(
     mut env: EnvUnowned<'caller>,
