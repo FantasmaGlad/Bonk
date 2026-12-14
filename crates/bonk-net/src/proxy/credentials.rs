@@ -3,10 +3,8 @@ use std::fmt;
 use super::{ProxyError, percent};
 use crate::Secret;
 
-// RFC 1929 carries the user and the password in one length byte each.
 pub(super) const MAX_LEN: usize = 255;
 
-/// Kept percent-encoded, as written in the address.
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct Credentials {
     user: String,
@@ -22,7 +20,6 @@ impl Credentials {
         Self::new(user.to_owned(), password.map(Secret::from))
     }
 
-    /// As typed by a person: encoded here, so any character but a control one is accepted.
     pub(super) fn from_plain(user: &str, password: &Secret) -> Result<Self, ProxyError> {
         let has_control = |text: &str| text.chars().any(char::is_control);
         if has_control(user) || has_control(password.expose()) {
@@ -57,7 +54,6 @@ impl Credentials {
         secret
     }
 
-    /// Decoded, as a person typed them; `None` when a part is not UTF-8 once decoded.
     pub(super) fn plain(&self) -> Option<(String, Secret)> {
         let user = percent::decode(&self.user)?.expose().to_owned();
         let password = match &self.password {
@@ -85,7 +81,6 @@ fn is_part(part: &str, colon: bool) -> bool {
     !part.is_empty() && is_userinfo(part, colon) && percent::decoded_len(part) <= MAX_LEN
 }
 
-/// RFC 3986 userinfo: unreserved, sub-delims and well-formed percent escapes; `:` only in the password.
 fn is_userinfo(part: &str, colon: bool) -> bool {
     let bytes = part.as_bytes();
     let mut index = 0;

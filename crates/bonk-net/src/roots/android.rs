@@ -4,14 +4,12 @@ use std::path::Path;
 use ureq::tls::{Certificate, PemItem, parse_pem};
 
 pub(super) fn system_roots() -> Vec<Certificate<'static>> {
-    // The Conscrypt module, updated apart from the system since Android 14, then the system image.
     first_store([
         Path::new("/apex/com.android.conscrypt/cacerts"),
         Path::new("/system/etc/security/cacerts"),
     ])
 }
 
-/// The first store holding any certificate: an older store may still list a root since distrusted.
 pub(super) fn first_store<'a>(
     stores: impl IntoIterator<Item = &'a Path>,
 ) -> Vec<Certificate<'static>> {

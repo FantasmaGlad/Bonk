@@ -6,11 +6,8 @@ use ureq::tls::TlsConfig;
 
 use crate::Blocked;
 
-// A mirror that stops sending without closing would otherwise keep a download waiting forever.
 const SILENCE: Duration = Duration::from_secs(60);
 
-/// # Errors
-/// The route of the process is blocked.
 pub fn agent(https_only: bool) -> Result<Agent, Blocked> {
     build(https_only, SILENCE)
 }

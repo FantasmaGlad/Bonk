@@ -2,7 +2,6 @@ use std::fmt;
 
 use zeroize::Zeroizing;
 
-/// Wiped from memory when dropped and never printed: `Debug` shows `***`.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Secret(Zeroizing<String>);
 
@@ -17,7 +16,6 @@ impl Secret {
         &self.0
     }
 
-    /// Sized up front by the caller: a reallocation would leave a copy behind.
     pub(crate) fn edit(&mut self) -> &mut String {
         &mut self.0
     }

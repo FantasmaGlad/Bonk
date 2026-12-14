@@ -33,7 +33,6 @@ fn https_proxy_opens_tls_before_any_request_and_fails_closed()
         result.is_err(),
         "a proxy without a valid certificate was used"
     );
-    // RFC 8446 record type 22, handshake: the proxy saw a ClientHello, not a CONNECT line.
     assert_eq!(bytes.first(), Some(&0x16));
     let text = String::from_utf8_lossy(&bytes);
     for clear in [

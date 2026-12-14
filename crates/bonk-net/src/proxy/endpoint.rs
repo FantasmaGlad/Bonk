@@ -2,7 +2,6 @@ use std::net::Ipv6Addr;
 
 use super::ProxyError;
 
-/// `host:port` or `[ipv6]:port`; the port is required.
 pub(super) fn parse(endpoint: &str) -> Result<(String, u16), ProxyError> {
     let (host, port) = match endpoint.strip_prefix('[') {
         Some(bracketed) => ipv6(bracketed)?,
@@ -24,7 +23,6 @@ fn ipv6(bracketed: &str) -> Result<(String, &str), ProxyError> {
     Ok((format!("[{address}]"), port))
 }
 
-/// RFC 1123 labels; an IPv4 address is one too.
 fn is_host_name(host: &str) -> bool {
     !host.is_empty()
         && host.len() <= 253
