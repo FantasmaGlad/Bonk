@@ -68,7 +68,6 @@ use crate::target::OpenTargetError;
 pub enum Elevation {
     #[default]
     Auto,
-    /// Caller's rights only: for a service with nobody in front of the screen.
     Never,
 }
 
@@ -121,8 +120,6 @@ pub fn format_capability(fs: Filesystem) -> String {
     format!("format.{}", fs.name())
 }
 
-/// The disk is described while the handle is held: the description is that of the device being written,
-/// whatever took the path before the opening.
 pub struct OpenedDisk {
     pub device: Box<dyn BlockDevice>,
     pub disk: Disk,
@@ -171,7 +168,6 @@ fn described_while_held(
             format!("{}: the disk disappeared once opened", path.display()),
         )
     };
-    // A `/dev/disk/by-id` link names a disk listed under its kernel name.
     #[cfg(unix)]
     let listed = &path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     #[cfg(not(unix))]
@@ -191,12 +187,8 @@ pub trait Platform: Send + Sync {
 
     fn enumerate_from_capture(&self, reads: &[SourceRead]) -> Result<Vec<Disk>, EnumerateError>;
 
-    /// Returns the unmounted points; stops at the first failure. With [`Elevation::Never`] no authorization
-    /// is asked.
     fn unmount(&self, disk: &Disk, elevation: Elevation) -> Result<Vec<String>, OpenTargetError>;
 
-    /// Gets the right to open the disk without keeping it open. Called before any unmount: a refusal must
-    /// leave no trace on the key.
     fn prepare_access(
         &self,
         path: &Path,
@@ -205,8 +197,6 @@ pub trait Platform: Send + Sync {
         cancelled: &dyn Fn() -> bool,
     ) -> Result<(), BlockError>;
 
-    /// Only called after the `bonk-ops` guards. `cancelled` gives up waiting for an authorization
-    /// (`ErrorKind::Interrupted`).
     fn open_disk(
         &self,
         path: &Path,
@@ -217,7 +207,6 @@ pub trait Platform: Send + Sync {
 
     fn capabilities(&self) -> Vec<Capability>;
 
-    /// Host tools (NTFS, ext4). Only the tool's result counts; its output is not parsed.
     fn format_partition(
         &self,
         partition: &Path,
@@ -226,8 +215,6 @@ pub trait Platform: Send + Sync {
         elevation: Elevation,
     ) -> Result<(), BlockError>;
 
-    /// Asks the system to reread the partition table just replaced: otherwise it may show the old partitions,
-    /// or none, for a while.
     fn rescan(&self, disk: &Path, elevation: Elevation) -> Result<(), BlockError>;
 
     fn is_privileged(&self) -> bool;
@@ -239,16 +226,11 @@ pub trait Platform: Send + Sync {
     }
 }
 
-/// From its shape: `debug layout` must say so even when the path does not exist.
 #[must_use]
 pub fn is_device_path(path: &str) -> bool {
     path.starts_with("/dev/") || path.starts_with(r"\\.\")
 }
 
-/// `bonk elevated-helper`, Windows only. It serves `\\.\PhysicalDrive<disk>` and nothing else.
-///
-/// # Errors
-/// Unusable pipe, or a client that is not the announced one; always elsewhere.
 pub fn run_elevated_helper(client: u32, pipe: &str, disk: u32) -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -302,7 +284,6 @@ fn native_capabilities(elevate: Capability) -> Vec<Capability> {
 
 #[must_use]
 pub fn current() -> &'static dyn Platform {
-    // Inside Termux the only way to a drive is the one termux-usb hands over.
     #[cfg(any(target_os = "linux", target_os = "android"))]
     if let Some(termux) = termux::from_env() {
         return termux;

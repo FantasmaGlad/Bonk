@@ -46,9 +46,7 @@ pub(super) fn mount_points(volume: &str) -> io::Result<Vec<String>> {
         .collect())
 }
 
-/// `None` for a volume without a disk (optical drive, empty).
 pub(super) fn extents(volume: &str) -> io::Result<Option<Vec<RawExtent>>> {
-    // Without the trailing backslash: with it the name means the root folder, not the volume.
     let handle = open_for_query(volume.trim_end_matches('\\'))?;
     let buffer = match ioctl(
         &handle,

@@ -9,12 +9,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use super::{Notice, Notifier};
 
-/// The shell's balloon, which Windows 10 and 11 show as a notification: no library and no application id,
-/// so the portable executable has it too. It needs an icon in the notification area while it works.
 #[derive(Default)]
 pub(super) struct SystemNotifier {
     window: Option<HWND>,
-    /// A balloon per percent would pile up in the notification center: only a new step or the end.
     title: String,
 }
 
@@ -112,8 +109,6 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-/// Truncated to the field, always NUL-terminated. Built by value: on 32-bit Windows the structure is packed and
-/// its fields cannot be borrowed.
 fn utf16<const N: usize>(text: &str) -> [u16; N] {
     let mut field = [0u16; N];
     for (slot, unit) in field

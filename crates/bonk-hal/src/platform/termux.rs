@@ -17,8 +17,6 @@ use crate::usbfs::UsbfsTransport;
 
 const FD_VARIABLE: &str = "TERMUX_USB_FD";
 
-/// The one drive `termux-usb -E -e` handed over: Android grants it to Termux:API, which passes an open usbfs
-/// node in `TERMUX_USB_FD`. Without root there is no other way to a drive.
 pub(crate) struct Termux {
     fd: RawFd,
     node: String,
@@ -28,7 +26,6 @@ fn parse_fd(text: &str) -> Option<RawFd> {
     text.trim().parse().ok().filter(|fd: &RawFd| *fd >= 0)
 }
 
-/// Read once: the descriptor lives as long as the process.
 pub(crate) fn from_env() -> Option<&'static Termux> {
     static TERMUX: OnceLock<Option<Termux>> = OnceLock::new();
     TERMUX
@@ -81,7 +78,6 @@ impl Termux {
         })
     }
 
-    /// On a copy of the descriptor: each opening claims and releases the drive on its own.
     fn transport(&self) -> io::Result<UsbfsTransport> {
         // SAFETY: `dup` only reads the given descriptor; a failure is checked right after.
         let copy = unsafe { libc::dup(self.fd) };
@@ -160,7 +156,6 @@ impl Platform for Termux {
         Err(EnumerateError::Unsupported { os: "termux" })
     }
 
-    /// Claiming the interface detached the system's driver: nothing stays mounted.
     fn unmount(&self, _disk: &Disk, _elevation: Elevation) -> Result<Vec<String>, OpenTargetError> {
         Ok(Vec::new())
     }
@@ -223,7 +218,6 @@ impl Platform for Termux {
         )))
     }
 
-    /// No kernel table to reread: the drive is driven over USB, not through a block device.
     fn rescan(&self, _disk: &Path, _elevation: Elevation) -> Result<(), BlockError> {
         Ok(())
     }

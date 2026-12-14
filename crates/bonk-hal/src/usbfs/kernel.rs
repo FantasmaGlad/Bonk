@@ -46,7 +46,6 @@ pub(super) const USBDEVFS_CLEAR_HALT: u64 = request(READ, 21, size_of::<u32>());
 pub(super) const USBDEVFS_DISCONNECT: u64 = request(0, 22, 0);
 pub(super) const USBDEVFS_CONNECT: u64 = request(0, 23, 0);
 
-/// Out of memory, the kernel refuses before touching the bus: retry smaller, and keep the smaller size.
 pub(super) fn with_shrinking_limit(
     limit: &mut usize,
     wanted: usize,
@@ -63,9 +62,6 @@ pub(super) fn with_shrinking_limit(
     }
 }
 
-/// A transfer is capped at `limit`: chain until `len` bytes or a short packet, the only sign the key is done
-/// (`BulkTransport::receive` contract). `transfer(done, size)` reads at most `size` bytes after the `done`
-/// already read.
 pub(super) fn receive_chained(
     len: usize,
     limit: &mut usize,

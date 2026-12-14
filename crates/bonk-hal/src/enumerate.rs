@@ -9,18 +9,9 @@ use crate::disk::Disk;
 
 #[derive(Debug)]
 pub enum EnumerateError {
-    Io {
-        what: String,
-        source: io::Error,
-    },
-    Malformed {
-        what: String,
-        detail: String,
-    },
-    Unsupported {
-        os: &'static str,
-    },
-    /// Android without root: the only way to a drive is the one termux-usb hands over.
+    Io { what: String, source: io::Error },
+    Malformed { what: String, detail: String },
+    Unsupported { os: &'static str },
     ThroughTermuxUsb,
 }
 
@@ -51,7 +42,6 @@ pub fn enumerate_disks() -> Result<Vec<Disk>, EnumerateError> {
     crate::platform::current().enumerate()
 }
 
-/// udev database on Linux; captures replayed on any host still name it.
 pub const UDEV_DATA: &str = "/run/udev/data";
 
 /// A read of a system source, as it happened.

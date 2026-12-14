@@ -18,8 +18,6 @@ fn event_name(pid: u32) -> Vec<u16> {
     format!("Local\\bonk-stop-{pid}\0").encode_utf16().collect()
 }
 
-/// Created once and kept until exit. Stored as an integer: a raw handle pointer cannot be shared between
-/// threads otherwise.
 #[cfg(windows)]
 static STOP_EVENT: std::sync::OnceLock<isize> = std::sync::OnceLock::new();
 
@@ -47,7 +45,6 @@ fn install_windows() {
     }
 }
 
-/// Clears a stop left by a previous operation: call at the start of each one.
 pub fn install() {
     REQUESTED.store(false, Ordering::SeqCst);
     #[cfg(windows)]
@@ -63,11 +60,6 @@ pub fn install() {
     }
 }
 
-/// Asks another process to stop cleanly; it acts between two blocks.
-///
-/// # Errors
-/// `Unsupported` on a system without a way to stop it, so the interface says so instead of seeming to cancel.
-/// Elsewhere: the process is gone or belongs to another user.
 pub fn stop_process(pid: u32) -> std::io::Result<()> {
     #[cfg(unix)]
     {

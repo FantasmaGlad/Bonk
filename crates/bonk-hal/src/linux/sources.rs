@@ -12,7 +12,6 @@ use super::{LinuxRoots, enumerate};
 pub(super) const CONTENT_LIMIT: usize = 8 * 1024;
 
 thread_local! {
-    // Per thread: the window enumerates on another thread and is never affected by a running `debug sources`.
     static RECORDER: RefCell<Option<Vec<SourceRead>>> = const { RefCell::new(None) };
 }
 
@@ -65,8 +64,6 @@ pub(super) fn note_read(
     });
 }
 
-/// Records that a `/sys/block` path links to `relative`, from which the bus is deduced: without it a replayed
-/// capture would lose the bus.
 pub(super) fn note_link(path: &Path, relative: &Path) {
     let target = relative.display().to_string();
     log::trace!(target: "bonk_hal::linux", path = path.display().to_string().as_str(), target = target.as_str(); "resolved link");
@@ -139,7 +136,6 @@ pub(super) fn read_required(path: &Path) -> Result<String, EnumerateError> {
     traced_read(path).map_err(|e| io_error(path, e))
 }
 
-/// Descriptive attribute: missing or unreadable means unknown.
 pub(super) fn read_optional(path: &Path) -> Option<String> {
     let text = traced_read(path).ok()?;
     let trimmed = text.trim();
@@ -154,7 +150,6 @@ pub(super) fn list_dir(path: &Path) -> Result<Vec<String>, EnumerateError> {
     traced_list(path).map_err(|e| io_error(path, e))
 }
 
-/// A missing directory is empty: `holders` only exists for disks the kernel made visible.
 pub(super) fn list_dir_optional(path: &Path) -> Result<Vec<String>, EnumerateError> {
     match traced_list(path) {
         Ok(mut names) => {
@@ -177,7 +172,6 @@ pub(super) fn read_size(dir: &Path) -> Result<u64, EnumerateError> {
         what: path.display().to_string(),
         detail: format!("unreadable size: {:?}", text.trim()),
     })?;
-    // The kernel always gives `size` in 512-byte sectors, whatever the logical size.
     sectors
         .checked_mul(512)
         .ok_or_else(|| EnumerateError::Malformed {

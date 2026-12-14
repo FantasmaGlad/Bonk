@@ -30,7 +30,6 @@ pub(super) fn notice(step: &Step, lang: Lang) -> Notice {
     }
 }
 
-/// GNOME ignores the progress hint: the body carries the figure too.
 fn progress(
     lang: Lang,
     phase: Phase,
@@ -126,7 +125,6 @@ pub fn step_label(lang: Lang, phase: Phase) -> &'static str {
     }
 }
 
-/// Notification areas show a few lines; the rest stays in the window and the log.
 fn first_line(message: &str) -> String {
     let line = message.lines().next().unwrap_or_default();
     match line.char_indices().nth(160) {

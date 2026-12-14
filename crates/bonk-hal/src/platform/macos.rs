@@ -29,7 +29,6 @@ fn failed(what: &str, source: io::Error) -> EnumerateError {
     }
 }
 
-/// A missing or failing tool fails the enumeration: offering disks without these facts would be guessing.
 fn diskutil(arguments: &[&str]) -> Result<Value, EnumerateError> {
     let what = format!("diskutil {}", arguments.join(" "));
     let output = Command::new("/usr/sbin/diskutil")
@@ -67,8 +66,6 @@ fn diskutil(arguments: &[&str]) -> Result<Value, EnumerateError> {
     })
 }
 
-/// Descriptive: a failing `ioreg` does not stop the enumeration. USB class first: its serial is the key's,
-/// the storage bridge's says nothing.
 fn read_serials() -> Vec<(String, String)> {
     ["IOUSBHostDevice", "IOBlockStorageDevice"]
         .iter()
@@ -199,7 +196,6 @@ impl Platform for Macos {
     }
 
     fn rescan(&self, _disk: &Path, _elevation: Elevation) -> Result<(), BlockError> {
-        // macOS rereads the table itself when the disk is closed.
         Ok(())
     }
 

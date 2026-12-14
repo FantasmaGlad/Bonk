@@ -14,11 +14,8 @@ pub use descriptor::StorageInterface;
 use descriptor::*;
 use kernel::*;
 
-/// No answer within this, the key is lost. Flushing its cache can take long.
 const TIMEOUT_MS: u32 = 60_000;
 
-/// The kernel allocates its buffer in one piece: with fragmented memory a 1 MiB transfer is refused while
-/// memory remains.
 const TRANSFER_START: usize = 256 << 10;
 const TRANSFER_MIN: usize = 16 << 10;
 
@@ -36,35 +33,23 @@ const REQUEST_MASS_STORAGE_RESET: u8 = 0xFF;
 const REQUEST_GET_DESCRIPTOR: u8 = 6;
 const REQUEST_TYPE_STANDARD_DEVICE_IN: u8 = 0x80;
 const DESCRIPTOR_STRING: u16 = 3;
-/// `iSerialNumber` in the device descriptor, always first in what the node gives.
 const DEVICE_SERIAL_INDEX: usize = 16;
 const REQUEST_TYPE_CLASS_INTERFACE_OUT: u8 = 0x21;
 
-/// Dropping it gives the key back to the kernel driver when it was claimed here.
 #[derive(Debug)]
 pub struct UsbfsTransport {
     device: File,
-    /// Device descriptor first: read from the node, or handed over by Android.
     descriptors: Vec<u8>,
     interface: StorageInterface,
-    /// Claimed here, released here. On Android the app holds it.
     claimed_here: bool,
     transfer_limit: usize,
 }
 
 impl UsbfsTransport {
-    /// Opens `/dev/bus/usb/BBB/DDD`, detaches the kernel driver and claims the storage interface.
-    ///
-    /// # Errors
-    /// Missing rights, missing device, or no bulk-only storage interface.
     pub fn open(path: &Path) -> io::Result<Self> {
         Self::from_device(OpenOptions::new().read(true).write(true).open(path)?)
     }
 
-    /// On a descriptor already open, as Android gives it.
-    ///
-    /// # Errors
-    /// No bulk-only storage interface, or claim refused.
     pub(crate) fn from_device(mut device: File) -> io::Result<Self> {
         let mut descriptors = Vec::new();
         device.read_to_end(&mut descriptors)?;
@@ -75,7 +60,6 @@ impl UsbfsTransport {
             device,
             descriptors,
             interface,
-            // Set once claimed: before that, dropping must not release what was never taken.
             claimed_here: false,
             transfer_limit: TRANSFER_START,
         };
@@ -84,7 +68,6 @@ impl UsbfsTransport {
             code: USBDEVFS_DISCONNECT as libc::c_int,
             data: std::ptr::null_mut(),
         };
-        // Without a driver attached the system answers ENODATA: the way is already free.
         if let Err(error) = transport.ioctl(USBDEVFS_IOCTL, (&raw mut detach).cast())
             && error.raw_os_error() != Some(libc::ENODATA)
         {
@@ -92,7 +75,6 @@ impl UsbfsTransport {
         }
         let mut number = u32::from(interface.number);
         if let Err(error) = transport.ioctl(USBDEVFS_CLAIMINTERFACE, (&raw mut number).cast()) {
-            // The kernel driver was detached above: give the drive back to it.
             if let Err(reattach) = transport.reattach_driver() {
                 log::warn!(target: "bonk::hal", error:% = reattach; "the drive was not handed back to the kernel driver");
             }
@@ -102,11 +84,6 @@ impl UsbfsTransport {
         Ok(transport)
     }
 
-    /// On a descriptor whose interface is already claimed: Android does it with `claimInterface(interface,
-    /// true)` and gives the descriptors with `getRawDescriptors()`.
-    ///
-    /// # Errors
-    /// No bulk-only storage interface.
     pub fn from_claimed(device: File, descriptors: &[u8]) -> io::Result<Self> {
         let interface = find_storage_interface(descriptors).ok_or_else(|| {
             io::Error::new(io::ErrorKind::Unsupported, "no bulk-only storage interface")
@@ -130,7 +107,6 @@ impl UsbfsTransport {
     fn bulk_once(&mut self, endpoint: u8, data: *mut u8, size: usize) -> io::Result<usize> {
         let mut transfer = BulkTransfer {
             endpoint: u32::from(endpoint),
-            // `size` never exceeds `TRANSFER_START`.
             length: size as u32,
             timeout_ms: TIMEOUT_MS,
             data: data.cast(),
@@ -153,7 +129,6 @@ impl BulkTransport for UsbfsTransport {
         let endpoint = self.interface.endpoint_out;
         let mut sent = 0;
         while sent < data.len() {
-            // The system only reads this buffer when sending.
             let rest = data[sent..].as_ptr().cast_mut();
             match self.bulk(endpoint, rest, data.len() - sent)? {
                 0 => {

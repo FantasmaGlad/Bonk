@@ -23,8 +23,6 @@ pub(crate) fn enumerate_from_reads(reads: &[SourceRead]) -> Result<Vec<Disk>, En
     enumerate(&LinuxRoots::under(&base))
 }
 
-/// A capture made under another root (tests) keeps its prefix, removed from `/sys/`, `/proc/` or the udev
-/// database on.
 pub(super) fn standard_path(path: &str) -> &str {
     ["/sys/", "/proc/", crate::enumerate::UDEV_DATA]
         .iter()
@@ -33,7 +31,6 @@ pub(super) fn standard_path(path: &str) -> &str {
         .map_or(path, |start| &path[start..])
 }
 
-/// A capture is a file from someone else: none of its paths may lead out of the rebuilt tree.
 fn relative(path: &str) -> io::Result<&Path> {
     let path = Path::new(path.trim_start_matches('/'));
     if path
