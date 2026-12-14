@@ -11,7 +11,6 @@ use crate::errors::Code;
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Route {
     Direct,
-    /// The saved proxy, kept unused: connections go direct.
     Paused(ProxyAddress),
     Through(ProxyAddress, Origin),
     Blocked(String),
@@ -24,7 +23,6 @@ pub(crate) enum Origin {
     File,
 }
 
-/// `install`: only the real process sets its route; tests run many commands in one process.
 pub(crate) fn open_route(
     option: Option<&str>,
     stored: &Result<Option<Stored>, String>,
@@ -48,7 +46,6 @@ pub(crate) fn open_route(
     Ok(route)
 }
 
-/// The window shows the route its commands take and repairs only its own setting.
 pub(crate) fn window_setting(route: &Route) -> ProxySetting {
     match route {
         Route::Direct => ProxySetting::None,
@@ -59,8 +56,6 @@ pub(crate) fn window_setting(route: &Route) -> ProxySetting {
     }
 }
 
-/// The window runs further `bonk` commands that never see `--proxy`, and it repairs its own setting: a refused
-/// setting opens it with the network closed instead of failing.
 fn for_window(
     option: Option<&str>,
     stored: &Result<Option<Stored>, String>,
@@ -77,7 +72,6 @@ fn for_window(
     Ok(choose(None, stored, vars).unwrap_or_else(|(_, reason)| Route::Blocked(reason)))
 }
 
-/// A setting that cannot be read or honored closes the network rather than letting traffic out directly.
 fn choose(
     option: Option<&str>,
     stored: &Result<Option<Stored>, String>,

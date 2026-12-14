@@ -1,6 +1,5 @@
 use super::*;
 
-// MSWIM header naming one resource table of one entry, whose resource is solid (an install.esd).
 fn solid_wim() -> Vec<u8> {
     let mut wim = vec![0u8; 208 + 50];
     wim[..8].copy_from_slice(b"MSWIM\0\0\0");

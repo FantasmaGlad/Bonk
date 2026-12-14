@@ -147,8 +147,6 @@ fn wrong_then_right_read_back_says_the_media_is_unstable() {
     assert!(err.contains("returns unstable data"), "{err}");
 }
 
-/// Without dropping the cache before the read-back, the check reads the kernel, not the drive (2,193 MB/s
-/// measured on a USB 2.0 key): a write the key lost would go unseen.
 #[test]
 fn check_read_back_never_reads_the_cache() {
     let source = TempSource::new("cache", 1 << 20);

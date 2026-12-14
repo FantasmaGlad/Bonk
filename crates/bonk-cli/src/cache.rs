@@ -18,7 +18,6 @@ pub(crate) fn directory(given: Option<&Path>) -> Option<PathBuf> {
         .or_else(|| bonk_hal::paths::cache_dir(&|name| std::env::var(name).ok()))
 }
 
-/// Stored under its hash: a new version with the same name never resumes the old one.
 pub(crate) fn image_path(cache: &Path, sha256: &str, name: &str) -> PathBuf {
     cache.join(IMAGES).join(sha256).join(name)
 }
@@ -83,7 +82,6 @@ pub(crate) fn schema() -> serde_json::Value {
     serde_json::to_value(schemars::schema_for!(CacheReport)).unwrap_or_default()
 }
 
-/// Real hash directories, links not followed: a link placed there never sends a removal elsewhere.
 fn hash_directories(cache: &Path) -> io::Result<Vec<(String, PathBuf)>> {
     let root = cache.join(IMAGES);
     let reader = match fs::read_dir(&root) {

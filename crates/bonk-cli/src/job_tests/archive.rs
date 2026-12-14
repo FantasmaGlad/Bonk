@@ -104,7 +104,6 @@ fn vhd_fixed(image: &[u8]) -> Vec<u8> {
     [image, &footer].concat()
 }
 
-/// 64 KiB clusters: header, first-level table, one second-level table, then the image.
 fn qcow2_plain(image: &[u8]) -> Vec<u8> {
     const CLUSTER: usize = 1 << 16;
     let mut out = vec![0u8; 3 * CLUSTER];
@@ -122,7 +121,6 @@ fn qcow2_plain(image: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Sectors: header, descriptor, grain directory, one grain table of 512 entries, then 64 KiB grains.
 fn vmdk_sparse(image: &[u8]) -> Vec<u8> {
     const GRAIN: usize = 128 * 512;
     let mut out = vec![0u8; 7 * 512];
@@ -161,7 +159,6 @@ fn vhdx_entry(table: &mut [u8], index: usize, id: &[u8; 16], fields: [u32; 4]) {
     entry[16..].copy_from_slice(&fields.map(u32::to_le_bytes).concat());
 }
 
-/// Blocks of 1 MiB: headers and region tables, block table at 2 MiB, metadata at 3 MiB, blocks from 4 MiB.
 fn vhdx_dynamic(image: &[u8]) -> Vec<u8> {
     const MIB: usize = 1 << 20;
     const BAT: &[u8; 16] = b"\x66\x77\xC2\x2D\x23\xF6\x00\x42\x9D\x64\x11\x5E\x9B\xFD\x4A\x08";

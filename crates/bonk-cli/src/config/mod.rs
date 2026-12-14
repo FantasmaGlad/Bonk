@@ -98,17 +98,13 @@ pub struct ViewDefaults {
     pub show_all: bool,
     pub allow_virtual: bool,
     pub offline: bool,
-    /// The window starts in incognito and waits for Tor before any network use.
     pub incognito: bool,
     pub notify: bool,
-    /// `None`: the system's.
     pub lang: Option<bonk_hal::Lang>,
-    /// `auto`, `light` or `dark`.
     pub theme: &'static str,
 }
 
 impl ViewDefaults {
-    /// To list or verify, the settings widen what was asked; writing uses what was asked alone.
     #[must_use]
     pub fn widen(&self, asked: bonk_hal::FilterOptions) -> bonk_hal::FilterOptions {
         bonk_hal::FilterOptions {
@@ -159,7 +155,6 @@ pub(crate) fn normalize(key: &Key, value: &str) -> Result<String, String> {
     }
 }
 
-/// What `bonk config` prints: a proxy password never leaves the file.
 pub(crate) fn shown(key: &Key, value: &str) -> String {
     match key.kind {
         Kind::Proxy => bonk_net::ProxyAddress::parse(value)

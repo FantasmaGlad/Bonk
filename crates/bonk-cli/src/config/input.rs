@@ -13,8 +13,6 @@ pub(super) fn stdin_value() -> Result<Secret, ConfigError> {
     read_value(&mut stdin.lock(), terminal)
 }
 
-/// One line of at most 4096 bytes. A terminal is refused: what is typed there would be echoed and kept in
-/// its scrollback.
 fn read_value(input: &mut impl BufRead, terminal: bool) -> Result<Secret, ConfigError> {
     if terminal {
         return Err(invalid(

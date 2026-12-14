@@ -47,8 +47,6 @@ use bonk_hal::enumerate_disks;
 use crate::dispatch::execute;
 use crate::startup::Env;
 
-/// Returns the process exit code (stable, 0 to 6: `bonk_ops::errors`). `gui` opens the window and returns
-/// when it closes.
 pub fn run<I, T, G>(args: I, gui: Option<G>) -> ExitCode
 where
     I: IntoIterator<Item = T>,
@@ -69,8 +67,6 @@ where
         Some(open) => open(request),
         None => Err("this version is command line only, without a window".to_owned()),
     };
-    // Unlocked streams: `execute` opens the window, while other threads log to stderr. A lock held for the
-    // whole run would block them forever, the window's disk enumeration included.
     ExitCode::from(execute(
         args,
         &Env { windowless, ..env },

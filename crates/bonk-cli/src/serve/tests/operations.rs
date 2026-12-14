@@ -102,8 +102,6 @@ fn cancel_and_one_operation_at_a_time() {
     assert_eq!(response(&idle, 1)["result"]["cancelling"], false);
 }
 
-/// Input the client keeps open: nothing comes after the requests. It closes by itself after `deadline`, so a
-/// service that never stops fails the test instead of hanging it.
 struct KeptOpen {
     inner: Cursor<Vec<u8>>,
     deadline: std::time::Instant,

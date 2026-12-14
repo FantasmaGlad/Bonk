@@ -48,7 +48,6 @@ pub(in crate::serve) fn start_watch(
                 out.send(&json!({"event": "disks_changed", "initial": last.is_none(), "report": current}));
                 last = Some(current);
             }
-            // Small steps: a stop is seen without waiting the whole interval.
             let mut waited = Duration::ZERO;
             while waited < interval && !flag.load(Ordering::SeqCst) {
                 std::thread::sleep(Duration::from_millis(20));

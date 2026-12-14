@@ -30,8 +30,6 @@ pub(crate) fn default_path(var: &dyn Fn(&str) -> Option<String>) -> Option<PathB
     bonk_hal::paths::config_file(var)
 }
 
-/// A valid `BONK_*` variable, else a valid file value, else the default. An invalid value is ignored, never
-/// fatal for a read command.
 pub(crate) fn effective(stored: &Stored, vars: &[(String, String)]) -> Vec<Effective> {
     KEYS.iter()
         .map(|key| {

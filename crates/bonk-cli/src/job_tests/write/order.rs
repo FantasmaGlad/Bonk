@@ -6,8 +6,6 @@ fn full_write_in_safeguard_order() {
     let scenario = Scenario::new();
     let (code, out, err) = write_to_key(&scenario, &source);
     assert_eq!((code, err.as_str()), (0, ""), "{out}");
-    // Unmount first, then open for writing, never the reverse; the table is reread only once the disk is
-    // closed, otherwise the kernel keeps the old partition sizes.
     assert_eq!(
         scenario.log(),
         [

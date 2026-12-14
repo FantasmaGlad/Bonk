@@ -140,7 +140,6 @@ fn unsavable_config_is_a_write_error() -> Result<(), Box<dyn std::error::Error>>
     let file = config_file("write");
     let folder = file.parent().ok_or("parent")?;
     std::fs::create_dir_all(folder)?;
-    // A folder where the temporary file goes: the write fails whatever the user's rights.
     std::fs::create_dir_all(file.with_extension("json.tmp"))?;
     let r = run_with_config(&["config", "set", "lang", "fr"], &file, &[], vec![]);
     assert_eq!(r.code, crate::errors::EXIT_RUNTIME_ERROR, "{}", r.err);

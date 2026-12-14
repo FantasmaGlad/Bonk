@@ -17,11 +17,9 @@ impl JobSlot {
     }
 }
 
-/// Released on drop, even if the operation panics.
 pub(crate) struct SlotGuard(Arc<AtomicBool>);
 
 impl SlotGuard {
-    /// Released before `respond` runs: the client that reads the response may send its next request at once.
     pub(crate) fn release_then<R>(self, respond: impl FnOnce() -> R) -> R {
         drop(self);
         respond()
@@ -92,7 +90,6 @@ mod tests {
                 })
             })
             .collect();
-        // Guards stay alive until counting ends: a late loser must not find the slot the winner released.
         let mut results = Vec::new();
         for handle in handles {
             results.push(handle.join().map_err(|_| "thread panicked")?);

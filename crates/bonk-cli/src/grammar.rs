@@ -57,7 +57,6 @@ pub(crate) struct GuiArgs {
 }
 
 impl GuiArgs {
-    /// The identifier is checked here in both forms: the window only ever receives a catalog name.
     pub(crate) fn image(&self) -> Result<Option<String>, bonk_catalog::link::LinkError> {
         use bonk_catalog::link::{LinkError, image_id, is_image_id};
         match (&self.image, &self.link) {
