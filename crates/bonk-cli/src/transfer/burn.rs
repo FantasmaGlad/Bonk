@@ -37,6 +37,7 @@ pub(crate) struct BurnArgs {
         long,
         value_name = "URL",
         requires = "image",
+        conflicts_with = "source",
         help = "Catalog address (`BONK_CATALOG_URL`); its signature is checked wherever it comes from"
     )]
     pub(crate) catalog_url: Option<String>,
@@ -45,6 +46,7 @@ pub(crate) struct BurnArgs {
         long,
         value_name = "DIR",
         requires = "image",
+        conflicts_with = "source",
         help = "Download directory; by default the user's cache directory"
     )]
     pub(crate) cache_dir: Option<PathBuf>,
@@ -65,6 +67,7 @@ pub(crate) struct BurnArgs {
     #[arg(
         long,
         requires = "image",
+        conflicts_with = "source",
         help = "Burn a catalog image even when it is not a disc image: its bytes are burned as a file and may not start"
     )]
     pub(crate) anyway: bool,

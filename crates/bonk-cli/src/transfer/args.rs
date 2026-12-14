@@ -163,12 +163,18 @@ pub(crate) struct WriteArgs {
     pub(super) image: Option<String>,
 
     /// Catalog address (`BONK_CATALOG_URL`); its signature is checked wherever it comes from
-    #[arg(long, value_name = "URL", requires = "image")]
+    #[arg(
+        long,
+        value_name = "URL",
+        requires = "image",
+        conflicts_with = "source"
+    )]
     pub(super) catalog_url: Option<String>,
 
     #[arg(
         long,
         requires = "image",
+        conflicts_with = "source",
         help = "Write a catalog image even where it does not start from a drive: its bytes are written as they are"
     )]
     pub(super) anyway: bool,

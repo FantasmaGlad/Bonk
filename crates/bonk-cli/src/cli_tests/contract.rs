@@ -31,6 +31,29 @@ fn valid_line_is_accepted_and_invalid_refused() {
 }
 
 #[test]
+fn catalog_options_are_refused_with_a_file() {
+    for line in [
+        "bonk write usb-key a.iso --catalog-url https://catalog.test/",
+        "bonk write usb-key a.iso --anyway",
+        "bonk burn sr0 a.iso --catalog-url https://catalog.test/",
+        "bonk burn sr0 a.iso --cache-dir cache",
+        "bonk burn sr0 a.iso --anyway",
+        "bonk vault add usb-key a.iso --catalog-url https://catalog.test/",
+        "bonk verify usb-key a.iso --catalog-url https://catalog.test/",
+    ] {
+        assert!(check_command_line(line).is_err(), "{line}");
+    }
+    for line in [
+        "bonk write usb-key --image debian-13 --catalog-url https://catalog.test/ --anyway",
+        "bonk burn sr0 --image debian-13 --catalog-url https://catalog.test/ --cache-dir cache --anyway",
+        "bonk vault add usb-key --image debian-13 --catalog-url https://catalog.test/",
+        "bonk vault add usb-key a.iso --cache-dir cache",
+    ] {
+        assert!(check_command_line(line).is_ok(), "{line}");
+    }
+}
+
+#[test]
 fn every_error_carries_its_code_at_the_end() {
     let (_, _, err) = run_cli(&["info", "absent"], sample());
     assert!(err.trim_end().ends_with("[E1003]"), "{err}");
