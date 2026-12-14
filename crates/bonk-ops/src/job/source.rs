@@ -19,7 +19,6 @@ pub struct ImageFile {
 #[derive(Clone)]
 enum Backing {
     File(Arc<File>),
-    /// Read by position only, as a file on a server.
     At(Arc<dyn ReadAt + Send + Sync>),
 }
 
@@ -42,7 +41,6 @@ impl ImageFile {
         let unreadable =
             |e: io::Error| fail(Code::SourceUnreadable, format!("{}: {e}", path.display()));
         let file = File::open(path).map_err(unreadable)?;
-        // Checked on the open descriptor, not the path, which may have changed.
         let metadata = file.metadata().map_err(unreadable)?;
         if !metadata.is_file() {
             return Err(fail(
@@ -58,7 +56,6 @@ impl ImageFile {
         })
     }
 
-    /// An image read by position, `name` standing for its path in reports.
     pub fn at(name: String, len: u64, source: Arc<dyn ReadAt + Send + Sync>) -> Self {
         Self {
             source: Backing::At(source),
@@ -68,7 +65,6 @@ impl ImageFile {
         }
     }
 
-    /// Names the image inside an archive that holds several files.
     #[must_use]
     pub fn entry(mut self, name: Option<String>) -> Self {
         self.entry = name;
@@ -87,7 +83,6 @@ impl ImageFile {
         }
     }
 
-    /// Unreadable counts as no: the read of the image reports the error.
     fn ends_as_vhd(&self) -> bool {
         let mut sector = [0u8; codec::vhd::FOOTER_LEN as usize];
         self.len
@@ -147,7 +142,6 @@ impl ImageFile {
     }
 }
 
-/// Sequential reads through positional access: readers of the same file share no cursor.
 pub struct FileReader {
     source: Backing,
     len: u64,

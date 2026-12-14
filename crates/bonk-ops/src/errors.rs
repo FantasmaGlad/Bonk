@@ -1,7 +1,6 @@
 use bonk_hal::EnumerateError;
 
 pub const EXIT_RUNTIME_ERROR: u8 = 1;
-/// Same as clap.
 pub const EXIT_USAGE: u8 = 2;
 pub const EXIT_TARGET_REFUSED: u8 = 3;
 pub const EXIT_VERIFY_FAILED: u8 = 4;

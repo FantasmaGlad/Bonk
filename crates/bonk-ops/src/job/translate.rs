@@ -13,8 +13,6 @@ fn source_error(format: Format) -> Code {
     }
 }
 
-/// Bounds are checked before each write: the kernel only answers "no space" if the disk vanished. The USB
-/// transport without root says `NotConnected`.
 pub(super) fn support_lost(err: &BlockError) -> Option<JobError> {
     match err {
         BlockError::Io(io)
@@ -62,7 +60,6 @@ pub(super) fn map_verify_error(err: VerifyError, format: Format) -> JobError {
     fail(code, err)
 }
 
-/// A cancel requested by the system (Ctrl+C) wins.
 pub(super) fn guarded<'a>(
     deps: &'a Deps<'a>,
     progress: &'a mut dyn FnMut(&Progress) -> Control,

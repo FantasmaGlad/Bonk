@@ -68,7 +68,6 @@ pub(super) fn write_vault(
     boot: &VaultBoot,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<VaultPlan, JobError> {
-    // On the real drive: the plan before opening counted the sectors the system reported.
     let plan = vault::plan(device.size(), device.block_size(), table).map_err(init_error)?;
     vault::write_table(device, &plan, ids).map_err(init_error)?;
     if cancelled() {
@@ -107,7 +106,6 @@ pub(super) fn init_done(
     }
 }
 
-/// A plan, or a refusal for want of confirmation, writes nothing: neither needs the network nor GRUB.
 #[must_use]
 pub fn vault_init_writes(dry_run: bool, yes: bool, force: bool) -> bool {
     !dry_run && (yes || force)

@@ -30,7 +30,6 @@ pub(in crate::job) use windows::*;
 pub struct WriteJob {
     pub target: Target,
     pub source: PathBuf,
-    /// The image inside a zip archive that holds several files.
     pub entry: Option<String>,
     pub options: FilterOptions,
     pub verify: bool,
@@ -40,15 +39,11 @@ pub struct WriteJob {
     pub yes: bool,
     pub expected_sha256: Option<String>,
     pub mode: WriteMode,
-    /// Windows drive table; no effect on a raw write, whose table comes from the image.
     pub table: TableKind,
     pub elevation: Elevation,
-    /// Implies `yes` and allows an internal disk the filter options already admit.
     pub force: bool,
 }
 
-/// # Errors
-/// `InvalidArgument` unless 64 hexadecimal characters.
 pub fn normalize_sha256(text: &str) -> Result<String, JobError> {
     let hex = text.trim().to_ascii_lowercase();
     if bonk_core::write::is_sha256(&hex) {
@@ -61,11 +56,6 @@ pub fn normalize_sha256(text: &str) -> Result<String, JobError> {
     }
 }
 
-/// What would refuse the write whatever the image: checked before a long download, which must not end on a
-/// refusal already known. Touches nothing.
-///
-/// # Errors
-/// Target refused, or confirmation missing.
 pub fn precheck(job: &WriteJob, deps: &Deps<'_>) -> Result<(), JobError> {
     let chosen = choose(&job.target, job.options, deps)?;
     if job.dry_run {
@@ -82,7 +72,6 @@ pub fn write(
     refuse_source_as_target(job)?;
     let file = ImageFile::open(&job.source)?.entry(job.entry.clone());
     let chosen = choose(&job.target, job.options, deps)?;
-    // Before any parsing: a file that is not the published one is not read further.
     if let Some(expected) = &job.expected_sha256 {
         check_sha256(&file, &job.source, expected, deps, progress)?;
     }

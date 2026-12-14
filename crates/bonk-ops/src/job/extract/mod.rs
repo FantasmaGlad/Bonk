@@ -31,7 +31,6 @@ pub(super) use image::{WindowsImage, detect};
 const LABEL: &str = "BONK-WIN";
 const WIM_HEADER: usize = 208;
 const MIN_SIMULATED: u64 = 128 << 20;
-/// Margin under the FAT32 limit: a part stays a valid file, rounding included.
 const PART_LIMIT: u64 = MAX_FILE_BYTES - (1 << 20);
 
 /// Firmware the drive boots from.
@@ -121,7 +120,6 @@ fn format_failure(code: Code, error: FormatError) -> JobError {
     }
 }
 
-/// An MBR beyond 2 TiB is a format error, not an image too large.
 fn partition_plan(size: u64, block: u32, kind: TableKind) -> Result<PartitionPlan, JobError> {
     table::plan(size, block, kind).map_err(|error| match error {
         FormatError::TooLarge(what) => fail(Code::FormatFailed, what),

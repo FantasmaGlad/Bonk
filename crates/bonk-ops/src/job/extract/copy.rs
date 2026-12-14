@@ -14,7 +14,6 @@ use crate::job::advance::Advance;
 use crate::job::source::ImageFile;
 use crate::job::types::JobError;
 
-/// Everything is computed before the first write: a refusal costs the key nothing.
 pub(super) fn write_volume<'a>(
     device: &mut dyn BlockDevice,
     prepared: &WindowsImage,
