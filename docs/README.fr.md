@@ -1,8 +1,8 @@
-# Bonk
-
 <p align="center">
   <img src="../crates/bonk/assets/icons/256x256/bonk.png" width="160" height="160" alt="Bonk">
 </p>
+
+<h1 align="center">Bonk</h1>
 
 <p align="center">
   <b>Écrit des images amorçables sur clé USB, et les grave sur CD, DVD et BD sous Linux. Un seul binaire, ligne de commande et fenêtre, aucune télémétrie.</b>
@@ -58,13 +58,16 @@ Sous macOS, Bonk est en 64 bits : un Mac Intel est un x86_64, il n'existe pas de
 
 ## Ligne de commande seule
 
-Sans fenêtre ni bibliothèque graphique, pour les serveurs et les scripts. S'installe sans droits d'administrateur ; écrire sur une clé demande l'autorisation du système. Sous FreeBSD, l'écriture se lance en root, par doas ou sudo.
+Sans fenêtre ni bibliothèque graphique, pour les serveurs et les scripts. Les archives `.tar.gz` et `.zip` s'installent sans droits d'administrateur ; écrire sur une clé demande l'autorisation du système. Sous FreeBSD, l'écriture se lance en root, par doas ou sudo.
 
 | Plateforme | x86 | x86_64 | ARM64 | RISC-V |
 | :--- | :--- | :--- | :--- | :--- |
+| <img src="icons/debian.svg" width="20" height="20" valign="middle" alt="debian">&nbsp;**Debian,&nbsp;Ubuntu** | [`.deb`](https://packages.bonk-os.app/download/bonk-cli_i386.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk-cli_amd64.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk-cli_arm64.deb) | [`.deb`](https://packages.bonk-os.app/download/bonk-cli_riscv64.deb) |
+| <img src="icons/fedora.svg" width="20" height="20" valign="middle" alt="fedora">&nbsp;**Fedora,&nbsp;RHEL, SUSE** | [`.rpm`](https://packages.bonk-os.app/download/bonk-cli.i686.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk-cli.x86_64.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk-cli.aarch64.rpm) | [`.rpm`](https://packages.bonk-os.app/download/bonk-cli.riscv64.rpm) |
+| <img src="icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**Arch&nbsp;Linux** | [`.pkg`](https://packages.bonk-os.app/download/bonk-cli-pentium4.pkg.tar.zst) | [`.pkg`](https://packages.bonk-os.app/download/bonk-cli-x86_64.pkg.tar.zst) | [`.pkg`](https://packages.bonk-os.app/download/bonk-cli-aarch64.pkg.tar.zst) | [`.pkg`](https://packages.bonk-os.app/download/bonk-cli-riscv64.pkg.tar.zst) |
 | <img src="icons/gentoo.svg" width="20" height="20" valign="middle" alt="gentoo">&nbsp;**[Gentoo](https://packages.bonk-os.app/#portage)** | [overlay](https://github.com/FantasmaGlad/bonk-overlay) | [overlay](https://github.com/FantasmaGlad/bonk-overlay) | [overlay](https://github.com/FantasmaGlad/bonk-overlay) | [overlay](https://github.com/FantasmaGlad/bonk-overlay) |
 | <img src="icons/linux.svg" width="20" height="20" valign="middle" alt="linux">&nbsp;**Tout&nbsp;Linux** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-i686.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-aarch64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-linux-riscv64.tar.gz) |
-| <img src="icons/freebsd.png" width="20" height="20" valign="middle" alt="freebsd">&nbsp;**FreeBSD** | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-freebsd-i686.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-freebsd-x86_64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-freebsd-aarch64.tar.gz) | [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-freebsd-riscv64.tar.gz) |
+| <img src="icons/freebsd.png" width="20" height="20" valign="middle" alt="freebsd">&nbsp;**FreeBSD** | [`.pkg`](https://packages.bonk-os.app/download/bonk-cli-freebsd-i686.pkg), [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-freebsd-i686.tar.gz) | [`.pkg`](https://packages.bonk-os.app/download/bonk-cli-freebsd-x86_64.pkg), [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-freebsd-x86_64.tar.gz) | [`.pkg`](https://packages.bonk-os.app/download/bonk-cli-freebsd-aarch64.pkg), [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-freebsd-aarch64.tar.gz) | [`.pkg`](https://packages.bonk-os.app/download/bonk-cli-freebsd-riscv64.pkg), [`.tar.gz`](https://packages.bonk-os.app/download/bonk-cli-freebsd-riscv64.tar.gz) |
 | <img src="icons/windows.svg" width="20" height="20" valign="middle" alt="windows">&nbsp;**Windows** | [`.zip`](https://packages.bonk-os.app/download/bonk-cli-windows-i686.zip) | [`.zip`](https://packages.bonk-os.app/download/bonk-cli-windows-x86_64.zip) | [`.zip`](https://packages.bonk-os.app/download/bonk-cli-windows-aarch64.zip) |  |
 
 | macOS | Processeur | Fichier | Prérequis |
@@ -88,8 +91,8 @@ Ajouter d'abord le dépôt signé de Bonk, comme indiqué sur [bonk-os.app/insta
 | <img src="icons/opensuse.svg" width="20" height="20" valign="middle" alt="opensuse">&nbsp;**[Zypper](https://packages.bonk-os.app/#zypper)** | `sudo zypper install bonk` | `sudo zypper install bonk-cli` |
 | <img src="icons/arch.svg" width="20" height="20" valign="middle" alt="arch">&nbsp;**[pacman](https://packages.bonk-os.app/#pacman)** | `sudo pacman -Syu bonk` | `sudo pacman -Syu bonk-cli` |
 | <img src="icons/freebsd.png" width="20" height="20" valign="middle" alt="freebsd">&nbsp;**[pkg](https://packages.bonk-os.app/#freebsd)** | `pkg install bonk` | `pkg install bonk-cli` |
-| <img src="icons/homebrew.svg" width="20" height="20" valign="middle" alt="homebrew">&nbsp;**[Homebrew](https://packages.bonk-os.app/#homebrew)** | `brew install fantasmaglad/bonk/bonk` | `brew install fantasmaglad/bonk/bonk-cli` |
 | <img src="icons/gentoo.svg" width="20" height="20" valign="middle" alt="gentoo">&nbsp;**[Portage](https://packages.bonk-os.app/#portage)** | `sudo emerge --autounmask sys-apps/bonk-bin` | `sudo emerge --autounmask sys-apps/bonk-cli-bin` |
+| <img src="icons/homebrew.svg" width="20" height="20" valign="middle" alt="homebrew">&nbsp;**[Homebrew](https://packages.bonk-os.app/#homebrew)** | `brew install fantasmaglad/bonk/bonk` | `brew install fantasmaglad/bonk/bonk-cli` |
 
 [Scoop](https://packages.bonk-os.app/#scoop), avec `bonk-cli.json` pour la ligne de commande seule :
 
@@ -99,7 +102,7 @@ scoop install https://packages.bonk-os.app/scoop/bonk.json
 
 <img src="icons/winget.png" width="20" height="20" valign="middle" alt="winget">&nbsp;winget : [à venir](https://github.com/microsoft/winget-pkgs/pull/483307).
 
-Avec APT, DNF (`--allowerasing`), Zypper, pacman et pkg, installer `bonk-cli` remplace `bonk` (Zypper et pacman demandent d'abord) ; avec Homebrew, Scoop et Portage, retirer `bonk` d'abord. Pour revenir, retirer `bonk-cli`, puis installer `bonk`.
+Avec APT, DNF (`--allowerasing`), Zypper, pacman et pkg, installer `bonk-cli` remplace `bonk` (Zypper et pacman demandent d'abord) ; avec Portage, Homebrew et Scoop, retirer `bonk` d'abord. Pour revenir, retirer `bonk-cli`, puis installer `bonk`.
 
 ## Installer
 
@@ -111,6 +114,8 @@ La ligne de commande seule, dans `~/.local/bin`, ajoutée au `PATH` du shell ; s
 curl -fsSL https://packages.bonk-os.app/install.sh | sh
 ```
 
+Hors de Termux, relancer le script met à jour. Pour désinstaller, supprimer `~/.local/bin/bonk` et la ligne `PATH` que le script a ajoutée à `~/.zshrc`, `~/.bashrc`, `~/.bash_profile` ou `~/.profile`. Dans Termux, `pkg uninstall bonk` le retire ; le dépôt est dans `$PREFIX/etc/apt/sources.list.d/bonk.list` et sa clé dans `$PREFIX/etc/apt/trusted.gpg.d/bonk.asc`.
+
 ### <img src="icons/freebsd.png" width="20" height="20" valign="middle" alt="FreeBSD"> FreeBSD
 
 En root : le script ajoute le dépôt `pkg` signé de Bonk, puis installe Bonk ; `pkg upgrade` le tient à jour.
@@ -119,13 +124,23 @@ En root : le script ajoute le dépôt `pkg` signé de Bonk, puis installe Bonk ;
 fetch -o - https://packages.bonk-os.app/install.sh | sh
 ```
 
+Pour désinstaller, en root : `pkg delete bonk`, puis supprimer `/usr/local/etc/pkg/repos/bonk.conf` et `/usr/local/etc/pkg/keys/bonk.pub`.
+
 ### <img src="icons/windows.svg" width="20" height="20" valign="middle" alt="Windows"> Windows
 
-La ligne de commande seule, pour cet utilisateur.
+La ligne de commande seule, pour cet utilisateur, dans `%LOCALAPPDATA%\Programs\Bonk`, ajoutée au `Path` de l'utilisateur.
 
 ```powershell
 irm https://packages.bonk-os.app/install.ps1 | iex
 ```
+
+Relancer le script met à jour. Pour désinstaller, supprimer ce dossier et le retirer du `Path` de l'utilisateur.
+
+## Licence
+
+MIT : [LICENSE](../LICENSE).
+
+Signaler une faille comme indiqué dans [SECURITY.fr.md](SECURITY.fr.md). Contributions : [CONTRIBUTING.md](CONTRIBUTING.md). Conduite : [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## Liens
 
