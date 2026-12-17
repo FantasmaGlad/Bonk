@@ -1,6 +1,6 @@
 use super::method::{CLOSE_SESSION, CLOSE_TRACK};
 use super::tests::{drive, image};
-use super::{BLOCK, BurnOptions, Burned, Mmc, Status};
+use super::{BLOCK, BurnOptions, Burned, Mmc, OptionRefusal, Status};
 use crate::error::OpticalError;
 use crate::sim::Sim;
 
@@ -108,7 +108,7 @@ fn a_test_burn_refuses_a_written_rewritable_disc_and_any_erasure() {
     let data = image(BLOCK);
     assert!(matches!(
         blank.burn(&mut &data[..], BLOCK as u64, both, &mut |_| {}),
-        Err(OpticalError::TestErase)
+        Err(OpticalError::Options(OptionRefusal::TestErase))
     ));
     assert!(blank.scsi.log.is_empty());
 }

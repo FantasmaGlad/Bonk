@@ -9,10 +9,12 @@ mod scsi;
 pub mod sim;
 mod usb;
 
-pub use disc::{Disc, DiscState, Family, KINDS, Kind, Recording};
+pub use disc::{Disc, DiscState, Family, KINDS, Kind, Recording, test_discs};
 pub use drive::Drive;
 pub use error::OpticalError;
-pub use mmc::{BLOCK, BurnOptions, Burned, DiscInfo, Fit, Mmc, Phase, Reload, Status, TrackInfo};
+pub use mmc::{
+    BLOCK, BurnOptions, Burned, DiscInfo, Fit, Mmc, OptionRefusal, Phase, Reload, Status, TrackInfo,
+};
 pub use scsi::{Data, Scsi, ScsiError, Sense};
 pub use usb::{BulkScsi, usb_drive};
 

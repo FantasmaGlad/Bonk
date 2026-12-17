@@ -46,6 +46,7 @@ fn ended(outcome: &Outcome) -> Option<Step> {
         Outcome::Done { verified, .. } => Step::Written {
             verified: *verified,
         },
+        Outcome::Burned(done) if done.test => return None,
         Outcome::Burned(done) => Step::Burned {
             verified: done.verified,
         },
@@ -84,6 +85,7 @@ mod tests {
             done,
             total: Some(100),
             rate: 0.0,
+            copy: None,
         }
     }
 

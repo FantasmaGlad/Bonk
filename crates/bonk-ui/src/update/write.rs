@@ -60,7 +60,7 @@ impl Model {
                     mbr: TableKind::WINDOWS_DEFAULT == TableKind::Mbr,
                     chosen: Instant::now(),
                 };
-                self.burn.erase = false;
+                self.burn.reset_options();
                 self.fill_requested();
                 if let Some(kept) = self.library.chosen.take() {
                     self.fill_draft(&kept);
@@ -120,10 +120,11 @@ impl Model {
             return Vec::new();
         }
         let args = if self.burns(disk_id) {
-            if self.burn_refusal(image, hash).is_some() {
+            let view = self.burn_view(image, hash);
+            let Some(view) = view.filter(|_| self.burn_refusal(image, hash).is_none()) else {
                 return Vec::new();
-            }
-            burn_args(disk_id, self.burn_view(image, hash), self.proxy())
+            };
+            burn_args(disk_id, view, self.proxy())
         } else {
             if self.is_internal(disk_id) && !internal_confirmed {
                 self.confirming_internal = true;
@@ -144,6 +145,7 @@ impl Model {
             done: 0,
             total: None,
             rate: 0.0,
+            copy: None,
         };
         vec![Effect::StartWrite(args)]
     }
@@ -157,16 +159,18 @@ impl Model {
                     done: d,
                     total: t,
                     rate: r,
+                    copy: c,
                 },
                 WriteState::Running {
                     phase,
                     done,
                     total,
                     rate,
+                    copy,
                     ..
                 },
             ) => {
-                (*phase, *done, *total, *rate) = (p, d, t, r);
+                (*phase, *done, *total, *rate, *copy) = (p, d, t, r, c);
             }
             (Event::Finished(outcome), WriteState::Running { disk_id, .. }) => {
                 log::info!(target: "bonk::gui", outcome = format!("{outcome:?}").as_str(); "write finished");

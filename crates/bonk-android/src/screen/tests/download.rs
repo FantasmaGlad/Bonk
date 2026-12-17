@@ -135,6 +135,7 @@ fn download_waits_for_a_write_to_finish() {
         done: 0,
         total: None,
         rate: 0.0,
+        copy: None,
     };
     let input = json!({"type": "catalog_download", "action": "start", "id": "debian-live"});
     assert!(message_of(&input, &model).is_none());

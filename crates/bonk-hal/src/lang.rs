@@ -31,9 +31,30 @@ pub fn format_size(bytes: u64, lang: Lang) -> String {
     format!("{bytes} {byte}")
 }
 
+#[must_use]
+pub fn either(items: &[&str], lang: Lang) -> String {
+    match items.split_last() {
+        Some((last, rest)) if !rest.is_empty() => {
+            format!("{}{}{last}", rest.join(", "), lang.pick(" or ", " ou "))
+        }
+        _ => items.concat(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_list_ends_with_its_conjunction() {
+        assert_eq!(
+            either(&["CD-R", "CD-RW", "DVD-R"], Lang::En),
+            "CD-R, CD-RW or DVD-R"
+        );
+        assert_eq!(either(&["CD", "DVD"], Lang::Fr), "CD ou DVD");
+        assert_eq!(either(&["BD"], Lang::Fr), "BD");
+        assert_eq!(either(&[], Lang::En), "");
+    }
 
     #[test]
     fn readable_sizes() {

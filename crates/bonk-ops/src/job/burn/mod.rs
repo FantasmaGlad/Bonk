@@ -8,6 +8,7 @@ mod copies;
 #[cfg(test)]
 mod copies_tests;
 mod disc;
+mod refusal;
 mod report;
 #[cfg(test)]
 mod tests;
@@ -22,7 +23,7 @@ use std::path::{Path, PathBuf};
 
 use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Progress};
 use bonk_hal::{Access, Elevation};
-pub use bonk_optical::BurnOptions;
+pub use bonk_optical::{BurnOptions, OptionRefusal, test_discs};
 use bonk_optical::{Burner, Drive, OpticalError};
 
 use super::source::ImageFile;
@@ -33,6 +34,7 @@ use crate::errors::Code;
 pub use backup::{DiscBackupDone, DiscBackupJob, backup_disc};
 use copies::Copies;
 use disc::refused;
+pub use refusal::BurnRefusal;
 pub use report::*;
 pub use usb::{UsbBurner, UsbDisc, usb_burner};
 pub use verify::{DiscReference, DiscVerifyDone, DiscVerifyJob, is_optical_drive, verify_disc};
@@ -132,16 +134,11 @@ pub fn burn(
 }
 
 fn checked(job: &BurnJob) -> Result<BurnOptions, JobError> {
-    if job.copies == 0 {
-        return Err(fail(Code::InvalidArgument, "a burn makes one copy or more"));
+    let options = job.options();
+    match BurnRefusal::of(options, job.copies, None) {
+        Some(refusal) => Err(fail(Code::InvalidArgument, refusal)),
+        None => Ok(options),
     }
-    if job.test && job.copies > 1 {
-        let message = "a test burn writes nothing, so it makes no copies";
-        return Err(fail(Code::InvalidArgument, message));
-    }
-    job.options()
-        .valid()
-        .map_err(|e| refused(e, Code::InvalidArgument))
 }
 
 fn confirmed(job: &BurnJob) -> Result<(), JobError> {

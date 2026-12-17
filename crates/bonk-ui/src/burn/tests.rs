@@ -2,16 +2,14 @@
 
 use std::time::{Duration, Instant};
 
-use bonk_core::write::Phase;
 use bonk_hal::{Bus, Lang};
-use bonk_ops::job::{InsertedDisc, Tray};
+use bonk_ops::job::InsertedDisc;
 
 use super::*;
 use crate::catalog::{CatalogState, Choice, ChoiceSource, System};
-use crate::event::{Event, Outcome, parse_line};
 use crate::model::{Effect, Message, Nav};
 
-const BURNER: &str = "usb-HL-DT-ST_DVDRAM_GP57";
+pub(super) const BURNER: &str = "usb-HL-DT-ST_DVDRAM_GP57";
 const READER: &str = "ata-TSSTcorp_CDDVDROM";
 
 fn drive(id: &str, records: &[&'static str]) -> DriveInfo {
@@ -38,7 +36,7 @@ fn drive(id: &str, records: &[&'static str]) -> DriveInfo {
     }
 }
 
-fn listed() -> Model {
+pub(super) fn listed() -> Model {
     let mut model = Model {
         lang: Lang::En,
         ..Model::default()
@@ -48,7 +46,7 @@ fn listed() -> Model {
     model
 }
 
-fn chosen(image: &str, hash: &str) -> Model {
+pub(super) fn chosen(image: &str, hash: &str) -> Model {
     let mut model = listed();
     let _ = model.update(Message::Select(BURNER.to_owned()));
     model.write = WriteState::Draft {
@@ -100,7 +98,7 @@ fn debian() -> System {
     }
 }
 
-fn launched(model: &mut Model) -> Vec<String> {
+pub(super) fn launched(model: &mut Model) -> Vec<String> {
     match model.update(Message::StartWrite).as_slice() {
         [Effect::StartWrite(args)] => args.clone(),
         other => panic!("no burn started: {other:?}"),
@@ -242,14 +240,14 @@ fn an_address_outside_the_catalog_or_a_checksum_file_starts_nothing() {
         ("/tmp/x.iso", "SHA256SUMS", text::hash_refusal(Lang::En)),
     ] {
         let mut model = chosen(image, hash);
-        assert_eq!(model.burn_refusal(image, hash), Some(refusal));
+        assert_eq!(model.burn_refusal(image, hash).as_deref(), Some(refusal));
         assert!(model.update(Message::StartWrite).is_empty());
         assert!(matches!(model.write, WriteState::Draft { .. }));
     }
     let mut offline = chosen("https://d/debian.iso", "");
     offline.offline = true;
     assert_eq!(
-        offline.burn_refusal("https://d/debian.iso", ""),
+        offline.burn_refusal("https://d/debian.iso", "").as_deref(),
         Some(offline.address_refusal())
     );
 }
@@ -279,42 +277,6 @@ fn the_keyboard_reaches_the_erase_box_and_no_disk_option() {
 }
 
 #[test]
-fn the_result_of_a_burn_is_not_read_as_a_vault_answer() {
-    let line = r#"{"event":"result","dry_run":false,"disc":{"kind":"CD-RW","write_once":false,"erase":true,"free_bytes":736966656},"image_bytes":16000000,"burned":{"start_block":0,"blocks":8192},"verified":true,"tray":{"state":"reloaded"}}"#;
-    let done = Burned {
-        bytes: 16_000_000,
-        verified: true,
-        erased: true,
-        tray: Tray::Reloaded,
-    };
-    assert_eq!(
-        parse_line(line),
-        Some(Event::Finished(Outcome::Burned(done.clone())))
-    );
-    assert_eq!(
-        message(Lang::En, &done),
-        "BURN FINISHED: 16.0 MB burned, read back and verified. The data the disc held was erased. The disc was ejected and loaded back: the system reads what was burned."
-    );
-    let kept = Burned {
-        verified: false,
-        erased: false,
-        tray: Tray::Failed {
-            error: "no answer".to_owned(),
-        },
-        ..done
-    };
-    assert_eq!(
-        message(Lang::Fr, &kept),
-        "GRAVURE TERMINÉE : 16,0 Mo gravés. Le disque n'a pas été rechargé : éjectez-le puis réinsérez-le pour que le système lise ce qui a été gravé."
-    );
-    let mut model = chosen("/tmp/x.iso", "");
-    model.notify = true;
-    let _ = launched(&mut model);
-    let _ = model.update(Message::Write(Event::Finished(Outcome::Burned(kept))));
-    assert!(model.notice().is_some());
-}
-
-#[test]
 fn a_card_says_what_the_drive_records_and_what_it_holds() {
     let burner = drive(BURNER, &["CD-R", "CD-RW"]);
     assert_eq!(text::badge(Lang::En, &burner), "BURNER");
@@ -340,17 +302,5 @@ fn a_card_says_what_the_drive_records_and_what_it_holds() {
     assert_eq!(
         text::disc_line(Lang::Fr, &reader),
         "Aucun disque dans le graveur"
-    );
-}
-
-#[test]
-fn an_erase_of_unknown_length_and_a_disc_awaited_show_no_byte_count() {
-    assert_eq!(
-        crate::text::progress(Lang::En, Phase::Erase, 0, None, 0.0),
-        ("Erasing the disc...".to_owned(), 0.0)
-    );
-    assert_eq!(
-        crate::text::progress(Lang::Fr, Phase::Insert, 0, None, 0.0),
-        ("Insérez le disque vierge suivant...".to_owned(), 0.0)
     );
 }

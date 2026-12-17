@@ -3,7 +3,7 @@ use std::time::Instant;
 use bonk_ops::job::DriveInfo;
 use bonk_ui::burn::text as words;
 use bonk_ui::recap;
-use iced::widget::{button, column, container, row, text};
+use iced::widget::{Column, button, column, container, row, text, text_input};
 use iced::{Element, Fill};
 
 use crate::theme;
@@ -95,15 +95,75 @@ impl App {
                 .push(self.image_row(image, words::image_hint(lang)))
                 .push(self.hash_input(hash, words::hash_hint(lang)));
         }
+        panel = panel.push(self.option_box(
+            self.burn.erase,
+            words::erase_label(lang),
+            Some(|on| Message::Burn(BurnMessage::ToggleErase(on))),
+            Focus::Erase,
+        ));
+        if self.advanced {
+            panel = panel.extend(self.burn_options());
+        }
         panel
-            .push(self.option_box(
-                self.burn.erase,
-                words::erase_label(lang),
-                Some(|on| Message::Burn(BurnMessage::ToggleErase(on))),
-                Focus::Erase,
-            ))
             .push(self.burn_recap(drive, image, hash, chosen))
             .into()
+    }
+
+    fn burn_options(&self) -> [Element<'_, Message>; 4] {
+        let lang = self.lang;
+        [
+            self.option_box(
+                self.burn.test,
+                words::test_label(lang),
+                Some(|on| Message::Burn(BurnMessage::ToggleTest(on))),
+                Focus::Test,
+            ),
+            self.burn_entry(
+                words::speed_label(lang),
+                words::speed_hint(lang),
+                &self.burn.speed,
+                |typed| Message::Burn(BurnMessage::Speed(typed)),
+                Focus::Speed,
+            ),
+            self.burn_entry(
+                words::copies_label(lang),
+                words::copies_hint(lang),
+                &self.burn.copies,
+                |typed| Message::Burn(BurnMessage::Copies(typed)),
+                Focus::Copies,
+            ),
+            self.option_box(
+                self.burn.verify,
+                words::verify_label(lang),
+                Some(|on| Message::Burn(BurnMessage::ToggleVerify(on))),
+                Focus::Verify,
+            ),
+        ]
+    }
+
+    fn burn_entry<'a>(
+        &'a self,
+        label: &'a str,
+        hint: &'a str,
+        typed: &'a str,
+        input: fn(String) -> Message,
+        focus: Focus,
+    ) -> Element<'a, Message> {
+        row![
+            ring(
+                text_input(hint, typed)
+                    .on_input(input)
+                    .padding(8)
+                    .size(14)
+                    .width(180)
+                    .style(theme::input_style),
+                self.has_focus(focus),
+            ),
+            text(label).size(13),
+        ]
+        .spacing(8)
+        .align_y(iced::Center)
+        .into()
     }
 
     fn burn_recap<'a>(
@@ -125,10 +185,7 @@ impl App {
             text(recap::image_line(lang, &self.catalog, image)).size(14),
             text(words::drive_line(lang, drive)).size(14),
             text(words::disc_line(lang, drive)).size(14),
-            container(text(words::warning(lang, self.burn.erase)).size(13))
-                .padding([8, 12])
-                .width(Fill)
-                .style(theme::warning_banner),
+            self.burn_warnings(),
             ring(
                 button(text(words::button(lang, elapsed, empty)).size(14))
                     .on_press_maybe(ready.then_some(Message::StartWrite))
@@ -140,5 +197,16 @@ impl App {
         .extend(refused)
         .spacing(8)
         .into()
+    }
+
+    fn burn_warnings(&self) -> Element<'_, Message> {
+        let lines = words::warnings(self.lang, &self.burn)
+            .into_iter()
+            .map(|line| text(line).size(13).into());
+        container(Column::with_children(lines).spacing(4))
+            .padding([8, 12])
+            .width(Fill)
+            .style(theme::warning_banner)
+            .into()
     }
 }

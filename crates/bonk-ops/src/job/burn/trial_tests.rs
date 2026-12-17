@@ -103,3 +103,46 @@ fn a_drive_that_drops_the_test_write_bit_burns_nothing() {
     assert!(refusal.message.contains("cannot burn in test mode"));
     assert!(still_blank(&bench));
 }
+
+#[test]
+fn the_checks_of_a_burn_keep_their_messages() {
+    let bench = Bench::new(Sim::blank(CD_R, CD_R_BLOCKS), "trial-checks", &image(5000));
+    let base = bench.job();
+    for (job, message) in [
+        (
+            BurnJob {
+                copies: 0,
+                ..base.clone()
+            },
+            "a burn makes one copy or more",
+        ),
+        (
+            BurnJob {
+                copies: 2,
+                ..test_job(&bench)
+            },
+            "a test burn writes nothing, so it makes no copies",
+        ),
+        (
+            BurnJob {
+                erase: true,
+                ..test_job(&bench)
+            },
+            "a test burn writes nothing, so it erases nothing",
+        ),
+        (
+            BurnJob {
+                speed: Some(0),
+                ..base.clone()
+            },
+            "a burn speed is a multiple of 1x, from 1",
+        ),
+    ] {
+        let refusal = checked(&job).unwrap_err();
+        assert_eq!(refusal.code, Code::InvalidArgument);
+        assert_eq!(refusal.message, message);
+        let typed = BurnRefusal::of(job.options(), job.copies, None).unwrap();
+        assert_eq!(typed.to_string(), message);
+    }
+    assert_eq!(checked(&base).unwrap(), base.options());
+}

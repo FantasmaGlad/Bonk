@@ -9,6 +9,7 @@ pub(super) fn writing_in_progress() -> App {
         done: 1,
         total: Some(2),
         rate: 0.0,
+        copy: None,
     };
     app
 }

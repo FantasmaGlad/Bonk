@@ -121,6 +121,7 @@ fn write_samples(model: &mut Model) -> Vec<Value> {
         done: 1 << 20,
         total: Some(4 << 20),
         rate: 1_048_576.0,
+        copy: None,
     }));
     samples.push(state(model));
     let _ = model.update(Message::Write(Event::Finished(Outcome::Failed {
@@ -152,6 +153,7 @@ fn vault_samples(model: &mut Model) -> Vec<Value> {
         done: 1 << 20,
         total: Some(4 << 20),
         rate: 1_048_576.0,
+        copy: None,
     })));
     samples.push(state(model));
     samples

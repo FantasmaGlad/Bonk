@@ -176,6 +176,7 @@ fn progress_then_result() {
         done: 1_000_000,
         total: Some(4_000_000),
         rate: 2e6,
+        copy: None,
     }));
     assert!(matches!(
         &app.write,
@@ -220,6 +221,7 @@ fn failure_shows_with_its_code_and_its_help_command() {
         done: 0,
         total: None,
         rate: 0.0,
+        copy: None,
     };
     let _ = app.update(Message::Write(transfer::Event::Finished(Outcome::Failed {
         code: Some("E4004".into()),
