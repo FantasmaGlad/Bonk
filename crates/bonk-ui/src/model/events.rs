@@ -72,6 +72,10 @@ pub(super) fn burn_event(message: &crate::burn::BurnMessage) -> Option<(&'static
     use crate::burn::BurnMessage;
     match message {
         BurnMessage::ToggleErase(on) => Some(("toggle_erase", on.to_string())),
+        BurnMessage::ToggleTest(on) => Some(("toggle_test_burn", on.to_string())),
+        BurnMessage::Speed(_) => Some(("type_burn_speed", String::new())),
+        BurnMessage::Copies(_) => Some(("type_burn_copies", String::new())),
+        BurnMessage::ToggleVerify(on) => Some(("toggle_burn_verify", on.to_string())),
         BurnMessage::Drives(_) => None,
     }
 }

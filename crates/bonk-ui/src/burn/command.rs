@@ -6,6 +6,10 @@ pub struct BurnView<'a> {
     pub hash: &'a str,
     pub catalog_id: Option<&'a str>,
     pub erase: bool,
+    pub test: bool,
+    pub speed: Option<u16>,
+    pub copies: u16,
+    pub verify: bool,
     pub anyway: bool,
 }
 
@@ -19,10 +23,28 @@ impl BurnView<'_> {
         if self.anyway && self.catalog_id.is_some() {
             arguments.push("--anyway".to_owned());
         }
-        if self.erase {
-            arguments.push("--erase".to_owned());
-        }
+        arguments.extend(self.options());
         arguments
+    }
+
+    fn options(&self) -> Vec<String> {
+        let mut options = Vec::new();
+        if self.erase {
+            options.push("--erase".to_owned());
+        }
+        if self.test {
+            options.push("--test".to_owned());
+        }
+        if let Some(speed) = self.speed {
+            options.extend(["--speed".to_owned(), speed.to_string()]);
+        }
+        if self.copies != 1 {
+            options.extend(["--copies".to_owned(), self.copies.to_string()]);
+        }
+        if !self.verify {
+            options.push("--no-verify".to_owned());
+        }
+        options
     }
 
     fn given_file(&self) -> Vec<String> {

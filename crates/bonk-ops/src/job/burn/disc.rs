@@ -23,7 +23,7 @@ pub(super) fn refused(error: OpticalError, fallback: Code) -> JobError {
         | OpticalError::NeedsErase
         | OpticalError::TestProfile(_)
         | OpticalError::TestIgnored => Code::DiscRefused,
-        OpticalError::TestErase | OpticalError::NoSpeed => Code::InvalidArgument,
+        OpticalError::Options(_) => Code::InvalidArgument,
         OpticalError::TooSmall { .. } => Code::SourceTooLarge,
         OpticalError::Image(_) => Code::SourceUnreadable,
         OpticalError::Open { .. } | OpticalError::Command { .. } | OpticalError::Reply(_) => {

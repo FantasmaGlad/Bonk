@@ -15,10 +15,10 @@ mod write;
 
 pub use backup::{BackupDone, BackupJob, backup};
 pub use burn::{
-    BurnDone, BurnJob, BurnOptions, BurnedTrack, CopyCount, DiscBackupDone, DiscBackupJob,
-    DiscReference, DiscReport, DiscVerifyDone, DiscVerifyJob, DriveInfo, DrivesFn, InsertedDisc,
-    OpenDriveFn, Optical, Tray, UsbBurner, UsbDisc, backup_disc, burn, disc_room, disc_takes,
-    is_optical_drive, optical_drives, usb_burner, verify_disc,
+    BurnDone, BurnJob, BurnOptions, BurnRefusal, BurnedTrack, CopyCount, DiscBackupDone,
+    DiscBackupJob, DiscReference, DiscReport, DiscVerifyDone, DiscVerifyJob, DriveInfo, DrivesFn,
+    InsertedDisc, OpenDriveFn, Optical, OptionRefusal, Tray, UsbBurner, UsbDisc, backup_disc, burn,
+    disc_room, disc_takes, is_optical_drive, optical_drives, test_discs, usb_burner, verify_disc,
 };
 pub use extract::{ExtractDone, ExtractReport, ExtractVerify, Extraction, Firmware};
 pub use format::{FormatJob, default_filesystem, format};

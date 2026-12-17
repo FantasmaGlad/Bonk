@@ -1,3 +1,4 @@
+use std::fmt;
 use std::io::Read;
 
 use super::info::DiscInfo;
@@ -36,15 +37,36 @@ pub struct BurnOptions {
     pub speed: Option<u16>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OptionRefusal {
+    TestErase,
+    NoSpeed,
+}
+
+impl fmt::Display for OptionRefusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::TestErase => "a test burn writes nothing, so it erases nothing",
+            Self::NoSpeed => "a burn speed is a multiple of 1x, from 1",
+        })
+    }
+}
+
 impl BurnOptions {
-    pub fn valid(self) -> Result<Self, OpticalError> {
+    #[must_use]
+    pub fn refusal(self) -> Option<OptionRefusal> {
         if self.test && self.erase {
-            Err(OpticalError::TestErase)
+            Some(OptionRefusal::TestErase)
         } else if self.speed == Some(0) {
-            Err(OpticalError::NoSpeed)
+            Some(OptionRefusal::NoSpeed)
         } else {
-            Ok(self)
+            None
         }
+    }
+
+    pub fn valid(self) -> Result<Self, OpticalError> {
+        self.refusal()
+            .map_or(Ok(self), |refusal| Err(OpticalError::Options(refusal)))
     }
 }
 

@@ -4,7 +4,8 @@ use std::io;
 
 use bonk_hal::{EnumerateError, Lang, format_size};
 
-use crate::disc::KINDS;
+use crate::disc::{KINDS, test_discs};
+use crate::mmc::OptionRefusal;
 use crate::scsi::ScsiError;
 
 #[derive(Debug)]
@@ -26,9 +27,8 @@ pub enum OpticalError {
     NotBlank,
     NeedsErase,
     TestProfile(u16),
-    TestErase,
+    Options(OptionRefusal),
     TestIgnored,
-    NoSpeed,
     TooSmall {
         needed: u64,
         available: u64,
@@ -84,11 +84,10 @@ impl fmt::Display for OpticalError {
                     tested_labels()
                 )
             }
-            Self::TestErase => f.write_str("a test burn writes nothing, so it erases nothing"),
+            Self::Options(refusal) => refusal.fmt(f),
             Self::TestIgnored => {
                 f.write_str("the drive drops the Test Write bit: it cannot burn in test mode")
             }
-            Self::NoSpeed => f.write_str("a burn speed is a multiple of 1x, from 1"),
             Self::TooSmall { needed, available } => write!(
                 f,
                 "the image takes {} and the disc holds {}",
@@ -101,11 +100,7 @@ impl fmt::Display for OpticalError {
 }
 
 fn tested_labels() -> String {
-    let labels: Vec<&str> = KINDS
-        .iter()
-        .filter(|kind| kind.tested())
-        .map(|kind| kind.label)
-        .collect();
+    let labels = test_discs();
     match labels.split_last() {
         Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
         _ => labels.concat(),

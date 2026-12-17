@@ -155,6 +155,10 @@ pub enum Focus {
     Raw,
     Mbr,
     Erase,
+    Test,
+    Speed,
+    Copies,
+    Verify,
     Action,
     Copy,
 }

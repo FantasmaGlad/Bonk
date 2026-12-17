@@ -226,43 +226,97 @@ fn window_vault_download_and_cache_are_accepted_by_the_cli() -> Result<(), Strin
     Ok(())
 }
 
-#[test]
-fn window_burns_are_accepted_by_the_cli() -> Result<(), String> {
-    use bonk_ui::burn::{BurnView, burn_args, equivalent_command};
-    let hex = "a".repeat(64);
+fn permitted_burn_options() -> Vec<bonk_ui::burn::BurnState> {
+    use bonk_ui::burn::BurnState;
+    let mut permitted = Vec::new();
+    for bits in 0..4u8 {
+        for speed in ["", "1", "48"] {
+            for copies in ["", "2", "99"] {
+                for verify in [true, false] {
+                    let state = BurnState {
+                        erase: bits & 1 != 0,
+                        test: bits & 2 != 0,
+                        speed: speed.to_owned(),
+                        copies: copies.to_owned(),
+                        verify,
+                        ..BurnState::default()
+                    };
+                    if state.refusal(None).is_none() {
+                        permitted.push(state);
+                    }
+                }
+            }
+        }
+    }
+    permitted
+}
+
+fn window_burn_views(hex: &str) -> Vec<bonk_ui::burn::BurnView<'_>> {
+    use bonk_ui::burn::BurnView;
     let file = |image, hash, erase| BurnView {
         image,
         hash,
         catalog_id: None,
         erase,
+        test: false,
+        speed: None,
+        copies: 1,
+        verify: true,
         anyway: false,
     };
-    let views = [
+    let mut views = vec![
         file(IMAGES[1], "", false),
-        file(IMAGES[2], &hex, true),
+        file(IMAGES[2], hex, true),
         BurnView {
             catalog_id: Some("debian-13-netinst-x86_64"),
-            ..file("https://d/debian.iso", &hex, true)
+            ..file("https://d/debian.iso", hex, true)
         },
         BurnView {
             catalog_id: Some("raspberry-pi-os-arm64"),
             anyway: true,
-            ..file("https://r/pi.img.xz", &hex, false)
+            ..file("https://r/pi.img.xz", hex, false)
         },
     ];
+    for (i, state) in permitted_burn_options().iter().enumerate() {
+        let Ok(choice) = state.choice() else {
+            continue;
+        };
+        views.push(BurnView {
+            erase: choice.options.erase,
+            test: choice.options.test,
+            speed: choice.options.speed,
+            copies: choice.copies,
+            verify: choice.verify,
+            ..views[i % 3]
+        });
+    }
+    views
+}
+
+#[test]
+fn window_burns_are_accepted_by_the_cli() -> Result<(), String> {
+    use bonk_ui::burn::{burn_args, equivalent_command};
+    let hex = "a".repeat(64);
+    let views = window_burn_views(&hex);
+    assert_eq!(views.len(), 4 + 2 * 3 * 3 * 2 + 3 * 2);
     for drive in ["usb-HL-DT-ST_DVDRAM_GP57", "drive with space"] {
-        for view in views {
+        for view in &views {
             for proxy in [None, Some("socks5h://127.0.0.1:9050")] {
-                let args = burn_args(drive, view, proxy);
+                let args = burn_args(drive, *view, proxy);
                 bonk_cli::check_args(&args).map_err(|e| format!("{args:?} refused: {e}"))?;
             }
-            let command = equivalent_command(drive, view);
+            let command = equivalent_command(drive, *view);
             let words = bonk_cli::check_command_line(&command)
                 .map_err(|e| format!("{command:?} refused: {e}"))?;
             assert_eq!(words[1..3], ["burn", drive], "{command:?}");
-            assert_eq!(words.iter().any(|word| word == "--erase"), view.erase);
-            assert_eq!(words.iter().any(|word| word == "--anyway"), view.anyway);
-            assert!(words.iter().any(|word| word == "--yes"));
+            let has = |flag: &str| words.iter().any(|word| word == flag);
+            assert_eq!(has("--erase"), view.erase);
+            assert_eq!(has("--anyway"), view.anyway);
+            assert_eq!(has("--test"), view.test);
+            assert_eq!(has("--speed"), view.speed.is_some());
+            assert_eq!(has("--copies"), view.copies != 1);
+            assert_eq!(has("--no-verify"), !view.verify);
+            assert!(has("--yes"));
         }
     }
     Ok(())

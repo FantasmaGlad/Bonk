@@ -17,7 +17,7 @@ use std::ops::Range;
 use std::thread;
 use std::time::{Duration, Instant};
 
-pub use burn::{BurnOptions, Burned, Fit, Phase};
+pub use burn::{BurnOptions, Burned, Fit, OptionRefusal, Phase};
 pub(crate) use info::be32;
 pub use info::{DiscInfo, Status, TrackInfo};
 use info::{PROFILE_LIST, profile_list};

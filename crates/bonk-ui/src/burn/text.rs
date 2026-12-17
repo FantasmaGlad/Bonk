@@ -1,8 +1,10 @@
 use std::time::Duration;
 
 use bonk_hal::{Lang, bus_label};
-use bonk_ops::job::{DriveInfo, InsertedDisc};
+use bonk_ops::job::{BurnRefusal, DriveInfo, InsertedDisc, OptionRefusal, test_discs};
 
+use super::{BurnState, Entry, Refusal};
+use crate::errors::technical;
 use crate::model::WRITE_DELAY;
 use crate::text::seconds_left;
 
@@ -109,6 +111,130 @@ pub fn erase_label(lang: Lang) -> &'static str {
         "Erase a rewritable disc that holds data, then burn",
         "Effacer un disque réinscriptible qui contient des données, puis graver",
     )
+}
+
+#[must_use]
+pub fn test_label(lang: Lang) -> &'static str {
+    lang.pick(
+        "Test burn: the drive runs the whole burn with the laser off and writes nothing",
+        "Gravure d'essai : le graveur fait toute la gravure laser éteint et n'écrit rien",
+    )
+}
+
+#[must_use]
+pub fn speed_label(lang: Lang) -> &'static str {
+    lang.pick("Speed, 4 for 4x", "Vitesse, 4 pour 4x")
+}
+
+#[must_use]
+pub fn speed_hint(lang: Lang) -> &'static str {
+    lang.pick("chosen by the drive", "choisie par le graveur")
+}
+
+#[must_use]
+pub fn copies_label(lang: Lang) -> &'static str {
+    lang.pick(
+        "Copies: after each disc, the tray opens for the next blank one",
+        "Copies : après chaque disque, le tiroir s'ouvre pour le vierge suivant",
+    )
+}
+
+#[must_use]
+pub fn copies_hint(lang: Lang) -> &'static str {
+    lang.pick("1 by default", "1 par défaut")
+}
+
+#[must_use]
+pub fn verify_label(lang: Lang) -> &'static str {
+    lang.pick(
+        "Read the disc back and compare it with the image after the burn",
+        "Relire le disque et le comparer à l'image après la gravure",
+    )
+}
+
+#[must_use]
+pub fn warnings(lang: Lang, burn: &BurnState) -> Vec<String> {
+    let first = if burn.test {
+        lang.pick(
+            "Test burn: nothing will be written to the disc.",
+            "Gravure d'essai : rien ne sera écrit sur le disque.",
+        )
+    } else {
+        warning(lang, burn.erase)
+    };
+    let mut lines = vec![first.to_owned()];
+    if let Ok(choice) = burn.choice()
+        && choice.copies > 1
+    {
+        let copies = choice.copies;
+        lines.push(match lang {
+            Lang::En => format!(
+                "{copies} discs will be burned one after the other: insert a blank disc each time the tray opens."
+            ),
+            Lang::Fr => format!(
+                "{copies} disques seront gravés l'un après l'autre : insérez un disque vierge à chaque ouverture du tiroir."
+            ),
+        });
+    }
+    if !burn.verify {
+        lines.push(
+            lang.pick(
+                "The disc will not be read back or compared with the image: a faulty burn will go unnoticed.",
+                "Le disque ne sera ni relu ni comparé à l'image : une gravure défectueuse passera inaperçue.",
+            )
+            .to_owned(),
+        );
+    }
+    lines
+}
+
+#[must_use]
+pub fn refusal(lang: Lang, refusal: Refusal) -> String {
+    match (refusal, lang) {
+        (Refusal::Entry(Entry::Speed), _) => lang
+            .pick(
+                "The speed is a whole number, 4 for 4x.",
+                "La vitesse est un nombre entier, 4 pour 4x.",
+            )
+            .to_owned(),
+        (Refusal::Entry(Entry::Copies), _) => lang
+            .pick(
+                "The number of copies is a whole number.",
+                "Le nombre de copies est un nombre entier.",
+            )
+            .to_owned(),
+        (Refusal::Burn(refused), Lang::En) => sentence(refused),
+        (Refusal::Burn(refused), Lang::Fr) => french(refused),
+    }
+}
+
+fn sentence(core: impl std::fmt::Display) -> String {
+    format!("{}.", technical(&core.to_string()))
+}
+
+fn french(refusal: BurnRefusal) -> String {
+    let text = match refusal {
+        BurnRefusal::TestDisc(kind) => {
+            let discs = test_discs();
+            let takes = match discs.split_last() {
+                Some((last, rest)) if !rest.is_empty() => format!("{} ou {last}", rest.join(", ")),
+                _ => discs.concat(),
+            };
+            return format!(
+                "Un disque {} ne se grave pas en mode essai : une gravure d'essai prend un disque vierge {takes}.",
+                kind.label
+            );
+        }
+        BurnRefusal::NoCopy => "Une gravure fait une copie ou plus.",
+        BurnRefusal::TestCopies => "Une gravure d'essai n'écrit rien : elle ne fait aucune copie.",
+        BurnRefusal::Options(OptionRefusal::TestErase) => {
+            "Une gravure d'essai n'écrit rien : elle n'efface rien."
+        }
+        BurnRefusal::Options(OptionRefusal::NoSpeed) => {
+            "Une vitesse de gravure est un multiple de 1x, à partir de 1."
+        }
+    };
+    text.to_owned()
 }
 
 #[must_use]

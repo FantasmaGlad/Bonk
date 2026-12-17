@@ -1,5 +1,5 @@
 use super::tests::{drive, image};
-use super::{BLOCK, BurnOptions, Burned, Mmc};
+use super::{BLOCK, BurnOptions, Burned, Mmc, OptionRefusal};
 use crate::disc::Family;
 use crate::error::OpticalError;
 use crate::sim::Sim;
@@ -76,7 +76,7 @@ fn without_a_speed_the_drive_keeps_its_own_and_a_null_speed_is_refused() {
     let mut null = drive(Sim::blank(0x09, 1000));
     assert!(matches!(
         burn_at(&mut null, at(0)),
-        Err(OpticalError::NoSpeed)
+        Err(OpticalError::Options(OptionRefusal::NoSpeed))
     ));
     assert!(null.scsi.log.is_empty());
 }

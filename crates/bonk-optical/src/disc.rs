@@ -166,6 +166,17 @@ pub static KINDS: [Kind; 20] = [
     ),
 ];
 
+#[must_use]
+pub fn test_discs() -> Vec<&'static str> {
+    let mut labels: Vec<&'static str> = KINDS
+        .iter()
+        .filter(|kind| kind.tested())
+        .map(|kind| kind.label)
+        .collect();
+    labels.dedup();
+    labels
+}
+
 pub(crate) fn recordable(records: impl Fn(&Kind) -> bool) -> Vec<&'static Kind> {
     let mut kinds: Vec<&'static Kind> = KINDS
         .iter()

@@ -58,6 +58,9 @@ impl Model {
         }
         if drive {
             order.push(Focus::Erase);
+            if self.advanced {
+                order.extend([Focus::Test, Focus::Speed, Focus::Copies, Focus::Verify]);
+            }
         }
         order.push(Focus::Action);
     }
@@ -183,13 +186,15 @@ impl Model {
             Some(Focus::Browse) => Message::BrowseImage,
             Some(Focus::Tor) if self.tor.is_some() => Message::ToggleTor(!self.use_tor),
             Some(Focus::Tor) => Message::OpenTorProject,
-            Some(focus @ (Focus::Raw | Focus::Mbr | Focus::Erase)) => {
-                match self.option_activation(&focus) {
-                    Some(message) => message,
-                    None => return Vec::new(),
-                }
+            Some(
+                focus @ (Focus::Raw | Focus::Mbr | Focus::Erase | Focus::Test | Focus::Verify),
+            ) => match self.option_activation(&focus) {
+                Some(message) => message,
+                None => return Vec::new(),
+            },
+            Some(Focus::Image | Focus::Hash | Focus::Speed | Focus::Copies) | None => {
+                return Vec::new();
             }
-            Some(Focus::Image | Focus::Hash) | None => return Vec::new(),
             Some(Focus::Action) => match self.write {
                 WriteState::Draft { .. } => Message::StartWrite,
                 WriteState::Running { .. } => Message::CancelWrite,
@@ -212,6 +217,8 @@ impl Model {
             Focus::Raw => Some(Message::ToggleRaw(!raw)),
             Focus::Mbr => Some(Message::ToggleMbr(!mbr)),
             Focus::Erase => Some(Message::Burn(BurnMessage::ToggleErase(!self.burn.erase))),
+            Focus::Test => Some(Message::Burn(BurnMessage::ToggleTest(!self.burn.test))),
+            Focus::Verify => Some(Message::Burn(BurnMessage::ToggleVerify(!self.burn.verify))),
             _ => None,
         }
     }
@@ -304,6 +311,10 @@ fn in_disk_area(focus: &Focus) -> bool {
             | Focus::Raw
             | Focus::Mbr
             | Focus::Erase
+            | Focus::Test
+            | Focus::Speed
+            | Focus::Copies
+            | Focus::Verify
             | Focus::Action
             | Focus::Copy
     )
