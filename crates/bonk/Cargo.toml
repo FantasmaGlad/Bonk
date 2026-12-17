@@ -38,7 +38,7 @@ section = "utils"
 priority = "optional"
 depends = "libc6"
 recommends = "udisks2, polkitd | policykit-1"
-extended-description = "Bootable media writer for USB drives, external disks, CD, DVD and BD, with a window and a command line."
+extended-description = "Writes bootable images to USB drives and external disks and burns them to CD, DVD and BD, with a window and a command line."
 assets = [
     ["target/release/bonk", "usr/bin/", "755"],
     ["../../LICENSE", "usr/share/doc/bonk/copyright", "644"],

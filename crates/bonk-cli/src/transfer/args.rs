@@ -152,7 +152,7 @@ pub(crate) struct WriteArgs {
     #[arg(required_unless_present = "image", conflicts_with = "image")]
     pub(super) source: Option<PathBuf>,
 
-    /// File to take as the image in a zip archive that holds several
+    /// File to take as the image in a zip or 7z archive that holds several
     #[arg(long, value_name = "NAME")]
     pub(super) entry: Option<String>,
 
@@ -247,7 +247,7 @@ pub(crate) struct VerifyArgs {
     #[arg(required_unless_present = "image", conflicts_with = "image")]
     pub(super) source: Option<PathBuf>,
 
-    /// File to take as the image in a zip archive that holds several
+    /// File to take as the image in a zip or 7z archive that holds several
     #[arg(long, value_name = "NAME")]
     pub(super) entry: Option<String>,
 
