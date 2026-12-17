@@ -165,7 +165,7 @@ EAPI=8
 
 inherit {eclasses}
 
-DESCRIPTION="Write bootable images to USB drives and discs, {summary}"
+DESCRIPTION="Writes bootable images to USB drives and burns discs, {summary}"
 HOMEPAGE="https://bonk-os.app"
 RELEASE="https://packages.bonk-os.app/dl/gentoo/v${{PV}}"
 SRC_URI="
