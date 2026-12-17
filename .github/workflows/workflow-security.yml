@@ -70,6 +70,8 @@ jobs:
         run: .github/scripts/attested-test.sh
       - name: Check that the distribution hashes list every manifest once
         run: .github/scripts/distribution-hashes-test.sh
+      - name: Check that only a signed tag on main starts a release
+        run: .github/scripts/release-tag-test.sh
 
   zizmor:
     name: zizmor
