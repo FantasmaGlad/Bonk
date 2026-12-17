@@ -153,7 +153,7 @@ def ebuild(package: str) -> str:
         f"\t{arch}? ( ${{RELEASE}}/{package}_${{PV}}-1_{deb}.deb )\n" for arch, deb in GENTOO_ARCHES.items()
     )
     keywords = " ".join(f"~{arch}" for arch in GENTOO_ARCHES)
-    summary = "command line only" if cli else "with a window and a command line"
+    summary = "command line only" if cli else "window and command line"
     eclasses = "optfeature unpacker" if cli else "optfeature unpacker xdg"
     depend = "\t!sys-apps/bonk\n\t!sys-apps/bonk-bin\n" if cli else "\tsys-libs/glibc\n\t!sys-apps/bonk\n\t!sys-apps/bonk-cli-bin\n"
     desktop = "" if cli else "\tinsinto /usr/share\n\tdoins -r usr/share/applications usr/share/icons\n"
