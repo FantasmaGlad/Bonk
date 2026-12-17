@@ -114,7 +114,7 @@ The command line only, in `~/.local/bin`, added to the shell's `PATH`; its check
 curl -fsSL https://packages.bonk-os.app/install.sh | sh
 ```
 
-Outside Termux, run the script again to update. To uninstall, delete `~/.local/bin/bonk` and the `PATH` line the script added to `~/.zshrc`, `~/.bashrc`, `~/.bash_profile` or `~/.profile`. In Termux, `pkg uninstall bonk` removes it; the repository is in `$PREFIX/etc/apt/sources.list.d/bonk.list` and its key in `$PREFIX/etc/apt/trusted.gpg.d/bonk.asc`.
+Outside Termux, run the script again to update. To uninstall, delete `~/.local/bin/bonk` and the `PATH` line the script added to `~/.zshrc`, `~/.bashrc`, `~/.bash_profile` or `~/.profile`. In Termux, to uninstall: `pkg uninstall bonk`, then delete `$PREFIX/etc/apt/sources.list.d/bonk.list` and `$PREFIX/etc/apt/trusted.gpg.d/bonk.asc`.
 
 ### <img src="docs/icons/freebsd.png" width="20" height="20" valign="middle" alt="FreeBSD"> FreeBSD
 

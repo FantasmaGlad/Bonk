@@ -8,7 +8,7 @@ from pathlib import Path
 REPO = "FantasmaGlad/Bonk"
 DESCRIPTION = "Writes bootable images to USB drives and external disks and burns them to CD, DVD and BD on Linux, with a graphical and a command-line interface."
 HOMEBREW_DESCRIPTION = "Writes bootable images to USB drives and burns them to CD, DVD and BD on Linux"
-LINUX_DESCRIPTION = "Bootable media writer for USB drives, external disks, CD, DVD and BD"
+LINUX_DESCRIPTION = "Writes bootable images to USB drives and external disks and burns them to CD, DVD and BD"
 DESCRIPTION_FR = "Écrit des images amorçables sur clés USB et disques externes et les grave sur CD, DVD et BD sous Linux, avec une interface graphique et une ligne de commande."
 LICENSE = "MIT"
 
@@ -65,7 +65,7 @@ def scoop(r: Release) -> str:
     return json.dumps(manifest, indent=2) + "\n"
 
 
-HOMEBREW_CLI_DESCRIPTION = "Bonk without a window: bootable media writer, command line only"
+HOMEBREW_CLI_DESCRIPTION = "Writes bootable images to USB drives and burns discs on Linux, command line only"
 
 
 def homebrew(r: Release, package: str = "bonk") -> str:

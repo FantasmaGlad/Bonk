@@ -18,10 +18,10 @@ name=$(basename "$archive" .tar.gz)
 release=${name%-freebsd-*}
 if [[ "$release" == bonk-cli-* ]]; then
   package=bonk-cli
-  comment="Writes bootable images to USB drives and burns them to CD, DVD and BD on Linux, command line only"
+  comment="Writes bootable images to USB drives, command line only"
 else
   package=bonk
-  comment="Writes bootable images to USB drives and burns them to CD, DVD and BD on Linux"
+  comment="Writes bootable images to USB drives"
 fi
 version=${release#"$package"-}
 
