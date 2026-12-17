@@ -32,7 +32,7 @@ pub use enumerate::{
     enumerate_disks_recorded,
 };
 pub use image::{Access, FileDevice, same_file};
-pub use lang::{Lang, format_size};
+pub use lang::{Lang, either, format_size};
 #[cfg(target_os = "linux")]
 pub use node::BlockNode;
 pub use platform::{Elevation, OpenedDisk, Platform};

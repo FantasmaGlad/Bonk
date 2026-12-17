@@ -93,7 +93,7 @@ fn the_advanced_section_offers_the_burn_options_and_says_what_they_drop() {
     let options = [
         "Gravure d'essai : le graveur fait toute la gravure laser éteint et n'écrit rien",
         "Vitesse, 4 pour 4x",
-        "Copies : après chaque disque, le tiroir s'ouvre pour le vierge suivant",
+        "Copies : après chaque disque, le tiroir s'ouvre pour le disque vierge suivant",
         "Relire le disque et le comparer à l'image après la gravure",
     ];
     let unverified = "Le disque ne sera ni relu ni comparé à l'image : une gravure défectueuse passera inaperçue.";
@@ -132,17 +132,22 @@ fn an_option_set_in_the_closed_advanced_section_stays_in_the_warning() {
     ));
     let write_once = "Un disque inscriptible une seule fois ne se grave qu'une fois : une gravure interrompue le rend inutilisable.";
     assert!(!shows(&app, write_once));
+    let two = "2 disques seront gravés l'un après l'autre : insérez un disque vierge à chaque ouverture du tiroir.";
+    let _ = app.update(Message::Burn(BurnMessage::Copies("2".to_owned())));
+    assert!(!shows(&app, two));
+    assert!(shows(
+        &app,
+        "Une gravure d'essai n'écrit rien : elle ne fait aucune copie."
+    ));
     let _ = app.update(Message::Burn(BurnMessage::ToggleTest(false)));
     assert!(shows(&app, write_once));
-    let _ = app.update(Message::Burn(BurnMessage::Copies("2".to_owned())));
     assert!(!shows(
         &app,
         "Gravure d'essai : rien ne sera écrit sur le disque."
     ));
-    assert!(shows(
-        &app,
-        "2 disques seront gravés l'un après l'autre : insérez un disque vierge à chaque ouverture du tiroir."
-    ));
+    assert!(shows(&app, two));
+    let _ = app.update(Message::Burn(BurnMessage::Speed("8".to_owned())));
+    assert!(shows(&app, "Vitesse demandée au graveur : 8x."));
 }
 
 #[test]
@@ -161,14 +166,29 @@ fn a_burn_waits_three_seconds_then_runs_and_shows_its_result() {
         done: 0,
         total: None,
         rate: 0.0,
+        copy: None,
     }));
     assert!(shows(&app, "Effacement du disque...") && shows(&app, "Annuler"));
+    assert!(!shows(&app, "Disque 2 sur 3"));
+    let _ = app.update(Message::Write(transfer::Event::Progress {
+        phase: Phase::Write,
+        done: 0,
+        total: Some(16_000_000),
+        rate: 0.0,
+        copy: Some(bonk_core::write::CopyNumber { number: 2, of: 3 }),
+    }));
+    assert!(shows(&app, "Disque 2 sur 3"));
     let _ = app.update(Message::Write(transfer::Event::Finished(Outcome::Burned(
         Burned {
             bytes: 16_000_000,
             verified: true,
             erased: true,
-            tray: Tray::Ejected,
+            test: false,
+            copies: bonk_ops::job::CopyCount {
+                asked: 1,
+                burned: 1,
+            },
+            tray: Some(Tray::Ejected),
         },
     ))));
     assert!(shows(

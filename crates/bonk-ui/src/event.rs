@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use bonk_core::write::Phase;
+use bonk_core::write::{CopyNumber, Phase};
 
 use crate::command::{ViewOptions, WriteView};
 
@@ -12,6 +12,7 @@ pub enum Event {
         done: u64,
         total: Option<u64>,
         rate: f64,
+        copy: Option<CopyNumber>,
     },
     Finished(Outcome),
 }
@@ -102,6 +103,7 @@ pub fn parse_line(line: &str) -> Option<Event> {
             done: value["bytes_done"].as_u64()?,
             total: value["bytes_total"].as_u64(),
             rate: value["bytes_per_second"].as_f64().unwrap_or(0.0),
+            copy: serde_json::from_value(value["copy"].clone()).unwrap_or(None),
         }),
         "result" if value["download"].is_object() => Some(Event::Finished(Outcome::Downloaded {
             path: value["download"]["path"].as_str()?.to_owned(),

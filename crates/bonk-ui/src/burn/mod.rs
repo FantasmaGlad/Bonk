@@ -7,10 +7,14 @@ mod choice;
 mod command;
 mod done;
 #[cfg(test)]
+mod done_tests;
+#[cfg(test)]
+mod options_tests;
+#[cfg(test)]
 mod tests;
 pub mod text;
 
-pub use choice::{Choice, Entry, Refusal};
+pub use choice::{Choice, Entry, Fault, Refusal};
 pub use command::{BurnView, burn_args, equivalent_command};
 pub use done::{Burned, burned, message};
 

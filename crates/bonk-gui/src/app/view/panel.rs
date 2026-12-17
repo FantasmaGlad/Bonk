@@ -4,7 +4,7 @@ use bonk_hal::Disk;
 use iced::Element;
 use iced::widget::{button, checkbox, column, container, progress_bar, row, text, text_input};
 
-use bonk_core::write::Phase;
+use bonk_core::write::{CopyNumber, Phase};
 
 use crate::theme;
 use crate::transfer::Outcome;
@@ -42,8 +42,11 @@ impl App {
                 done,
                 total,
                 rate,
+                copy,
                 ..
-            } => Some(boxed(self.running_panel(*phase, *done, *total, *rate))),
+            } => Some(boxed(
+                self.running_panel(*phase, *done, *total, *rate, *copy),
+            )),
             WriteState::Finished { outcome, .. } => Some(boxed(self.finished_panel(outcome))),
             WriteState::Idle | WriteState::Draft { .. } => None,
         }
@@ -297,22 +300,24 @@ impl App {
         done: u64,
         total: Option<u64>,
         rate: f64,
+        copy: Option<CopyNumber>,
     ) -> Element<'_, Message> {
         let lang = self.lang;
         let (line, fraction) = phrases::progress(lang, phase, done, total, rate);
-        column![
-            text(line).size(14),
-            progress_bar(0.0..=1.0, fraction).girth(14),
-            ring(
+        let disc = copy.map(|copy| text(bonk_ui::burn::text::copy_line(lang, copy)).size(14));
+        column![]
+            .extend(disc.map(Element::from))
+            .push(text(line).size(14))
+            .push(progress_bar(0.0..=1.0, fraction).girth(14))
+            .push(ring(
                 button(text(lang.pick("Cancel", "Annuler")).size(14))
                     .on_press(Message::CancelWrite)
                     .padding([6, 14])
                     .style(theme::primary_button),
                 self.has_focus(Focus::Action),
-            ),
-        ]
-        .spacing(8)
-        .into()
+            ))
+            .spacing(8)
+            .into()
     }
 
     fn finished_panel<'a>(&'a self, outcome: &Outcome) -> Element<'a, Message> {

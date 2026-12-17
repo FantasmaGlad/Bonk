@@ -290,6 +290,7 @@ impl Model {
                 done: d,
                 total: t,
                 rate: r,
+                ..
             } => (*phase, *done, *total, *rate) = (Some(p), d, t, r),
             Event::Finished(outcome) => {
                 let disk_id = disk_id.clone();
@@ -445,6 +446,7 @@ mod tests {
             done: 1 << 20,
             total: Some(4 << 20),
             rate: 2_000_000.0,
+            copy: None,
         }));
         assert!(
             matches!(model.vault, VaultState::Busy { rate, .. } if (rate - 2_000_000.0).abs() < f64::EPSILON)
@@ -473,6 +475,7 @@ mod tests {
             done: 0,
             total: None,
             rate: 0.0,
+            copy: None,
         };
         assert!(model.apply_vault(VaultMessage::Open).is_empty());
         assert!(matches!(model.vault, VaultState::Closed));

@@ -66,6 +66,7 @@ pub(crate) fn report(update: &Progress) -> Control {
         done: update.bytes_done,
         total: update.bytes_total,
         rate: update.bytes_per_second,
+        copy: update.copy,
     });
     if CANCEL.load(Ordering::SeqCst) {
         Control::Cancel

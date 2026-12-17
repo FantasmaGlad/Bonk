@@ -294,6 +294,7 @@ fn captures_writing(dir: &std::path::Path) -> Capture {
         done: 1_300_000_000,
         total: Some(2_100_000_000),
         rate: 41e6,
+        copy: None,
     }));
     capture(&writing, 760.0, dir, "window-progress")
 }

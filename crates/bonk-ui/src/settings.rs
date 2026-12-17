@@ -272,6 +272,7 @@ mod tests {
             done: 0,
             total: None,
             rate: 0.0,
+            copy: None,
         };
         assert!(!model.can_relaunch());
         assert!(

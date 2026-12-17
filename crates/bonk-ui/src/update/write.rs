@@ -145,6 +145,7 @@ impl Model {
             done: 0,
             total: None,
             rate: 0.0,
+            copy: None,
         };
         vec![Effect::StartWrite(args)]
     }
@@ -158,16 +159,18 @@ impl Model {
                     done: d,
                     total: t,
                     rate: r,
+                    copy: c,
                 },
                 WriteState::Running {
                     phase,
                     done,
                     total,
                     rate,
+                    copy,
                     ..
                 },
             ) => {
-                (*phase, *done, *total, *rate) = (p, d, t, r);
+                (*phase, *done, *total, *rate, *copy) = (p, d, t, r, c);
             }
             (Event::Finished(outcome), WriteState::Running { disk_id, .. }) => {
                 log::info!(target: "bonk::gui", outcome = format!("{outcome:?}").as_str(); "write finished");

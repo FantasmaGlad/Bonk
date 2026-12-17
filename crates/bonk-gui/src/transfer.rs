@@ -145,7 +145,8 @@ mod tests {
                 phase: Phase::Write,
                 done: 1_048_576,
                 total: Some(4_194_304),
-                rate: 1e7
+                rate: 1e7,
+                copy: None,
             })
         );
         let unknown_total = r#"{"event":"progress","phase":"verify","bytes_done":5,"bytes_total":null,"bytes_per_second":0.0}"#;

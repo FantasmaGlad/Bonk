@@ -184,6 +184,7 @@ pub enum WriteState {
         done: u64,
         total: Option<u64>,
         rate: f64,
+        copy: Option<bonk_core::write::CopyNumber>,
     },
     Finished {
         disk_id: String,

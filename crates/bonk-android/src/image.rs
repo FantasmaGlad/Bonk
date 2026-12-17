@@ -118,6 +118,7 @@ fn fetch(
                 done: advance.done,
                 total: advance.total,
                 rate: advance.done as f64 / started.elapsed().as_secs_f64().max(0.001),
+                copy: None,
             });
         }
     };

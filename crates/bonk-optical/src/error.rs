@@ -2,7 +2,7 @@ use std::error::Error;
 use std::fmt;
 use std::io;
 
-use bonk_hal::{EnumerateError, Lang, format_size};
+use bonk_hal::{EnumerateError, Lang, either, format_size};
 
 use crate::disc::{KINDS, test_discs};
 use crate::mmc::OptionRefusal;
@@ -100,11 +100,7 @@ impl fmt::Display for OpticalError {
 }
 
 fn tested_labels() -> String {
-    let labels = test_discs();
-    match labels.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
-        _ => labels.concat(),
-    }
+    either(&test_discs(), Lang::En)
 }
 
 impl Error for OpticalError {

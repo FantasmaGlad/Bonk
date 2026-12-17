@@ -94,6 +94,7 @@ impl Model {
                 done,
                 total,
                 rate,
+                ..
             } => {
                 *step = Some(Step {
                     phase,
