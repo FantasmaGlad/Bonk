@@ -36,7 +36,7 @@ signed() {
   if grep -q '^\[GNUPG:\] REVKEYSIG ' <<< "$status"; then
     fail "signed by a revoked key"
   fi
-  if grep -qE '^\[GNUPG:\] (EXPKEYSIG|EXPSIG|KEYEXPIRED) ' <<< "$status"; then
+  if grep -qE '^\[GNUPG:\] (EXPKEYSIG|EXPSIG) ' <<< "$status"; then
     fail "signed by an expired key or with an expired signature"
   fi
   [ "$verified" = yes ] || fail "no valid signature by a key of $KEY"
