@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    paths: [".github/**"]
+    paths: [".github/**", "docs/security/bonk-release-key.asc"]
   workflow_dispatch:
 
 permissions:
@@ -24,8 +24,9 @@ jobs:
       pull-requests: read
     outputs:
       workflows: ${{ steps.scope.outputs.workflows }}
+      scripts: ${{ steps.scope.outputs.scripts }}
     steps:
-      - name: Look for changes under .github
+      - name: Look for changes under .github and to the release key
         id: scope
         env:
           GH_TOKEN: ${{ github.token }}
@@ -33,11 +34,17 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          if [ "$EVENT" != pull_request ] || gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' | grep -q '^\.github/'; then
-            echo "workflows=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "workflows=false" >> "$GITHUB_OUTPUT"
+          workflows=true
+          scripts=true
+          if [ "$EVENT" = pull_request ]; then
+            files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
+            grep -q '^\.github/' <<< "$files" || workflows=false
+            grep -qE '^(\.github/|docs/security/bonk-release-key\.asc$)' <<< "$files" || scripts=false
           fi
+          {
+            echo "workflows=$workflows"
+            echo "scripts=$scripts"
+          } >> "$GITHUB_OUTPUT"
 
   actionlint:
     name: actionlint
@@ -58,7 +65,7 @@ jobs:
   release-scripts:
     name: release scripts
     needs: scope
-    if: needs.scope.outputs.workflows == 'true'
+    if: needs.scope.outputs.scripts == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
