@@ -180,8 +180,10 @@ jobs:
           done
           rm -rf "$GNUPGHOME"
           echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
-      - name: Attach the signature to the GitHub release
-        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber release/SHA256SUMS.asc release/bonk-release-key.asc
+      - name: Attach the signatures to the GitHub release
+        run: |
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber release/SHA256SUMS.asc \
+            release/SHA256SUMS-distribution release/SHA256SUMS-distribution.asc release/bonk-release-key.asc
       - name: Publish on GitLab
         env:
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
