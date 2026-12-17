@@ -6,10 +6,10 @@ import sys
 from pathlib import Path
 
 REPO = "FantasmaGlad/Bonk"
-DESCRIPTION = "Writes bootable images to USB drives and external disks and burns them to CD, DVD and BD on Linux, with a graphical and a command-line interface."
+DESCRIPTION = "Writes bootable images to USB drives and external disks, with a graphical and a command-line interface."
 HOMEBREW_DESCRIPTION = "Writes bootable images to USB drives and burns them to CD, DVD and BD on Linux"
 LINUX_DESCRIPTION = "Writes bootable images to USB drives and external disks and burns them to CD, DVD and BD"
-DESCRIPTION_FR = "Écrit des images amorçables sur clés USB et disques externes et les grave sur CD, DVD et BD sous Linux, avec une interface graphique et une ligne de commande."
+DESCRIPTION_FR = "Écrit des images amorçables sur clés USB et disques externes, avec une interface graphique et une ligne de commande."
 LICENSE = "MIT"
 
 
