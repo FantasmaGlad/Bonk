@@ -36,8 +36,26 @@ env:
   RUST_BACKTRACE: "1"
 
 jobs:
+  tag:
+    name: release tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out main and the tag
+        if: github.ref_type == 'tag'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          sparse-checkout: .github/scripts/release-tag.sh
+          sparse-checkout-cone-mode: false
+      - name: Check that the tag is signed by the release key and on main
+        if: github.ref_type == 'tag'
+        run: .github/scripts/release-tag.sh "$GITHUB_REF_NAME"
+
   analysis:
     name: analysis
+    needs: tag
     if: github.ref_type == 'tag'
     uses: ./.github/workflows/ci.yml
     permissions:
@@ -46,6 +64,7 @@ jobs:
 
   codeql:
     name: codeql
+    needs: tag
     if: github.ref_type == 'tag'
     uses: ./.github/workflows/code-security.yml
     permissions:
@@ -55,6 +74,7 @@ jobs:
 
   targets:
     name: targets
+    needs: tag
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -84,8 +104,8 @@ jobs:
 
   build:
     name: build
-    needs: [analysis, codeql, targets]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    needs: [tag, analysis, codeql, targets]
+    if: ${{ !cancelled() && needs.tag.result == 'success' && !contains(needs.*.result, 'failure') }}
     uses: ./.github/workflows/build.yml
     with:
       targets: ${{ needs.targets.outputs.build }}
@@ -97,8 +117,8 @@ jobs:
 
   compatibility:
     name: ${{ matrix.image }} (${{ matrix.name }})
-    needs: [targets, build]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    needs: [tag, targets, build]
+    if: ${{ !cancelled() && needs.tag.result == 'success' && !contains(needs.*.result, 'failure') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -129,8 +149,8 @@ jobs:
 
   packages:
     name: packages
-    needs: [targets, build]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    needs: [tag, targets, build]
+    if: ${{ !cancelled() && needs.tag.result == 'success' && !contains(needs.*.result, 'failure') }}
     uses: ./.github/workflows/packages.yml
     with:
       linux: ${{ needs.targets.outputs.packages }}
@@ -144,8 +164,8 @@ jobs:
 
   sbom:
     name: sbom
-    needs: [analysis, codeql]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    needs: [tag, analysis, codeql]
+    if: ${{ !cancelled() && needs.tag.result == 'success' && !contains(needs.*.result, 'failure') }}
     uses: ./.github/workflows/sbom.yml
     permissions:
       contents: read
@@ -155,8 +175,8 @@ jobs:
 
   android:
     name: android
-    needs: [analysis, codeql]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    needs: [tag, analysis, codeql]
+    if: ${{ !cancelled() && needs.tag.result == 'success' && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -197,8 +217,8 @@ jobs:
 
   android-sign:
     name: android, signed
-    needs: android
-    if: ${{ !cancelled() && needs.android.result == 'success' }}
+    needs: [tag, android]
+    if: ${{ !cancelled() && needs.tag.result == 'success' && needs.android.result == 'success' }}
     environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -249,7 +269,7 @@ jobs:
   publish:
     name: release (draft)
     if: github.ref_type == 'tag'
-    needs: [analysis, codeql, build, compatibility, packages, sbom, android-sign]
+    needs: [tag, analysis, codeql, build, compatibility, packages, sbom, android-sign]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
