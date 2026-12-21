@@ -5,7 +5,7 @@
 <h1 align="center">Bonk</h1>
 
 <p align="center">
-  <b>Écrit des images amorçables sur clé USB, et les grave sur CD, DVD et BD sous Linux. Un seul binaire, ligne de commande et fenêtre, aucune télémétrie.</b>
+  <b>Écrit des images amorçables sur clé USB, et les grave sur CD, DVD et BD en ligne de commande sous Linux. Un seul binaire, ligne de commande et fenêtre, aucune télémétrie.</b>
 </p>
 
 <p align="center">
@@ -27,6 +27,20 @@
   <img src="https://img.shields.io/badge/CLI-GUI-lightgrey" alt="CLI et interface graphique">
   <img src="https://img.shields.io/badge/Plateformes-Linux%20%7C%20FreeBSD%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-success" alt="Plateformes : Linux, FreeBSD, Windows, macOS, Android">
 </p>
+
+## Ce que fait Bonk
+
+Bonk contrôle une image, l'écrit sur le disque, puis relit le disque et compare. Le disque système de l'ordinateur n'est jamais proposé ni écrit, et l'identité du disque est revérifiée juste avant l'écriture.
+
+Le [catalogue](https://bonk-os.app/images/?lang=fr) est signé : chaque image vient de l'adresse de son éditeur et son empreinte est contrôlée. Bonk écrit aussi un fichier local, brut, compressé, ou un disque de machine virtuelle.
+
+Une ISO de Windows devient une clé qui démarre en UEFI, et en BIOS sur x86. Un [coffre](https://bonk-os.app/docs/?lang=fr#vault) porte plusieurs images ISO sur un seul disque et les propose dans un menu.
+
+`bonk verify` compare un disque à une image, `bonk backup` copie un disque dans un fichier, et `bonk format` le rend au stockage. Les commandes qui lisent ou écrivent un disque ont une sortie JSON pour les scripts.
+
+Le réseau sert au catalogue et aux téléchargements demandés, en direct, par un proxy ou par Tor. Un proxy ou un Tor injoignable arrête le téléchargement, sans jamais passer en connexion directe.
+
+Le [guide](https://bonk-os.app/docs/?lang=fr) détaille chacun de ces points ; la page des [commandes](https://bonk-os.app/commands/) donne toutes les options.
 
 ## Télécharger
 
@@ -135,6 +149,22 @@ irm https://packages.bonk-os.app/install.ps1 | iex
 ```
 
 Relancer le script met à jour. Pour désinstaller, supprimer ce dossier et le retirer du `Path` de l'utilisateur.
+
+## Vérifier un téléchargement
+
+Chaque [version publiée](https://github.com/FantasmaGlad/Bonk/releases/latest) porte `SHA256SUMS`, sa signature `SHA256SUMS.asc` et la clé `bonk-release-key.asc`. Dans le dossier des fichiers téléchargés :
+
+```bash
+gpg --import bonk-release-key.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+L'empreinte de la clé est `9F67 B758 03CE 7526 0FB0  D895 2F20 472E 7865 EDF1` ; la même clé est dans [docs/security](security/bonk-release-key.asc). La provenance de la construction se contrôle avec la ligne de commande de GitHub, connectée :
+
+```bash
+gh attestation verify FICHIER --repo FantasmaGlad/Bonk
+```
 
 ## Licence
 

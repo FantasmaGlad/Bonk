@@ -5,7 +5,7 @@
 <h1 align="center">Bonk</h1>
 
 <p align="center">
-  <b>Write bootable images to USB drives, and burn them to CD, DVD and BD on Linux. One binary, command line and window, zero telemetry.</b>
+  <b>Write bootable images to USB drives, and burn them to CD, DVD and BD from the command line on Linux. One binary, command line and window, zero telemetry.</b>
 </p>
 
 <p align="center">
@@ -27,6 +27,20 @@
   <img src="https://img.shields.io/badge/CLI-GUI-lightgrey" alt="CLI and GUI">
   <img src="https://img.shields.io/badge/Platforms-Linux%20%7C%20FreeBSD%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-success" alt="Platforms: Linux, FreeBSD, Windows, macOS, Android">
 </p>
+
+## What it does
+
+Bonk checks an image, writes it to the drive, then reads the drive back and compares. The system disk of the computer is never offered nor written, and the identity of the drive is checked again right before the write.
+
+The [catalog](https://bonk-os.app/images/) is signed: each image comes from its publisher's address and is checked against its hash. Bonk also writes a local file, raw, compressed, or a virtual machine disk.
+
+A Windows ISO becomes a key that starts in UEFI, and in BIOS on x86. A [vault](https://bonk-os.app/docs/#vault) holds several ISO images on one drive and offers them in a menu.
+
+`bonk verify` compares a drive with an image, `bonk backup` copies a drive to a file, and `bonk format` returns it to storage. The commands that read or write a drive have a JSON output for scripts.
+
+The network serves the catalog and the downloads asked for, directly, through a proxy or through Tor. An unreachable proxy or Tor stops the download, never falls back to a direct connection.
+
+The [guide](https://bonk-os.app/docs/) covers each of these; the [commands](https://bonk-os.app/commands/) page lists every option.
 
 ## Download
 
@@ -135,6 +149,22 @@ irm https://packages.bonk-os.app/install.ps1 | iex
 ```
 
 Run the script again to update. To uninstall, delete that folder and remove it from the user `Path`.
+
+## Verify a download
+
+Each [release](https://github.com/FantasmaGlad/Bonk/releases/latest) holds `SHA256SUMS`, its signature `SHA256SUMS.asc` and the key `bonk-release-key.asc`. In the folder of the downloaded files:
+
+```bash
+gpg --import bonk-release-key.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+The fingerprint of the key is `9F67 B758 03CE 7526 0FB0  D895 2F20 472E 7865 EDF1`; the same key is in [docs/security](docs/security/bonk-release-key.asc). The build provenance is checked with the GitHub command line, signed in:
+
+```bash
+gh attestation verify FILE --repo FantasmaGlad/Bonk
+```
 
 ## License
 
