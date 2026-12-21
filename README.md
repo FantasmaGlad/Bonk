@@ -30,17 +30,17 @@
 
 ## What it does
 
-Bonk checks an image, writes it to the drive, then reads the drive back and compares. The system disk of the computer is never offered nor written, and the identity of the drive is checked again right before the write.
+Bonk checks an image, writes it to the drive, then reads the drive back and compares. The system disk of the computer is never offered or written, and the identity of the drive is checked again right before the write.
 
-The [catalog](https://bonk-os.app/images/) is signed: each image comes from its publisher's address and is checked against its hash. Bonk also writes a local file, raw, compressed, or a virtual machine disk.
+The [catalog](https://bonk-os.app/images/) is signed. An image Bonk downloads comes from the address its publisher gives and is checked against its hash; for the others, such as Windows, the catalog links the page of the publisher. Bonk also writes a local file, raw, compressed, or a virtual machine disk.
 
-A Windows ISO becomes a key that starts in UEFI, and in BIOS on x86. A [vault](https://bonk-os.app/docs/#vault) holds several ISO images on one drive and offers them in a menu.
+A Windows ISO becomes a drive that starts in UEFI, and in BIOS for x86 and x86_64. A [vault](https://bonk-os.app/docs/#vault) holds several ISO images on one drive and offers them in a menu.
 
-`bonk verify` compares a drive with an image, `bonk backup` copies a drive to a file, and `bonk format` returns it to storage. The commands that read or write a drive have a JSON output for scripts.
+`bonk verify` compares a drive with the image written to it as is, `bonk backup` copies a drive to a file, and `bonk format` returns it to storage. The commands that read or write a drive have a JSON output for scripts.
 
-The network serves the catalog and the downloads asked for, directly, through a proxy or through Tor. An unreachable proxy or Tor stops the download, never falls back to a direct connection.
+The network serves the catalog and the downloads asked for, directly, through a proxy or through Tor. An unreachable proxy or Tor stops the download and never falls back to a direct connection.
 
-The [guide](https://bonk-os.app/docs/) covers each of these; the [commands](https://bonk-os.app/commands/) page lists every option.
+The [guide](https://bonk-os.app/docs/) shows how to use Bonk; the [commands](https://bonk-os.app/commands/) page lists every option.
 
 ## Download
 
@@ -152,7 +152,7 @@ Run the script again to update. To uninstall, delete that folder and remove it f
 
 ## Verify a download
 
-Each [release](https://github.com/FantasmaGlad/Bonk/releases/latest) holds `SHA256SUMS`, its signature `SHA256SUMS.asc` and the key `bonk-release-key.asc`. In the folder of the downloaded files:
+Each [release](https://github.com/FantasmaGlad/Bonk/releases/latest) holds `SHA256SUMS`, its signature `SHA256SUMS.asc` and the key `bonk-release-key.asc`. On Linux, in the folder of the downloaded files:
 
 ```bash
 gpg --import bonk-release-key.asc
@@ -160,7 +160,7 @@ gpg --verify SHA256SUMS.asc SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-The fingerprint of the key is `9F67 B758 03CE 7526 0FB0  D895 2F20 472E 7865 EDF1`; the same key is in [docs/security](docs/security/bonk-release-key.asc). The build provenance is checked with the GitHub command line, signed in:
+The signature must show the fingerprint `9F67 B758 03CE 7526 0FB0  D895 2F20 472E 7865 EDF1`. The same key is in [docs/security](docs/security/bonk-release-key.asc). The build provenance is checked with the GitHub command line, signed in:
 
 ```bash
 gh attestation verify FILE --repo FantasmaGlad/Bonk
