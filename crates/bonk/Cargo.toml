@@ -1,6 +1,7 @@
 [package]
 name = "bonk"
-description = "Single entry point of Bonk: window or command line."
+description = "Writes bootable images to USB drives and burns them to CD, DVD and BD"
+homepage = "https://bonk-os.app"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

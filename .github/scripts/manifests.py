@@ -52,7 +52,7 @@ def scoop(r: Release) -> str:
     manifest = {
         "version": r.version,
         "description": DESCRIPTION,
-        "homepage": f"https://github.com/{REPO}",
+        "homepage": "https://bonk-os.app",
         "license": LICENSE,
         "architecture": {
             "64bit": entry("windows-x86_64"),
@@ -129,7 +129,7 @@ pkgver={r.version}
 pkgrel=1
 pkgdesc="{description}"
 arch=('x86_64' 'aarch64')
-url="https://github.com/{REPO}"
+url="https://bonk-os.app"
 license=('{LICENSE}')
 # Built and stripped by the release: no debug package to split off.
 options=('!debug')
