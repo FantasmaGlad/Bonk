@@ -7,7 +7,7 @@ VERSION=$3
 PAGES=$(realpath "$4")
 TARGETS="$(dirname "$0")/../targets.json"
 SUMMARY="Writes bootable images to USB drives and burns discs on Linux, command line only"
-URL=https://github.com/FantasmaGlad/Bonk
+URL=https://bonk-os.app
 MAINTAINER="FantasmaGlad <193235053+FantasmaGlad@users.noreply.github.com>"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -31,7 +31,7 @@ Package: bonk-cli
 Version: $VERSION-1
 Architecture: $deb
 Maintainer: $MAINTAINER
-Section: admin
+Section: utils
 Priority: optional
 Homepage: https://bonk-os.app
 Provides: bonk

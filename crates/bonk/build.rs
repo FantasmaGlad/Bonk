@@ -9,7 +9,7 @@ fn main() {
     resource
         .set_icon("assets/bonk.ico")
         .set("ProductName", "Bonk")
-        .set("FileDescription", "Bonk - bootable USB writer")
+        .set("FileDescription", "Bonk, bootable media writer")
         .set("LegalCopyright", "FantasmaGlad, MIT");
     if let Err(error) = resource.compile() {
         println!("cargo:warning=Windows resources: {error}");
