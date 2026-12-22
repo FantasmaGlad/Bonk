@@ -1,9 +1,13 @@
 package app.bonkos.bonk
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -12,6 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -40,8 +48,14 @@ internal fun Draft(panel: DraftPanel, send: (ToRust) -> Unit) {
 
 @Composable
 internal fun Choice(checked: Boolean, label: String, change: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked, change)
+    Row(
+        Modifier.fillMaxWidth()
+            .heightIn(min = TOUCH_DP.dp)
+            .toggleable(checked, role = Role.Checkbox, onValueChange = change),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Tokens.SPACE_MEDIUM.dp),
+    ) {
+        Checkbox(checked, onCheckedChange = null)
         Small(label, LocalPalette.current.ink)
     }
 }
@@ -62,10 +76,22 @@ internal fun Warning(text: String) {
 @Composable
 internal fun Running(panel: RunningPanel, send: (ToRust) -> Unit) {
     Boxed {
-        Body(panel.line)
+        Step(panel)
         Small(stringResource(R.string.do_not_unplug))
         ProgressBar(panel.fraction)
         Primary(panel.cancel) { send(Cancel) }
+    }
+}
+
+@Composable
+private fun Step(panel: RunningPanel) {
+    Column(
+        Modifier.semantics(mergeDescendants = true) {
+            if (panel.awaitsDisc) liveRegion = LiveRegionMode.Polite
+        },
+    ) {
+        panel.disc?.let { Body(it) }
+        Body(panel.line)
     }
 }
 

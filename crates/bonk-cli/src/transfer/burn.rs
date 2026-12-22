@@ -120,6 +120,24 @@ pub(crate) struct BurnArgs {
     pub(crate) json: bool,
 }
 
+impl BurnArgs {
+    pub(crate) fn job(&self, source: PathBuf) -> BurnJob {
+        BurnJob {
+            drive: self.drive.clone(),
+            source,
+            expected_sha256: self.sha256.clone(),
+            verify: !self.no_verify,
+            erase: self.erase,
+            test: self.test,
+            speed: self.speed,
+            copies: self.copies,
+            dry_run: self.dry_run,
+            yes: self.yes,
+            elevation: self.elevate.into(),
+        }
+    }
+}
+
 pub(crate) fn run_burn(
     args: &BurnArgs,
     optical: &Optical,
@@ -158,19 +176,7 @@ fn burn(
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<BurnDone, JobError> {
-    let job = BurnJob {
-        drive: args.drive.clone(),
-        source: source(args, optical, deps, progress)?,
-        expected_sha256: args.sha256.clone(),
-        verify: !args.no_verify,
-        erase: args.erase,
-        test: args.test,
-        speed: args.speed,
-        copies: args.copies,
-        dry_run: args.dry_run,
-        yes: args.yes,
-        elevation: args.elevate.into(),
-    };
+    let job = args.job(source(args, optical, deps, progress)?);
     job::burn(&job, optical, deps, progress)
 }
 

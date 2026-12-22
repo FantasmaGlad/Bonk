@@ -106,7 +106,7 @@ internal class Operations(private val context: Context, private val send: (ToRus
                 device.serialNumber.orEmpty(),
                 source,
                 request.hash,
-                request.erase,
+                Protocol.encodeOptions(request.options),
             )
         }
 }

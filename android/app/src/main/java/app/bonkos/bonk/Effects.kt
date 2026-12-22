@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 sealed interface Effect
 
 @Serializable @SerialName("enumerate")
-data object Enumerate : Effect
+data class Enumerate(val burner: String? = null) : Effect
 
 @Serializable @SerialName("catalog")
 data object LoadCatalog : Effect
@@ -42,9 +42,18 @@ data class Burn(
     val device: String?,
     val image: String,
     val hash: String,
-    val erase: Boolean,
+    val options: BurnOptions,
     @SerialName("size_bytes") val sizeBytes: Long? = null,
 ) : Effect
+
+@Serializable
+data class BurnOptions(
+    val erase: Boolean,
+    val test: Boolean,
+    val speed: Int?,
+    val copies: Int,
+    val verify: Boolean,
+)
 
 @Serializable @SerialName("download_image")
 data class DownloadImage(

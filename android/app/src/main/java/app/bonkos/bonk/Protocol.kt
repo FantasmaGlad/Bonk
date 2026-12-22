@@ -51,6 +51,8 @@ object Protocol {
 
     fun notice(text: String): Notice? = fromRust.decodeFromString(text)
 
+    fun encodeOptions(options: BurnOptions): String = toRust.encodeToString(BurnOptions.serializer(), options)
+
     fun encodeTask(task: Effect): String = fromRust.encodeToString(Effect.serializer(), task)
 
     fun decodeTask(text: String): Effect = fromRust.decodeFromString(Effect.serializer(), text)

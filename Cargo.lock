@@ -382,6 +382,7 @@ dependencies = [
 name = "bonk"
 version = "0.1.14"
 dependencies = [
+ "bonk-android",
  "bonk-cli",
  "bonk-core",
  "bonk-gui",
@@ -400,6 +401,7 @@ dependencies = [
  "bonk-hal",
  "bonk-net",
  "bonk-ops",
+ "bonk-optical",
  "bonk-ui",
  "jni",
  "libc",

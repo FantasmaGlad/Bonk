@@ -13,6 +13,8 @@ fn state_samples() -> Vec<Value> {
     samples.extend(catalog_samples(&mut model));
     samples.push(settings_sample());
     samples.push(state(&super::burn::chosen()));
+    samples.push(state(&super::burn::with_options()));
+    samples.push(state(&super::burn::awaiting_a_disc()));
     samples
 }
 
@@ -164,13 +166,14 @@ fn kotlin_protocol_follows_its_samples() -> Result<(), Box<dyn std::error::Error
     let mut model = loaded();
     let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
     let mut effects = effect_samples(&mut model);
-    let mut burner = super::burn::chosen();
-    let draft = draft_of(&burner);
-    effects.extend(effects_out(
-        &mut burner,
-        vec![Effect::StartWrite(Vec::new())],
-        draft,
-    ));
+    for mut burner in [super::burn::chosen(), super::burn::with_options()] {
+        let draft = draft_of(&burner);
+        effects.extend(effects_out(
+            &mut burner,
+            vec![Effect::Enumerate, Effect::StartWrite(Vec::new())],
+            draft,
+        ));
+    }
     let messages = message_samples();
     for message in messages.iter().filter(|m| {
         !matches!(
@@ -240,6 +243,10 @@ fn message_samples() -> Vec<Value> {
         }]}),
         json!({"type": "burners", "burners": [super::burn::probe()]}),
         json!({"type": "erase", "on": true}),
+        json!({"type": "test", "on": true}),
+        json!({"type": "speed", "value": "8"}),
+        json!({"type": "copies", "value": "3"}),
+        json!({"type": "verify", "on": false}),
         json!({"type": "tick"}),
         json!({"type": "clock"}),
         json!({"type": "select", "id": "usb-S1-001-002"}),

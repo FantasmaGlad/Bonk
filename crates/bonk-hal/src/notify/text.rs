@@ -49,6 +49,7 @@ fn progress(
                 format_size(total, lang)
             )
         }
+        _ if !counts_bytes(phase, total) => String::new(),
         _ => format_size(done, lang),
     };
     (step_label(lang, phase).to_owned(), body, percent)
@@ -101,6 +102,11 @@ fn success(step: &Step, lang: Lang) -> (&'static str, String) {
         ),
         Step::Progress { .. } | Step::Failed { .. } | Step::Cancelled => ("", String::new()),
     }
+}
+
+#[must_use]
+pub const fn counts_bytes(phase: Phase, total: Option<u64>) -> bool {
+    total.is_some() || !matches!(phase, Phase::Erase | Phase::Insert)
 }
 
 #[must_use]
@@ -163,6 +169,22 @@ mod tests {
     }
 
     #[test]
+    fn a_disc_awaited_shows_the_prompt_without_a_byte_count() {
+        for phase in [Phase::Insert, Phase::Erase] {
+            let step = Step::Progress {
+                phase,
+                done: 0,
+                total: None,
+            };
+            let notice = notice(&step, Lang::En);
+            assert_eq!(notice.title, step_label(Lang::En, phase));
+            assert_eq!(notice.body, "");
+            assert_eq!(notice.body_or_title(), notice.title);
+            assert!(!notice.last);
+        }
+    }
+
+    #[test]
     fn end_failure_and_cancel_are_last() {
         for step in [
             Step::Written { verified: true },
@@ -192,6 +214,7 @@ mod tests {
             Lang::Fr,
         );
         assert_eq!(failed.body, "E3005");
+        assert_eq!(failed.body_or_title(), "E3005");
     }
 
     #[test]

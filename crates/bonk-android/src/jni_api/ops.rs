@@ -3,6 +3,7 @@ use std::os::fd::FromRawFd;
 
 use bonk_core::msc::UsbDisk;
 use bonk_core::{BlockDevice, BlockError};
+use bonk_ops::errors::Code;
 use jni::EnvUnowned;
 use jni::errors::Error;
 use jni::objects::{JByteArray, JClass, JString};
@@ -68,7 +69,7 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_burn<'caller>(
     serial: JString<'caller>,
     source: JString<'caller>,
     sha256: JString<'caller>,
-    erase: jboolean,
+    options: JString<'caller>,
 ) {
     env.with_env(|env| -> Result<_, Error> {
         let descriptors = env.convert_byte_array(&descriptors)?;
@@ -77,13 +78,23 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_burn<'caller>(
         let serial = text_of(env, &serial)?;
         let source = text_of(env, &source)?;
         let sha256 = text_of(env, &sha256)?;
+        let options = match serde_json::from_str(&text_of(env, &options)?) {
+            Ok(options) => options,
+            Err(error) => {
+                burner::refuse(
+                    Code::InvalidArgument,
+                    format!("unreadable burn options: {error}"),
+                );
+                return Ok(());
+            }
+        };
         let request = burner::Request {
             drive_id: &drive_id,
             device: &device,
             serial: &serial,
             source: &source,
             sha256: (!sha256.is_empty()).then_some(sha256.clone()),
-            erase,
+            options,
         };
         let optical = optical(fd, descriptors, drive_id.clone(), device.clone());
         burner::burn(&request, &optical);

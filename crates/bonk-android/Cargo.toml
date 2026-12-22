@@ -28,6 +28,7 @@ libc.workspace = true
 
 [dev-dependencies]
 bonk-core = { workspace = true, features = ["testing"] }
+bonk-optical = { workspace = true, features = ["testing"] }
 
 [features]
 bench = []

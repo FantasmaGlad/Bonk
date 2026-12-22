@@ -1,8 +1,11 @@
 use crate::mmc::{BLOCK, be32};
 use crate::scsi::{ScsiError, Sense};
 
+mod bulk;
 mod commands;
 mod replies;
+
+pub use bulk::BulkSim;
 
 const EMPTY: u8 = 0;
 const INCOMPLETE: u8 = 1;

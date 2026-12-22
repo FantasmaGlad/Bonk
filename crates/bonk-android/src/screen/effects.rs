@@ -7,6 +7,7 @@ use bonk_ui::vault::VaultMessage;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::burner::Options;
 
 pub(super) fn effects_out(
     model: &mut Model,
@@ -16,7 +17,9 @@ pub(super) fn effects_out(
     let mut out = Vec::new();
     for effect in effects {
         match effect {
-            Effect::Enumerate => out.push(json!({"do": "enumerate"})),
+            Effect::Enumerate => {
+                out.push(json!({"do": "enumerate", "burner": drafted_burner(model)}));
+            }
             Effect::LoadCatalog { .. } => out.push(json!({"do": "catalog"})),
             Effect::PickImage => out.push(json!({"do": "pick"})),
             Effect::SaveSetting { key, value } => {
@@ -50,6 +53,13 @@ pub(super) fn effects_out(
         }
     }
     out
+}
+
+fn drafted_burner(model: &Model) -> Option<&str> {
+    let WriteState::Draft { disk_id, .. } = &model.write else {
+        return None;
+    };
+    model.drive(disk_id).map(|drive| drive.path.as_str())
 }
 
 fn write_out(model: &mut Model, draft: Option<Value>) -> Option<Value> {
@@ -117,7 +127,7 @@ pub(super) fn draft_of(model: &Model) -> Option<Value> {
             "device": drive.path,
             "image": image.trim(),
             "hash": hash.trim(),
-            "erase": model.burn.erase,
+            "options": Options::from(model.burn.choice().ok()?),
             "size_bytes": model.catalog.signed_size(image.trim()),
         }));
     }

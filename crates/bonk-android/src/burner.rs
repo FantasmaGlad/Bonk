@@ -5,19 +5,42 @@ use bonk_core::BlockError;
 use bonk_hal::{Elevation, usb_id};
 use bonk_ops::errors::Code;
 use bonk_ops::job::{self, BurnJob, Deps, Optical};
+use bonk_ui::burn::Choice;
 use bonk_ui::event::{Event, Outcome};
 use bonk_ui::model::Model;
+use serde::{Deserialize, Serialize};
 
 use crate::screen::{MODEL, lock};
 use crate::writer::{android_io, finished, push, report};
 
-pub(crate) struct Request<'a> {
-    pub(crate) drive_id: &'a str,
-    pub(crate) device: &'a str,
-    pub(crate) serial: &'a str,
-    pub(crate) source: &'a str,
-    pub(crate) sha256: Option<String>,
-    pub(crate) erase: bool,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Options {
+    pub erase: bool,
+    pub test: bool,
+    pub speed: Option<u16>,
+    pub copies: u16,
+    pub verify: bool,
+}
+
+impl From<Choice> for Options {
+    fn from(choice: Choice) -> Self {
+        Self {
+            erase: choice.options.erase,
+            test: choice.options.test,
+            speed: choice.options.speed,
+            copies: choice.copies,
+            verify: choice.verify,
+        }
+    }
+}
+
+pub struct Request<'a> {
+    pub drive_id: &'a str,
+    pub device: &'a str,
+    pub serial: &'a str,
+    pub source: &'a str,
+    pub sha256: Option<String>,
+    pub options: Options,
 }
 
 fn same_burner(model: &Model, request: &Request<'_>) -> Result<(), String> {
@@ -35,29 +58,35 @@ fn same_burner(model: &Model, request: &Request<'_>) -> Result<(), String> {
     ))
 }
 
-fn burn_job(request: &Request<'_>) -> BurnJob {
+#[must_use]
+pub fn burn_job(request: &Request<'_>) -> BurnJob {
+    let options = request.options;
     BurnJob {
         drive: request.drive_id.to_owned(),
         source: PathBuf::from(request.source),
         expected_sha256: request.sha256.clone(),
-        verify: true,
-        erase: request.erase,
-        test: false,
-        speed: None,
-        copies: 1,
+        verify: options.verify,
+        erase: options.erase,
+        test: options.test,
+        speed: options.speed,
+        copies: options.copies,
         dry_run: false,
         yes: true,
         elevation: Elevation::Never,
     }
 }
 
-pub(crate) fn burn(request: &Request<'_>, optical: &Optical) {
+pub(crate) fn refuse(code: Code, message: String) {
+    push(Event::Finished(Outcome::Failed {
+        code: Some(code.id().to_owned()),
+        message,
+    }));
+}
+
+pub fn burn(request: &Request<'_>, optical: &Optical) {
     let checked = same_burner(&lock(&MODEL), request);
     if let Err(message) = checked {
-        push(Event::Finished(Outcome::Failed {
-            code: Some(Code::IdentityChanged.id().to_owned()),
-            message,
-        }));
+        refuse(Code::IdentityChanged, message);
         return;
     }
     let io = android_io(Vec::new, || {
@@ -93,7 +122,13 @@ mod tests {
             serial,
             source: "/x.iso",
             sha256: None,
-            erase: true,
+            options: Options {
+                erase: true,
+                test: false,
+                speed: Some(4),
+                copies: 2,
+                verify: false,
+            },
         }
     }
 
@@ -114,8 +149,9 @@ mod tests {
         assert!(same_burner(&Model::default(), &request("/dev/bus/usb/001/004", "S7")).is_err());
         let job = burn_job(&request("/dev/bus/usb/001/004", "S7"));
         assert_eq!(
-            (job.copies, job.erase, job.verify, job.yes),
-            (1, true, true, true)
+            (job.erase, job.test, job.speed, job.copies, job.verify),
+            (true, false, Some(4), 2, false)
         );
+        assert!(job.yes && !job.dry_run);
     }
 }

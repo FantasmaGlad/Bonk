@@ -18,6 +18,7 @@ mod burn;
 mod disks;
 mod download;
 mod protocol;
+mod running;
 mod vault;
 mod write;
 

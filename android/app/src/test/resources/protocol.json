@@ -1,6 +1,7 @@
 {
   "effects": [
     {
+      "burner": null,
       "do": "enumerate"
     },
     {
@@ -55,12 +56,41 @@
       "iso": null
     },
     {
+      "burner": "/dev/bus/usb/001/004",
+      "do": "enumerate"
+    },
+    {
       "device": "/dev/bus/usb/001/004",
       "do": "burn",
       "drive_id": "usb-001-004",
-      "erase": false,
       "hash": "",
       "image": "/x.iso",
+      "options": {
+        "copies": 1,
+        "erase": false,
+        "speed": null,
+        "test": false,
+        "verify": true
+      },
+      "size_bytes": null
+    },
+    {
+      "burner": "/dev/bus/usb/001/004",
+      "do": "enumerate"
+    },
+    {
+      "device": "/dev/bus/usb/001/004",
+      "do": "burn",
+      "drive_id": "usb-001-004",
+      "hash": "",
+      "image": "/x.iso",
+      "options": {
+        "copies": 3,
+        "erase": true,
+        "speed": 8,
+        "test": false,
+        "verify": false
+      },
       "size_bytes": null
     }
   ],
@@ -108,6 +138,22 @@
     {
       "on": true,
       "type": "erase"
+    },
+    {
+      "on": true,
+      "type": "test"
+    },
+    {
+      "type": "speed",
+      "value": "8"
+    },
+    {
+      "type": "copies",
+      "value": "3"
+    },
+    {
+      "on": false,
+      "type": "verify"
     },
     {
       "type": "tick"
@@ -507,7 +553,9 @@
       "lang": "fr",
       "notice": null,
       "panel": {
+        "awaits_disc": false,
         "cancel": "Annuler",
+        "disc": null,
         "fraction": 0.25,
         "kind": "running",
         "line": "Écriture : 1,0 Mo sur 4,1 Mo  (1,0 Mo/s)"
@@ -1265,12 +1313,132 @@
           "line": "Lecture de la liste des systèmes...",
           "ready": false
         },
+        "options": null,
         "pick": "Choisir l'image...",
         "refusal": null,
         "title": "GRAVER UNE IMAGE SUR LE DISQUE DE CE GRAVEUR",
-        "warning": "Un disque inscriptible une seule fois ne se grave qu'une fois : une gravure interrompue le rend inutilisable."
+        "warnings": [
+          "Un disque inscriptible une seule fois ne se grave qu'une fois : une gravure interrompue le rend inutilisable."
+        ]
       },
       "running": false,
+      "settings": null,
+      "settings_button": "Paramètres",
+      "status": "0 disque(s) affiché(s) sur 0 détecté(s). Actualisation automatique toutes les 2 s.",
+      "vault": null
+    },
+    {
+      "browse": null,
+      "burners": {
+        "cards": [
+          {
+            "badge": "GRAVEUR",
+            "details": [],
+            "details_button": "Détails techniques",
+            "device": "/dev/bus/usb/001/004",
+            "facts": "CD, DVD   USB",
+            "id": "usb-001-004",
+            "model": "HL-DT-ST DVDRAM GP65NB60",
+            "selected": true,
+            "state": "Disque : CD-R, vierge"
+          }
+        ],
+        "heading": "GRAVEURS"
+      },
+      "catalog_button": "Catalogue",
+      "disks": [],
+      "empty": "Aucun disque proposé. Branchez une clé USB ou une carte SD avec un adaptateur.",
+      "incognito": {
+        "available": false,
+        "label": "Incognito : aucun Tor en marche. Lancez Orbot.",
+        "link": "orbot.app",
+        "on": false
+      },
+      "lang": "fr",
+      "notice": null,
+      "panel": {
+        "advanced": true,
+        "advanced_button": "Masquer l'image manuelle et les options",
+        "button": "Graver ce disque",
+        "disc_line": "Disque : CD-R, vierge",
+        "drive_line": "Graveur : HL-DT-ST DVDRAM GP65NB60",
+        "enabled": true,
+        "erase": true,
+        "erase_label": "Effacer un disque réinscriptible qui contient des données, puis graver",
+        "hash": "",
+        "hash_hint": "Empreinte SHA-256 du fichier (facultative)",
+        "image_line": "Image : x.iso",
+        "kind": "burn_draft",
+        "menu": {
+          "line": "Lecture de la liste des systèmes...",
+          "ready": false
+        },
+        "options": {
+          "copies": "3",
+          "copies_hint": "1 par défaut",
+          "copies_label": "Copies : après chaque disque, le tiroir s'ouvre pour le disque vierge suivant",
+          "speed": "8",
+          "speed_hint": "choisie par le graveur",
+          "speed_label": "Vitesse, 4 pour 4x",
+          "test": false,
+          "test_label": "Gravure d'essai : le graveur fait toute la gravure laser éteint et n'écrit rien",
+          "verify": false,
+          "verify_label": "Relire le disque et le comparer à l'image après la gravure"
+        },
+        "pick": "Choisir l'image...",
+        "refusal": null,
+        "title": "GRAVER UNE IMAGE SUR LE DISQUE DE CE GRAVEUR",
+        "warnings": [
+          "Les données d'un disque réinscriptible seront effacées. Cette action est irréversible. Une gravure interrompue rend inutilisable un disque inscriptible une seule fois.",
+          "Vitesse demandée au graveur : 8x.",
+          "3 disques seront gravés l'un après l'autre : insérez un disque vierge à chaque ouverture du tiroir.",
+          "Le disque ne sera ni relu ni comparé à l'image : une gravure défectueuse passera inaperçue."
+        ]
+      },
+      "running": false,
+      "settings": null,
+      "settings_button": "Paramètres",
+      "status": "0 disque(s) affiché(s) sur 0 détecté(s). Actualisation automatique toutes les 2 s.",
+      "vault": null
+    },
+    {
+      "browse": null,
+      "burners": {
+        "cards": [
+          {
+            "badge": "GRAVEUR",
+            "details": [],
+            "details_button": "Détails techniques",
+            "device": "/dev/bus/usb/001/004",
+            "facts": "CD, DVD   USB",
+            "id": "usb-001-004",
+            "model": "HL-DT-ST DVDRAM GP65NB60",
+            "selected": true,
+            "state": "Disque : CD-R, vierge"
+          }
+        ],
+        "heading": "GRAVEURS"
+      },
+      "catalog_button": "Catalogue",
+      "disks": [],
+      "empty": "Aucun disque proposé. Branchez une clé USB ou une carte SD avec un adaptateur.",
+      "incognito": {
+        "available": false,
+        "label": "Incognito : aucun Tor en marche. Lancez Orbot.",
+        "link": "orbot.app",
+        "on": false
+      },
+      "lang": "fr",
+      "notice": null,
+      "panel": {
+        "awaits_disc": true,
+        "cancel": "Annuler",
+        "disc": "Disque 2 sur 3",
+        "fraction": 0.0,
+        "kind": "running",
+        "line": "Insérez le disque vierge suivant..."
+      },
+      "running": true,
       "settings": null,
       "settings_button": "Paramètres",
       "status": "0 disque(s) affiché(s) sur 0 détecté(s). Actualisation automatique toutes les 2 s.",

@@ -19,7 +19,7 @@ use linux as current;
 #[cfg(windows)]
 use windows as current;
 
-pub use text::step_label;
+pub use text::{counts_bytes, step_label};
 pub use throttle::Throttle;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -64,6 +64,15 @@ impl Notice {
     #[must_use]
     pub fn new(step: &Step, lang: Lang) -> Self {
         text::notice(step, lang)
+    }
+
+    #[must_use]
+    pub fn body_or_title(&self) -> &str {
+        if self.body.is_empty() {
+            &self.title
+        } else {
+            &self.body
+        }
     }
 }
 

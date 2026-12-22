@@ -94,7 +94,7 @@ pub fn progress(
     total: Option<u64>,
     rate: f64,
 ) -> (String, f32) {
-    if matches!(phase, Phase::Erase | Phase::Insert) && total.is_none() {
+    if !bonk_hal::notify::counts_bytes(phase, total) {
         return (format!("{}...", step(lang, phase)), 0.0);
     }
     let fraction = total
