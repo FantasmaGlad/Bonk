@@ -9,6 +9,14 @@ on:
       - ".github/workflows/build.yml"
       - ".github/workflows/packages.yml"
       - ".github/scripts/cli-packages.sh"
+      - ".github/scripts/package-docs.py"
+      - ".github/scripts/seal-deb.sh"
+      - ".github/scripts/check-packages.sh"
+      - "crates/bonk/assets/*.desktop"
+      - "crates/bonk/assets/*.metainfo.xml"
+      - ".github/lintian/**"
+      - ".github/rpmlint.toml"
+      - "crates/bonk/Cargo.toml"
       - ".github/scripts/freebsd-image.sh"
       - ".github/scripts/freebsd-package*"
       - ".github/scripts/freebsd-vm.py"
@@ -47,11 +55,17 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          sparse-checkout: .github/scripts/release-tag.sh
+          sparse-checkout: |
+            .github/scripts/release-tag.sh
+            .github/scripts/package-docs.py
+            crates/bonk/assets/app.bonk_os.bonk.metainfo.xml
           sparse-checkout-cone-mode: false
       - name: Check that the tag is signed by the release key and on main
         if: github.ref_type == 'tag'
         run: .github/scripts/release-tag.sh "$GITHUB_REF_NAME"
+      - name: Check that the metainfo opens with the release of the tag
+        if: github.ref_type == 'tag'
+        run: .github/scripts/package-docs.py check-tag "$GITHUB_REF_NAME"
 
   analysis:
     name: analysis

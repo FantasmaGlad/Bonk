@@ -24,7 +24,7 @@ env:
 
 jobs:
   manual:
-    name: manual pages
+    name: manual pages and completions
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -39,11 +39,21 @@ jobs:
           BONK_MAN_DIR="$PWD/man" cargo test -p bonk-cli --locked -- manual_pages
           gzip -9n man/*.1
           ls man
+          for file in bash/bonk zsh/_bonk fish/bonk.fish; do
+            mkdir -p "completions/${file%/*}"
+            cargo run --quiet -p bonk --no-default-features --locked -- completions "${file%/*}" > "completions/$file"
+          done
       - name: Keep the pages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: manual-pages
           path: man/*.1.gz
+          if-no-files-found: error
+      - name: Keep the completions
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: completions
+          path: completions
           if-no-files-found: error
 
   linux:
@@ -80,6 +90,11 @@ jobs:
         with:
           name: manual-pages
           path: crates/bonk/assets/man
+      - name: Download the completions
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: completions
+          path: crates/bonk/assets/completions
       - name: Install cargo-deb and cargo-generate-rpm
         run: cargo install --locked --version 3.8.0 cargo-deb && cargo install --locked --version 0.21.1 cargo-generate-rpm
       - name: Put the binary where the tools expect it
@@ -90,18 +105,25 @@ jobs:
       - name: Build the packages
         shell: bash
         run: |
-          cargo deb -p bonk --no-build --target "$TARGET" --locked --output dist/
+          SOURCE_DATE_EPOCH=$(.github/scripts/package-docs.py epoch)
+          export SOURCE_DATE_EPOCH
+          .github/scripts/package-docs.py debian bonk crates/bonk/assets/debian
+          mkdir dist
+          cargo deb -p bonk --no-build --target "$TARGET" --locked --output unsealed/
+          dpkg-deb --raw-extract unsealed/*.deb tree
+          .github/scripts/seal-deb.sh tree "dist/$(basename unsealed/*.deb)"
           requirements=auto
           if [ "$NAME" = linux-i686 ]; then requirements=disabled; fi
           cargo generate-rpm -p crates/bonk --target "$TARGET" --arch "${NAME#linux-}" --auto-req "$requirements" --output dist/
-          dpkg-deb -c dist/*.deb | grep usr/share/applications/bonk.desktop > /dev/null
-          dpkg-deb -c dist/*.deb | grep usr/share/applications/bonk-link.desktop > /dev/null
-          dpkg-deb -c dist/*.deb | grep usr/share/icons/hicolor/256x256/apps/bonk.png > /dev/null
-          dpkg-deb -c dist/*.deb | grep usr/share/icons/hicolor/scalable/apps/bonk.svg > /dev/null
-          dpkg-deb -c dist/*.deb | grep usr/share/man/man1/bonk-write.1.gz > /dev/null
           cd dist
           sha256sum -- *.deb *.rpm > "packages-$TARGET.sha256"
           cat "packages-$TARGET.sha256"
+      - name: Check the packages against the rules of the distributions
+        run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends appstream desktop-file-utils lintian rpmlint
+          .github/scripts/check-packages.sh dist
       - name: Provenance attestation
         if: github.event_name != 'pull_request' && !github.event.repository.private
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -143,22 +165,25 @@ jobs:
         with:
           name: manual-pages
           path: man
-      - name: Install rpm, zstd and the emulator
+      - name: Download the completions
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: completions
+          path: completions
+      - name: Install rpm, zstd, the emulator and the package checkers
         run: |
           { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends rpm zstd qemu-user-static
+          sudo apt-get install -y --no-install-recommends rpm zstd qemu-user-static lintian rpmlint
       - name: Build the packages
         shell: bash
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
           mkdir dist
-          bash .github/scripts/cli-packages.sh archives dist "$version" man
+          bash .github/scripts/cli-packages.sh archives dist "$version" man completions
+          .github/scripts/check-packages.sh dist
           cd dist
           sha256sum -- *.deb *.rpm *.pkg.tar.zst | tee packages-cli.sha256
-          for package in *.deb; do dpkg-deb -c "$package" | grep usr/share/man/man1/bonk-write.1.gz > /dev/null; done
-          for package in *.rpm; do rpm -qlp "$package" | grep /usr/share/man/man1/bonk-write.1.gz > /dev/null; done
-          for package in *.pkg.tar.zst; do tar --zstd -tf "$package" | grep usr/share/man/man1/bonk-write.1.gz > /dev/null; done
       - name: Install in the distributions
         run: |
           try_install() { docker run --rm --volume "$PWD/dist:/dist:ro" "$1" sh -ec "$2 && bonk --version && bonk explain E2001 > /dev/null"; }
@@ -213,6 +238,11 @@ jobs:
         with:
           name: manual-pages
           path: man
+      - name: Download the completions
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: completions
+          path: completions
       - name: Build the package, install it on x86_64
         env:
           CARCH: ${{ matrix.pacman }}
@@ -221,11 +251,12 @@ jobs:
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
           mkdir -p build dist
           tar -xzf archive/bonk-*.tar.gz -C archive
-          cp archive/bonk-*/bonk LICENSE crates/bonk/assets/bonk.desktop crates/bonk/assets/bonk-link.desktop build/
-          cp -r crates/bonk/assets/icons build/icons
-          cp -r man build/man
+          cp archive/bonk-*/bonk LICENSE crates/bonk/assets/*.desktop crates/bonk/assets/*.metainfo.xml build/
+          cp -r crates/bonk/assets/icons man completions build/
           sed "s/@VERSION@/$version/" .github/arch/PKGBUILD > build/PKGBUILD
-          docker run --rm --env CARCH --volume "$PWD/build:/build" --volume "$PWD/dist:/dist" archlinux:latest sh -ec '
+          SOURCE_DATE_EPOCH=$(.github/scripts/package-docs.py epoch)
+          export SOURCE_DATE_EPOCH
+          docker run --rm --env CARCH --env SOURCE_DATE_EPOCH --volume "$PWD/build:/build" --volume "$PWD/dist:/dist" archlinux:latest sh -ec '
             pacman -Syu --noconfirm --needed base-devel > /dev/null
             sed "s/^CARCH=.*/CARCH=\"$CARCH\"/" /etc/makepkg.conf > /tmp/makepkg.conf
             useradd -m builder
@@ -235,13 +266,9 @@ jobs:
             [ "$CARCH" = "$(uname -m)" ] || exit 0
             pacman -U --noconfirm /dist/*.pkg.tar.zst
             bonk --version
-            test -f /usr/share/applications/bonk.desktop
-            test -f /usr/share/applications/bonk-link.desktop
-            test -f /usr/share/icons/hicolor/256x256/apps/bonk.png
-            test -f /usr/share/icons/hicolor/scalable/apps/bonk.svg
-            pacman -Ql bonk | grep -q /usr/share/man/man1/bonk-write.1.gz
           '
           sudo chown -R "$USER" dist
+          .github/scripts/check-packages.sh dist
           cd dist
           tar --zstd -xOf ./*.pkg.tar.zst .PKGINFO | grep -qx "arch = $CARCH"
           sha256sum -- *.pkg.tar.zst | tee "package-arch-$CARCH.sha256"

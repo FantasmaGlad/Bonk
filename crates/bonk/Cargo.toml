@@ -38,11 +38,19 @@ maintainer = "FantasmaGlad <193235053+FantasmaGlad@users.noreply.github.com>"
 section = "utils"
 priority = "optional"
 depends = "libc6"
-recommends = "udisks2, polkitd | policykit-1"
-extended-description = "Writes bootable images to USB drives and external disks and burns them to CD, DVD and BD, with a window and a command line."
+recommends = "udisks2, polkitd, libdbus-1-3, libwayland-client0, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0"
+suggests = "libvulkan1, libegl1, libwayland-egl1, xdg-desktop-portal | zenity"
+changelog = "assets/debian/changelog.Debian.gz"
+extended-description = """\
+Bonk writes a bootable image to a USB drive or an external disk, then reads the drive back and compares it with the image. It also burns images to CD, DVD and BD. The system disk of the computer is never offered or written, and the identity of the drive is checked again right before the write.
+
+An image comes from the signed catalog, downloaded from the address its publisher gives and checked against its hash, or from a local file: an ISO or raw image, compressed or not, or a virtual machine disk. A Windows ISO becomes a drive that starts in UEFI, and in BIOS for x86 and x86_64. A vault holds several ISO images on one drive and offers them in a menu.
+
+This package holds the window and the bonk command. Both run without root: UDisks2 and polkit authorize the access to the drive. The bonk-cli package holds the command alone, without graphics libraries."""
 assets = [
     ["target/release/bonk", "usr/bin/", "755"],
-    ["../../LICENSE", "usr/share/doc/bonk/copyright", "644"],
+    ["assets/debian/copyright", "usr/share/doc/bonk/copyright", "644"],
+    ["assets/app.bonk_os.bonk.metainfo.xml", "usr/share/metainfo/", "644"],
     ["assets/bonk.desktop", "usr/share/applications/", "644"],
     ["assets/bonk-link.desktop", "usr/share/applications/", "644"],
     ["assets/icons/16x16/bonk.png", "usr/share/icons/hicolor/16x16/apps/", "644"],
@@ -55,12 +63,16 @@ assets = [
     ["assets/icons/512x512/bonk.png", "usr/share/icons/hicolor/512x512/apps/", "644"],
     ["assets/icons/scalable/bonk.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
     ["assets/man/*.1.gz", "usr/share/man/man1/", "644"],
+    ["assets/completions/bash/bonk", "usr/share/bash-completion/completions/", "644"],
+    ["assets/completions/zsh/_bonk", "usr/share/zsh/vendor-completions/", "644"],
+    ["assets/completions/fish/bonk.fish", "usr/share/fish/vendor_completions.d/", "644"],
 ]
 
 [package.metadata.generate-rpm]
 assets = [
     { source = "target/release/bonk", dest = "/usr/bin/bonk", mode = "755" },
     { source = "../../LICENSE", dest = "/usr/share/licenses/bonk/LICENSE", mode = "644", doc = true },
+    { source = "assets/app.bonk_os.bonk.metainfo.xml", dest = "/usr/share/metainfo/app.bonk_os.bonk.metainfo.xml", mode = "644" },
     { source = "assets/bonk.desktop", dest = "/usr/share/applications/bonk.desktop", mode = "644" },
     { source = "assets/bonk-link.desktop", dest = "/usr/share/applications/bonk-link.desktop", mode = "644" },
     { source = "assets/icons/16x16/bonk.png", dest = "/usr/share/icons/hicolor/16x16/apps/bonk.png", mode = "644" },
@@ -73,6 +85,9 @@ assets = [
     { source = "assets/icons/512x512/bonk.png", dest = "/usr/share/icons/hicolor/512x512/apps/bonk.png", mode = "644" },
     { source = "assets/icons/scalable/bonk.svg", dest = "/usr/share/icons/hicolor/scalable/apps/bonk.svg", mode = "644" },
     { source = "assets/man/*.1.gz", dest = "/usr/share/man/man1/", mode = "644", doc = true },
+    { source = "assets/completions/bash/bonk", dest = "/usr/share/bash-completion/completions/bonk", mode = "644" },
+    { source = "assets/completions/zsh/_bonk", dest = "/usr/share/zsh/site-functions/_bonk", mode = "644" },
+    { source = "assets/completions/fish/bonk.fish", dest = "/usr/share/fish/vendor_completions.d/bonk.fish", mode = "644" },
 ]
 
 [package.metadata.generate-rpm.requires]
@@ -81,3 +96,17 @@ glibc = "*"
 [package.metadata.generate-rpm.recommends]
 udisks2 = ""
 polkit = ""
+"(dbus-libs or libdbus-1-3)" = ""
+"(libwayland-client or libwayland-client0)" = ""
+"(libX11 or libX11-6)" = ""
+"(libX11-xcb or libX11-xcb1)" = ""
+"(libXcursor or libXcursor1)" = ""
+"(libXi or libXi6)" = ""
+"(libxkbcommon or libxkbcommon0)" = ""
+"(libxkbcommon-x11 or libxkbcommon-x11-0)" = ""
+
+[package.metadata.generate-rpm.suggests]
+"(vulkan-loader or libvulkan1)" = ""
+"(libglvnd-egl or Mesa-libEGL1)" = ""
+"(libwayland-egl or libwayland-egl1)" = ""
+"(xdg-desktop-portal or zenity)" = ""

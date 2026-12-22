@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    paths: [".github/**", "docs/security/bonk-release-key.asc"]
+    paths: [".github/**", "docs/security/bonk-release-key.asc", "crates/bonk/assets/app.bonk_os.bonk.metainfo.xml"]
   workflow_dispatch:
 
 permissions:
@@ -39,7 +39,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
             grep -q '^\.github/' <<< "$files" || workflows=false
-            grep -qE '^(\.github/|docs/security/bonk-release-key\.asc$)' <<< "$files" || scripts=false
+            grep -qE '^(\.github/|docs/security/bonk-release-key\.asc$|crates/bonk/assets/app\.bonk_os\.bonk\.metainfo\.xml$)' <<< "$files" || scripts=false
           fi
           {
             echo "workflows=$workflows"
@@ -79,6 +79,8 @@ jobs:
         run: .github/scripts/distribution-hashes-test.sh
       - name: Check that only a signed tag on main starts a release
         run: .github/scripts/release-tag-test.sh
+      - name: Check that the metainfo gives the changelog and holds back a tag it does not name
+        run: .github/scripts/package-docs-test.sh
 
   zizmor:
     name: zizmor

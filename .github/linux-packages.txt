@@ -15,3 +15,5 @@ qemu-utils
 gdisk
 dosfstools
 exfatprogs
+appstream
+desktop-file-utils
