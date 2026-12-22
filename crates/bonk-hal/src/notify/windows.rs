@@ -85,7 +85,7 @@ impl Notifier for SystemNotifier {
             NIIF_INFO | NIIF_NOSOUND
         };
         data.szInfoTitle = utf16(&notice.title);
-        data.szInfo = utf16(&notice.body);
+        data.szInfo = utf16(notice.body_or_title());
         // SAFETY: `data` names the icon added for this window.
         if unsafe { Shell_NotifyIconW(NIM_MODIFY, &raw const data) } == 0 {
             log::info!(target: "bonk::hal", "notification refused");

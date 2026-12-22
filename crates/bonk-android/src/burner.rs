@@ -76,9 +76,9 @@ pub fn burn_job(request: &Request<'_>) -> BurnJob {
     }
 }
 
-pub(crate) fn refuse(code: Option<Code>, message: String) {
+pub(crate) fn refuse(code: Code, message: String) {
     push(Event::Finished(Outcome::Failed {
-        code: code.map(|code| code.id().to_owned()),
+        code: Some(code.id().to_owned()),
         message,
     }));
 }
@@ -86,7 +86,7 @@ pub(crate) fn refuse(code: Option<Code>, message: String) {
 pub fn burn(request: &Request<'_>, optical: &Optical) {
     let checked = same_burner(&lock(&MODEL), request);
     if let Err(message) = checked {
-        refuse(Some(Code::IdentityChanged), message);
+        refuse(Code::IdentityChanged, message);
         return;
     }
     let io = android_io(Vec::new, || {

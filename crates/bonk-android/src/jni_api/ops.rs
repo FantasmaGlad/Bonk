@@ -3,6 +3,7 @@ use std::os::fd::FromRawFd;
 
 use bonk_core::msc::UsbDisk;
 use bonk_core::{BlockDevice, BlockError};
+use bonk_ops::errors::Code;
 use jni::EnvUnowned;
 use jni::errors::Error;
 use jni::objects::{JByteArray, JClass, JString};
@@ -80,7 +81,10 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_burn<'caller>(
         let options = match serde_json::from_str(&text_of(env, &options)?) {
             Ok(options) => options,
             Err(error) => {
-                burner::refuse(None, format!("unreadable burn options: {error}"));
+                burner::refuse(
+                    Code::InvalidArgument,
+                    format!("unreadable burn options: {error}"),
+                );
                 return Ok(());
             }
         };

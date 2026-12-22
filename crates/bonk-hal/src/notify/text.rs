@@ -179,6 +179,7 @@ mod tests {
             let notice = notice(&step, Lang::En);
             assert_eq!(notice.title, step_label(Lang::En, phase));
             assert_eq!(notice.body, "");
+            assert_eq!(notice.body_or_title(), notice.title);
             assert!(!notice.last);
         }
     }
@@ -213,6 +214,7 @@ mod tests {
             Lang::Fr,
         );
         assert_eq!(failed.body, "E3005");
+        assert_eq!(failed.body_or_title(), "E3005");
     }
 
     #[test]

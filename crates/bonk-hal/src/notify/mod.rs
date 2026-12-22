@@ -65,6 +65,15 @@ impl Notice {
     pub fn new(step: &Step, lang: Lang) -> Self {
         text::notice(step, lang)
     }
+
+    #[must_use]
+    pub fn body_or_title(&self) -> &str {
+        if self.body.is_empty() {
+            &self.title
+        } else {
+            &self.body
+        }
+    }
 }
 
 pub trait Notifier {

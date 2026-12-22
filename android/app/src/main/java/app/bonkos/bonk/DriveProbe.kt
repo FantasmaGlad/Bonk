@@ -30,10 +30,9 @@ internal class DriveProbe(
     }
 
     private fun withItsDisc(device: UsbDevice, known: Probe): Probe {
-        val now = SystemClock.elapsedRealtime()
-        if (now - discReadAt < DISC_MS) return known
-        discReadAt = now
+        if (SystemClock.elapsedRealtime() - discReadAt < DISC_MS) return known
         return runCatching { read(device) }
+            .also { discReadAt = SystemClock.elapsedRealtime() }
             .onSuccess { probes[device.deviceName] = it }
             .onFailure { Log.w(TAG, "${device.deviceName}: $it") }
             .getOrDefault(known)
