@@ -1,6 +1,7 @@
+use bonk_ops::job::BurnJob;
 use clap::Parser;
 
-use crate::grammar::Cli;
+use crate::grammar::{Cli, Command};
 
 pub fn check_command_line(command: &str) -> Result<Vec<String>, String> {
     let words = split_words(command)?;
@@ -9,8 +10,18 @@ pub fn check_command_line(command: &str) -> Result<Vec<String>, String> {
 }
 
 pub fn check_args(args: &[String]) -> Result<(), String> {
+    parsed(args).map(drop)
+}
+
+pub fn burn_job(args: &[String]) -> Result<BurnJob, String> {
+    match parsed(args)?.command {
+        Some(Command::Burn(burn)) => Ok(burn.job(burn.source.clone().unwrap_or_default())),
+        _ => Err(format!("not a burn: {}", args.join(" "))),
+    }
+}
+
+fn parsed(args: &[String]) -> Result<Cli, String> {
     Cli::try_parse_from(std::iter::once("bonk").chain(args.iter().map(String::as_str)))
-        .map(drop)
         .map_err(|error| error.to_string())
 }
 

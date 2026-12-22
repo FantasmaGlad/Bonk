@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity() {
 
     private fun accomplish(effect: Effect) {
         when (effect) {
-            Enumerate -> actions.enumerate()
+            is Enumerate -> actions.enumerate(effect.burner)
             is LoadCatalog -> actions.catalog()
             PickImage -> pickFile.launch(arrayOf("*/*"))
             is Write -> {

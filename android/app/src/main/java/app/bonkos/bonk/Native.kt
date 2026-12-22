@@ -55,7 +55,7 @@ object Native {
         serial: String,
         source: String,
         sha256: String,
-        erase: Boolean,
+        options: String,
     )
 
     external fun vault(

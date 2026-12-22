@@ -35,7 +35,7 @@ mod startup;
 mod transfer;
 mod vault;
 
-pub use command_line::{check_args, check_command_line};
+pub use command_line::{burn_job, check_args, check_command_line};
 pub use config::{ViewDefaults, WindowRequest};
 
 use std::ffi::OsString;

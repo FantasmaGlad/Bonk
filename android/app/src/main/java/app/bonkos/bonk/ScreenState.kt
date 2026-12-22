@@ -147,7 +147,7 @@ data class BurnDraftPanel(
     @SerialName("image_line") val imageLine: String,
     @SerialName("drive_line") val driveLine: String,
     @SerialName("disc_line") val discLine: String,
-    val warning: String,
+    val warnings: List<String>,
     val menu: MenuView,
     val advanced: Boolean,
     @SerialName("advanced_button") val advancedButton: String,
@@ -156,13 +156,34 @@ data class BurnDraftPanel(
     @SerialName("hash_hint") val hashHint: String,
     val erase: Boolean,
     @SerialName("erase_label") val eraseLabel: String,
+    val options: BurnOptionsView? = null,
     val button: String,
     val enabled: Boolean,
     val refusal: String? = null,
 ) : Panel
 
+@Serializable
+data class BurnOptionsView(
+    val test: Boolean,
+    @SerialName("test_label") val testLabel: String,
+    val speed: String,
+    @SerialName("speed_label") val speedLabel: String,
+    @SerialName("speed_hint") val speedHint: String,
+    val copies: String,
+    @SerialName("copies_label") val copiesLabel: String,
+    @SerialName("copies_hint") val copiesHint: String,
+    val verify: Boolean,
+    @SerialName("verify_label") val verifyLabel: String,
+)
+
 @Serializable @SerialName("running")
-data class RunningPanel(val line: String, val fraction: Float? = null, val cancel: String) : Panel
+data class RunningPanel(
+    val disc: String? = null,
+    val line: String,
+    @SerialName("awaits_disc") val awaitsDisc: Boolean = false,
+    val fraction: Float? = null,
+    val cancel: String,
+) : Panel
 
 @Serializable @SerialName("finished")
 data class FinishedPanel(val message: String, val close: String) : Panel

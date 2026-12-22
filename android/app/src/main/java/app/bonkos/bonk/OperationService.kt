@@ -21,7 +21,7 @@ private const val REQUEST = "request"
 private const val ACTION_CANCEL = "app.bonkos.bonk.CANCEL"
 private const val NOTICE_MS = 1000L
 
-private const val WAKE_LOCK_MS = 6 * 60 * 60 * 1000L
+private const val WAKE_LOCK_MS = 10 * 60 * 1000L
 
 private const val END_WAIT_MS = 3000L
 
@@ -60,7 +60,7 @@ abstract class OperationService : Service() {
             launchedNothing(startId)
             return START_NOT_STICKY
         }
-        holdWakeLock()
+        wakeLock = holdWakeLock()
         thread { follow() }
         thread { run(request, startId) }
         return START_NOT_STICKY
@@ -83,6 +83,7 @@ abstract class OperationService : Service() {
 
     private fun follow() {
         while (running.get()) {
+            wakeLock?.acquire(WAKE_LOCK_MS)
             Bridge.send(Clock)
             Thread.sleep(NOTICE_MS)
             if (running.get()) show(currentNotice())
@@ -149,14 +150,14 @@ abstract class OperationService : Service() {
         return builder.build()
     }
 
-    private fun holdWakeLock() {
-        if (wakeLock == null) {
-            wakeLock =
-                getSystemService(PowerManager::class.java)
-                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bonk:$channel")
-                    .apply { acquire(WAKE_LOCK_MS) }
-        }
-    }
+    private fun holdWakeLock(): PowerManager.WakeLock =
+        wakeLock
+            ?: getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bonk:$channel")
+                .apply {
+                    setReferenceCounted(false)
+                    acquire(WAKE_LOCK_MS)
+                }
 
     override fun onTimeout(
         startId: Int,

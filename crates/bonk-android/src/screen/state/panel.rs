@@ -1,3 +1,5 @@
+use bonk_core::write::Phase;
+use bonk_ui::burn::text::copy_line;
 use bonk_ui::model::{Model, WriteState};
 use bonk_ui::outcome;
 use bonk_ui::text;
@@ -20,11 +22,14 @@ pub(in crate::screen) fn panel_state(model: &Model) -> Value {
             done,
             total,
             rate,
+            copy,
             ..
         } => {
             let (line, fraction) = text::progress(lang, *phase, *done, *total, *rate);
             json!({
                 "kind": "running",
+                "disc": copy.map(|copy| copy_line(lang, copy)),
+                "awaits_disc": *phase == Phase::Insert,
                 "line": line,
                 "fraction": fraction,
                 "cancel": lang.pick("Cancel", "Annuler"),

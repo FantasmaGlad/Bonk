@@ -281,16 +281,23 @@ fn window_burn_views(hex: &str) -> Vec<bonk_ui::burn::BurnView<'_>> {
         let Ok(choice) = state.choice() else {
             continue;
         };
-        views.push(BurnView {
-            erase: choice.options.erase,
-            test: choice.options.test,
-            speed: choice.options.speed,
-            copies: choice.copies,
-            verify: choice.verify,
-            ..views[i % 3]
-        });
+        views.push(with_choice(views[i % 3], choice));
     }
     views
+}
+
+fn with_choice(
+    view: bonk_ui::burn::BurnView<'_>,
+    choice: bonk_ui::burn::Choice,
+) -> bonk_ui::burn::BurnView<'_> {
+    bonk_ui::burn::BurnView {
+        erase: choice.options.erase,
+        test: choice.options.test,
+        speed: choice.options.speed,
+        copies: choice.copies,
+        verify: choice.verify,
+        ..view
+    }
 }
 
 #[test]
@@ -317,6 +324,40 @@ fn window_burns_are_accepted_by_the_cli() -> Result<(), String> {
             assert_eq!(has("--copies"), view.copies != 1);
             assert_eq!(has("--no-verify"), !view.verify);
             assert!(has("--yes"));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_app_burns_what_the_command_burns() -> Result<(), Box<dyn std::error::Error>> {
+    use bonk_android::burner::{Options, Request, burn_job};
+    use bonk_ui::burn::burn_args;
+    const DRIVE: &str = "usb-S7-001-004";
+    let hex = "a".repeat(64);
+    let views = window_burn_views(&hex);
+    let files: Vec<_> = views[..4]
+        .iter()
+        .filter(|view| view.catalog_id.is_none())
+        .collect();
+    assert_eq!(files.len(), 2);
+    for state in permitted_burn_options() {
+        let choice = state.choice().map_err(|refused| format!("{refused:?}"))?;
+        let sent = serde_json::to_string(&Options::from(choice))?;
+        for view in &files {
+            let mut command =
+                bonk_cli::burn_job(&burn_args(DRIVE, with_choice(**view, choice), None))?;
+            command.elevation = bonk_hal::Elevation::Never;
+            let request = Request {
+                drive_id: DRIVE,
+                device: "/dev/bus/usb/001/004",
+                serial: "S7",
+                source: view.image,
+                sha256: (!view.hash.is_empty()).then(|| view.hash.to_owned()),
+                options: serde_json::from_str(&sent)?,
+            };
+            assert_eq!(burn_job(&request), command);
         }
     }
     Ok(())

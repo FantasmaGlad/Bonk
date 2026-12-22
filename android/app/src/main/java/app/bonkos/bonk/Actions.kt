@@ -13,7 +13,7 @@ class Actions(
     private val catalogs = CatalogSync(context, send)
     private val operations = Operations(context, send)
 
-    fun enumerate() = drives.enumerate()
+    fun enumerate(burner: String? = null) = drives.enumerate(burner)
 
     fun catalog() = catalogs.catalog()
 

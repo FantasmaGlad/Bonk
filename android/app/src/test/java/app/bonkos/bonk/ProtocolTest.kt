@@ -15,13 +15,16 @@ class ProtocolTest {
             checkNotNull(javaClass.classLoader?.getResource("protocol.json")) { "protocol.json absent" }.readText(),
         ).jsonObject
 
+    private val plain = BurnOptions(erase = false, test = false, speed = null, copies = 1, verify = true)
+    private val chosen = BurnOptions(erase = true, test = false, speed = 8, copies = 3, verify = false)
+
     @Test
     fun everyRustEffectParsesIntoAType() {
         val effects = samples.getValue("effects")
         val answer = Protocol.answer(JsonObject(mapOf("effects" to effects)).toString())
         assertEquals(
             listOf(
-                Enumerate,
+                Enumerate(),
                 LoadCatalog,
                 PickImage,
                 SaveSetting("view.show_all", "true"),
@@ -32,7 +35,10 @@ class ProtocolTest {
                 OpenLink("https://orbot.app/"),
                 VaultRun("add", "usb-S1-001-002", "/dev/bus/usb/001/002", "/proc/self/fd/43"),
                 VaultRun("update", "usb-S1-001-002", "/dev/bus/usb/001/002"),
-                Burn("usb-001-004", "/dev/bus/usb/001/004", "/x.iso", "", erase = false),
+                Enumerate("/dev/bus/usb/001/004"),
+                Burn("usb-001-004", "/dev/bus/usb/001/004", "/x.iso", "", plain),
+                Enumerate("/dev/bus/usb/001/004"),
+                Burn("usb-001-004", "/dev/bus/usb/001/004", "/x.iso", "", chosen),
             ),
             answer.effects,
         )
@@ -71,6 +77,10 @@ class ProtocolTest {
                     ),
                 ),
                 Erase(true),
+                TestBurn(true),
+                Speed("8"),
+                Copies("3"),
+                Verify(false),
                 Tick,
                 Clock,
                 Select("usb-S1-001-002"),
@@ -149,7 +159,7 @@ class ProtocolTest {
             samples.getValue("states").jsonArray.map {
                 Protocol.answer(JsonObject(mapOf("state" to it)).toString()).state
             }
-        assertEquals(10, states.size)
+        assertEquals(12, states.size)
         val (idle, draft, running, finished) = states
         val (vaultReady, vaultBusy, catalogGrid, catalogSystem) = states.drop(4)
         assertEquals(null, idle.browse)
@@ -202,6 +212,35 @@ class ProtocolTest {
         val burn = assertIs<BurnDraftPanel>(burning.panel)
         assertTrue(burn.enabled && !burn.erase)
         assertEquals(null, idle.burners)
+        assertEquals(1, burn.warnings.size)
+        assertEquals(null, burn.options)
+    }
+
+    @Test
+    fun theOptionsOfABurnAndTheDiscAwaitedParseIntoTypes() {
+        val (options, awaiting) =
+            samples.getValue("states").jsonArray.takeLast(2).map {
+                checkNotNull(Protocol.answer(JsonObject(mapOf("state" to it)).toString()).state.panel)
+            }
+        val draft = assertIs<BurnDraftPanel>(options)
+        assertTrue(draft.advanced && draft.erase && draft.enabled)
+        assertEquals(4, draft.warnings.size)
+        val shown = checkNotNull(draft.options)
+        assertEquals(listOf("8", "3"), listOf(shown.speed, shown.copies))
+        assertTrue(!shown.test && !shown.verify)
+        assertTrue(shown.verifyLabel.startsWith("Relire le disque"))
+        val waiting = assertIs<RunningPanel>(awaiting)
+        assertEquals("Disque 2 sur 3", waiting.disc)
+        assertEquals("Insérez le disque vierge suivant...", waiting.line)
+        assertTrue(waiting.awaitsDisc)
+    }
+
+    @Test
+    fun theOptionsReachTheNativeLibraryAsRustWroteThem() {
+        val written =
+            samples.getValue("effects").jsonArray.map { it.jsonObject }.mapNotNull { it["options"] }
+        val sent = listOf(plain, chosen).map { Json.parseToJsonElement(Protocol.encodeOptions(it)) }
+        assertEquals(written, sent)
     }
 
     @Test
@@ -228,7 +267,7 @@ class ProtocolTest {
         assertEquals(vault, Protocol.decodeTask(Protocol.encodeTask(vault)))
         val download = DownloadImage("https://d/x.iso", "ab", "x.iso", sizeBytes = 3_000_000_000)
         assertEquals(download, Protocol.decodeTask(Protocol.encodeTask(download)))
-        val burn = Burn("usb-001-004", "/dev/bus/usb/001/004", "https://x/y.iso", "ab", erase = true, sizeBytes = 700_000_000)
+        val burn = Burn("usb-001-004", "/dev/bus/usb/001/004", "https://x/y.iso", "ab", chosen, sizeBytes = 700_000_000)
         assertEquals(burn, Protocol.decodeTask(Protocol.encodeTask(burn)))
     }
 

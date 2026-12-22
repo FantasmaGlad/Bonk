@@ -7,7 +7,7 @@ pub mod bench;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 mod browse;
 #[cfg(any(target_os = "linux", target_os = "android"))]
-mod burner;
+pub mod burner;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 mod catalog;
 #[cfg(any(target_os = "linux", target_os = "android"))]

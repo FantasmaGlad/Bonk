@@ -6,7 +6,7 @@ use bonk_ui::model::{Message, Model};
 use bonk_ui::vault::VaultMessage;
 use serde_json::Value;
 
-use super::burners::burner_of;
+use super::burners::{burner_of, option_of};
 use super::drives::disk_of;
 
 fn vault_message(action: &str) -> Option<VaultMessage> {
@@ -46,7 +46,7 @@ pub(super) fn message_of(input: &Value, model: &Model) -> Option<Message> {
             .iter()
             .filter_map(burner_of)
             .collect()))),
-        "erase" => Message::Burn(BurnMessage::ToggleErase(flag())),
+        "erase" | "test" | "speed" | "copies" | "verify" => Message::Burn(option_of(input)?),
         "tick" => Message::Tick,
         "clock" => Message::Clock,
         "select" => Message::Select(text_of("id")?),

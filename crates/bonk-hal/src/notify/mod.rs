@@ -19,7 +19,7 @@ use linux as current;
 #[cfg(windows)]
 use windows as current;
 
-pub use text::step_label;
+pub use text::{counts_bytes, step_label};
 pub use throttle::Throttle;
 
 #[derive(Debug, Clone, PartialEq)]

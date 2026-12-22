@@ -22,6 +22,7 @@ internal fun TextInput(
     modifier: Modifier = Modifier,
     label: String? = null,
     placeholder: String? = null,
+    support: String? = null,
     enabled: Boolean = true,
     keyboard: KeyboardType = KeyboardType.Text,
 ) {
@@ -45,6 +46,7 @@ internal fun TextInput(
         },
         label = label?.let { { Small(it) } },
         placeholder = placeholder?.let { { Small(it) } },
+        supportingText = support?.let { { Small(it, LocalPalette.current.ink) } },
         singleLine = true,
         enabled = enabled,
         visualTransformation =

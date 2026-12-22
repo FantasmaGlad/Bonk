@@ -15,6 +15,18 @@ data class Burners(val burners: List<Burner>) : ToRust
 @Serializable @SerialName("erase")
 data class Erase(val on: Boolean) : ToRust
 
+@Serializable @SerialName("test")
+data class TestBurn(val on: Boolean) : ToRust
+
+@Serializable @SerialName("speed")
+data class Speed(val value: String) : ToRust
+
+@Serializable @SerialName("copies")
+data class Copies(val value: String) : ToRust
+
+@Serializable @SerialName("verify")
+data class Verify(val on: Boolean) : ToRust
+
 @Serializable @SerialName("tick")
 data object Tick : ToRust
 
