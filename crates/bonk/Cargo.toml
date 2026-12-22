@@ -39,7 +39,7 @@ section = "utils"
 priority = "optional"
 depends = "libc6"
 recommends = "udisks2, polkitd, libdbus-1-3, libwayland-client0, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0"
-suggests = "libvulkan1, libegl1, xdg-desktop-portal | zenity"
+suggests = "libvulkan1, libegl1, libwayland-egl1, xdg-desktop-portal | zenity"
 changelog = "assets/debian/changelog.Debian.gz"
 extended-description = """\
 Bonk writes a bootable image to a USB drive or an external disk, then reads the drive back and compares it with the image. It also burns images to CD, DVD and BD. The system disk of the computer is never offered or written, and the identity of the drive is checked again right before the write.
@@ -108,4 +108,5 @@ polkit = ""
 [package.metadata.generate-rpm.suggests]
 "(vulkan-loader or libvulkan1)" = ""
 "(libglvnd-egl or Mesa-libEGL1)" = ""
+"(libwayland-egl or libwayland-egl1)" = ""
 "(xdg-desktop-portal or zenity)" = ""

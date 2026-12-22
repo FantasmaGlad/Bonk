@@ -102,6 +102,12 @@ fn the_brand_colors_come_from_the_design_tokens() {
 }
 
 #[test]
+fn the_metainfo_opens_with_the_version_of_the_workspace() {
+    let releases = all_between(METAINFO, "<release version=\"", "\"");
+    assert_eq!(releases.first(), Some(&env!("CARGO_PKG_VERSION")));
+}
+
+#[test]
 fn every_release_links_its_page_and_tells_its_changes_in_both_languages() {
     let releases = all_between(METAINFO, "<release version=\"", "</release>");
     assert!(!releases.is_empty());

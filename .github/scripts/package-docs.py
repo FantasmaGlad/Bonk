@@ -5,6 +5,7 @@ import textwrap
 import tomllib
 from datetime import datetime, timezone
 from email.utils import format_datetime
+from itertools import pairwise
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -18,6 +19,9 @@ def releases() -> list[ElementTree.Element]:
     found = ElementTree.parse(METAINFO).findall("releases/release")
     if not found:
         raise SystemExit(f"no release in {METAINFO}")
+    for newer, older in pairwise(found):
+        if published(newer) <= published(older):
+            raise SystemExit(f"release {newer.attrib['version']} is not later than {older.attrib['version']}")
     return found
 
 

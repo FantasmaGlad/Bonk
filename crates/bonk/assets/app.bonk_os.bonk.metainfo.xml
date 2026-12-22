@@ -120,7 +120,7 @@
         <p xml:lang="fr">macOS a une image disque par processeur à côté de l'image universelle.</p>
       </description>
     </release>
-    <release version="0.1.12" date="2026-12-07">
+    <release version="0.1.12" date="2026-12-07T23:09:02Z">
       <url type="details">https://github.com/FantasmaGlad/Bonk/releases/tag/v0.1.12</url>
       <description>
         <p>Linux on 32-bit x86 has deb, rpm and pacman packages of Bonk with its window.</p>
@@ -140,7 +140,7 @@
         <p xml:lang="fr">Un support échangé juste avant l'écriture est refusé.</p>
       </description>
     </release>
-    <release version="0.1.10" date="2026-12-06">
+    <release version="0.1.10" date="2026-12-06T20:40:23Z">
       <url type="details">https://github.com/FantasmaGlad/Bonk/releases/tag/v0.1.10</url>
       <description>
         <p>Files whose short name holds punctuation are found on FAT drives.</p>
