@@ -464,7 +464,7 @@ jobs:
             sed "s/@VERSION@/$version/g" .github/macos/Info.plist > "$app/Info.plist"
             plutil -lint "$app/Info.plist"
             ln -s /Applications "dmg-$image/Applications"
-            hdiutil create -volname Bonk -srcfolder "dmg-$image" -ov -format UDZO "dist/$image"
+            patient hdiutil create -volname Bonk -srcfolder "dmg-$image" -ov -format UDZO "dist/$image"
             patient hdiutil verify "dist/$image"
           }
           disk_image "dist/$folder/bonk" "$folder.dmg"
