@@ -5,7 +5,7 @@
 <h1 align="center">Bonk</h1>
 
 <p align="center">
-  <b>Écrit des images amorçables sur clé USB, et les grave sur CD, DVD et BD en ligne de commande sous Linux. Un seul binaire, ligne de commande et fenêtre, aucune télémétrie.</b>
+  <b>Écrit des images amorçables sur clé USB, et les grave sur CD, DVD et BD sous Linux et Android. Un seul binaire, ligne de commande et fenêtre, aucune télémétrie.</b>
 </p>
 
 <p align="center">
@@ -36,7 +36,7 @@ Le [catalogue](https://bonk-os.app/images/?lang=fr) est signé. Une image que Bo
 
 Une ISO de Windows devient une clé USB qui démarre en UEFI, et en BIOS pour x86 et x86_64. Un [coffre](https://bonk-os.app/docs/?lang=fr#vault) porte plusieurs images ISO sur un seul disque et les propose dans un menu.
 
-`bonk verify` compare un disque à l'image écrite telle quelle, `bonk backup` copie un disque dans un fichier, et `bonk format` le remet en état de stocker des fichiers. Les commandes qui lisent ou écrivent un disque ont une sortie JSON pour les scripts.
+`bonk verify` compare une clé, un disque ou un CD, DVD ou BD à l'image écrite telle quelle, `bonk backup` en fait un fichier, et `bonk format` remet une clé ou un disque en état de stocker des fichiers. Les commandes qui lisent ou écrivent un disque ont une sortie JSON pour les scripts.
 
 Le réseau sert au catalogue et aux téléchargements demandés, en direct, par un proxy ou par Tor. Un proxy ou un Tor injoignable arrête le téléchargement, sans jamais passer en connexion directe.
 

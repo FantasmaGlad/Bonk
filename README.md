@@ -5,7 +5,7 @@
 <h1 align="center">Bonk</h1>
 
 <p align="center">
-  <b>Write bootable images to USB drives, and burn them to CD, DVD and BD from the command line on Linux. One binary, command line and window, zero telemetry.</b>
+  <b>Write bootable images to USB drives, and burn them to CD, DVD and BD on Linux and Android. One binary, command line and window, zero telemetry.</b>
 </p>
 
 <p align="center">
@@ -36,7 +36,7 @@ The [catalog](https://bonk-os.app/images/) is signed. An image Bonk downloads co
 
 A Windows ISO becomes a drive that starts in UEFI, and in BIOS for x86 and x86_64. A [vault](https://bonk-os.app/docs/#vault) holds several ISO images on one drive and offers them in a menu.
 
-`bonk verify` compares a drive with the image written to it as is, `bonk backup` copies a drive to a file, and `bonk format` returns it to storage. The commands that read or write a drive have a JSON output for scripts.
+`bonk verify` compares a drive or a disc with the image written to it as is, `bonk backup` copies a drive or a disc to a file, and `bonk format` returns a drive to storage. The commands that read or write a drive have a JSON output for scripts.
 
 The network serves the catalog and the downloads asked for, directly, through a proxy or through Tor. An unreachable proxy or Tor stops the download and never falls back to a direct connection.
 
