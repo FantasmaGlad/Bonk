@@ -157,8 +157,10 @@ fn receive(
                 within(hooks.size_limit, size, url, partial)?;
                 partial.file.write_all(&chunk)?;
                 partial.done += chunk.len() as u64;
+                partial.received += chunk.len() as u64;
                 (hooks.progress)(Advance {
                     done: partial.done,
+                    received: partial.received,
                     total,
                 });
             }

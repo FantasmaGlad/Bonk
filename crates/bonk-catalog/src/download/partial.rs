@@ -29,6 +29,7 @@ pub fn is_validator_file(name: &str) -> bool {
 pub(super) struct Partial {
     pub(super) file: File,
     pub(super) done: u64,
+    pub(super) received: u64,
     pub(super) validator_path: Option<PathBuf>,
     pub(super) validator: Option<String>,
 }
@@ -51,6 +52,7 @@ impl Partial {
         Ok(Self {
             file,
             done,
+            received: 0,
             validator_path: Some(validator_path),
             validator,
         })
@@ -61,6 +63,7 @@ impl Partial {
         Ok(Self {
             file,
             done,
+            received: 0,
             validator_path: None,
             validator: None,
         })

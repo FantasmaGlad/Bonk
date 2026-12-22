@@ -222,16 +222,14 @@ fn fetch_to(
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<(), DownloadError> {
     let started = Instant::now();
-    let mut first_done = None;
     let stopped = std::cell::Cell::new(false);
     let mut on_advance = |advance: Advance| {
-        let base = *first_done.get_or_insert(advance.done);
         let elapsed = started.elapsed();
         let event = Progress {
             phase: Phase::Download,
             bytes_done: advance.done,
             bytes_total: advance.total,
-            bytes_per_second: (advance.done - base) as f64 / elapsed.as_secs_f64().max(0.001),
+            bytes_per_second: advance.received as f64 / elapsed.as_secs_f64().max(0.001),
             elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
             copy: None,
         };
