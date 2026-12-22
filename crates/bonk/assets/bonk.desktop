@@ -1,10 +1,14 @@
 [Desktop Entry]
 Type=Application
 Name=Bonk
-Comment=Write bootable images to USB drives
-Comment[fr]=Écrit des images amorçables sur clé USB
+GenericName=Bootable Media Writer
+GenericName[fr]=Créateur de supports amorçables
+Comment=Write bootable USB drives and discs
+Comment[fr]=Écrire des clés USB et des disques amorçables
 Exec=bonk
 Icon=bonk
 Terminal=false
-Categories=Utility;
-Keywords=usb;iso;boot;image;
+StartupWMClass=bonk
+Categories=System;
+Keywords=usb;iso;boot;image;burn;disc;dvd;installer;
+Keywords[fr]=usb;clé;iso;amorçage;image;gravure;disque;dvd;installation;

@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.bonk_os.bonk</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name translate="no">Bonk</name>
+  <summary>Write bootable USB drives and discs</summary>
+  <summary xml:lang="fr">Écrire des clés USB et des disques amorçables</summary>
+  <description>
+    <p>Bonk writes a bootable image to a USB drive or an external disk, then reads the drive back and compares it with the image. It also burns images to CD, DVD and BD.</p>
+    <p xml:lang="fr">Bonk écrit une image amorçable sur une clé USB ou un disque externe, puis relit le support et le compare à l'image. Il grave aussi les images sur CD, DVD et BD.</p>
+    <p>The system disk of the computer is never offered or written. The identity of the drive is checked again right before the write, and the window never runs as root: UDisks2 and polkit authorize the access to the drive.</p>
+    <p xml:lang="fr">Le disque système de l'ordinateur n'est jamais proposé ni écrit. L'identité du support est contrôlée à nouveau juste avant l'écriture, et la fenêtre ne tourne jamais en root : UDisks2 et polkit autorisent l'accès au support.</p>
+    <p>The catalog of systems is signed. An image is downloaded from the address its publisher gives and checked against its hash; for the others, such as Windows, the catalog links the page of the publisher. Bonk also takes a local file: an ISO or raw image, compressed or not, or a virtual machine disk.</p>
+    <p xml:lang="fr">Le catalogue des systèmes est signé. Une image se télécharge à l'adresse donnée par son éditeur et se contrôle par son empreinte ; pour les autres, comme Windows, le catalogue renvoie à la page de l'éditeur. Bonk accepte aussi un fichier local : une image ISO ou brute, compressée ou non, ou un disque de machine virtuelle.</p>
+    <p>A Windows ISO becomes a drive that starts in UEFI, and in BIOS for x86 and x86_64. A vault holds several ISO images on one drive and offers them in a menu.</p>
+    <p xml:lang="fr">Une ISO de Windows devient une clé qui démarre en UEFI, et en BIOS pour x86 et x86_64. Un coffre réunit plusieurs images ISO sur un même support et les propose dans un menu.</p>
+    <p>Bonk sends no telemetry. The network serves the catalog and the downloads asked for, directly, through a proxy or through Tor. The bonk command does everything the window does.</p>
+    <p xml:lang="fr">Bonk n'envoie aucune télémétrie. Le réseau sert au catalogue et aux téléchargements demandés, directement, par un proxy ou par Tor. La commande bonk fait tout ce que fait la fenêtre.</p>
+  </description>
+  <developer id="app.bonk_os">
+    <name translate="no">FantasmaGlad</name>
+  </developer>
+  <url type="homepage">https://bonk-os.app</url>
+  <url type="help">https://bonk-os.app/docs/</url>
+  <url type="bugtracker">https://github.com/FantasmaGlad/Bonk/issues</url>
+  <url type="vcs-browser">https://github.com/FantasmaGlad/Bonk</url>
+  <url type="contribute">https://github.com/FantasmaGlad/Bonk/blob/main/docs/CONTRIBUTING.md</url>
+  <launchable type="desktop-id">bonk.desktop</launchable>
+  <provides>
+    <binary>bonk</binary>
+    <mediatype>x-scheme-handler/bonk</mediatype>
+  </provides>
+  <categories>
+    <category>System</category>
+  </categories>
+  <keywords>
+    <keyword>usb</keyword>
+    <keyword>iso</keyword>
+    <keyword>boot</keyword>
+    <keyword>image</keyword>
+    <keyword>burn</keyword>
+    <keyword>disc</keyword>
+    <keyword>dvd</keyword>
+    <keyword>installer</keyword>
+    <keyword xml:lang="fr">usb</keyword>
+    <keyword xml:lang="fr">clé</keyword>
+    <keyword xml:lang="fr">iso</keyword>
+    <keyword xml:lang="fr">amorçage</keyword>
+    <keyword xml:lang="fr">image</keyword>
+    <keyword xml:lang="fr">gravure</keyword>
+    <keyword xml:lang="fr">disque</keyword>
+    <keyword xml:lang="fr">dvd</keyword>
+    <keyword xml:lang="fr">installation</keyword>
+  </keywords>
+  <requires>
+    <display_length compare="ge">480</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <branding>
+    <color type="primary" scheme_preference="light">#EFE8F6</color>
+    <color type="primary" scheme_preference="dark">#2F2541</color>
+  </branding>
+  <screenshots>
+    <screenshot type="default">
+      <caption>An image chosen for a USB drive, ready to write</caption>
+      <caption xml:lang="fr">Une image choisie pour une clé USB, prête à écrire</caption>
+      <image type="source" width="1920" height="1280">https://bonk-os.app/screenshots/drive-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The signed catalog of systems, filtered by use</caption>
+      <caption xml:lang="fr">Le catalogue signé des systèmes, filtré par usage</caption>
+      <image type="source" width="1920" height="1280">https://bonk-os.app/screenshots/catalog-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>An image chosen for a blank disc, ready to burn</caption>
+      <caption xml:lang="fr">Une image choisie pour un disque vierge, prête à graver</caption>
+      <image type="source" width="1920" height="1280">https://bonk-os.app/screenshots/disc-light.png</image>
+    </screenshot>
+    <screenshot environment="gnome:dark">
+      <caption>An image chosen for a USB drive, with the dark theme</caption>
+      <caption xml:lang="fr">Une image choisie pour une clé USB, avec le thème sombre</caption>
+      <image type="source" width="1920" height="1280">https://bonk-os.app/screenshots/drive-dark.png</image>
+    </screenshot>
+    <screenshot environment="gnome:dark">
+      <caption>The signed catalog of systems, filtered by use, with the dark theme</caption>
+      <caption xml:lang="fr">Le catalogue signé des systèmes, filtré par usage, avec le thème sombre</caption>
+      <image type="source" width="1920" height="1280">https://bonk-os.app/screenshots/catalog-dark.png</image>
+    </screenshot>
+    <screenshot environment="gnome:dark">
+      <caption>An image chosen for a blank disc, with the dark theme</caption>
+      <caption xml:lang="fr">Une image choisie pour un disque vierge, avec le thème sombre</caption>
+      <image type="source" width="1920" height="1280">https://bonk-os.app/screenshots/disc-dark.png</image>
+    </screenshot>
+  </screenshots>
+  <releases>
+    <release version="0.1.14" date="2026-12-11">
+      <url type="details">https://github.com/FantasmaGlad/Bonk/releases/tag/v0.1.14</url>
+      <description>
+        <p>The bonk burn command writes an image to a blank CD, DVD or BD on Linux, then reads the disc back.</p>
+        <p xml:lang="fr">La commande bonk burn grave une image sur un CD, DVD ou BD vierge sous Linux, puis relit le disque.</p>
+        <p>Bonk runs on FreeBSD 14 and later.</p>
+        <p xml:lang="fr">Bonk fonctionne sous FreeBSD 14 et suivants.</p>
+        <p>The proxy login is stored apart from the other settings, readable by its owner only.</p>
+        <p xml:lang="fr">L'identifiant du proxy est rangé à part des autres réglages, lisible par son seul propriétaire.</p>
+        <p>An image without a GPT written over a drive that had one no longer leaves the old backup GPT at the end of the drive.</p>
+        <p xml:lang="fr">Une image sans GPT écrite sur un support qui en portait une n'y laisse plus l'ancienne GPT de secours en fin de support.</p>
+      </description>
+    </release>
+    <release version="0.1.13" date="2026-12-08">
+      <url type="details">https://github.com/FantasmaGlad/Bonk/releases/tag/v0.1.13</url>
+      <description>
+        <p>Arch Linux on RISC-V has pacman packages.</p>
+        <p xml:lang="fr">Arch Linux sur RISC-V a ses paquets pacman.</p>
+        <p>macOS has one disk image per processor next to the universal one.</p>
+        <p xml:lang="fr">macOS a une image disque par processeur à côté de l'image universelle.</p>
+      </description>
+    </release>
+    <release version="0.1.12" date="2026-12-07">
+      <url type="details">https://github.com/FantasmaGlad/Bonk/releases/tag/v0.1.12</url>
+      <description>
+        <p>Linux on 32-bit x86 has deb, rpm and pacman packages of Bonk with its window.</p>
+        <p xml:lang="fr">Linux sur x86 32 bits a des paquets deb, rpm et pacman de Bonk avec sa fenêtre.</p>
+        <p>Gentoo has an overlay.</p>
+        <p xml:lang="fr">Gentoo a un overlay.</p>
+      </description>
+    </release>
+    <release version="0.1.11" date="2026-12-07">
+      <url type="details">https://github.com/FantasmaGlad/Bonk/releases/tag/v0.1.11</url>
+      <description>
+        <p>Bonk writes an image straight from a zip archive or a virtual machine disk: zip, vhd, vhdx, qcow2 and vmdk.</p>
+        <p xml:lang="fr">Bonk écrit une image directement depuis une archive zip ou un disque de machine virtuelle : zip, vhd, vhdx, qcow2 et vmdk.</p>
+        <p>The bonk backup command copies a whole drive to an image file, and bonk hash gives the hashes of a file.</p>
+        <p xml:lang="fr">La commande bonk backup copie un support entier dans un fichier image, et bonk hash donne les empreintes d'un fichier.</p>
+        <p>A drive swapped right before the write is refused.</p>
+        <p xml:lang="fr">Un support échangé juste avant l'écriture est refusé.</p>
+      </description>
+    </release>
+    <release version="0.1.10" date="2026-12-06">
+      <url type="details">https://github.com/FantasmaGlad/Bonk/releases/tag/v0.1.10</url>
+      <description>
+        <p>Files whose short name holds punctuation are found on FAT drives.</p>
+        <p xml:lang="fr">Les fichiers dont le nom court contient une ponctuation sont trouvés sur les supports FAT.</p>
+        <p>A write cannot start while a vault action is running.</p>
+        <p xml:lang="fr">Une écriture ne peut pas commencer pendant une action sur un coffre.</p>
+      </description>
+    </release>
+    <release version="0.1.9" date="2026-12-06">
+      <url type="details">https://github.com/FantasmaGlad/Bonk/releases/tag/v0.1.9</url>
+      <description>
+        <p>Bonk accepts https proxies and checks their certificate.</p>
+        <p xml:lang="fr">Bonk accepte les proxys https et contrôle leur certificat.</p>
+        <p>The settings of the window have a proxy section: a proxy is typed, tested, saved, paused or removed there.</p>
+        <p xml:lang="fr">Les paramètres de la fenêtre ont une section proxy : un proxy s'y saisit, s'y teste, s'y enregistre, s'y met en pause ou s'en retire.</p>
+      </description>
+    </release>
+    <release version="0.1.8" date="2026-12-04">
+      <url type="details">https://github.com/FantasmaGlad/Bonk/releases/tag/v0.1.8</url>
+      <description>
+        <p>Bonk accepts http proxies as well as SOCKS5 proxies, with a login.</p>
+        <p xml:lang="fr">Bonk accepte les proxys http en plus des proxys SOCKS5, avec un identifiant.</p>
+        <p>The progress of a write follows what the drive receives rather than the system cache.</p>
+        <p xml:lang="fr">La progression d'une écriture suit ce que le support reçoit plutôt que le cache du système.</p>
+      </description>
+    </release>
+    <release version="0.1.7" date="2026-11-28">
+      <url type="details">https://github.com/FantasmaGlad/Bonk/releases/tag/v0.1.7</url>
+      <description>
+        <p>The vault starts Q4OS.</p>
+        <p xml:lang="fr">Le coffre démarre Q4OS.</p>
+        <p>On Windows, the files of the vault are written in a format that Ubuntu, Linux Mint and Fedora read at startup.</p>
+        <p xml:lang="fr">Sous Windows, les fichiers du coffre sont écrits dans un format que lisent Ubuntu, Linux Mint et Fedora au démarrage.</p>
+      </description>
+    </release>
+  </releases>
+</component>

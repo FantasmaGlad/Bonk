@@ -64,6 +64,12 @@ jobs:
           # shellcheck disable=SC2086
           .github/scripts/cargo-target.sh --release --locked -p bonk $OPTIONS
         shell: bash
+      - name: Remove the compiler names from the Linux executable
+        if: startsWith(matrix.name, 'linux-')
+        run: |
+          host=$(rustc -vV | sed -n 's/^host: //p')
+          objcopy="$(rustc --print sysroot)/lib/rustlib/$host/bin/rust-objcopy"
+          "$objcopy" --remove-section=.comment "target/$TARGET/release/bonk"
       - name: Check the minimum glibc version
         if: matrix.glibc
         env:

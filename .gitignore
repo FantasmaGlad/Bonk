@@ -2,4 +2,6 @@
 *.img
 *.iso
 .env
+/crates/bonk/assets/completions
+/crates/bonk/assets/debian
 /crates/bonk/assets/man

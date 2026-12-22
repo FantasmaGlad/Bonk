@@ -1,0 +1,2 @@
+# A static position-independent executable loads no shared library.
+bonk-cli: shared-library-lacks-prerequisites [usr/bin/bonk]

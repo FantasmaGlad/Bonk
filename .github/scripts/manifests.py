@@ -146,6 +146,19 @@ package() {{
 GENTOO_ARCHES = {"amd64": "amd64", "arm64": "arm64", "riscv": "riscv64", "x86": "i386"}
 
 
+def ebuild_install(cli: bool) -> str:
+    desktop = "" if cli else "\tinsinto /usr/share\n\tdoins -r usr/share/applications usr/share/icons usr/share/metainfo\n"
+    return f"""src_install() {{
+	dobin usr/bin/bonk
+{desktop}	gunzip usr/share/man/man1/*.gz || die
+	doman usr/share/man/man1/*.1
+	dobashcomp usr/share/bash-completion/completions/bonk
+	dozshcomp usr/share/zsh/vendor-completions/_bonk
+	dofishcomp usr/share/fish/vendor_completions.d/bonk.fish
+}}
+"""
+
+
 def ebuild(package: str) -> str:
     """`package`: `bonk` or `bonk-cli`; the version comes from the file name, as Portage reads it."""
     cli = package == "bonk-cli"
@@ -154,9 +167,8 @@ def ebuild(package: str) -> str:
     )
     keywords = " ".join(f"~{arch}" for arch in GENTOO_ARCHES)
     summary = "command line only" if cli else "window and command line"
-    eclasses = "optfeature unpacker" if cli else "optfeature unpacker xdg"
+    eclasses = "optfeature shell-completion unpacker" if cli else "optfeature shell-completion unpacker xdg"
     depend = "\t!sys-apps/bonk\n\t!sys-apps/bonk-bin\n" if cli else "\tsys-libs/glibc\n\t!sys-apps/bonk\n\t!sys-apps/bonk-cli-bin\n"
-    desktop = "" if cli else "\tinsinto /usr/share\n\tdoins -r usr/share/applications usr/share/icons\n"
     refresh = "" if cli else "\txdg_pkg_postinst\n"
     return f"""# Copyright 2026 FantasmaGlad
 # Distributed under the terms of the Bonk View-Only License
@@ -184,12 +196,7 @@ RDEPEND="
 
 QA_PREBUILT="usr/bin/bonk"
 
-src_install() {{
-	dobin usr/bin/bonk
-{desktop}	gunzip usr/share/man/man1/*.gz || die
-	doman usr/share/man/man1/*.1
-}}
-
+{ebuild_install(cli)}
 pkg_postinst() {{
 {refresh}	optfeature "writing without root" "sys-fs/udisks sys-auth/polkit"
 }}

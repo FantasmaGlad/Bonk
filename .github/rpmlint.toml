@@ -1,0 +1,17 @@
+CompressExtension = "gz"
+ValidLicenses = ["MIT"]
+Filters = [
+  # The signature is added when the repository is published.
+  "no-signature",
+  # Optional tags that Fedora and openSUSE no longer set by hand.
+  "no-group-tag",
+  "no-packager-tag",
+  # cargo-generate-rpm writes neither; the build host would make two builds differ.
+  "no-buildhost-tag",
+  "no-changelogname-tag",
+  # Words the dictionary does not hold.
+  "spelling-error.*(bootable|polkit)",
+  # bonk-cli is static by design; "cli" in its name is read as a language code.
+  "bonk-cli.* statically-linked-binary",
+  "bonk-cli.* no-dependency-on locales-cli",
+]
