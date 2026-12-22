@@ -68,8 +68,9 @@ jobs:
         if: startsWith(matrix.name, 'linux-')
         run: |
           host=$(rustc -vV | sed -n 's/^host: //p')
-          objcopy="$(rustc --print sysroot)/lib/rustlib/$host/bin/rust-objcopy"
-          "$objcopy" --remove-section=.comment "target/$TARGET/release/bonk"
+          sysroot=$(rustc --print sysroot)
+          LD_LIBRARY_PATH="$sysroot/lib" "$sysroot/lib/rustlib/$host/bin/rust-objcopy" \
+            --remove-section=.comment "target/$TARGET/release/bonk"
       - name: Check the minimum glibc version
         if: matrix.glibc
         env:
