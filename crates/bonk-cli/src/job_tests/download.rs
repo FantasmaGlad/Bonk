@@ -131,6 +131,35 @@ fn hash_reads_from_a_local_or_remote_sums_file() {
 }
 
 #[test]
+fn refused_resume_after_a_cut_starts_over_and_writes() {
+    let body: Vec<u8> = (0..1 << 20).map(|n: u32| n.to_le_bytes()[1]).collect();
+    let resumed = 800_000;
+    let sha = sha256_of(&body);
+    let url = cut_then_whole(body.clone(), resumed);
+    let cache = TempSource::path("cache-restart");
+    let dest = crate::cache::image_path(std::path::Path::new(&cache.arg()), &sha, "image.img");
+    std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+    std::fs::write(format!("{}.part", dest.display()), &body[..resumed]).unwrap();
+    let scenario = Scenario::new();
+    let (code, out, err) = scenario.run(&[
+        "write",
+        "usb-a",
+        &url,
+        "--sha256",
+        &sha,
+        "--cache-dir",
+        &cache.arg(),
+        "--yes",
+        "--mode",
+        "raw",
+        "--progress",
+        "none",
+    ]);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    assert_eq!(scenario.written(1 << 20), body);
+}
+
+#[test]
 fn permanent_cut_is_reported_by_its_code_without_touching_the_media() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!(

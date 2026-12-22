@@ -106,18 +106,19 @@ fn fetch(
     needed: &Cell<Option<u64>>,
 ) -> Result<u64, DownloadError> {
     let started = Instant::now();
-    let mut reported = 0;
+    let mut reported = None;
     let mut progress = |advance: Advance| {
         if advance.total.is_some_and(|total| total > free) {
             needed.set(advance.total);
         }
-        if advance.done - reported >= REPORT_STEP || Some(advance.done) == advance.total {
-            reported = advance.done;
+        let due = reported.is_none_or(|last| advance.received - last >= REPORT_STEP);
+        if due || Some(advance.done) == advance.total {
+            reported = Some(advance.received);
             push(Event::Progress {
                 phase: Phase::Download,
                 done: advance.done,
                 total: advance.total,
-                rate: advance.done as f64 / started.elapsed().as_secs_f64().max(0.001),
+                rate: advance.received as f64 / started.elapsed().as_secs_f64().max(0.001),
                 copy: None,
             });
         }
@@ -161,6 +162,33 @@ mod tests {
                 );
                 let _ = stream.write_all(head.as_bytes());
                 let _ = stream.write_all(body);
+            }
+        });
+        Ok(format!("http://{address}/image.iso"))
+    }
+
+    fn cut_then_whole(body: Vec<u8>, resumed: usize) -> io::Result<String> {
+        let listener = TcpListener::bind("127.0.0.1:0")?;
+        let address = listener.local_addr()?;
+        std::thread::spawn(move || {
+            for (n, mut stream) in listener.incoming().flatten().enumerate() {
+                let mut request = [0; 2048];
+                let _ = stream.read(&mut request);
+                let size = body.len();
+                let (head, sent) = if n == 0 {
+                    let last = size - 1;
+                    let left = size - resumed;
+                    (
+                        format!(
+                            "206 P\r\nContent-Range: bytes {resumed}-{last}/{size}\r\nContent-Length: {left}"
+                        ),
+                        &body[resumed..resumed + 1000],
+                    )
+                } else {
+                    (format!("200 OK\r\nContent-Length: {size}"), &body[..])
+                };
+                let _ = write!(stream, "HTTP/1.1 {head}\r\nConnection: close\r\n\r\n");
+                let _ = stream.write_all(sent);
             }
         });
         Ok(format!("http://{address}/image.iso"))
@@ -229,6 +257,19 @@ mod tests {
         let result = source(file, &served("200 OK", BODY)?, None, u64::MAX);
         assert_eq!(result, Ok(BODY.len() as u64));
         assert_eq!(std::fs::read(&path)?, BODY);
+        std::fs::remove_file(path)
+    }
+
+    #[test]
+    fn a_refused_resume_after_a_cut_starts_over() -> io::Result<()> {
+        let body: Vec<u8> = (0..5 << 20).map(|n: u32| n.to_le_bytes()[1]).collect();
+        let resumed = 9 << 19;
+        let (path, mut file) = scratch("restart")?;
+        file.write_all(&body[..resumed])?;
+        let url = cut_then_whole(body.clone(), resumed)?;
+        let result = download(file, &url, &sha256_of(&body), None, u64::MAX);
+        assert_eq!(result, Ok(body.len() as u64));
+        assert_eq!(std::fs::read(&path)?, body);
         std::fs::remove_file(path)
     }
 

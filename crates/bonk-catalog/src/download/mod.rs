@@ -78,6 +78,7 @@ impl From<io::Error> for DownloadError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Advance {
     pub done: u64,
+    pub received: u64,
     pub total: Option<u64>,
 }
 

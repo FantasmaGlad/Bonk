@@ -72,6 +72,35 @@ fn cut_resumes_alone_without_asking_for_everything_again() {
 }
 
 #[test]
+fn received_bytes_keep_growing_when_a_refused_resume_starts_over() {
+    let body = data(1 << 20);
+    let server = Server::start(body.clone(), |n| match n {
+        0 => Reply::CutAfter(700_000),
+        _ => Reply::IgnoreRange,
+    });
+    let temp = Temp::new("received");
+    let mut seen = Vec::new();
+    let mut progress = |advance: Advance| seen.push(advance);
+    let mut hooks = Hooks {
+        progress: &mut progress,
+        cancelled: &|| false,
+        pause: &|_| {},
+        silence_limit: Duration::from_secs(20),
+        size_limit: None,
+    };
+    download(&server.url(), &temp.dest(), &mut hooks).unwrap();
+    assert_eq!(fs::read(temp.dest()).unwrap(), body);
+    assert!(seen.windows(2).any(|pair| pair[1].done < pair[0].done));
+    assert!(
+        seen.windows(2)
+            .all(|pair| pair[1].received > pair[0].received)
+    );
+    let last = seen.last().unwrap();
+    assert_eq!(last.done, 1 << 20);
+    assert!(last.received > last.done);
+}
+
+#[test]
 fn partial_file_stays_after_a_failure_and_serves_the_next_time() {
     let body = data(1 << 20);
     let cut = 400_000;

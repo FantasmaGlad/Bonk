@@ -445,6 +445,37 @@ fn serve(body: Vec<u8>, ranges: bool) -> (String, std::sync::Arc<std::sync::atom
     (format!("http://127.0.0.1:{port}/image.img"), hits)
 }
 
+fn cut_then_whole(body: Vec<u8>, resumed: usize) -> String {
+    use std::io::{BufRead, BufReader, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for (n, mut stream) in listener.incoming().flatten().enumerate() {
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            while reader.read_line(&mut line).unwrap_or(0) > 0 && line != "\r\n" {
+                line.clear();
+            }
+            let size = body.len();
+            let (head, sent) = if n == 0 {
+                let last = size - 1;
+                let left = size - resumed;
+                (
+                    format!(
+                        "206 P\r\ncontent-range: bytes {resumed}-{last}/{size}\r\ncontent-length: {left}"
+                    ),
+                    &body[resumed..resumed + 1000],
+                )
+            } else {
+                (format!("200 OK\r\ncontent-length: {size}"), &body[..])
+            };
+            let _ = write!(stream, "HTTP/1.1 {head}\r\nconnection: close\r\n\r\n");
+            let _ = stream.write_all(sent);
+        }
+    });
+    format!("http://127.0.0.1:{port}/image.img")
+}
+
 fn requested_range(line: &str) -> Option<(usize, usize)> {
     let lower = line.trim_end().to_ascii_lowercase();
     let (start, end) = lower.strip_prefix("range: bytes=")?.split_once('-')?;
