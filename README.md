@@ -28,6 +28,13 @@
   <img src="https://img.shields.io/badge/Platforms-Linux%20%7C%20FreeBSD%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-success" alt="Platforms: Linux, FreeBSD, Windows, macOS, Android">
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://bonk-os.app/screenshots/drive-dark.png">
+    <img src="https://bonk-os.app/screenshots/drive-light.png" width="720" alt="The Bonk window: a USB drive is selected, an Ubuntu image is chosen, ready to write">
+  </picture>
+</p>
+
 ## What it does
 
 Bonk checks an image, writes it to the drive, then reads the drive back and compares. The system disk of the computer is never offered or written, and the identity of the drive is checked again right before the write.
@@ -71,6 +78,10 @@ On macOS, Bonk is 64-bit: an Intel Mac is x86_64, there is no 32-bit x86 build. 
 | <img src="docs/icons/android.svg" width="20" height="20" valign="middle" alt="android">&nbsp;**Android** | [`.apk`](https://packages.bonk-os.app/download/bonk-android-x86_64.apk) | [`.apk`](https://packages.bonk-os.app/download/bonk-android-arm64.apk) | Android&nbsp;8+ |
 
 ## Command line only
+
+<p align="center">
+  <img src="https://bonk-os.app/screenshots/cli.png" width="720" alt="The bonk command: a catalog search, a write to an image file with its verification, and the explanation of an error code">
+</p>
 
 No window and no graphics libraries, for servers and scripts. The `.tar.gz` and `.zip` archives install without administrator rights; writing to a drive asks the system for authorization. On FreeBSD, writing runs as root, through doas or sudo.
 

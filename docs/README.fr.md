@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/FantasmaGlad/Bonk/releases/latest"><b>Téléchargements</b></a>,
-  <a href="https://bonk-os.app"><b>Site</b></a>,
+  <a href="https://bonk-os.app/fr/"><b>Site</b></a>,
   <a href="https://bonk-os.app/commands/"><b>Commandes</b></a>,
   <a href="../README.md"><b>English</b></a>
 </p>
@@ -28,19 +28,26 @@
   <img src="https://img.shields.io/badge/Plateformes-Linux%20%7C%20FreeBSD%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-success" alt="Plateformes : Linux, FreeBSD, Windows, macOS, Android">
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://bonk-os.app/screenshots/drive-dark.png">
+    <img src="https://bonk-os.app/screenshots/drive-light.png" width="720" alt="La fenêtre de Bonk : une clé USB est sélectionnée, une image Ubuntu est choisie, prête à écrire">
+  </picture>
+</p>
+
 ## Ce que fait Bonk
 
 Bonk contrôle une image, l'écrit sur le disque, puis relit le disque et compare. Le disque système de l'ordinateur n'est jamais proposé ni écrit, et l'identité du disque est revérifiée juste avant l'écriture.
 
-Le [catalogue](https://bonk-os.app/images/?lang=fr) est signé. Une image que Bonk télécharge vient de l'adresse donnée par son éditeur et son empreinte est contrôlée ; pour les autres, comme Windows, le catalogue renvoie à la page de l'éditeur. Bonk écrit aussi un fichier local, brut, compressé, ou un disque de machine virtuelle.
+Le [catalogue](https://bonk-os.app/fr/images/) est signé. Une image que Bonk télécharge vient de l'adresse donnée par son éditeur et son empreinte est contrôlée ; pour les autres, comme Windows, le catalogue renvoie à la page de l'éditeur. Bonk écrit aussi un fichier local, brut, compressé, ou un disque de machine virtuelle.
 
-Une ISO de Windows devient une clé USB qui démarre en UEFI, et en BIOS pour x86 et x86_64. Un [coffre](https://bonk-os.app/docs/?lang=fr#vault) porte plusieurs images ISO sur un seul disque et les propose dans un menu.
+Une ISO de Windows devient une clé USB qui démarre en UEFI, et en BIOS pour x86 et x86_64. Un [coffre](https://bonk-os.app/fr/docs/#vault) porte plusieurs images ISO sur un seul disque et les propose dans un menu.
 
 `bonk verify` compare une clé, un disque ou un CD, DVD ou BD à l'image écrite telle quelle, `bonk backup` en fait un fichier, et `bonk format` remet une clé ou un disque en état de stocker des fichiers. Les commandes qui lisent ou écrivent un disque ont une sortie JSON pour les scripts.
 
 Le réseau sert au catalogue et aux téléchargements demandés, en direct, par un proxy ou par Tor. Un proxy ou un Tor injoignable arrête le téléchargement, sans jamais passer en connexion directe.
 
-Le [guide](https://bonk-os.app/docs/?lang=fr) explique l'usage de Bonk ; la page des [commandes](https://bonk-os.app/commands/) donne toutes les options.
+Le [guide](https://bonk-os.app/fr/docs/) explique l'usage de Bonk ; la page des [commandes](https://bonk-os.app/commands/) donne toutes les options.
 
 ## Télécharger
 
@@ -72,6 +79,10 @@ Sous macOS, Bonk est en 64 bits : un Mac Intel est un x86_64, il n'existe pas de
 
 ## Ligne de commande seule
 
+<p align="center">
+  <img src="https://bonk-os.app/screenshots/cli.png" width="720" alt="La commande bonk : une recherche dans le catalogue, une écriture vers un fichier image avec sa vérification, et l'explication d'un code d'erreur">
+</p>
+
 Sans fenêtre ni bibliothèque graphique, pour les serveurs et les scripts. Les archives `.tar.gz` et `.zip` s'installent sans droits d'administrateur ; écrire sur une clé demande l'autorisation du système. Sous FreeBSD, l'écriture se lance en root, par doas ou sudo.
 
 | Plateforme | x86 | x86_64 | ARM64 | RISC-V |
@@ -96,7 +107,7 @@ Sans fenêtre ni bibliothèque graphique, pour les serveurs et les scripts. Les 
 
 ## Gestionnaires de paquets
 
-Ajouter d'abord le dépôt signé de Bonk, comme indiqué sur [bonk-os.app/install](https://bonk-os.app/install/) ; sous Gentoo, le dépôt [bonk-overlay](https://github.com/FantasmaGlad/bonk-overlay). Sous FreeBSD, `pkg` se lance en root.
+Ajouter d'abord le dépôt signé de Bonk, comme indiqué sur [bonk-os.app/install](https://bonk-os.app/fr/install/) ; sous Gentoo, le dépôt [bonk-overlay](https://github.com/FantasmaGlad/bonk-overlay). Sous FreeBSD, `pkg` se lance en root.
 
 | Gestionnaire | Bonk | Ligne de commande seule |
 | :--- | :--- | :--- |
@@ -177,7 +188,7 @@ Signaler une faille comme indiqué dans [SECURITY.fr.md](SECURITY.fr.md). Contri
 | Dépôt | Site | Contenu |
 | :--- | :--- | :--- |
 | <img src="../crates/bonk/assets/icons/32x32/bonk.png" width="20" height="20" valign="middle" alt="Bonk">&nbsp;**[Bonk](https://github.com/FantasmaGlad/Bonk)** |  | application |
-| <img src="../crates/bonk/assets/icons/32x32/bonk.png" width="20" height="20" valign="middle" alt="BonkWeb">&nbsp;**[BonkWeb](https://github.com/FantasmaGlad/BonkWeb)** | [bonk-os.app](https://bonk-os.app) | site |
+| <img src="../crates/bonk/assets/icons/32x32/bonk.png" width="20" height="20" valign="middle" alt="BonkWeb">&nbsp;**[BonkWeb](https://github.com/FantasmaGlad/BonkWeb)** | [bonk-os.app](https://bonk-os.app/fr/) | site |
 | <img src="../crates/bonk/assets/icons/32x32/bonk.png" width="20" height="20" valign="middle" alt="bonk-catalog">&nbsp;**[bonk-catalog](https://github.com/FantasmaGlad/bonk-catalog)** | [catalog.bonk-os.app](https://catalog.bonk-os.app) | catalogue des images |
 | <img src="icons/linux.svg" width="20" height="20" valign="middle" alt="bonk-packages">&nbsp;**[bonk-packages](https://github.com/FantasmaGlad/bonk-packages)** | [packages.bonk-os.app](https://packages.bonk-os.app) | dépôts de paquets |
 | <img src="icons/homebrew.svg" width="20" height="20" valign="middle" alt="homebrew-bonk">&nbsp;**[homebrew-bonk](https://github.com/FantasmaGlad/homebrew-bonk)** | [packages.bonk-os.app](https://packages.bonk-os.app/#homebrew) | dépôt Homebrew |
