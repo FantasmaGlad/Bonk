@@ -79,6 +79,10 @@ Sous macOS, Bonk est en 64 bits : un Mac Intel est un x86_64, il n'existe pas de
 
 ## Ligne de commande seule
 
+<p align="center">
+  <img src="https://bonk-os.app/screenshots/cli.png" width="720" alt="La commande bonk : une recherche dans le catalogue, une écriture vers un fichier image avec sa vérification, et l'explication d'un code d'erreur">
+</p>
+
 Sans fenêtre ni bibliothèque graphique, pour les serveurs et les scripts. Les archives `.tar.gz` et `.zip` s'installent sans droits d'administrateur ; écrire sur une clé demande l'autorisation du système. Sous FreeBSD, l'écriture se lance en root, par doas ou sudo.
 
 | Plateforme | x86 | x86_64 | ARM64 | RISC-V |

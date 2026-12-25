@@ -79,6 +79,10 @@ On macOS, Bonk is 64-bit: an Intel Mac is x86_64, there is no 32-bit x86 build. 
 
 ## Command line only
 
+<p align="center">
+  <img src="https://bonk-os.app/screenshots/cli.png" width="720" alt="The bonk command: a catalog search, a write to an image file with its verification, and the explanation of an error code">
+</p>
+
 No window and no graphics libraries, for servers and scripts. The `.tar.gz` and `.zip` archives install without administrator rights; writing to a drive asks the system for authorization. On FreeBSD, writing runs as root, through doas or sudo.
 
 | Platform | x86 | x86_64 | ARM64 | RISC-V |
