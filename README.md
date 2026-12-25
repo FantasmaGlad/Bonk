@@ -28,6 +28,13 @@
   <img src="https://img.shields.io/badge/Platforms-Linux%20%7C%20FreeBSD%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-success" alt="Platforms: Linux, FreeBSD, Windows, macOS, Android">
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://bonk-os.app/screenshots/drive-dark.png">
+    <img src="https://bonk-os.app/screenshots/drive-light.png" width="720" alt="The Bonk window: a USB drive is selected, an Ubuntu image is chosen, ready to write">
+  </picture>
+</p>
+
 ## What it does
 
 Bonk checks an image, writes it to the drive, then reads the drive back and compares. The system disk of the computer is never offered or written, and the identity of the drive is checked again right before the write.

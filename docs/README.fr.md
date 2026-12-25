@@ -28,6 +28,13 @@
   <img src="https://img.shields.io/badge/Plateformes-Linux%20%7C%20FreeBSD%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-success" alt="Plateformes : Linux, FreeBSD, Windows, macOS, Android">
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://bonk-os.app/screenshots/drive-dark.png">
+    <img src="https://bonk-os.app/screenshots/drive-light.png" width="720" alt="La fenêtre de Bonk : une clé USB est sélectionnée, une image Ubuntu est choisie, prête à écrire">
+  </picture>
+</p>
+
 ## Ce que fait Bonk
 
 Bonk contrôle une image, l'écrit sur le disque, puis relit le disque et compare. Le disque système de l'ordinateur n'est jamais proposé ni écrit, et l'identité du disque est revérifiée juste avant l'écriture.
