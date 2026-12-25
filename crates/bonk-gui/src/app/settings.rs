@@ -15,11 +15,7 @@ pub(super) fn save(program: &Path, key: &str, value: &str) -> bool {
     saved
 }
 
-pub(super) fn relaunch() -> bool {
-    let Ok(program) = std::env::current_exe() else {
-        log::warn!(target: "bonk::gui", "relaunch impossible: program path unknown");
-        return false;
-    };
+pub(super) fn relaunch(program: &Path) -> bool {
     let mut command = Command::new(program);
     command
         .args(std::env::args_os().skip(1))

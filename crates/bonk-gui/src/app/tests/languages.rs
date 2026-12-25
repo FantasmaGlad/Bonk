@@ -34,6 +34,40 @@ fn writing(app: &mut App) {
 }
 
 #[test]
+fn a_window_under_test_starts_no_program() {
+    for app in [App::default(), settings_page()] {
+        assert!(std::process::Command::new(&app.program).spawn().is_err());
+    }
+}
+
+#[test]
+fn the_window_keeps_the_system_language_behind_the_chosen_one() {
+    for (chosen, shown, system, label) in [
+        (None, Lang::Fr, Lang::Fr, "Langue du système (Français)"),
+        (
+            Some(Lang::En),
+            Lang::En,
+            Lang::Fr,
+            "System language (Français)",
+        ),
+        (
+            Some(Lang::Fr),
+            Lang::Fr,
+            Lang::En,
+            "Langue du système (English)",
+        ),
+    ] {
+        let start = Start {
+            lang: chosen,
+            ..Start::default()
+        };
+        let (app, _) = App::started(start, system, PathBuf::new());
+        assert_eq!(app.lang, shown);
+        assert_eq!(app.language_label(LangChoice::System), label);
+    }
+}
+
+#[test]
 fn a_click_opens_the_languages_and_another_closes_them() -> Result<(), Box<dyn std::error::Error>> {
     let mut app = settings_page();
     assert!(shows(&app, SYSTEM));

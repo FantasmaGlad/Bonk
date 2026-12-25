@@ -54,7 +54,7 @@ pub(crate) struct Start {
 #[cfg_attr(test, derive(Default))]
 pub(crate) struct App {
     model: Model,
-    program: Option<PathBuf>,
+    program: PathBuf,
     notifications: Option<Notifications>,
 }
 
@@ -78,7 +78,14 @@ fn snap(id: &'static str, y: f32) -> Task<Message> {
 
 impl App {
     pub(crate) fn new(start: Start) -> (Self, Task<Message>) {
-        let system_lang = crate::locale::detect();
+        let program = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("bonk"));
+        let (app, effects) = Self::started(start, crate::locale::detect(), program);
+        theme::set_incognito(app.incognito());
+        let task = app.run(effects);
+        (app, task)
+    }
+
+    fn started(start: Start, system_lang: Lang, program: PathBuf) -> (Self, Vec<Effect>) {
         let lang = start.lang.unwrap_or(system_lang);
         let (mut model, mut effects) = Model::new(start.view, lang);
         model.system_lang = system_lang;
@@ -91,12 +98,10 @@ impl App {
         }
         let app = Self {
             model,
-            program: None,
+            program,
             notifications: None,
         };
-        theme::set_incognito(app.incognito());
-        let task = app.run(effects);
-        (app, task)
+        (app, effects)
     }
 
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
@@ -120,13 +125,6 @@ impl App {
         }
     }
 
-    fn program(&self) -> PathBuf {
-        self.program
-            .clone()
-            .or_else(|| std::env::current_exe().ok())
-            .unwrap_or_else(|| PathBuf::from("bonk"))
-    }
-
     fn run(&self, effects: Vec<Effect>) -> Task<Message> {
         Task::batch(effects.into_iter().map(|effect| self.accomplish(effect)))
     }
@@ -135,7 +133,7 @@ impl App {
         match effect {
             Effect::Enumerate => enumerate(),
             Effect::LoadCatalog { proxy } => {
-                let program = self.program();
+                let program = self.program.clone();
                 Task::perform(
                     off_thread_result(move || catalog::read(program, proxy.as_deref())),
                     Message::CatalogLoaded,
@@ -152,7 +150,7 @@ impl App {
             Effect::PickImage => Task::perform(pick_image(self.lang), Message::ImagePicked),
             Effect::SaveSetting { .. } | Effect::Relaunch { .. } => self.settings_task(effect),
             Effect::StartWrite(args) => {
-                Task::run(transfer::spawn(&self.program(), &args), Message::Write)
+                Task::run(transfer::spawn(&self.program, &args), Message::Write)
             }
             Effect::CancelWrite(pid) => {
                 transfer::cancel(pid);
@@ -160,11 +158,11 @@ impl App {
             }
             Effect::ScrollList(y) => snap(LIST, y),
             Effect::ScrollMenu(y) => snap(view::menu::MENU, y),
-            Effect::RunVault(args) => Task::run(transfer::spawn(&self.program(), &args), |event| {
+            Effect::RunVault(args) => Task::run(transfer::spawn(&self.program, &args), |event| {
                 Message::Vault(VaultMessage::Event(event))
             }),
             Effect::RunDownload(args) => {
-                Task::run(transfer::spawn(&self.program(), &args), |event| {
+                Task::run(transfer::spawn(&self.program, &args), |event| {
                     Message::Browse(BrowseMessage::DownloadEvent(event))
                 })
             }
@@ -180,7 +178,7 @@ impl App {
     }
 
     fn proxy_task(&self, effect: Effect) -> Task<Message> {
-        let program = self.program();
+        let program = self.program.clone();
         match effect {
             Effect::TestProxy(route) => Task::perform(
                 off_thread_result(move || proxy::test(&program, route.as_ref())),
@@ -199,7 +197,7 @@ impl App {
     }
 
     fn inspect_task(&self, image: String) -> Task<Message> {
-        let program = self.program();
+        let program = self.program.clone();
         let args = bonk_ui::command::info_args(&image);
         Task::perform(
             off_thread(move || {
@@ -214,7 +212,7 @@ impl App {
     fn settings_task(&self, effect: Effect) -> Task<Message> {
         match effect {
             Effect::SaveSetting { key, value } => {
-                let program = self.program();
+                let program = self.program.clone();
                 Task::perform(
                     off_thread(move || settings::save(&program, key, value)),
                     |_| (),
@@ -222,10 +220,10 @@ impl App {
                 .discard()
             }
             Effect::Relaunch { key, value } => {
-                let program = self.program();
+                let program = self.program.clone();
                 Task::perform(
                     off_thread(move || {
-                        settings::save(&program, key, value) && settings::relaunch()
+                        settings::save(&program, key, value) && settings::relaunch(&program)
                     }),
                     |started| started == Some(true),
                 )
@@ -238,7 +236,7 @@ impl App {
     fn library_task(&self, effect: Effect) -> Task<Message> {
         match effect {
             Effect::ListKept => {
-                let program = self.program();
+                let program = self.program.clone();
                 Task::perform(
                     off_thread_result(move || {
                         command::run_json(&program, &bonk_ui::command::cache_list_args())
@@ -248,7 +246,7 @@ impl App {
                 )
             }
             Effect::RemoveKept(sha256) => {
-                let program = self.program();
+                let program = self.program.clone();
                 Task::perform(
                     off_thread_result(move || {
                         command::run_json(&program, &bonk_ui::command::cache_clean_args(&sha256))

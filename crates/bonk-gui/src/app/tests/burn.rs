@@ -27,7 +27,7 @@ fn burner() -> DriveInfo {
 
 fn with_a_burner(disks: Vec<Disk>) -> App {
     let mut app = loaded(disks);
-    app.program = Some(PathBuf::from("/does/not/exist"));
+    app.program = PathBuf::from("/does/not/exist");
     let _ = app.update(Message::Burn(BurnMessage::Drives(Ok(vec![burner()]))));
     app
 }

@@ -67,7 +67,11 @@ impl Model {
 
     pub(crate) fn close_stale_languages(&mut self) {
         let shown = self.screen == Screen::Settings;
-        if !self.languages_open || (shown && self.can_relaunch()) {
+        let left = !matches!(
+            self.focus,
+            None | Some(Focus::LanguageMenu | Focus::Language(_))
+        );
+        if !self.languages_open || (shown && !left && self.can_relaunch()) {
             return;
         }
         self.languages_open = false;
@@ -85,6 +89,7 @@ mod tests {
     use crate::command::ViewOptions;
     use crate::model::{Message, WriteState};
     use crate::settings::{SettingsMessage, ThemeChoice};
+    use crate::vault::{VaultAction, VaultState};
 
     fn settings_page() -> Model {
         let mut model = Model::new(ViewOptions::default(), Lang::Fr).0;
@@ -173,9 +178,6 @@ mod tests {
         model.focus = Some(Focus::LanguageMenu);
         press(&mut model, Nav::Down);
         assert_eq!(model.focus, Some(Focus::Language(LangChoice::System)));
-        model.focus = Some(Focus::Offline);
-        press(&mut model, Nav::Down);
-        assert_eq!(model.focus, Some(Focus::Offline));
     }
 
     #[test]
@@ -188,8 +190,15 @@ mod tests {
         }
         press(&mut model, Nav::Next);
         assert_eq!(model.focus, Some(Focus::Theme(ThemeChoice::System)));
+        assert!(!model.languages_open);
         press(&mut model, Nav::Previous);
-        assert_eq!(model.focus, Some(Focus::Language(LangChoice::Fr)));
+        assert_eq!(model.focus, Some(Focus::LanguageMenu));
+
+        let mut model = opened();
+        model.focus = Some(Focus::LanguageMenu);
+        press(&mut model, Nav::Previous);
+        assert_eq!(model.focus, Some(Focus::CloseSettings));
+        assert!(!model.languages_open);
     }
 
     #[test]
@@ -225,11 +234,6 @@ mod tests {
         assert_closed_on_the_button(&model);
         press(&mut model, Nav::Escape);
         assert_eq!(model.screen, Screen::Main);
-
-        let mut model = opened();
-        model.focus = Some(Focus::Notify);
-        press(&mut model, Nav::Escape);
-        assert_closed_on_the_button(&model);
     }
 
     #[test]
@@ -256,13 +260,24 @@ mod tests {
         start_writing(&mut model);
         let _ = model.update(Message::Tick);
         assert_closed_on_the_button(&model);
+    }
 
+    #[test]
+    fn a_vault_that_starts_closes_the_open_list() {
         let mut model = opened();
-        model.focus = Some(Focus::Notify);
-        start_writing(&mut model);
-        let _ = model.update(Message::Tick);
-        assert!(!model.languages_open);
-        assert_eq!(model.focus, Some(Focus::Notify));
+        model.vault = VaultState::Busy {
+            disk_id: "usb-a".to_owned(),
+            action: VaultAction::Prepare,
+            pid: None,
+            phase: None,
+            done: 0,
+            total: None,
+            rate: 0.0,
+        };
+        assert!(!model.can_relaunch());
+        assert!(send(&mut model, SettingsMessage::Language(LangChoice::En)).is_empty());
+        assert_eq!(model.lang_choice, LangChoice::System);
+        assert_closed_on_the_button(&model);
     }
 
     #[test]

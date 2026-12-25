@@ -288,7 +288,7 @@ fn captures_writing(dir: &std::path::Path) -> Capture {
     age_the_choice(&mut writing);
     writing.focus = Some(Focus::Action);
     capture(&writing, 760.0, dir, "window-writing")?;
-    writing.program = Some(PathBuf::from("/does/not/exist"));
+    writing.program = PathBuf::from("/does/not/exist");
     let _ = writing.update(Message::StartWrite);
     let _ = writing.update(Message::Write(transfer::Event::Progress {
         phase: Phase::Write,
