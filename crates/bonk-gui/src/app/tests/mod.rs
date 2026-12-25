@@ -14,6 +14,7 @@ use super::*;
 mod burn;
 mod commands;
 mod keys;
+mod languages;
 mod layout;
 mod library;
 mod link;

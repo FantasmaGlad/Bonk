@@ -363,9 +363,33 @@ fn the_app_burns_what_the_command_burns() -> Result<(), Box<dyn std::error::Erro
     Ok(())
 }
 
+fn languages_from_the_menu() -> Vec<(&'static str, &'static str)> {
+    use bonk_ui::model::{Effect, Message, Model, Nav};
+    use bonk_ui::settings::{LangChoice, SettingsMessage};
+    let mut found = Vec::new();
+    for current in LangChoice::ALL {
+        for steps in 0..LangChoice::ALL.len() {
+            let (mut model, _) = Model::new(ViewOptions::default(), bonk_hal::Lang::En);
+            model.lang_choice = current;
+            let _ = model.update(Message::Settings(SettingsMessage::Open));
+            let _ = model.update(Message::Settings(SettingsMessage::ToggleLanguages));
+            let up = LangChoice::ALL.map(|_| Nav::Up);
+            for key in up.into_iter().chain(vec![Nav::Down; steps]) {
+                let _ = model.update(Message::Nav(key));
+            }
+            for effect in model.update(Message::Nav(Nav::Activate)) {
+                if let Effect::Relaunch { key, value } = effect {
+                    found.push((key, value));
+                }
+            }
+        }
+    }
+    found
+}
+
 fn window_settings() -> Vec<(&'static str, &'static str)> {
     use bonk_ui::model::{Effect, Message, Model};
-    use bonk_ui::settings::{LangChoice, SettingsMessage, ThemeChoice};
+    use bonk_ui::settings::{SettingsMessage, ThemeChoice};
     let mut messages = vec![
         Message::ToggleInternal(true),
         Message::ToggleVirtual(true),
@@ -389,11 +413,8 @@ fn window_settings() -> Vec<(&'static str, &'static str)> {
             }
         }
     }
-    let changes = LangChoice::ALL
-        .map(SettingsMessage::Language)
-        .into_iter()
-        .chain(ThemeChoice::ALL.map(SettingsMessage::Theme));
-    for message in changes {
+    found.extend(languages_from_the_menu());
+    for message in ThemeChoice::ALL.map(SettingsMessage::Theme) {
         let (mut model, _) = Model::new(ViewOptions::default(), bonk_hal::Lang::En);
         let _ = model.update(Message::Settings(SettingsMessage::Open));
         for effect in model.update(Message::Settings(message)) {
@@ -420,6 +441,10 @@ fn every_window_setting_is_accepted_by_bonk_config_set() -> Result<(), Box<dyn s
             settings.iter().any(|(k, _)| *k == key),
             "{key} never emitted: {settings:?}"
         );
+    }
+    for choice in bonk_ui::settings::LangChoice::ALL {
+        let language = ("lang", choice.config_value());
+        assert!(settings.contains(&language), "{language:?} never emitted");
     }
     let folder = std::env::temp_dir().join(format!("bonk-parity-{}", std::process::id()));
     std::fs::create_dir_all(&folder)?;

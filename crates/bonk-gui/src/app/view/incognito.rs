@@ -1,7 +1,7 @@
 use iced::widget::{button, image, row, text, tooltip};
 use iced::{Element, Length};
 
-use crate::theme;
+use crate::theme::{self, Glyph};
 
 use super::super::{App, Focus, Message};
 use super::ring;
@@ -36,7 +36,7 @@ impl App {
             (Some(_), false) => c.ink,
         };
         button(
-            image(theme::incognito_icon(glyph))
+            image(theme::glyph(Glyph::Incognito, glyph))
                 .width(GLYPH)
                 .height(GLYPH),
         )

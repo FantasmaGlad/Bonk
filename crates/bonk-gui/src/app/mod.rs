@@ -78,8 +78,10 @@ fn snap(id: &'static str, y: f32) -> Task<Message> {
 
 impl App {
     pub(crate) fn new(start: Start) -> (Self, Task<Message>) {
-        let lang = start.lang.unwrap_or_else(crate::locale::detect);
+        let system_lang = crate::locale::detect();
+        let lang = start.lang.unwrap_or(system_lang);
         let (mut model, mut effects) = Model::new(start.view, lang);
+        model.system_lang = system_lang;
         model.lang_choice = LangChoice::from_lang(start.lang);
         model.theme_choice = start.theme;
         model.dark = start.dark;

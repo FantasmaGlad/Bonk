@@ -87,6 +87,7 @@ pub(super) fn settings_event(
     Some(match message {
         SettingsMessage::Open => ("click_settings", String::new()),
         SettingsMessage::Close => ("click_close_settings", String::new()),
+        SettingsMessage::ToggleLanguages => ("click_languages", String::new()),
         SettingsMessage::Language(choice) => ("choose_language", choice.config_value().to_owned()),
         SettingsMessage::Theme(choice) => ("choose_theme", choice.config_value().to_owned()),
         SettingsMessage::Offline(on) => ("toggle_offline", on.to_string()),

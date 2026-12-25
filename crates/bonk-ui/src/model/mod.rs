@@ -132,6 +132,7 @@ pub enum Focus {
     DownloadAction,
     KeptWrite(String),
     KeptRemove(String),
+    LanguageMenu,
     Language(crate::settings::LangChoice),
     Theme(crate::settings::ThemeChoice),
     Internal,
@@ -217,6 +218,7 @@ pub struct Model {
     pub proxy: crate::proxy::ProxyForm,
     pub notify: bool,
     pub lang: Lang,
+    pub system_lang: Lang,
     pub use_tor: bool,
     pub menu_open: bool,
     pub menu_index: usize,
@@ -231,6 +233,7 @@ pub struct Model {
     pub browse: crate::browse::BrowseState,
     pub screen: crate::settings::Screen,
     pub lang_choice: crate::settings::LangChoice,
+    pub languages_open: bool,
     pub theme_choice: crate::settings::ThemeChoice,
     pub dark: bool,
 }
@@ -269,6 +272,7 @@ impl Model {
     pub fn new(initial: ViewOptions, lang: Lang) -> (Self, Effects) {
         let model = Self {
             lang,
+            system_lang: lang,
             loading: true,
             auto_select: true,
             show_internal: initial.show_internal,
@@ -289,6 +293,7 @@ impl Model {
     pub fn update(&mut self, message: Message) -> Effects {
         let event = ui_event(&message);
         let effects = self.apply(message);
+        self.close_stale_languages();
         if let Some((name, detail)) = event {
             let commands = self.logged_equivalents();
             let focus = format!("{:?}", self.focus);

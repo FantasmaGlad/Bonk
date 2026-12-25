@@ -7,6 +7,7 @@ pub mod errors;
 pub mod event;
 pub mod incognito;
 pub mod inspect;
+mod language_menu;
 pub mod library;
 pub mod model;
 mod navigation;

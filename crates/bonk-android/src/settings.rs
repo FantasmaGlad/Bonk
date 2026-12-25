@@ -37,7 +37,7 @@ fn choices(model: &Model) -> (Vec<Value>, Vec<Value>) {
     let languages = LangChoice::ALL
         .map(|c| {
             option(
-                c.label(lang),
+                &model.language_label(c),
                 "language",
                 c.config_value(),
                 c == model.lang_choice,
@@ -69,8 +69,8 @@ pub(crate) fn state(model: &Model) -> Value {
         "back": lang.pick("Back", "Retour"),
         "enabled": model.can_relaunch(),
         "sections": [
-            {"title": lang.pick("Language", "Langue"), "note": note, "options": languages},
-            {"title": lang.pick("Theme", "Thème"), "note": note, "options": themes},
+            {"title": lang.pick("Language", "Langue"), "note": note, "menu": true, "options": languages},
+            {"title": lang.pick("Theme", "Thème"), "note": note, "menu": false, "options": themes},
         ],
         "disks_title": lang.pick("Disks", "Disques"),
         "show_all": model.show_all,
@@ -110,16 +110,7 @@ pub fn start(
     notify: bool,
 ) {
     let mut model = lock(&MODEL);
-    model.lang_choice = LangChoice::ALL
-        .into_iter()
-        .find(|choice| choice.config_value() == lang)
-        .unwrap_or_default();
-    model.lang = match model.lang_choice.config_value() {
-        "fr" => Lang::Fr,
-        "en" => Lang::En,
-        _ if system_french => Lang::Fr,
-        _ => Lang::En,
-    };
+    set_language(&mut model, lang, system_french);
     model.theme_choice = ThemeChoice::from_config(Some(theme));
     model.show_all = show_all;
     model.offline = offline;
@@ -127,6 +118,19 @@ pub fn start(
     model.incognito_at_start = incognito;
     model.use_tor = incognito && !offline;
     model.notify = notify;
+}
+
+fn set_language(model: &mut Model, lang: &str, system_french: bool) {
+    model.lang_choice = LangChoice::ALL
+        .into_iter()
+        .find(|choice| choice.config_value() == lang)
+        .unwrap_or_default();
+    model.system_lang = if system_french { Lang::Fr } else { Lang::En };
+    model.lang = match model.lang_choice.config_value() {
+        "fr" => Lang::Fr,
+        "en" => Lang::En,
+        _ => model.system_lang,
+    };
 }
 
 #[must_use]
@@ -170,6 +174,51 @@ mod tests {
     }
 
     #[test]
+    fn languages_are_a_menu_and_the_theme_is_not() {
+        let mut model = Model::new(ViewOptions::default(), Lang::Fr).0;
+        model.screen = Screen::Settings;
+        let page = state(&model);
+        assert_eq!(page["sections"][0]["menu"], true);
+        assert_eq!(page["sections"][1]["menu"], false);
+        let shown = |field: &str| -> Vec<Value> {
+            let options = page["sections"][0]["options"].as_array();
+            options
+                .into_iter()
+                .flatten()
+                .map(|option| option[field].clone())
+                .collect()
+        };
+        assert_eq!(
+            shown("value"),
+            LangChoice::ALL.map(LangChoice::config_value)
+        );
+        assert_eq!(
+            shown("label"),
+            ["Langue du système (Français)", "English", "Français"]
+        );
+        assert_eq!(shown("chosen"), [true, false, false]);
+    }
+
+    #[test]
+    fn the_system_language_is_known_behind_a_chosen_one() {
+        let mut model = Model::new(ViewOptions::default(), Lang::En).0;
+        for (saved, system_french, shown, system) in [
+            ("auto", false, Lang::En, Lang::En),
+            ("auto", true, Lang::Fr, Lang::Fr),
+            ("fr", false, Lang::Fr, Lang::En),
+            ("en", true, Lang::En, Lang::Fr),
+        ] {
+            set_language(&mut model, saved, system_french);
+            assert_eq!(model.lang_choice.config_value(), saved);
+            assert_eq!((model.lang, model.system_lang), (shown, system));
+        }
+        assert_eq!(
+            model.language_label(LangChoice::System),
+            "System language (Français)"
+        );
+    }
+
+    #[test]
     fn notification_setting_goes_through_the_model() {
         let input = json!({"type": "settings", "action": "notifications", "value": "false"});
         assert!(matches!(
@@ -186,6 +235,10 @@ mod tests {
     fn unknown_choice_is_refused() {
         let input = json!({"type": "settings", "action": "theme", "value": "blue"});
         assert!(message_of(&input).is_none());
+        for refused in [json!("xx"), json!("FR"), json!(""), Value::Null] {
+            let input = json!({"type": "settings", "action": "language", "value": refused});
+            assert!(message_of(&input).is_none(), "{input}");
+        }
         let input = json!({"type": "settings", "action": "language", "value": "fr"});
         assert!(matches!(
             message_of(&input),

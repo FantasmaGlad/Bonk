@@ -102,6 +102,7 @@ impl ThemeChoice {
 pub enum SettingsMessage {
     Open,
     Close,
+    ToggleLanguages,
     Language(LangChoice),
     Theme(ThemeChoice),
     Offline(bool),
@@ -142,6 +143,7 @@ impl Model {
                 self.focus = Some(Focus::Settings);
                 Vec::new()
             }
+            SettingsMessage::ToggleLanguages => self.toggle_languages(),
             SettingsMessage::Language(choice) => self.set_language(choice),
             SettingsMessage::Theme(choice) => self.set_theme(choice),
             SettingsMessage::Offline(on) => self.set_offline(on),
@@ -152,18 +154,6 @@ impl Model {
                 vec![Effect::save_flag("notifications", on)]
             }
         }
-    }
-
-    fn set_language(&mut self, choice: LangChoice) -> Effects {
-        self.focus = Some(Focus::Language(choice));
-        if choice == self.lang_choice || !self.can_relaunch() {
-            return Vec::new();
-        }
-        self.lang_choice = choice;
-        vec![Effect::Relaunch {
-            key: "lang",
-            value: choice.config_value(),
-        }]
     }
 
     fn set_theme(&mut self, choice: ThemeChoice) -> Effects {
@@ -210,7 +200,7 @@ impl Model {
     #[must_use]
     pub fn settings_focus_order(&self) -> Vec<Focus> {
         let mut order = vec![Focus::CloseSettings];
-        order.extend(LangChoice::ALL.map(Focus::Language));
+        order.extend(self.languages_focus_order());
         order.extend(ThemeChoice::ALL.map(Focus::Theme));
         order.extend([
             Focus::Internal,

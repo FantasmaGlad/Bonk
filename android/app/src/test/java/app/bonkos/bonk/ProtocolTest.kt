@@ -199,7 +199,12 @@ class ProtocolTest {
         assertEquals(0.25f, busy.fraction)
         assertEquals(listOf("cancel"), busy.buttons.map { it.action })
 
-        val proxy = checkNotNull(checkNotNull(states[8].settings).proxy)
+        val settings = checkNotNull(states[8].settings)
+        val (languages, themes) = settings.sections
+        assertTrue(languages.menu && !themes.menu)
+        assertEquals(listOf("auto", "en", "fr"), languages.options.map { it.value })
+        assertEquals("Langue du système (Français)", languages.options.single { it.chosen }.label)
+        val proxy = checkNotNull(settings.proxy)
         assertEquals("socks5h://192.0.2.1:1080", proxy.address)
         assertEquals(listOf("test", "save"), proxy.buttons.map { it.action })
         assertTrue(proxy.editable && proxy.buttons.all { it.enabled })

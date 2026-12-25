@@ -90,7 +90,7 @@ data class ProxyView(
 data class ProxyButton(val label: String, val action: String, val enabled: Boolean)
 
 @Serializable
-data class SettingsSection(val title: String, val note: String, val options: List<SettingsOption>)
+data class SettingsSection(val title: String, val note: String, val menu: Boolean, val options: List<SettingsOption>)
 
 @Serializable
 data class SettingsOption(val label: String, val action: String, val value: String, val chosen: Boolean)

@@ -38,7 +38,7 @@ pub(super) fn section<'a>(
 }
 
 impl App {
-    pub(super) fn settings_page(&self) -> Element<'_, Message> {
+    pub(in crate::app) fn settings_page(&self, languages: &[LangChoice]) -> Element<'_, Message> {
         let lang = self.lang;
         let title = row![
             text(lang.pick("Settings", "Paramètres"))
@@ -54,7 +54,7 @@ impl App {
         ]
         .align_y(iced::Center);
         let sections = column![
-            self.language_section(),
+            self.language_section(languages),
             self.theme_section(),
             self.disks_section(),
             self.network_section(),
@@ -68,18 +68,9 @@ impl App {
             .into()
     }
 
-    fn language_section(&self) -> Element<'_, Message> {
-        let choices = LangChoice::ALL.map(|choice| {
-            option(
-                choice.label(self.lang),
-                choice == self.lang_choice,
-                self.can_relaunch()
-                    .then_some(Message::Settings(SettingsMessage::Language(choice))),
-                self.has_focus(Focus::Language(choice)),
-            )
-        });
+    fn language_section(&self, languages: &[LangChoice]) -> Element<'_, Message> {
         let title = self.lang.pick("Language", "Langue");
-        section(title, self.relaunch_note(), row(choices).spacing(8).into())
+        section(title, self.relaunch_note(), self.language_menu(languages))
     }
 
     fn theme_section(&self) -> Element<'_, Message> {

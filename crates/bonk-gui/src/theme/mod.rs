@@ -5,13 +5,13 @@ mod widgets;
 use iced::Theme;
 use iced::theme::Palette;
 
-pub(crate) use icons::incognito as incognito_icon;
+pub(crate) use icons::{Glyph, glyph};
 #[cfg(test)]
 pub(crate) use palette::tests as palette_tests;
 pub(crate) use palette::{choose, colors, set_incognito};
 pub(crate) use widgets::{
-    card, card_button, checkbox_style, focus_ring, input_style, link_button, panel, primary_button,
-    round_button, warning_banner,
+    card, card_button, checkbox_style, focus_ring, input_style, link_button, menu_panel, menu_row,
+    panel, primary_button, round_button, warning_banner,
 };
 
 pub(crate) const MONO: iced::Font = iced::Font::with_name("Fira Mono");
