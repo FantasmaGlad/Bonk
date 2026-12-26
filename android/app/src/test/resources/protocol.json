@@ -1168,6 +1168,12 @@
       "panel": null,
       "running": false,
       "settings": {
+        "about": {
+          "licenses": "Licences des bibliothèques",
+          "licenses_title": "Licences",
+          "privacy": "Politique de confidentialité",
+          "title": "À propos"
+        },
         "back": "Retour",
         "disks_title": "Disques",
         "enabled": true,

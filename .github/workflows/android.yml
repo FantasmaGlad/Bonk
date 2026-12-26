@@ -20,6 +20,8 @@ on:
       - ".github/workflows/android.yml"
       - ".github/scripts/android_package.py"
       - ".github/scripts/android-packages.sh"
+      - ".github/scripts/notices.py"
+      - ".github/notices/**"
   schedule:
     - cron: "41 4 * * 3"
   workflow_dispatch:

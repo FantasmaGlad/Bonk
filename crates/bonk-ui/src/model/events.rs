@@ -93,6 +93,7 @@ pub(super) fn settings_event(
         SettingsMessage::Offline(on) => ("toggle_offline", on.to_string()),
         SettingsMessage::IncognitoAtStart(on) => ("toggle_incognito_at_start", on.to_string()),
         SettingsMessage::Notify(on) => ("toggle_notifications", on.to_string()),
+        SettingsMessage::Privacy => ("open_privacy", String::new()),
     })
 }
 

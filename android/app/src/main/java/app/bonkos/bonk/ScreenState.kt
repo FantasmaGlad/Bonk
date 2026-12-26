@@ -67,6 +67,15 @@ data class SettingsView(
     val notify: Boolean = true,
     @SerialName("notify_label") val notifyLabel: String = "",
     @SerialName("notify_note") val notifyNote: String = "",
+    val about: AboutView,
+)
+
+@Serializable
+data class AboutView(
+    val title: String,
+    val privacy: String,
+    val licenses: String,
+    @SerialName("licenses_title") val licensesTitle: String,
 )
 
 @Serializable

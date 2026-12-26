@@ -2,7 +2,8 @@
 """Usage: android_package.py <file.apk|file.aab> <abi>... [--certificate <SHA-256>]
 
 Fails unless the package holds these ABIs and no other, with the library of Bonk in each, every native library is
-built for its ABI and for 16 KiB memory pages, and an APK declares the identity, the version and the permissions of Bonk.
+built for its ABI and for 16 KiB memory pages, the notices of the third-party code are there, and an APK declares the
+identity, the version and the permissions of Bonk.
 """
 import argparse
 import os
@@ -30,6 +31,7 @@ PT_LOAD = 1
 PT_GNU_RELRO = 0x6474E552
 MACHINES = {"arm64-v8a": 183, "x86_64": 62}
 FOLDERS = {".apk": "lib/", ".aab": "base/lib/"}
+NOTICES = {".apk": "assets/THIRD-PARTY-NOTICES.txt", ".aab": "base/assets/THIRD-PARTY-NOTICES.txt"}
 
 
 def segments(elf: bytes) -> list[tuple[int, int, int, int]]:
@@ -96,6 +98,13 @@ def native_problems(package: Path, abis: set[str]) -> list[str]:
     return problems
 
 
+def notices_problems(package: Path) -> list[str]:
+    name = NOTICES[package.suffix]
+    with zipfile.ZipFile(package) as archive:
+        filled = any(entry.filename == name and entry.file_size for entry in archive.infolist())
+    return [] if filled else [f"{name} missing or empty"]
+
+
 def workspace_version(manifest: str) -> tuple[str, int]:
     match = re.search(r'^version = "(\d+)\.(\d+)\.(\d+)"', manifest, re.M)
     if match is None:
@@ -141,7 +150,7 @@ def main(arguments: list[str]) -> int:
     options = parser.parse_args(arguments)
     if options.package.suffix not in FOLDERS:
         parser.error("neither an .apk nor an .aab file")
-    problems = native_problems(options.package, set(options.abis))
+    problems = native_problems(options.package, set(options.abis)) + notices_problems(options.package)
     if options.package.suffix == ".apk":
         badging = tool("aapt2", "dump", "badging", str(options.package))
         problems += identity_problems(badging, (ROOT / "Cargo.toml").read_text(encoding="utf-8"))

@@ -27,6 +27,8 @@ on:
       - ".github/targets.json"
       - ".github/scripts/android_package.py"
       - ".github/scripts/android-packages.sh"
+      - ".github/scripts/notices.py"
+      - ".github/notices/**"
       - ".github/scripts/cargo-target.sh"
       - "android/ndk-*"
       - ".github/pip/ziglang.txt"

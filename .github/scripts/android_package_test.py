@@ -142,6 +142,14 @@ class Identity(unittest.TestCase):
             self.assertEqual(len(package.certificate_problems(report, CERTIFICATE)), 1)
 
 
+class Notices(unittest.TestCase):
+    def test_a_package_without_its_notices_is_refused(self):
+        for suffix, name in (("apk", "assets/THIRD-PARTY-NOTICES.txt"), ("aab", "base/assets/THIRD-PARTY-NOTICES.txt")):
+            for files, problems in (({name: b"MIT"}, []), ({name: b""}, [f"{name} missing or empty"]), ({"other": b"MIT"}, [f"{name} missing or empty"])):
+                with tempfile.TemporaryDirectory() as folder:
+                    self.assertEqual(package.notices_problems(write_package(Path(folder, f"bonk.{suffix}"), files)), problems)
+
+
 class Command(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -165,9 +173,9 @@ class Command(unittest.TestCase):
             (tools / name).write_text(f"#!/bin/sh\n{command}\n")
             (tools / name).chmod(0o755)
 
-    def run_main(self, content: bytes = ALIGNED, identity: str = "", *arguments: str) -> int:
+    def run_main(self, content: bytes = ALIGNED, identity: str = "", *arguments: str, notices: bytes = b"MIT") -> int:
         (self.folder / "badging").write_text(identity or self.identity)
-        path = write_package(self.folder / "bonk.apk", {LIBRARY: content})
+        path = write_package(self.folder / "bonk.apk", {LIBRARY: content, package.NOTICES[".apk"]: notices})
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             return package.main([str(path), "arm64-v8a", *arguments])
 
@@ -175,6 +183,7 @@ class Command(unittest.TestCase):
         self.assertEqual(self.run_main(), 0)
         self.assertEqual(self.run_main(ALIGNED, "", "--certificate", CERTIFICATE), 0)
         self.assertEqual(self.run_main(b"text"), 1)
+        self.assertEqual(self.run_main(notices=b""), 1)
         self.assertEqual(self.run_main(ALIGNED, badging(name="app.other")), 1)
         self.assertEqual(self.run_main(ALIGNED, "", "--certificate", "cd" * 32), 1)
 

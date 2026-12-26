@@ -12,6 +12,7 @@ plugins {
 val jniOutput = layout.buildDirectory.dir("native/jniLibs")
 val tokensOutput = layout.buildDirectory.dir("generated/tokens")
 val iconsOutput = layout.buildDirectory.dir("generated/icons")
+val noticesOutput = layout.buildDirectory.dir("generated/notices")
 val benchSerial = providers.gradleProperty("benchSerial").getOrElse("")
 
 val workspaceVersion =
@@ -105,6 +106,7 @@ android {
     sourceSets["main"].jniLibs.directories.add(jniOutput.get().asFile.path)
     sourceSets["main"].kotlin.directories.add(tokensOutput.get().asFile.path)
     sourceSets["main"].res.directories.add(iconsOutput.get().asFile.path)
+    sourceSets["main"].assets.directories.add(noticesOutput.get().asFile.path)
 }
 
 val generateTokens by tasks.registering {
@@ -182,8 +184,42 @@ val buildNative by tasks.registering(Exec::class) {
     environment("BONK_BENCH_SERIAL", benchSerial)
 }
 
+fun licenseAddress(component: String): String? {
+    val pom = configurations.detachedConfiguration(dependencies.create("$component@pom")).singleFile.readText()
+    val license = Regex("<license>.*?<url>(.*?)</url>", RegexOption.DOT_MATCHES_ALL).find(pom)
+    if (license != null) return license.groupValues[1].trim()
+    val parent = Regex("<parent>(.*?)</parent>", RegexOption.DOT_MATCHES_ALL).find(pom)?.groupValues?.get(1) ?: return null
+    val (group, name, version) =
+        listOf("groupId", "artifactId", "version").map { Regex("<$it>(.*?)</$it>").find(parent)!!.groupValues[1].trim() }
+    return licenseAddress("$group:$name:$version")
+}
+
+val generateNotices by tasks.registering(Exec::class) {
+    val apache = Regex("""https?://www\.apache\.org/licenses/LICENSE-2\.0(\.txt)?""")
+    val text = rootProject.file("../.github/notices/Apache-2.0.txt")
+    val listing = File(temporaryDir, "maven.txt")
+    doFirst {
+        val components =
+            configurations["releaseRuntimeClasspath"].incoming.artifacts.artifacts
+                .mapNotNull { it.id.componentIdentifier as? ModuleComponentIdentifier }
+                .map { "${it.group}:${it.module}:${it.version}" }
+                .toSortedSet()
+        val others = components.filterNot { apache.matches(licenseAddress(it).orEmpty()) }
+        if (others.isNotEmpty()) throw GradleException("license other than Apache-2.0, or unknown: $others")
+        listing.writeText(components.joinToString("") { "$it ${text.path}\n" })
+    }
+    commandLine(
+        rootProject.file("../.github/scripts/notices.py").path,
+        "bonk-android",
+        noticesOutput.get().file("THIRD-PARTY-NOTICES.txt").asFile.path,
+        "--target", "aarch64-linux-android",
+        "--target", "x86_64-linux-android",
+        "--maven", listing.path,
+    )
+}
+
 tasks.named("preBuild") {
-    dependsOn(generateTokens, generateIcons, buildNative)
+    dependsOn(generateTokens, generateIcons, generateNotices, buildNative)
 }
 
 dependencies {
