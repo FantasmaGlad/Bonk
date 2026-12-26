@@ -108,6 +108,7 @@ pub enum SettingsMessage {
     Offline(bool),
     IncognitoAtStart(bool),
     Notify(bool),
+    Privacy,
 }
 
 impl Model {
@@ -153,6 +154,10 @@ impl Model {
                 self.notify = on;
                 vec![Effect::save_flag("notifications", on)]
             }
+            SettingsMessage::Privacy => vec![Effect::OpenLink(self.lang.pick(
+                "https://bonk-os.app/privacy/",
+                "https://bonk-os.app/fr/privacy/",
+            ))],
         }
     }
 

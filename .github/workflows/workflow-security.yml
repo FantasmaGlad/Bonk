@@ -83,6 +83,8 @@ jobs:
         run: .github/scripts/package-docs-test.sh
       - name: Check that a faulty Android package is refused
         run: .github/scripts/android_package_test.py
+      - name: Check that third-party code without its license is refused
+        run: .github/scripts/notices_test.py
       - name: Check that a faulty store listing is refused
         run: .github/scripts/store_listing_test.py
       - name: Check the store listing

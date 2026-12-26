@@ -418,6 +418,10 @@ const KNOWN_HOSTS: &[(&str, &str)] = &[
         "link shown to the user, never fetched by Bonk",
     ),
     ("orbot.app", "link shown to the user, never fetched by Bonk"),
+    (
+        "bonk-os.app",
+        "link shown to the user, never fetched by Bonk",
+    ),
 ];
 
 fn written_hosts(text: &str) -> Vec<String> {

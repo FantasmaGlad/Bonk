@@ -23,6 +23,7 @@ pub(crate) fn message_of(input: &Value) -> Option<Message> {
         "offline" => SettingsMessage::Offline(value? == "true"),
         "incognito_at_start" => SettingsMessage::IncognitoAtStart(value? == "true"),
         "notifications" => SettingsMessage::Notify(value? == "true"),
+        "privacy" => SettingsMessage::Privacy,
         _ => return None,
     };
     Some(Message::Settings(settings))
@@ -97,6 +98,12 @@ pub(crate) fn state(model: &Model) -> Value {
             "Each step of a write or a download, then its end. Turned off, Android still shows that Bonk is working, without the progress.",
             "Chaque étape d'une écriture ou d'un téléchargement, puis sa fin. Coupé, Android montre toujours que Bonk travaille, sans la progression.",
         ),
+        "about": {
+            "title": lang.pick("About", "À propos"),
+            "privacy": lang.pick("Privacy policy", "Politique de confidentialité"),
+            "licenses": lang.pick("Third-party licenses", "Licences des bibliothèques"),
+            "licenses_title": lang.pick("Licenses", "Licences"),
+        },
     })
 }
 
@@ -154,6 +161,7 @@ pub fn notice() -> String {
 mod tests {
     use super::*;
     use bonk_ui::command::ViewOptions;
+    use bonk_ui::model::Effect;
 
     #[test]
     fn settings_page_says_what_is_chosen() {
@@ -229,6 +237,19 @@ mod tests {
         model.notify = true;
         model.screen = Screen::Settings;
         assert_eq!(state(&model)["notify"], true);
+    }
+
+    #[test]
+    fn privacy_policy_opens_in_the_language_of_the_screen() {
+        for (lang, address) in [
+            (Lang::En, "https://bonk-os.app/privacy/"),
+            (Lang::Fr, "https://bonk-os.app/fr/privacy/"),
+        ] {
+            let mut model = Model::new(ViewOptions::default(), lang).0;
+            let message = message_of(&json!({"type": "settings", "action": "privacy"}));
+            let effects = message.map(|message| model.update(message));
+            assert_eq!(effects, Some(vec![Effect::OpenLink(address)]));
+        }
     }
 
     #[test]
