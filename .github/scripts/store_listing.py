@@ -1,71 +1,105 @@
 #!/usr/bin/env python3
 """Usage: store_listing.py [<folder of the languages>]
 
-Fails when a text of the store listing is missing, too long or out of step with the other languages, or when an image
-has another size or color type than the stores ask for.
+Checks the listing of the application against the limits of Google Play, whose layout F-Droid reads too, and gives its
+screenshots a shape that every store takes. Fails when a language or a file is missing, unknown, out of these limits
+or damaged, and when a description has other paragraphs or links than the English one.
 """
 import re
 import struct
 import sys
+import zlib
 from pathlib import Path
 
 LISTING = Path(__file__).resolve().parents[2] / "fastlane/metadata/android"
+LANGUAGES = {"en-US": "https://bonk-os.app/", "fr-FR": "https://bonk-os.app/fr/"}
 LIMITS = {"title.txt": 30, "short_description.txt": 80, "full_description.txt": 4000}
-IMAGES = {"icon.png": (512, 512, 6), "featureGraphic.png": (1024, 500, 2)}
-SCREENSHOTS = range(2, 9)
-OPAQUE = 2
-SITE = re.compile(r"https://bonk-os\.app/(?:[a-z]{2}/)?")
+RGB, RGBA = 2, 6
+IMAGES = {"images/icon.png": (512, 512, RGBA), "images/featureGraphic.png": (1024, 500, RGB)}
+SCREENSHOT = re.compile(r"images/phoneScreenshots/\d_[a-z]+\.png")
+SCREENSHOTS = range(4, 9)
+SHORT_SIDE, LONG_SIDE, RATIO = 1080, 3840, 2
 
 
-def png_header(path: Path) -> tuple[int, int, int]:
-    header = path.read_bytes()[:26]
-    if header[:8] != b"\x89PNG\r\n\x1a\n":
+def png_chunks(content: bytes) -> dict[bytes, bytes]:
+    if content[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("not a PNG file")
-    width, height, _, color = struct.unpack(">IIBB", header[16:26])
+    chunks: dict[bytes, bytes] = {}
+    offset = 8
+    while b"IEND" not in chunks:
+        head = content[offset : offset + 8]
+        if len(head) < 8:
+            raise ValueError("cut before its end")
+        size, kind = struct.unpack(">I4s", head)
+        body = content[offset + 8 : offset + 8 + size]
+        if content[offset + 8 + size : offset + 12 + size] != struct.pack(">I", zlib.crc32(kind + body)):
+            raise ValueError(f"damaged {kind.decode('latin-1')} chunk")
+        chunks[kind] = body
+        offset += 12 + size
+    return chunks
+
+
+def png_format(path: Path) -> tuple[int, int, int]:
+    chunks = png_chunks(path.read_bytes())
+    width, height, _, color = struct.unpack(">IIBB", chunks[b"IHDR"][:10])
+    if color == RGB and b"tRNS" in chunks:
+        raise ValueError("a transparent color")
     return width, height, color
 
 
-def text_problems(language: Path) -> list[str]:
-    problems = []
-    for name, limit in LIMITS.items():
-        file = language / name
-        length = len(file.read_text(encoding="utf-8").strip()) if file.is_file() else 0
-        if not 0 < length <= limit:
-            problems.append(f"{language.name}/{name}: {length} characters, from 1 to {limit} expected")
+def text_problem(path: Path, limit: int) -> str | None:
+    length = len(path.read_text(encoding="utf-8").strip())
+    return None if 0 < length <= limit else f"{length} characters, from 1 to {limit} expected"
+
+
+def image_problem(path: Path, expected: tuple[int, int, int] | None) -> str | None:
+    try:
+        found = png_format(path)
+    except ValueError as error:
+        return str(error)
+    if expected:
+        return None if found == expected else f"{found} instead of {expected}"
+    short, long = sorted(found[:2])
+    fits = short >= SHORT_SIDE and long <= LONG_SIDE and long <= RATIO * short and found[2] == RGB
+    return None if fits else f"{found}: an opaque image from {SHORT_SIDE} to {LONG_SIDE}, {RATIO}:1 at most, expected"
+
+
+def file_problem(path: Path, name: str) -> str | None:
+    if name in LIMITS:
+        return text_problem(path, LIMITS[name])
+    if name in IMAGES or SCREENSHOT.fullmatch(name):
+        return image_problem(path, IMAGES.get(name))
+    return "unknown file"
+
+
+def language_problems(folder: Path) -> list[str]:
+    names = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
+    problems = [f"{folder.name}/{name}: missing" for name in [*LIMITS, *IMAGES] if name not in names]
+    for name in names:
+        problem = file_problem(folder / name, name)
+        if problem:
+            problems.append(f"{folder.name}/{name}: {problem}")
+    shots = sum(1 for name in names if SCREENSHOT.fullmatch(name))
+    if shots not in SCREENSHOTS:
+        problems.append(f"{folder.name}: {shots} screenshots, from {SCREENSHOTS[0]} to {SCREENSHOTS[-1]} expected")
     return problems
 
 
-def image_problems(language: Path) -> list[str]:
-    problems = []
-    folder = language / "images"
-    for name, expected in IMAGES.items():
-        found = png_header(folder / name) if (folder / name).is_file() else None
-        if found != expected:
-            problems.append(f"{language.name}/{name}: {found} instead of {expected}")
-    shots = sorted((folder / "phoneScreenshots").glob("*.png"))
-    if len(shots) not in SCREENSHOTS:
-        problems.append(f"{language.name}: {len(shots)} phone screenshots, from 2 to 8 expected")
-    for shot in shots:
-        width, height, color = png_header(shot)
-        short, long = sorted((width, height))
-        if short < 1080 or long > 3840 or long * 9 > short * 20 or color != OPAQUE:
-            problems.append(f"{language.name}/{shot.name}: {width} by {height}, color type {color}, is refused by the stores")
-    return problems
-
-
-def outline(language: Path) -> tuple[int, list[str], list[str]]:
-    text = (language / "full_description.txt").read_text(encoding="utf-8")
-    links = [SITE.sub("https://bonk-os.app/", link) for link in re.findall(r"https://\S+/\S+", text)]
-    return text.count("\n\n"), links, sorted(path.name for path in language.rglob("*") if path.is_file())
+def outline(folder: Path) -> tuple[int, list[str]]:
+    text = (folder / "full_description.txt").read_text(encoding="utf-8")
+    links = re.findall(r"https://[^\s/]+/\S+", text)
+    return text.count("\n\n"), [link.replace(LANGUAGES[folder.name], "site:", 1) for link in links]
 
 
 def listing_problems(listing: Path) -> list[str]:
-    languages = sorted(path for path in listing.iterdir() if path.is_dir())
-    problems = [problem for language in languages for problem in text_problems(language) + image_problems(language)]
+    found = {path.name for path in listing.iterdir()}
+    if found != set(LANGUAGES):
+        return [f"languages {sorted(found)} instead of {sorted(LANGUAGES)}"]
+    problems = [problem for language in LANGUAGES for problem in language_problems(listing / language)]
     if problems:
         return problems
-    first = outline(languages[0])
-    return [f"{other.name}: other paragraphs, links or files than {languages[0].name}" for other in languages[1:] if outline(other) != first]
+    english = outline(listing / "en-US")
+    return [f"{language}: other paragraphs or links than en-US" for language in LANGUAGES if outline(listing / language) != english]
 
 
 def main(arguments: list[str]) -> int:
