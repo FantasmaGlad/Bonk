@@ -72,7 +72,7 @@ def linked_crates(sysroot: Path, targets: list[str]) -> set[str]:
 
 def own_notices(page: str, licenses: Path) -> Iterator[Notice]:
     fields = [(name, plain(value)) for name, value in FIELDS.findall(page)]
-    names = {found for name, value in fields if name == "License" for found in re.findall(r"[A-Za-z][\w.]*-[\w.-]+|MIT", value)}
+    names = {word for name, value in fields if name == "License" for word in re.findall(r"[^\s()]+", value)} - {"AND", "OR", "WITH"}
     if not names:
         raise ValueError("no license in the notices of the Rust standard library")
     yield LIBRARY, "\n".join(("\n" if name == "File/Directory" else "") + f"{name}: {value}" for name, value in fields)

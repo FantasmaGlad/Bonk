@@ -92,14 +92,17 @@ class NoticesTest(unittest.TestCase):
     def test_a_linked_crate_that_the_page_forgets_is_refused(self):
         self.write("licenses/MIT.txt", "MIT")
         self.write("licenses/Apache-2.0.txt", "APACHE")
-        with self.assertRaisesRegex(ValueError, "addr2line, in the Rust standard library: no license text"):
-            self.library(PAGE, "std", "addr2line")
+        for forgotten in ("addr2line", "core_maths"):
+            with self.assertRaisesRegex(ValueError, f"{forgotten}, in the Rust standard library: no license text"):
+                self.library(PAGE, "std", forgotten)
         self.write("supplied/rust-standard-library/addr2line/LICENSE", "LINE")
         self.assertIn(("addr2line (Rust standard library)", "LINE"), self.library(PAGE, "std", "addr2line"))
 
     def test_a_page_that_cannot_be_read_is_refused(self):
         self.write("licenses/MIT.txt", "MIT")
         self.write("licenses/Apache-2.0.txt", "APACHE")
+        with self.assertRaisesRegex(FileNotFoundError, "ISC.txt"):
+            self.library(PAGE.replace("OR MIT", "OR (MIT AND ISC)"), "std")
         for page, problem in (
             (PAGE.replace("<h2 id", "<h2 name"), "unknown layout"),
             (PAGE.replace("<b>License:</b>", "<b>Terms:</b>"), "no license in the notices"),
@@ -139,10 +142,11 @@ class NoticesTest(unittest.TestCase):
 
     def run_main(self, *arguments: str) -> tuple[int, str]:
         metadata = {"packages": [crate("app", self.root, None), crate("used", self.root)], "resolve": {"nodes": [node("app", used=None), node("used")]}}
-        answers = {"rustc": str(self.root), "cargo": json.dumps(metadata)}
+        alone = {"packages": [crate("app", self.root, None)], "resolve": {"nodes": [node("app")]}}
+        answers = {"--print": str(self.root), "here": json.dumps(metadata), "there": json.dumps(alone)}
         errors = io.StringIO()
-        with mock.patch.object(notices, "output_of", lambda *command: answers[command[0]]), contextlib.redirect_stderr(errors):
-            return notices.main(["app", str(self.root / "out/notices.txt"), "--target", "here", *arguments]), errors.getvalue()
+        with mock.patch.object(notices, "output_of", lambda *command: next(answers[word] for word in command if word in answers)), contextlib.redirect_stderr(errors):
+            return notices.main(["app", str(self.root / "out/notices.txt"), "--target", "here", "--target", "there", *arguments]), errors.getvalue()
 
     def test_the_command_writes_every_source_or_fails(self):
         self.write("used/LICENSE", "USED")
