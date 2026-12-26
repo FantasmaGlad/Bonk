@@ -265,6 +265,35 @@ mod tests {
     }
 
     #[test]
+    fn disk_is_asked_for_again_only_after_the_write_in_progress() {
+        let line = Some("newer.iso est choisie : sélectionnez le disque où l'écrire.".to_owned());
+        let running = WriteState::Running {
+            disk_id: "usb-key".into(),
+            pid: None,
+            phase: bonk_core::write::Phase::Write,
+            done: 1,
+            total: Some(2),
+            rate: 1.0,
+            copy: None,
+        };
+        let finished = WriteState::Finished {
+            disk_id: "usb-key".into(),
+            outcome: crate::event::Outcome::Failed {
+                code: None,
+                message: String::new(),
+            },
+        };
+        for held in [running, finished] {
+            let mut model = opened();
+            model.write = held;
+            model.apply(Message::Library(LibraryMessage::Write("bb".into())));
+            assert_eq!(model.chosen_image_line(), None);
+            model.apply(Message::DismissWrite);
+            assert_eq!(model.chosen_image_line(), line);
+        }
+    }
+
+    #[test]
     fn one_removal_at_a_time_then_reread() {
         let mut model = opened();
         let effects = model.apply(Message::Library(LibraryMessage::Remove("aa".into())));
