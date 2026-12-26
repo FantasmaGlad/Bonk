@@ -14,8 +14,8 @@ variable=$(echo "$target" | tr '[:lower:]-' '[:upper:]_')
 extra=()
 case "$tool" in
   ndk)
-    ndk=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
-    bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+    ndk=$(cat "$here/../../android/ndk-version")
+    bin="$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
     export "CARGO_TARGET_${variable}_LINKER=$bin/${target}26-clang"
     export "CC_${target//-/_}=$bin/${target}26-clang"
     export "AR_${target//-/_}=$bin/llvm-ar"

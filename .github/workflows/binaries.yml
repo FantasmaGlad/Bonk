@@ -25,6 +25,9 @@ on:
       - ".github/scripts/archriscv-image.sh"
       - ".github/arch/**"
       - ".github/targets.json"
+      - ".github/scripts/android_package.py"
+      - ".github/scripts/cargo-target.sh"
+      - "android/ndk-version"
       - ".github/pip/ziglang.txt"
   schedule:
     - cron: "17 5 * * 1"
@@ -201,26 +204,26 @@ jobs:
         uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Android platform
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "ndk;$(cat android/ndk-version)" > /dev/null
           rustup target add aarch64-linux-android x86_64-linux-android
       - name: Build
         working-directory: android
-        run: ./gradlew --no-daemon :app:assembleRelease
+        run: |
+          ./gradlew --no-daemon :app:assembleRelease
+          ./gradlew --no-daemon -PsinglePackage :app:assembleRelease
       - name: Name and check
         run: |
           version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
           mkdir dist
-          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
           suffix=$([ "$GITHUB_REF_TYPE" = tag ] || echo "-test")
-          for abi in arm64-v8a:arm64 x86_64:x86_64; do
-            apk="dist/bonk-$version$suffix-android-${abi#*:}.apk"
-            cp "android/app/build/outputs/apk/release/app-${abi%%:*}-release.apk" "$apk"
-            declared=$("$aapt2" dump badging "$apk" | sed -n 's/^native-code: //p')
-            if [ "$declared" != "'${abi%%:*}'" ]; then
-              echo "$apk declares $declared instead of '${abi%%:*}'"
-              exit 1
-            fi
-          done
+          keep() {
+            local apk="dist/bonk-$version$suffix-android-$1.apk"
+            cp "android/app/build/outputs/apk/release/$2.apk" "$apk"
+            .github/scripts/android_package.py "$apk" "${@:3}"
+          }
+          keep arm64 app-arm64-v8a-release arm64-v8a
+          keep x86_64 app-x86_64-release x86_64
+          keep universal app-release arm64-v8a x86_64
       - name: Keep the application to sign
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

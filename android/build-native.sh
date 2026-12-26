@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 SDK=${ANDROID_HOME:-$HOME/Android/Sdk}
-NDK=${ANDROID_NDK_HOME:-$(find "$SDK/ndk" -mindepth 1 -maxdepth 1 | sort -V | tail -1)}
-BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
-export PATH="$BIN:$PATH"
 root=$(cd "$(dirname "$0")/.." && pwd)
+BIN=$SDK/ndk/$(cat "$root/android/ndk-version")/toolchains/llvm/prebuilt/linux-x86_64/bin
+export PATH="$BIN:$PATH"
 options=()
 if [ -n "${BONK_BENCH_SERIAL:-}" ]; then
   options=(--features bench)
