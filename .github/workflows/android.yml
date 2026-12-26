@@ -5,10 +5,12 @@ on:
     paths:
       - "android/**"
       - "crates/bonk/assets/design/**"
+      - "crates/bonk/assets/icons/512x512/bonk.png"
       - "crates/bonk-android/**"
       - "crates/bonk-core/**"
       - "crates/bonk-hal/**"
       - "crates/bonk-ops/**"
+      - "crates/bonk-optical/**"
       - "crates/bonk-ui/**"
       - "crates/bonk-catalog/**"
       - "crates/bonk-net/**"
@@ -16,6 +18,8 @@ on:
       - "Cargo.lock"
       - "rust-toolchain.toml"
       - ".github/workflows/android.yml"
+      - ".github/scripts/android_package.py"
+      - ".github/scripts/android-packages.sh"
   schedule:
     - cron: "41 4 * * 3"
   workflow_dispatch:
@@ -31,7 +35,7 @@ jobs:
   apk:
     name: apk
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: read
       security-events: write
@@ -52,7 +56,7 @@ jobs:
           restore-keys: gradle-
       - name: Install the Android platform
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "ndk;$(cat android/ndk-version)" > /dev/null
           rustup target add aarch64-linux-android x86_64-linux-android
       - name: Initialize CodeQL
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
@@ -72,6 +76,8 @@ jobs:
       - name: Lint
         working-directory: android
         run: ./gradlew --no-daemon :app:lintRelease
+      - name: Build and check the packages of a release
+        run: .github/scripts/android-packages.sh dist
       - name: Save the Gradle cache
         if: github.event_name != 'pull_request' && steps.gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

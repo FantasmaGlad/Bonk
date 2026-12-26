@@ -20,6 +20,7 @@ val workspaceVersion =
         .groupValues
         .drop(1)
         .map(String::toInt)
+val singlePackage = providers.gradleProperty("singlePackage").isPresent
 val keystore = providers.environmentVariable("BONK_KEYSTORE_FILE").orNull
 val keystorePassword = providers.environmentVariable("BONK_KEYSTORE_PASSWORD").orNull
 
@@ -39,6 +40,7 @@ android {
             )
     }
     namespace = "app.bonkos.bonk"
+    ndkVersion = rootProject.file("ndk-version").readText().trim()
     compileSdk {
         version =
             release(37) {
@@ -53,6 +55,7 @@ android {
         versionCode = workspaceVersion[0] * 10000 + workspaceVersion[1] * 100 + workspaceVersion[2]
         versionName = workspaceVersion.joinToString(".")
         buildConfigField("String", "BENCH_SERIAL", "\"$benchSerial\"")
+        if (singlePackage) ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
     }
 
     signingConfigs {
@@ -77,11 +80,15 @@ android {
 
     splits {
         abi {
-            isEnable = true
+            isEnable = !singlePackage
             reset()
             include("arm64-v8a", "x86_64")
             isUniversalApk = false
         }
+    }
+
+    dependenciesInfo {
+        includeInApk = false
     }
 
     bundle {

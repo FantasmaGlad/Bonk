@@ -54,6 +54,9 @@ jobs:
           "$RUNNER_TEMP/zig/bin/pip" install --quiet --require-hashes -r .github/pip/ziglang.txt
           echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
           cargo install --locked --version 0.24.0 cargo-zigbuild
+      - name: Install the NDK of the repository
+        if: matrix.tool == 'ndk'
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$(cat android/ndk-version)" > /dev/null
       - name: Build
         env:
           GLIBC: ${{ matrix.glibc }}

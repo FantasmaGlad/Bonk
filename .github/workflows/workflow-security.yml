@@ -81,6 +81,8 @@ jobs:
         run: .github/scripts/release-tag-test.sh
       - name: Check that the metainfo gives the changelog and holds back a tag it does not name
         run: .github/scripts/package-docs-test.sh
+      - name: Check that a faulty Android package is refused
+        run: .github/scripts/android_package_test.py
 
   zizmor:
     name: zizmor
