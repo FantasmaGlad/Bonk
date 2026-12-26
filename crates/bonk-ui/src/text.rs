@@ -32,7 +32,7 @@ pub fn write_button(lang: Lang, elapsed: Duration, image_empty: bool) -> String 
 }
 
 #[must_use]
-pub fn kept_line(lang: Lang, file_name: &str) -> String {
+pub(crate) fn kept_line(lang: Lang, file_name: &str) -> String {
     match lang {
         Lang::En => format!("{file_name} is chosen: select the disk to write it to."),
         Lang::Fr => format!("{file_name} est choisie : sélectionnez le disque où l'écrire."),
@@ -40,7 +40,7 @@ pub fn kept_line(lang: Lang, file_name: &str) -> String {
 }
 
 #[must_use]
-pub fn requested_line(
+pub(crate) fn requested_line(
     lang: Lang,
     id: &str,
     state: Requested<'_>,

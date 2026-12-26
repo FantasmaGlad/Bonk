@@ -2,6 +2,8 @@ use bonk_catalog::search::Support;
 use bonk_hal::{Disk, Eligibility, FilterOptions, Lang, evaluate};
 
 use crate::command::{ViewOptions, WriteView, equivalent_commands};
+use crate::source::ImageSource;
+use crate::text;
 
 use super::*;
 
@@ -19,6 +21,17 @@ impl Model {
             },
         };
         Some((id, state))
+    }
+
+    #[must_use]
+    pub fn chosen_image_line(&self) -> Option<String> {
+        let disk_chosen = self.write.disk_id().is_some();
+        if let Some(ImageSource::Kept { path, .. }) = &self.library.chosen {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            return (!disk_chosen).then(|| text::kept_line(self.lang, &name));
+        }
+        let (id, state) = self.requested()?;
+        text::requested_line(self.lang, id, state, disk_chosen)
     }
 
     pub(crate) fn write_view<'a>(
