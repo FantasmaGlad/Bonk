@@ -32,17 +32,7 @@ impl App {
     }
 
     pub(super) fn requested_notice(&self) -> Option<Element<'_, Message>> {
-        if let Some(bonk_ui::source::ImageSource::Kept { path, .. }) = &self.library.chosen {
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
-            return Some(
-                text(bonk_ui::text::kept_line(self.lang, &name))
-                    .size(14)
-                    .into(),
-            );
-        }
-        let disk_chosen = matches!(self.write, super::super::WriteState::Draft { .. });
-        let (id, state) = self.requested()?;
-        bonk_ui::text::requested_line(self.lang, id, state, disk_chosen)
+        self.chosen_image_line()
             .map(|line| text(line).size(14).into())
     }
 }
