@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    paths: [".github/**", "docs/security/bonk-release-key.asc", "crates/bonk/assets/app.bonk_os.bonk.metainfo.xml"]
+    paths: [".github/**", "fastlane/**", "docs/security/bonk-release-key.asc", "crates/bonk/assets/app.bonk_os.bonk.metainfo.xml"]
   workflow_dispatch:
 
 permissions:
@@ -39,7 +39,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
             grep -q '^\.github/' <<< "$files" || workflows=false
-            grep -qE '^(\.github/|docs/security/bonk-release-key\.asc$|crates/bonk/assets/app\.bonk_os\.bonk\.metainfo\.xml$)' <<< "$files" || scripts=false
+            grep -qE '^(\.github/|fastlane/|docs/security/bonk-release-key\.asc$|crates/bonk/assets/app\.bonk_os\.bonk\.metainfo\.xml$)' <<< "$files" || scripts=false
           fi
           {
             echo "workflows=$workflows"
@@ -83,6 +83,10 @@ jobs:
         run: .github/scripts/package-docs-test.sh
       - name: Check that a faulty Android package is refused
         run: .github/scripts/android_package_test.py
+      - name: Check that a faulty store listing is refused
+        run: .github/scripts/store_listing_test.py
+      - name: Check the store listing
+        run: .github/scripts/store_listing.py
 
   zizmor:
     name: zizmor

@@ -1,0 +1,1 @@
+Écrire une image Linux ou Windows sur clé USB, contrôlée et relue, sans root.
