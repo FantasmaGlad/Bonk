@@ -153,6 +153,13 @@ jobs:
             echo "executable=bonk-$v-$NAME.exe"
           } >> "$GITHUB_OUTPUT"
         shell: bash
+      - name: Licenses of the third-party code
+        env:
+          OPTIONS: ${{ matrix.options }}
+        run: |
+          # shellcheck disable=SC2086
+          .github/scripts/target-notices.sh THIRD-PARTY-NOTICES.txt $OPTIONS
+        shell: bash
       - name: Archive
         env:
           FOLDER: ${{ steps.name.outputs.folder }}
@@ -160,14 +167,17 @@ jobs:
           EXECUTABLE: ${{ steps.name.outputs.executable }}
         run: |
           mkdir -p "dist/$FOLDER"
-          cp "target/$TARGET/release/bonk$EXE" LICENSE "dist/$FOLDER/"
+          cp "target/$TARGET/release/bonk$EXE" LICENSE THIRD-PARTY-NOTICES.txt "dist/$FOLDER/"
           if [ -n "$EXE" ]; then
             (cd dist && 7z a -tzip "$ARCHIVE" "$FOLDER" > /dev/null)
           else
             tar -C dist -czf "dist/$ARCHIVE" "$FOLDER"
           fi
           rm -r "dist/$FOLDER"
-          if [ -n "$EXE" ]; then cp "target/$TARGET/release/bonk$EXE" "dist/$EXECUTABLE"; fi
+          if [ -n "$EXE" ]; then
+            cp "target/$TARGET/release/bonk$EXE" "dist/$EXECUTABLE"
+            cp THIRD-PARTY-NOTICES.txt "dist/${EXECUTABLE%.exe}-THIRD-PARTY-NOTICES.txt"
+          fi
           cd dist
           if command -v sha256sum > /dev/null; then sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"; else shasum -a 256 "$ARCHIVE" > "$ARCHIVE.sha256"; fi
           cat "$ARCHIVE.sha256"
@@ -196,6 +206,9 @@ jobs:
           $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
           & $target --version
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          foreach ($file in 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt') {
+            if (-not (Test-Path (Join-Path (Split-Path $target) $file))) { Write-Output "missing: $file"; exit 1 }
+          }
           $uninstaller = Join-Path (Split-Path $target) 'unins000.exe'
           Start-Process -Wait -FilePath $uninstaller -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES'
           $sum = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower() + "  " + $setup.Name + "`n"
@@ -212,6 +225,7 @@ jobs:
           subject-path: |
             dist/${{ steps.name.outputs.executable }}
             dist/*-setup.exe
+            dist/*-THIRD-PARTY-NOTICES.txt
       - name: Keep the archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -234,6 +248,7 @@ jobs:
           archive="${ARCHIVE/#bonk-/bonk-cli-}"
           mkdir -p "cli/$folder"
           cp "target/$TARGET/release/bonk$EXE" LICENSE "cli/$folder/"
+          .github/scripts/target-notices.sh "cli/$folder/THIRD-PARTY-NOTICES.txt" --no-default-features
           if [ -n "$EXE" ]; then
             (cd cli && 7z a -tzip "$archive" "$folder" > /dev/null)
           else

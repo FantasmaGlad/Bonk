@@ -58,7 +58,9 @@ class NoticesTest(unittest.TestCase):
         nodes = [node("app", inner=None, derive=None, built="build", tested="dev"), node("inner", used=None), node("used", deep=None)]
         nodes += [node("derive", quoted=None), node("deep"), node("built"), node("tested"), node("quoted")]
         metadata = {"packages": packages, "resolve": {"nodes": nodes}}
-        self.assertEqual({entry["name"] for entry in notices.shipped(metadata, "app")}, {"used", "deep"})
+        others, own = notices.shipped(metadata, "app")
+        self.assertEqual({entry["name"] for entry in others}, {"used", "deep"})
+        self.assertEqual({entry["name"] for entry in own}, {"app", "inner"})
         with self.assertRaisesRegex(ValueError, "used: not a package of the workspace"):
             notices.shipped(metadata, "used")
 
@@ -72,11 +74,21 @@ class NoticesTest(unittest.TestCase):
 
     def test_a_crate_without_a_text_needs_a_supplied_one(self):
         self.write("used/README.md", "")
-        self.write("supplied/used-0.9.0/LICENSE", "OLD")
+        self.write("supplied/project/LICENSE", "MIT")
+        self.write("supplied/project/crates", "used 0.9.0\n")
         with self.assertRaisesRegex(ValueError, r"used 1\.0\.0 \(MIT\): no license text"):
             list(notices.crate_notices([crate("used", self.root)]))
-        self.write("supplied/used-1.0.0/LICENSE", "MIT")
+        self.write("supplied/project/crates", "used 0.9.0\nused 1.0.0\n")
         self.assertEqual(list(notices.crate_notices([crate("used", self.root)])), [("used 1.0.0", "MIT")])
+        self.write("supplied/twin/crates", "used 1.0.0\n")
+        with self.assertRaisesRegex(ValueError, r"used 1\.0\.0: supplied twice"):
+            list(notices.crate_notices([crate("used", self.root)]))
+
+    def test_a_file_of_others_kept_in_the_workspace_is_named(self):
+        self.write("app/src/main.rs", "")
+        self.write("app/assets/fonts/OFL.txt", "FONT")
+        self.write("app/assets/fonts/Mono.ttf", "")
+        self.assertEqual(list(notices.kept_notices([crate("app", self.root, None)])), [("Mono.ttf", "FONT")])
 
     def library(self, page: str, *linked: str) -> list[tuple[str, str]]:
         return list(notices.library_notices(page, self.root / "licenses", set(linked)))
@@ -151,12 +163,31 @@ class NoticesTest(unittest.TestCase):
         self.write("share/doc/rust/licenses/MIT.txt", "MIT")
         self.write("share/doc/rust/licenses/Apache-2.0.txt", "APACHE")
         listing = self.write("list", f"group:name:1.0 {self.write('maven.txt', 'MAVEN')}\n")
-        self.assertEqual(self.run_main("--maven", str(listing)), (0, ""))
+        self.assertEqual(self.run_main("--maven", str(listing), "--also", "zig", str(self.write("zig.txt", "ZIG"))), (0, ""))
         text = (self.root / "out/notices.txt").read_text(encoding="utf-8")
-        for expected in ("used 1.0.0\n\nUSED", "Rust standard library\n\nMIT", "group:name:1.0\n\nMAVEN"):
+        for expected in ("used 1.0.0\n\nUSED", "Rust standard library\n\nMIT", "group:name:1.0\n\nMAVEN", "zig\n\nZIG"):
             self.assertIn(expected, text)
+        self.assertEqual(self.run_main("--library", "elsewhere"), (1, "ERROR no standard library for these targets\n"))
         (self.root / "used/LICENSE").unlink()
         self.assertEqual(self.run_main(), (1, "ERROR used 1.0.0 (MIT): no license text\n"))
+
+    def test_the_check_reads_every_target_with_its_options(self):
+        asked = []
+
+        def answer(*command: str) -> str:
+            asked.append(command[-2:])
+            return json.dumps({"packages": [crate("bonk", self.root, None), crate("used", self.root)], "resolve": {"nodes": [node("bonk", used=None), node("used")]}})
+
+        self.write(".github/targets.json", json.dumps([{"name": "a", "target": "here"}, {"name": "b", "target": "there", "options": "--no-default-features"}]))
+        self.write("used/LICENSE", "USED")
+        output = io.StringIO()
+        with mock.patch.object(notices, "output_of", answer), mock.patch.object(notices, "ROOT", self.root), contextlib.redirect_stdout(output):
+            self.assertEqual(notices.main(["--check"]), 0)
+            (self.root / "used/LICENSE").unlink()
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(notices.main(["--check"]), 1)
+        self.assertEqual(asked[:2], [("--filter-platform", "here"), ("there", "--no-default-features")])
+        self.assertEqual(output.getvalue(), "OK a: 1 crates\nOK b: 1 crates\n")
 
 
 if __name__ == "__main__":

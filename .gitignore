@@ -2,6 +2,7 @@
 *.img
 *.iso
 .env
+/THIRD-PARTY-NOTICES.txt
 /crates/bonk/assets/completions
 /crates/bonk/assets/debian
 /crates/bonk/assets/man

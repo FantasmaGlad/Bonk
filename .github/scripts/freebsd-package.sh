@@ -28,7 +28,9 @@ version=${release#"$package"-}
 tar -xzf "$archive" -C "$work"
 stage="$work/stage/usr/local"
 install -D -m 755 "$work/$name/bonk" "$stage/bin/bonk"
-install -D -m 644 "$work/$name/LICENSE" "$stage/share/licenses/$package/LICENSE"
+for file in LICENSE THIRD-PARTY-NOTICES.txt; do
+  install -D -m 644 "$work/$name/$file" "$stage/share/licenses/$package/$file"
+done
 for page in "$manual"/*.1.gz; do
   install -D -m 644 "$page" "$stage/share/man/man1/${page##*/}"
 done

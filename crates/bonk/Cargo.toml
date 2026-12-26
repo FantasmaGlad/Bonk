@@ -65,6 +65,7 @@ assets = [
     ["assets/icons/256x256/bonk.png", "usr/share/icons/hicolor/256x256/apps/", "644"],
     ["assets/icons/512x512/bonk.png", "usr/share/icons/hicolor/512x512/apps/", "644"],
     ["assets/icons/scalable/bonk.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+    ["../../THIRD-PARTY-NOTICES.txt", "usr/share/doc/bonk/", "644"],
     ["assets/man/*.1.gz", "usr/share/man/man1/", "644"],
     ["assets/completions/bash/bonk", "usr/share/bash-completion/completions/", "644"],
     ["assets/completions/zsh/_bonk", "usr/share/zsh/vendor-completions/", "644"],
@@ -75,6 +76,7 @@ assets = [
 assets = [
     { source = "target/release/bonk", dest = "/usr/bin/bonk", mode = "755" },
     { source = "../../LICENSE", dest = "/usr/share/licenses/bonk/LICENSE", mode = "644", doc = true },
+    { source = "../../THIRD-PARTY-NOTICES.txt", dest = "/usr/share/licenses/bonk/THIRD-PARTY-NOTICES.txt", mode = "644", doc = true },
     { source = "assets/app.bonk_os.bonk.metainfo.xml", dest = "/usr/share/metainfo/app.bonk_os.bonk.metainfo.xml", mode = "644" },
     { source = "assets/bonk.desktop", dest = "/usr/share/applications/bonk.desktop", mode = "644" },
     { source = "assets/bonk-link.desktop", dest = "/usr/share/applications/bonk-link.desktop", mode = "644" },
