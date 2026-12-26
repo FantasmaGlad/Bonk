@@ -1,7 +1,7 @@
 use super::transport::{BulkError, BulkTransport, Direction, MscError, Sense};
 use super::{
-    ASC_INVALID_OPCODE, CBW_LEN, CBW_SIGNATURE, CSW_LEN, CSW_SIGNATURE, DEVICE_TYPE_MMC,
-    READY_ATTEMPTS, SENSE_ILLEGAL_REQUEST,
+    CBW_LEN, CBW_SIGNATURE, CSW_LEN, CSW_SIGNATURE, DEVICE_TYPE_MMC, READY_ATTEMPTS,
+    SENSE_ILLEGAL_REQUEST,
 };
 
 pub enum Data<'a> {
@@ -265,7 +265,6 @@ impl<T: BulkTransport> MassStorage<T> {
         match self.command(&[0x35, 0, 0, 0, 0, 0, 0, 0, 0, 0], Data::None) {
             Err(MscError::Check(Some(Sense {
                 key: SENSE_ILLEGAL_REQUEST,
-                code: ASC_INVALID_OPCODE,
                 ..
             }))) => Ok(()),
             result => result.map(|_| ()),

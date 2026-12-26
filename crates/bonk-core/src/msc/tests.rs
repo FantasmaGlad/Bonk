@@ -366,21 +366,36 @@ fn waking_key_becomes_ready() -> Result<(), MscError> {
 }
 
 #[test]
-fn key_without_cache_may_refuse_to_flush_it() -> Result<(), BlockError> {
-    let mut fake = Fake::new(16);
-    fake.fault = (0x35, Fault::Check);
-    fake.sense_key = SENSE_ILLEGAL_REQUEST;
-    fake.sense_code = ASC_INVALID_OPCODE;
-    UsbDisk::open(&mut fake)?.flush()
+fn drive_without_a_cache_may_refuse_to_flush_it() -> Result<(), BlockError> {
+    for code in [0x20, 0x24] {
+        let mut fake = Fake::new(16);
+        fake.fault = (0x35, Fault::Check);
+        fake.sense_key = SENSE_ILLEGAL_REQUEST;
+        fake.sense_code = code;
+        UsbDisk::open(&mut fake)?.flush()?;
+    }
+    Ok(())
 }
 
 #[test]
-fn other_illegal_request_flush_refusal_stays_an_error() -> Result<(), BlockError> {
+fn write_error_reported_by_a_flush_stays_an_error() -> Result<(), BlockError> {
+    for key in [2, 3, 4, 7, 0xB] {
+        let mut fake = Fake::new(16);
+        fake.fault = (0x35, Fault::Check);
+        fake.sense_key = key;
+        fake.sense_code = 0x24;
+        assert!(UsbDisk::open(&mut fake)?.flush().is_err(), "key {key:#x}");
+    }
+    Ok(())
+}
+
+#[test]
+fn write_command_refused_as_illegal_stays_an_error() -> Result<(), BlockError> {
     let mut fake = Fake::new(16);
-    fake.fault = (0x35, Fault::Check);
+    fake.fault = (0x2A, Fault::Check);
     fake.sense_key = SENSE_ILLEGAL_REQUEST;
     fake.sense_code = 0x24;
-    assert!(UsbDisk::open(&mut fake)?.flush().is_err());
+    assert!(UsbDisk::open(&mut fake)?.write_at(0, &[0; BLOCK]).is_err());
     Ok(())
 }
 
