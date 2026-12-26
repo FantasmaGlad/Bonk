@@ -1,0 +1,17 @@
+Bonk écrit une image amorçable sur une clé USB branchée au téléphone ou à la tablette, puis relit la clé et la compare à l'image. Il ne demande ni root ni ordinateur.
+
+Le catalogue des systèmes est signé. Une image que Bonk télécharge vient de l'adresse donnée par son éditeur, et son empreinte SHA-256 est contrôlée avant toute écriture ; pour les autres, comme les éditions commerciales de Windows, le catalogue donne l'adresse de la page de l'éditeur. Bonk accepte aussi un fichier de l'appareil, ou une adresse https:// avec son empreinte : une image ISO ou brute, compressée ou non, ou un disque de machine virtuelle.
+
+Une ISO de Windows devient une clé d'installation qui démarre en UEFI, et en BIOS pour x86 et x86_64. Un coffre réunit plusieurs images ISO sur une même clé et les propose dans un menu au démarrage de l'ordinateur. Avec un graveur USB, Bonk grave aussi les images sur CD, DVD et BD.
+
+Une écriture efface toute la clé. Bonk nomme le support et résume ce qu'il va faire avant que l'écriture puisse commencer, et contrôle à nouveau l'identité du support juste avant d'écrire.
+
+Bonk n'a ni compte, ni publicité, ni télémétrie. Le réseau sert au catalogue et aux téléchargements demandés, directement, par un proxy, ou par Tor avec Orbot. Un proxy qui ne répond pas arrête le téléchargement : Bonk ne passe jamais en connexion directe.
+
+Configuration requise : Android 8.0 ou plus récent, un appareil ARM64 ou x86_64 dont le port USB accepte des accessoires (hôte USB, aussi appelé OTG), et un adaptateur si la clé ne s'adapte pas au port. Sur un Chromebook, la clé se partage avec Android dans les paramètres de ChromeOS.
+
+Bonk est un logiciel libre sous licence MIT. Il fonctionne aussi sous Linux, FreeBSD, Windows et macOS.
+
+Code source : https://github.com/FantasmaGlad/Bonk
+Guide : https://bonk-os.app/fr/docs/bootable-usb-android/
+Politique de confidentialité : https://bonk-os.app/fr/privacy/
