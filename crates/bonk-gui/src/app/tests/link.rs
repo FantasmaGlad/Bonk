@@ -47,8 +47,39 @@ fn without_a_disk_the_image_waits_says_so_then_fills_the_draft() {
         draft(&app),
         Some(("https://u/26.iso", "a".repeat(64).as_str()))
     );
-    assert!(!shows(&app, "sélectionnez le disque où l'écrire"));
+    assert_eq!(app.chosen_image_line(), None);
     assert!(shows(&app, "Ubuntu 26.04.1 desktop LTS"));
+}
+
+#[test]
+fn disk_is_not_asked_for_again_while_it_is_written_or_shows_its_result() {
+    let mut app = app_with_panel();
+    let _ = app.model.request_image(UBUNTU.to_owned());
+    catalog_read(&mut app);
+    let written = std::mem::take(&mut app.model.write);
+    let disk_id = written.disk_id().unwrap_or_default().to_owned();
+    assert!(shows(
+        &app,
+        "Ubuntu 26.04.1 desktop LTS est choisi : sélectionnez le disque où l'écrire."
+    ));
+    app.model.write = WriteState::Running {
+        disk_id: disk_id.clone(),
+        pid: None,
+        phase: Phase::Write,
+        done: 1,
+        total: Some(2),
+        rate: 1.0,
+        copy: None,
+    };
+    assert_eq!(app.chosen_image_line(), None);
+    app.model.write = WriteState::Finished {
+        disk_id,
+        outcome: Outcome::Failed {
+            code: None,
+            message: String::new(),
+        },
+    };
+    assert_eq!(app.chosen_image_line(), None);
 }
 
 #[test]

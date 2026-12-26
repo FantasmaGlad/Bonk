@@ -1,5 +1,4 @@
 use bonk_ui::model::{Model, WriteState};
-use bonk_ui::text;
 use serde_json::{Value, json};
 
 mod burn;
@@ -23,10 +22,7 @@ pub fn state(model: &Model) -> Value {
         "browse": crate::browse::state(model),
         "lang": lang.pick("en", "fr"),
         "status": model.status_line(model.entries().len()),
-        "notice": model.requested().and_then(|(id, requested)| {
-            let disk_chosen = matches!(model.write, WriteState::Draft { .. });
-            text::requested_line(lang, id, requested, disk_chosen)
-        }),
+        "notice": model.chosen_image_line(),
         "empty": lang.pick(
             "No disk offered. Plug in a USB drive or an SD card with an adapter.",
             "Aucun disque proposé. Branchez une clé USB ou une carte SD avec un adaptateur.",
