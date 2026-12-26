@@ -1211,12 +1211,13 @@
         },
         "sections": [
           {
+            "menu": true,
             "note": "Bonk redémarre aussitôt pour l'appliquer.",
             "options": [
               {
                 "action": "language",
                 "chosen": true,
-                "label": "Langue du système",
+                "label": "Langue du système (Français)",
                 "value": "auto"
               },
               {
@@ -1235,6 +1236,7 @@
             "title": "Langue"
           },
           {
+            "menu": false,
             "note": "Bonk redémarre aussitôt pour l'appliquer.",
             "options": [
               {

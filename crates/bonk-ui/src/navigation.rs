@@ -111,6 +111,9 @@ impl Model {
                 Vec::new()
             });
         }
+        if let Some(effects) = self.navigate_languages(nav) {
+            return Some(effects);
+        }
         match (nav, self.screen) {
             (Nav::Escape, Screen::Settings) => {
                 return Some(self.apply(Message::Settings(SettingsMessage::Close)));
@@ -250,6 +253,7 @@ impl Model {
 
     fn settings_activation(&self, focus: Focus) -> Option<Message> {
         Some(match focus {
+            Focus::LanguageMenu => Message::Settings(SettingsMessage::ToggleLanguages),
             Focus::Language(choice) => Message::Settings(SettingsMessage::Language(choice)),
             Focus::Theme(choice) => Message::Settings(SettingsMessage::Theme(choice)),
             Focus::Internal => Message::ToggleInternal(!self.show_internal),

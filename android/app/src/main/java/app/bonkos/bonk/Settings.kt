@@ -74,6 +74,10 @@ private fun Section(section: SettingsSection, enabled: Boolean, send: (ToRust) -
     Column(verticalArrangement = Arrangement.spacedBy(Tokens.SPACE_SMALL.dp)) {
         Body(section.title)
         Small(section.note)
+        if (section.menu) {
+            ChoiceMenu(section.options, enabled, send)
+            return@Column
+        }
         section.options.forEach { option ->
             Column(Modifier.fillMaxWidth()) {
                 Secondary(option.label, chosen = option.chosen, enabled = enabled) {

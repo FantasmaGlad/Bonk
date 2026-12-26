@@ -5,7 +5,7 @@ use iced::{Element, Fill};
 
 use crate::theme;
 
-use bonk_ui::settings::Screen;
+use bonk_ui::settings::{LangChoice, Screen};
 
 use super::{App, Focus, Message};
 
@@ -15,6 +15,7 @@ mod command_bar;
 mod disk;
 mod header;
 mod incognito;
+mod languages;
 mod library;
 mod list;
 pub(super) mod menu;
@@ -53,7 +54,7 @@ impl App {
     pub(crate) fn view(&self) -> Element<'_, Message> {
         let page = match self.screen {
             Screen::Main => self.main_page(),
-            Screen::Settings => self.settings_page(),
+            Screen::Settings => self.settings_page(&LangChoice::ALL),
             Screen::Library => self.library_page(),
             Screen::Catalog => self.catalog_page(),
         };

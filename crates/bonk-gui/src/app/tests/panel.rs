@@ -14,7 +14,7 @@ pub(super) fn freeze_the_countdown(app: &mut App) {
 
 pub(super) fn app_with_panel() -> App {
     let mut app = loaded(sample());
-    app.program = Some(PathBuf::from("/does/not/exist"));
+    app.program = PathBuf::from("/does/not/exist");
     let _ = app.update(Message::Select("usb-key".to_owned()));
     app
 }
@@ -106,7 +106,7 @@ pub(super) fn app_on_internal_disk() -> App {
             show_internal: true,
             ..Model::default()
         },
-        program: Some(PathBuf::from("/bonk-missing-program")),
+        program: PathBuf::from("/bonk-missing-program"),
         notifications: None,
     };
     let _ = app.update(Message::Loaded(Ok(vec![disk(

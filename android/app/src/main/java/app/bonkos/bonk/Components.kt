@@ -108,6 +108,7 @@ internal fun Secondary(
     modifier: Modifier = Modifier,
     chosen: Boolean = false,
     enabled: Boolean = true,
+    trailing: @Composable () -> Unit = {},
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -124,6 +125,7 @@ internal fun Secondary(
             ),
     ) {
         Body(label)
+        trailing()
     }
 }
 

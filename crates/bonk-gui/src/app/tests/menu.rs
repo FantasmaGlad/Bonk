@@ -293,5 +293,5 @@ fn language_is_chosen_in_settings_and_restarts() {
     let _ = app.update(Message::Settings(SettingsMessage::Language(LangChoice::En)));
     assert_eq!(app.lang, bonk_hal::Lang::Fr);
     assert_eq!(app.lang_choice, LangChoice::En);
-    assert_eq!(app.focus, Some(Focus::Language(LangChoice::En)));
+    assert_eq!(app.focus, Some(Focus::LanguageMenu));
 }

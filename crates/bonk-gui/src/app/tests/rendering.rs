@@ -23,7 +23,7 @@ fn settings_leave_the_main_page() {
     let _ = app.update(Message::Settings(bonk_ui::settings::SettingsMessage::Open));
     for present in [
         "Langue",
-        "English",
+        "Langue du système (Français)",
         "Thème",
         "Sombre",
         "Disques internes non système",
@@ -144,6 +144,7 @@ fn optional_captures() -> Result<(), Box<dyn std::error::Error>> {
     captures_incognito(&dir)?;
     captures_catalog(&dir)?;
     super::burn::captures(&dir)?;
+    super::languages::captures(&dir)?;
     capture(&with_one_image(), 640.0, &dir, "window-library")
 }
 
@@ -287,7 +288,7 @@ fn captures_writing(dir: &std::path::Path) -> Capture {
     age_the_choice(&mut writing);
     writing.focus = Some(Focus::Action);
     capture(&writing, 760.0, dir, "window-writing")?;
-    writing.program = Some(PathBuf::from("/does/not/exist"));
+    writing.program = PathBuf::from("/does/not/exist");
     let _ = writing.update(Message::StartWrite);
     let _ = writing.update(Message::Write(transfer::Event::Progress {
         phase: Phase::Write,

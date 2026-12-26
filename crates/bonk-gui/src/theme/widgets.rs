@@ -62,6 +62,47 @@ pub(crate) fn card(
     }
 }
 
+pub(crate) fn menu_panel(theme: &Theme) -> container::Style {
+    container::Style {
+        border: border(colors().muted, 1.0),
+        ..panel(theme)
+    }
+}
+
+fn mix(under: Color, over: Color, share: f32) -> Color {
+    let channel = |under: f32, over: f32| under + (over - under) * share;
+    Color::from_rgb(
+        channel(under.r, over.r),
+        channel(under.g, over.g),
+        channel(under.b, over.b),
+    )
+}
+
+pub(crate) fn menu_row(
+    chosen: bool,
+    focused: bool,
+) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |_theme, status| {
+        let c = colors();
+        let plain = if chosen { c.accent_soft } else { c.surface };
+        let background = if pressed(status) {
+            mix(plain, c.ink, 0.1)
+        } else {
+            plain
+        };
+        button::Style {
+            background: Some(background.into()),
+            text_color: c.ink,
+            border: Border {
+                color: c.accent,
+                width: if focused { 2.0 } else { 0.0 },
+                radius: (*RADIUS - 3.0).into(),
+            },
+            ..button::Style::default()
+        }
+    }
+}
+
 pub(crate) fn panel(_theme: &Theme) -> container::Style {
     let c = colors();
     container::Style {
@@ -163,5 +204,52 @@ pub(crate) fn warning_banner(_theme: &Theme) -> container::Style {
         text_color: Some(c.warn),
         border: border(Color::TRANSPARENT, 0.0),
         ..container::Style::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use iced::Background;
+
+    use super::*;
+    use crate::theme::palette_tests::{contrast, draw_with};
+
+    fn row(chosen: bool, focused: bool, status: button::Status) -> (Color, Border) {
+        let style = menu_row(chosen, focused)(&Theme::Light, status);
+        let Some(Background::Color(fill)) = style.background else {
+            unreachable!("a menu row is filled with one color");
+        };
+        (fill, style.border)
+    }
+
+    #[test]
+    fn a_menu_row_has_no_border_and_its_focus_stands_out() {
+        use button::Status::{Active, Hovered};
+        for palette in ["light", "dark", "incognito_light", "incognito_dark"] {
+            draw_with(palette, || {
+                for (chosen, status) in [
+                    (false, Active),
+                    (true, Active),
+                    (false, Hovered),
+                    (true, Hovered),
+                ] {
+                    let (plain, border) = row(chosen, false, status);
+                    assert!(border.width == 0.0, "{palette}: a row has its own box");
+                    let (fill, ring) = row(chosen, true, status);
+                    assert_eq!(fill, plain, "{palette}: focus and choice stay apart");
+                    assert!(ring.width >= 2.0);
+                    assert!(contrast(colors().ink, fill) >= 4.5, "{palette} {chosen}");
+                    assert!(contrast(ring.color, fill) >= 3.0, "{palette} {chosen}");
+                }
+                let fill = |chosen, status| row(chosen, false, status).0;
+                assert!(fill(false, Active) != fill(true, Active));
+                assert!(fill(false, Hovered) != fill(true, Active));
+                for chosen in [false, true] {
+                    let hover = contrast(fill(chosen, Hovered), fill(chosen, Active));
+                    assert!(hover >= 1.15, "{palette} {chosen}: {hover:.2}");
+                }
+                assert!(menu_panel(&Theme::Light).border.width == 1.0);
+            });
+        }
     }
 }
