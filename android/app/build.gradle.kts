@@ -1,6 +1,7 @@
 import groovy.json.JsonSlurper
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
+import java.util.zip.ZipFile
 import javax.imageio.ImageIO
 
 plugins {
@@ -184,28 +185,35 @@ val buildNative by tasks.registering(Exec::class) {
     environment("BONK_BENCH_SERIAL", benchSerial)
 }
 
-fun licenseAddress(component: String): String? {
+fun licenseAddresses(component: String): List<String> {
     val pom = configurations.detachedConfiguration(dependencies.create("$component@pom")).singleFile.readText()
-    val license = Regex("<license>.*?<url>(.*?)</url>", RegexOption.DOT_MATCHES_ALL).find(pom)
-    if (license != null) return license.groupValues[1].trim()
-    val parent = Regex("<parent>(.*?)</parent>", RegexOption.DOT_MATCHES_ALL).find(pom)?.groupValues?.get(1) ?: return null
+    val licenses = Regex("<license>(.*?)</license>", RegexOption.DOT_MATCHES_ALL).findAll(pom).map { it.groupValues[1] }.toList()
+    if (licenses.isNotEmpty()) return licenses.map { Regex("<url>(.*?)</url>").find(it)?.groupValues?.get(1)?.trim().orEmpty() }
+    val parent = Regex("<parent>(.*?)</parent>", RegexOption.DOT_MATCHES_ALL).find(pom)?.groupValues?.get(1) ?: return emptyList()
     val (group, name, version) =
         listOf("groupId", "artifactId", "version").map { Regex("<$it>(.*?)</$it>").find(parent)!!.groupValues[1].trim() }
-    return licenseAddress("$group:$name:$version")
+    return licenseAddresses("$group:$name:$version")
 }
 
 val generateNotices by tasks.registering(Exec::class) {
     val apache = Regex("""https?://www\.apache\.org/licenses/LICENSE-2\.0(\.txt)?""")
+    val notice = Regex("""notice(\.(txt|md))?""", RegexOption.IGNORE_CASE)
     val text = rootProject.file("../.github/notices/Apache-2.0.txt")
     val listing = File(temporaryDir, "maven.txt")
     doFirst {
+        val artifacts = configurations["releaseRuntimeClasspath"].incoming.artifacts.artifacts
         val components =
-            configurations["releaseRuntimeClasspath"].incoming.artifacts.artifacts
+            artifacts
                 .mapNotNull { it.id.componentIdentifier as? ModuleComponentIdentifier }
                 .map { "${it.group}:${it.module}:${it.version}" }
                 .toSortedSet()
-        val others = components.filterNot { apache.matches(licenseAddress(it).orEmpty()) }
+        val others = components.filterNot { component -> licenseAddresses(component).let { it.isNotEmpty() && it.all(apache::matches) } }
         if (others.isNotEmpty()) throw GradleException("license other than Apache-2.0, or unknown: $others")
+        val noticed =
+            artifacts.map { it.file }.filter { file ->
+                ZipFile(file).use { zip -> zip.entries().asSequence().any { notice.matches(it.name.substringAfterLast('/')) } }
+            }
+        if (noticed.isNotEmpty()) throw GradleException("NOTICE to add to the licenses: ${noticed.map { it.name }}")
         listing.writeText(components.joinToString("") { "$it ${text.path}\n" })
     }
     commandLine(

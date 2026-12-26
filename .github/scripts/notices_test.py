@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
+import contextlib
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import notices
 
 PAGE = """
-<h2>In-tree files</h2><p><b>License:</b> Apache-2.0 OR MIT</p>
+<h2>In-tree files</h2>
+<p><b>File/Directory:</b> <code>.</code></p>
+<p><b>License:</b> Apache-2.0 OR MIT</p>
+<p><b>Copyright:</b> The Rust Project</p>
 <h2 id="out-of-tree-dependencies">Out-of-tree dependencies</h2>
 <h3>\N{PACKAGE} lib-c-0.2.1+wasi</h3><pre>\nMIT &#34;AS IS&#34;\n</pre><pre>APACHE</pre>
 <h3>\N{PACKAGE} other-1.0.0</h3>
@@ -34,6 +41,10 @@ class NoticesTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
+        self.supplied = self.root / "supplied"
+        replaced = mock.patch.object(notices, "SUPPLIED", self.supplied)
+        replaced.start()
+        self.addCleanup(replaced.stop)
 
     def write(self, name: str, content: str) -> Path:
         path = self.root / name
@@ -56,30 +67,54 @@ class NoticesTest(unittest.TestCase):
             self.write(f"used/{name}", name)
         found = list(notices.crate_notices([crate("used", self.root)]))
         self.assertEqual(found, [("used 1.0.0", name) for name in ("COPYING", "LICENCE.txt", "LICENSE-MIT", "NOTICE", "UNLICENSE")])
+        self.write("used/third_party/fiat/LICENSE", "FIAT")
+        self.assertIn(("used 1.0.0", "FIAT"), notices.crate_notices([crate("used", self.root)]))
 
     def test_a_crate_without_a_text_needs_a_supplied_one(self):
-        self.write("jni/README.md", "")
-        self.assertEqual(len(list(notices.crate_notices([crate("jni", self.root)]))), 2)
         self.write("used/README.md", "")
+        self.write("supplied/used-0.9.0/LICENSE", "OLD")
         with self.assertRaisesRegex(ValueError, r"used 1\.0\.0 \(MIT\): no license text"):
             list(notices.crate_notices([crate("used", self.root)]))
+        self.write("supplied/used-1.0.0/LICENSE", "MIT")
+        self.assertEqual(list(notices.crate_notices([crate("used", self.root)])), [("used 1.0.0", "MIT")])
+
+    def library(self, page: str, *linked: str) -> list[tuple[str, str]]:
+        return list(notices.library_notices(page, self.root / "licenses", set(linked)))
 
     def test_the_standard_library_gives_its_texts_and_those_it_links(self):
         for name in ("MIT", "Apache-2.0", "GPL-2.0-only"):
-            self.write(f"licenses/{name}.txt", name)
-        found = list(notices.library_notices(PAGE, self.root / "licenses", {"std", "lib_c"}))
-        own = [("Rust standard library", "Apache-2.0"), ("Rust standard library", "MIT")]
+            self.write(f"licenses/{name}.txt", f"{name}\nCopyright (c) <year> <owner>\nEnd")
+        owned = "\nFile/Directory: .\nLicense: Apache-2.0 OR MIT\nCopyright: The Rust Project"
+        own = [("Rust standard library", text) for text in (owned, "Apache-2.0\nEnd", "MIT\nEnd")]
+        found = self.library(PAGE, "std", "panic_unwind", "lib_c")
         self.assertEqual(found, [*own, ("lib-c 0.2.1+wasi", '\nMIT "AS IS"\n'), ("lib-c 0.2.1+wasi", "APACHE")])
-        with self.assertRaisesRegex(ValueError, r"other 1\.0\.0, in the Rust standard library: no license text"):
-            list(notices.library_notices(PAGE, self.root / "licenses", {"other"}))
-        with self.assertRaisesRegex(ValueError, "unknown layout"):
-            list(notices.library_notices(PAGE.replace("<h2 id", "<h2 name"), self.root / "licenses", {"std"}))
+
+    def test_a_linked_crate_that_the_page_forgets_is_refused(self):
+        self.write("licenses/MIT.txt", "MIT")
+        self.write("licenses/Apache-2.0.txt", "APACHE")
+        with self.assertRaisesRegex(ValueError, "addr2line, in the Rust standard library: no license text"):
+            self.library(PAGE, "std", "addr2line")
+        self.write("supplied/rust-standard-library/addr2line/LICENSE", "LINE")
+        self.assertIn(("addr2line (Rust standard library)", "LINE"), self.library(PAGE, "std", "addr2line"))
+
+    def test_a_page_that_cannot_be_read_is_refused(self):
+        self.write("licenses/MIT.txt", "MIT")
+        self.write("licenses/Apache-2.0.txt", "APACHE")
+        for page, problem in (
+            (PAGE.replace("<h2 id", "<h2 name"), "unknown layout"),
+            (PAGE.replace("<b>License:</b>", "<b>Terms:</b>"), "no license in the notices"),
+            (PAGE.replace("other-1.0.0", "other"), "unknown crate of the Rust standard library: .*other"),
+            (PAGE, r"other 1\.0\.0, in the Rust standard library: no license text"),
+        ):
+            with self.assertRaisesRegex(ValueError, problem):
+                self.library(page, "other")
 
     def test_the_linked_crates_come_from_the_toolchain(self):
         self.write("lib/rustlib/here/lib/libaddr2line-0a1b.rlib", "")
         self.write("lib/rustlib/here/lib/libstd-0a1b.so", "")
         self.write("lib/rustlib/there/lib/libmemchr-0a1b.rlib", "")
         self.assertEqual(notices.linked_crates(self.root, ["here"]), {"addr2line"})
+        self.assertEqual(notices.linked_crates(self.root, ["here", "there"]), {"addr2line", "memchr"})
         with self.assertRaisesRegex(ValueError, "no standard library"):
             notices.linked_crates(self.root, ["elsewhere"])
 
@@ -95,6 +130,33 @@ class NoticesTest(unittest.TestCase):
         self.assertLess(text.index("a 1"), text.index("c 1"))
         with self.assertRaisesRegex(ValueError, "c 1: empty license text"):
             notices.document([("c 1", " \n")])
+
+    def test_the_document_does_not_depend_on_the_order_of_its_sources(self):
+        found = [("b 1", "One\r\ntwo"), ("a 1", "One  two"), ("a 1", "One two"), ("c 1", "Three")]
+        text = notices.document(found)
+        self.assertEqual(notices.document(found[::-1]), text)
+        self.assertNotIn("\r", notices.document(found[:1]))
+
+    def run_main(self, *arguments: str) -> tuple[int, str]:
+        metadata = {"packages": [crate("app", self.root, None), crate("used", self.root)], "resolve": {"nodes": [node("app", used=None), node("used")]}}
+        answers = {"rustc": str(self.root), "cargo": json.dumps(metadata)}
+        errors = io.StringIO()
+        with mock.patch.object(notices, "output_of", lambda *command: answers[command[0]]), contextlib.redirect_stderr(errors):
+            return notices.main(["app", str(self.root / "out/notices.txt"), "--target", "here", *arguments]), errors.getvalue()
+
+    def test_the_command_writes_every_source_or_fails(self):
+        self.write("used/LICENSE", "USED")
+        self.write("lib/rustlib/here/lib/libstd-0a1b.rlib", "")
+        self.write("share/doc/rust/COPYRIGHT-library.html", PAGE)
+        self.write("share/doc/rust/licenses/MIT.txt", "MIT")
+        self.write("share/doc/rust/licenses/Apache-2.0.txt", "APACHE")
+        listing = self.write("list", f"group:name:1.0 {self.write('maven.txt', 'MAVEN')}\n")
+        self.assertEqual(self.run_main("--maven", str(listing)), (0, ""))
+        text = (self.root / "out/notices.txt").read_text(encoding="utf-8")
+        for expected in ("used 1.0.0\n\nUSED", "Rust standard library\n\nMIT", "group:name:1.0\n\nMAVEN"):
+            self.assertIn(expected, text)
+        (self.root / "used/LICENSE").unlink()
+        self.assertEqual(self.run_main(), (1, "ERROR used 1.0.0 (MIT): no license text\n"))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 package app.bonkos.bonk
 
+import android.content.res.AssetManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,19 +11,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val NOTICES = "THIRD-PARTY-NOTICES.txt"
+
+private fun paragraphs(assets: AssetManager): List<String> =
+    assets.open(NOTICES).bufferedReader().use { it.readText() }.trim().split(Regex("\\n\\s*\\n"))
 
 @Composable
 internal fun LicensesPage(title: String, back: String, close: () -> Unit) {
     val assets = LocalContext.current.assets
-    val paragraphs = remember { assets.open(NOTICES).bufferedReader().use { it.readText() }.trim().split(Regex("\\n\\s*\\n")) }
+    val paragraphs by produceState(emptyList<String>()) { value = withContext(Dispatchers.IO) { paragraphs(assets) } }
     BackHandler(onBack = close)
     Column(
         Modifier.safeDrawingPadding().padding(Tokens.SPACE_PAGE.dp),
