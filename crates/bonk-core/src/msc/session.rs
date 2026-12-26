@@ -1,8 +1,5 @@
 use super::transport::{BulkError, BulkTransport, Direction, MscError, Sense};
-use super::{
-    CBW_LEN, CBW_SIGNATURE, CSW_LEN, CSW_SIGNATURE, DEVICE_TYPE_MMC, READY_ATTEMPTS,
-    SENSE_ILLEGAL_REQUEST,
-};
+use super::{CBW_LEN, CBW_SIGNATURE, CSW_LEN, CSW_SIGNATURE, DEVICE_TYPE_MMC, READY_ATTEMPTS};
 
 pub enum Data<'a> {
     None,
@@ -26,12 +23,17 @@ impl Inquiry {
 
 pub struct MassStorage<T> {
     pub(super) transport: T,
+    pub(super) nothing_to_flush: bool,
     tag: u32,
 }
 
 impl<T: BulkTransport> MassStorage<T> {
     pub fn new(transport: T) -> Self {
-        Self { transport, tag: 0 }
+        Self {
+            transport,
+            nothing_to_flush: false,
+            tag: 0,
+        }
     }
 
     pub fn execute(&mut self, cdb: &[u8], data: Data<'_>) -> Result<usize, MscError> {
@@ -138,7 +140,7 @@ impl<T: BulkTransport> MassStorage<T> {
         Err(MscError::Protocol("no status"))
     }
 
-    fn command(&mut self, cdb: &[u8], data: Data<'_>) -> Result<usize, MscError> {
+    pub(super) fn command(&mut self, cdb: &[u8], data: Data<'_>) -> Result<usize, MscError> {
         match self.execute(cdb, data) {
             Err(MscError::Check(_)) => Err(MscError::Check(self.request_sense().ok())),
             other => other,
@@ -258,16 +260,6 @@ impl<T: BulkTransport> MassStorage<T> {
                 expected: data.len(),
                 done,
             })
-        }
-    }
-
-    pub(super) fn synchronize(&mut self) -> Result<(), MscError> {
-        match self.command(&[0x35, 0, 0, 0, 0, 0, 0, 0, 0, 0], Data::None) {
-            Err(MscError::Check(Some(Sense {
-                key: SENSE_ILLEGAL_REQUEST,
-                ..
-            }))) => Ok(()),
-            result => result.map(|_| ()),
         }
     }
 }

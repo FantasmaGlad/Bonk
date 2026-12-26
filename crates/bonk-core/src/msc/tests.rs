@@ -3,6 +3,8 @@ use std::io;
 use super::*;
 use crate::block::{BlockDevice, BlockError};
 
+mod flush;
+
 const BLOCK: usize = 512;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -40,6 +42,9 @@ struct Fake {
     max_blocks: usize,
     sense_key: u8,
     sense_code: u8,
+    sense_lost: bool,
+    mode_reply: Vec<u8>,
+    mode_refusal: Option<(u8, u8)>,
     inquiry_len: usize,
     peripheral: u8,
 }
@@ -49,6 +54,9 @@ impl Fake {
         Self {
             sense_key: 6,
             sense_code: 0x28,
+            sense_lost: false,
+            mode_reply: vec![0x0B, 0, 0, 8, 0, 0, 0, 0, 0, 0, 2, 0],
+            mode_refusal: None,
             storage: vec![0; blocks * BLOCK],
             huge: false,
             fault: (0, Fault::None),
@@ -117,6 +125,10 @@ impl Fake {
                     self.status = 1;
                 }
             }
+            0x03 if self.sense_lost => {
+                self.status = 1;
+                self.stall_in = true;
+            }
             0x03 => {
                 let mut sense = vec![0u8; 18];
                 sense[2] = self.sense_key;
@@ -131,6 +143,17 @@ impl Fake {
                 reply.truncate(self.inquiry_len);
                 self.residue = u32::try_from(36 - self.inquiry_len).unwrap_or(0);
                 self.pending_in = reply;
+            }
+            0x1A => {
+                assert_eq!(cdb, [0x1A, 0, 0x3F, 0, 192, 0]);
+                if let Some((key, code)) = self.mode_refusal {
+                    (self.sense_key, self.sense_code) = (key, code);
+                    self.status = 1;
+                    self.stall_in = true;
+                } else {
+                    self.residue = 192 - u32::try_from(self.mode_reply.len()).unwrap_or(0);
+                    self.pending_in.clone_from(&self.mode_reply);
+                }
             }
             0x25 => {
                 let last = if self.huge {
@@ -148,30 +171,32 @@ impl Fake {
                 reply[8..12].copy_from_slice(&(BLOCK as u32).to_be_bytes());
                 self.pending_in = reply;
             }
-            0x28 | 0x88 | 0x2A | 0x8A => {
-                let (lba, blocks) = if cdb.len() == 10 {
-                    (
-                        u64::from(u32::from_be_bytes([cdb[2], cdb[3], cdb[4], cdb[5]])),
-                        usize::from(u16::from_be_bytes([cdb[7], cdb[8]])),
-                    )
-                } else {
-                    let mut lba = [0u8; 8];
-                    lba.copy_from_slice(&cdb[2..10]);
-                    (
-                        u64::from_be_bytes(lba),
-                        u32::from_be_bytes([cdb[10], cdb[11], cdb[12], cdb[13]]) as usize,
-                    )
-                };
-                self.max_blocks = self.max_blocks.max(blocks);
-                let start = lba as usize * BLOCK;
-                if matches!(cdb[0], 0x28 | 0x88) {
-                    self.pending_in = self.storage[start..start + blocks * BLOCK].to_vec();
-                } else {
-                    self.expect_out = Some((lba, blocks * BLOCK));
-                    self.out.clear();
-                }
-            }
+            0x28 | 0x88 | 0x2A | 0x8A => self.move_blocks(cdb),
             _ => {}
+        }
+    }
+
+    fn move_blocks(&mut self, cdb: &[u8]) {
+        let (lba, blocks) = if cdb.len() == 10 {
+            (
+                u64::from(u32::from_be_bytes([cdb[2], cdb[3], cdb[4], cdb[5]])),
+                usize::from(u16::from_be_bytes([cdb[7], cdb[8]])),
+            )
+        } else {
+            let mut lba = [0u8; 8];
+            lba.copy_from_slice(&cdb[2..10]);
+            (
+                u64::from_be_bytes(lba),
+                u32::from_be_bytes([cdb[10], cdb[11], cdb[12], cdb[13]]) as usize,
+            )
+        };
+        self.max_blocks = self.max_blocks.max(blocks);
+        let start = lba as usize * BLOCK;
+        if matches!(cdb[0], 0x28 | 0x88) {
+            self.pending_in = self.storage[start..start + blocks * BLOCK].to_vec();
+        } else {
+            self.expect_out = Some((lba, blocks * BLOCK));
+            self.out.clear();
         }
     }
 
@@ -366,44 +391,12 @@ fn waking_key_becomes_ready() -> Result<(), MscError> {
 }
 
 #[test]
-fn drive_without_a_cache_may_refuse_to_flush_it() -> Result<(), BlockError> {
-    for code in [0x20, 0x24] {
-        let mut fake = Fake::new(16);
-        fake.fault = (0x35, Fault::Check);
-        fake.sense_key = SENSE_ILLEGAL_REQUEST;
-        fake.sense_code = code;
-        UsbDisk::open(&mut fake)?.flush()?;
-    }
-    Ok(())
-}
-
-#[test]
-fn write_error_reported_by_a_flush_stays_an_error() -> Result<(), BlockError> {
-    for key in [2, 3, 4, 7, 0xB] {
-        let mut fake = Fake::new(16);
-        fake.fault = (0x35, Fault::Check);
-        fake.sense_key = key;
-        fake.sense_code = 0x24;
-        assert!(UsbDisk::open(&mut fake)?.flush().is_err(), "key {key:#x}");
-    }
-    Ok(())
-}
-
-#[test]
 fn write_command_refused_as_illegal_stays_an_error() -> Result<(), BlockError> {
     let mut fake = Fake::new(16);
     fake.fault = (0x2A, Fault::Check);
     fake.sense_key = SENSE_ILLEGAL_REQUEST;
     fake.sense_code = 0x24;
     assert!(UsbDisk::open(&mut fake)?.write_at(0, &[0; BLOCK]).is_err());
-    Ok(())
-}
-
-#[test]
-fn any_other_cache_flush_refusal_stays_an_error() -> Result<(), BlockError> {
-    let mut fake = Fake::new(16);
-    fake.fault = (0x35, Fault::Check);
-    assert!(UsbDisk::open(&mut fake)?.flush().is_err());
     Ok(())
 }
 
