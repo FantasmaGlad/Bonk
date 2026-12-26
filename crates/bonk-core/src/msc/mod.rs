@@ -1,3 +1,4 @@
+mod cache;
 mod disk;
 mod session;
 #[cfg(test)]
@@ -16,4 +17,5 @@ const MAX_TRANSFER: usize = 1 << 20;
 const READY_ATTEMPTS: u32 = 5;
 const SENSE_ILLEGAL_REQUEST: u8 = 5;
 const ASC_INVALID_OPCODE: u8 = 0x20;
+const ASC_INVALID_FIELD: u8 = 0x24;
 const DEVICE_TYPE_MMC: u8 = 0x05;
