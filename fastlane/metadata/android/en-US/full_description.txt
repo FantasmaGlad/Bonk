@@ -1,0 +1,17 @@
+Bonk writes a bootable image to a USB drive plugged into the phone or the tablet, then reads the drive back and compares it with the image. It needs neither root nor a computer.
+
+The catalog of systems is signed. An image that Bonk downloads comes from the address its publisher gives, and its SHA-256 hash is checked before anything is written; for the others, such as the retail editions of Windows, the catalog gives the address of the publisher's page. Bonk also takes a file of the device, or an https:// address with its hash: an ISO or raw image, compressed or not, or a virtual machine disk.
+
+A Windows ISO becomes an installation drive that starts in UEFI, and in BIOS for x86 and x86_64. A vault holds several ISO images on one drive and offers them in a menu when the computer starts. With a USB burner, Bonk also burns images to CD, DVD and BD.
+
+A write erases the whole drive. Bonk names the drive and sums up what it will do before the write can start, and checks the identity of the drive again right before it writes.
+
+Bonk has no account, no advertising and no telemetry. The network serves the catalog and the downloads asked for, directly, through a proxy, or through Tor with Orbot. A proxy that does not answer stops the download: Bonk never falls back to a direct connection.
+
+Requirements: Android 8.0 or later, an ARM64 or x86_64 device whose USB port accepts accessories (USB host, also called OTG), and an adapter if the drive does not fit the port. On a Chromebook, the drive is shared with Android in the settings of ChromeOS.
+
+Bonk is free software under the MIT license. It also runs on Linux, FreeBSD, Windows and macOS.
+
+Source code: https://github.com/FantasmaGlad/Bonk
+Guide: https://bonk-os.app/docs/bootable-usb-android/
+Privacy policy: https://bonk-os.app/privacy/
