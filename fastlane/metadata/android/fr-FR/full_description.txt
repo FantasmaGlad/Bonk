@@ -1,6 +1,6 @@
 Bonk écrit une image amorçable sur une clé USB branchée au téléphone ou à la tablette, puis relit la clé et la compare à l'image. Il ne demande ni root ni ordinateur.
 
-Le catalogue des systèmes est signé. Une image que Bonk télécharge vient de l'adresse donnée par son éditeur, et son empreinte SHA-256 est contrôlée avant toute écriture ; pour les autres, comme Windows, le catalogue ouvre la page de l'éditeur. Bonk accepte aussi un fichier de l'appareil, ou une adresse https:// avec son empreinte : une image ISO ou brute, compressée ou non, ou un disque de machine virtuelle.
+Le catalogue des systèmes est signé. Une image que Bonk télécharge vient de l'adresse donnée par son éditeur, et son empreinte SHA-256 est contrôlée avant toute écriture ; pour les autres, comme les éditions commerciales de Windows, le catalogue donne l'adresse de la page de l'éditeur. Bonk accepte aussi un fichier de l'appareil, ou une adresse https:// avec son empreinte : une image ISO ou brute, compressée ou non, ou un disque de machine virtuelle.
 
 Une ISO de Windows devient une clé d'installation qui démarre en UEFI, et en BIOS pour x86 et x86_64. Un coffre réunit plusieurs images ISO sur une même clé et les propose dans un menu au démarrage de l'ordinateur. Avec un graveur USB, Bonk grave aussi les images sur CD, DVD et BD.
 

@@ -1,6 +1,6 @@
 Bonk writes a bootable image to a USB drive plugged into the phone or the tablet, then reads the drive back and compares it with the image. It needs neither root nor a computer.
 
-The catalog of systems is signed. An image that Bonk downloads comes from the address its publisher gives, and its SHA-256 hash is checked before anything is written; for the others, such as Windows, the catalog opens the page of the publisher. Bonk also takes a file of the device, or an https:// address with its hash: an ISO or raw image, compressed or not, or a virtual machine disk.
+The catalog of systems is signed. An image that Bonk downloads comes from the address its publisher gives, and its SHA-256 hash is checked before anything is written; for the others, such as the retail editions of Windows, the catalog gives the address of the publisher's page. Bonk also takes a file of the device, or an https:// address with its hash: an ISO or raw image, compressed or not, or a virtual machine disk.
 
 A Windows ISO becomes an installation drive that starts in UEFI, and in BIOS for x86 and x86_64. A vault holds several ISO images on one drive and offers them in a menu when the computer starts. With a USB burner, Bonk also burns images to CD, DVD and BD.
 

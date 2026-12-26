@@ -93,7 +93,7 @@ class Listing(unittest.TestCase):
     def test_a_missing_or_unknown_file_is_refused(self):
         for name in ("title.txt", "images/icon.png"):
             self.assertEqual(self.problems_with(f"fr-FR/{name}", None), [f"fr-FR/{name}: missing"])
-        for name in ("notes.txt", "images/phoneScreenshots/1_shot.jpg", "images/tenInchScreenshots/1_shot.png"):
+        for name in ("notes.txt", "images/phoneScreenshots/1_shot.jpg", "images/phoneScreenshots/1_shot.png.bak", "images/tenInchScreenshots/1_shot.png"):
             self.assertEqual(self.problems_with(f"fr-FR/{name}", png(1080, 2160)), [f"fr-FR/{name}: unknown file"])
 
     def test_the_number_of_screenshots_is_bounded(self):
