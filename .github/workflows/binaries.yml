@@ -26,8 +26,9 @@ on:
       - ".github/arch/**"
       - ".github/targets.json"
       - ".github/scripts/android_package.py"
+      - ".github/scripts/android-packages.sh"
       - ".github/scripts/cargo-target.sh"
-      - "android/ndk-version"
+      - "android/ndk-*"
       - ".github/pip/ziglang.txt"
   schedule:
     - cron: "17 5 * * 1"
@@ -206,24 +207,8 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "ndk;$(cat android/ndk-version)" > /dev/null
           rustup target add aarch64-linux-android x86_64-linux-android
-      - name: Build
-        working-directory: android
-        run: |
-          ./gradlew --no-daemon :app:assembleRelease
-          ./gradlew --no-daemon -PsinglePackage :app:assembleRelease
-      - name: Name and check
-        run: |
-          version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
-          mkdir dist
-          suffix=$([ "$GITHUB_REF_TYPE" = tag ] || echo "-test")
-          keep() {
-            local apk="dist/bonk-$version$suffix-android-$1.apk"
-            cp "android/app/build/outputs/apk/release/$2.apk" "$apk"
-            .github/scripts/android_package.py "$apk" "${@:3}"
-          }
-          keep arm64 app-arm64-v8a-release arm64-v8a
-          keep x86_64 app-x86_64-release x86_64
-          keep universal app-release arm64-v8a x86_64
+      - name: Build, name and check
+        run: .github/scripts/android-packages.sh dist "$([ "$GITHUB_REF_TYPE" = tag ] || echo -test)"
       - name: Keep the application to sign
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -283,10 +268,43 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ github.ref_type == 'tag' && 7 || 3 }}
 
+  android-check:
+    name: android, checked
+    needs: [tag, android-sign]
+    if: ${{ !cancelled() && needs.tag.result == 'success' && needs.android-sign.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the check of the packages
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts/android_package.py
+            Cargo.toml
+          sparse-checkout-cone-mode: false
+      - name: Fetch the signed application
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: binary-android
+          path: dist
+      - name: Check what is published, and its certificate on a tag
+        env:
+          CERTIFICATE: 113ee472f26f1dc01ab3d7f1f82a16a0d01e2f434fea2790948a5888273c7234
+        run: |
+          certificate=()
+          if [ "$GITHUB_REF_TYPE" = tag ]; then certificate=(--certificate "$CERTIFICATE"); fi
+          check() {
+            .github/scripts/android_package.py dist/bonk-*-android-"$1".apk "${@:2}" "${certificate[@]}"
+          }
+          check arm64 arm64-v8a
+          check x86_64 x86_64
+          check universal arm64-v8a x86_64
+
   publish:
     name: release (draft)
     if: github.ref_type == 'tag'
-    needs: [tag, analysis, codeql, build, compatibility, packages, sbom, android-sign]
+    needs: [tag, analysis, codeql, build, compatibility, packages, sbom, android-check]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

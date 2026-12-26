@@ -14,8 +14,7 @@ variable=$(echo "$target" | tr '[:lower:]-' '[:upper:]_')
 extra=()
 case "$tool" in
   ndk)
-    ndk=$(cat "$here/../../android/ndk-version")
-    bin="$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+    bin=$("$here/../../android/ndk-bin.sh")
     export "CARGO_TARGET_${variable}_LINKER=$bin/${target}26-clang"
     export "CC_${target//-/_}=$bin/${target}26-clang"
     export "AR_${target//-/_}=$bin/llvm-ar"

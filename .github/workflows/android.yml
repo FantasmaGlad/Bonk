@@ -5,10 +5,12 @@ on:
     paths:
       - "android/**"
       - "crates/bonk/assets/design/**"
+      - "crates/bonk/assets/icons/512x512/bonk.png"
       - "crates/bonk-android/**"
       - "crates/bonk-core/**"
       - "crates/bonk-hal/**"
       - "crates/bonk-ops/**"
+      - "crates/bonk-optical/**"
       - "crates/bonk-ui/**"
       - "crates/bonk-catalog/**"
       - "crates/bonk-net/**"
@@ -17,6 +19,7 @@ on:
       - "rust-toolchain.toml"
       - ".github/workflows/android.yml"
       - ".github/scripts/android_package.py"
+      - ".github/scripts/android-packages.sh"
   schedule:
     - cron: "41 4 * * 3"
   workflow_dispatch:
@@ -32,7 +35,7 @@ jobs:
   apk:
     name: apk
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: read
       security-events: write
@@ -73,14 +76,8 @@ jobs:
       - name: Lint
         working-directory: android
         run: ./gradlew --no-daemon :app:lintRelease
-      - name: Bundle and single package
-        working-directory: android
-        run: ./gradlew --no-daemon -PsinglePackage :app:bundleRelease :app:assembleRelease
-      - name: Check the packages
-        run: |
-          for package in bundle/release/app-release.aab apk/release/app-release.apk; do
-            .github/scripts/android_package.py "android/app/build/outputs/$package" arm64-v8a x86_64
-          done
+      - name: Build and check the packages of a release
+        run: .github/scripts/android-packages.sh dist
       - name: Save the Gradle cache
         if: github.event_name != 'pull_request' && steps.gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-SDK=${ANDROID_HOME:-$HOME/Android/Sdk}
 root=$(cd "$(dirname "$0")/.." && pwd)
-BIN=$SDK/ndk/$(cat "$root/android/ndk-version")/toolchains/llvm/prebuilt/linux-x86_64/bin
+BIN=$("$root/android/ndk-bin.sh")
 export PATH="$BIN:$PATH"
 options=()
 if [ -n "${BONK_BENCH_SERIAL:-}" ]; then

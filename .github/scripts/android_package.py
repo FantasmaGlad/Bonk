@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Usage: android_package.py <file.apk|file.aab> <abi>... [--certificate <SHA-256>]
 
-Fails unless the package holds these ABIs and no other, with the library of Bonk in each, every native library fits
-16 KiB memory pages, and an APK declares the identity, the version and the permissions of Bonk.
+Fails unless the package holds these ABIs and no other, with the library of Bonk in each, every native library is
+built for its ABI and for 16 KiB memory pages, and an APK declares the identity, the version and the permissions of Bonk.
 """
 import argparse
 import os
@@ -28,7 +28,8 @@ PERMISSIONS = {
 }
 PT_LOAD = 1
 PT_GNU_RELRO = 0x6474E552
-NATIVE = re.compile(r"(?:base/)?lib/([^/]+)/([^/]+\.so)")
+MACHINES = {"arm64-v8a": 183, "x86_64": 62}
+FOLDERS = {".apk": "lib/", ".aab": "base/lib/"}
 
 
 def segments(elf: bytes) -> list[tuple[int, int, int, int]]:
@@ -44,19 +45,23 @@ def segments(elf: bytes) -> list[tuple[int, int, int, int]]:
     return found
 
 
-def elf_problems(elf: bytes) -> list[str]:
+def elf_problems(elf: bytes, abi: str) -> list[str]:
     try:
         headers = segments(elf)
     except (ValueError, struct.error) as error:
         return [str(error)]
+    machine = struct.unpack_from("<H", elf, 18)[0]
     loads = [(address, address + memory, alignment) for kind, address, memory, alignment in headers if kind == PT_LOAD]
-    problems = [f"segment at {start:#x} aligned on {alignment} bytes" for start, _, alignment in loads if alignment < PAGE]
+    problems = [f"segment at {start:#x} aligned on {alignment} bytes" for start, _, alignment in loads if not alignment or alignment % PAGE]
+    if machine != MACHINES.get(abi):
+        problems.append(f"built for machine {machine}, not for {abi}")
     if not loads:
         problems.append("no loadable segment")
     for kind, address, memory, _ in headers:
         end = address + memory
-        shared = any(start <= address < stop and end < stop for start, stop, _ in loads)
-        if kind == PT_GNU_RELRO and end % PAGE and shared:
+        page_end = -(-end // PAGE) * PAGE
+        shared = any(max(start, end) < min(stop, page_end) for start, stop, _ in loads)
+        if kind == PT_GNU_RELRO and shared:
             problems.append(f"read-only relocations end at {end:#x}, inside a page that stays writable")
     return problems
 
@@ -70,14 +75,18 @@ def data_offset(package: Path, entry: zipfile.ZipInfo) -> int:
 
 def native_problems(package: Path, abis: set[str]) -> list[str]:
     problems = []
+    folder = FOLDERS[package.suffix]
     libraries: dict[str, set[str]] = {}
     with zipfile.ZipFile(package) as archive:
         for entry in archive.infolist():
-            match = NATIVE.fullmatch(entry.filename)
-            if match is None:
+            if not entry.filename.endswith(".so"):
                 continue
-            libraries.setdefault(match[1], set()).add(match[2])
-            problems += [f"{entry.filename}: {problem}" for problem in elf_problems(archive.read(entry))]
+            abi, _, name = entry.filename.removeprefix(folder).partition("/")
+            if not entry.filename.startswith(folder) or not name or "/" in name:
+                problems.append(f"{entry.filename}: a library outside {folder}<abi>/")
+                continue
+            libraries.setdefault(abi, set()).add(name)
+            problems += [f"{entry.filename}: {problem}" for problem in elf_problems(archive.read(entry), abi)]
             stored = package.suffix == ".apk" and entry.compress_type == zipfile.ZIP_STORED
             if stored and data_offset(package, entry) % PAGE:
                 problems.append(f"{entry.filename}: not on a 16 KiB boundary of the package")
@@ -108,8 +117,7 @@ def identity_problems(badging: str, manifest: str) -> list[str]:
     permissions = set(re.findall(r"^uses-permission[^:]*: name='([^']*)'", badging, re.M))
     problems += [f"unexpected permission {permission}" for permission in sorted(permissions - PERMISSIONS)]
     problems += [f"missing permission {permission}" for permission in sorted(PERMISSIONS - permissions)]
-    if re.search(r"^application-debuggable", badging, re.M):
-        problems.append("debuggable")
+    problems += re.findall(r"^(application-debuggable|testOnly='-1')", badging, re.M)
     return problems
 
 
@@ -120,16 +128,19 @@ def certificate_problems(report: str, expected: str) -> list[str]:
 
 def tool(name: str, *arguments: str) -> str:
     folders = Path(os.environ["ANDROID_HOME"], "build-tools").iterdir()
-    latest = max(folders, key=lambda folder: [int(number) for number in re.findall(r"\d+", folder.name)])
-    return subprocess.run([latest / name, *arguments], check=True, capture_output=True, text=True).stdout
+    released = [folder for folder in folders if re.fullmatch(r"\d+(\.\d+)+", folder.name)]
+    latest = max(released, key=lambda folder: [int(number) for number in folder.name.split(".")])
+    return subprocess.run([latest / name, *arguments], check=True, stdout=subprocess.PIPE, text=True).stdout
 
 
-def main() -> int:
+def main(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path)
     parser.add_argument("abis", nargs="+")
     parser.add_argument("--certificate")
-    options = parser.parse_args()
+    options = parser.parse_args(arguments)
+    if options.package.suffix not in FOLDERS:
+        parser.error("neither an .apk nor an .aab file")
     problems = native_problems(options.package, set(options.abis))
     if options.package.suffix == ".apk":
         badging = tool("aapt2", "dump", "badging", str(options.package))
@@ -145,4 +156,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
