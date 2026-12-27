@@ -117,6 +117,10 @@ mod tests {
             ),
             ("https://host?key=1", "https://host?***"),
             (
+                "'https://a:b@h/x' then https://c:d@i/y?z=1",
+                "'https://h/x' then https://i/y?***",
+            ),
+            (
                 "socks5h://a:b@c@127.0.0.1:9050 refused",
                 "socks5h://127.0.0.1:9050 refused",
             ),
