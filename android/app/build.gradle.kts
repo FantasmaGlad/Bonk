@@ -177,7 +177,7 @@ val generateIcons by tasks.registering {
 }
 
 val ICON_DP = 108
-val LOGO_DP = 60
+val LOGO_DP = 57
 
 fun reduced(source: BufferedImage, size: Int): BufferedImage {
     var image = source
