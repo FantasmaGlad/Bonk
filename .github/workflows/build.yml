@@ -57,8 +57,16 @@ jobs:
       - name: Install the NDK of the repository
         if: matrix.tool == 'ndk'
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$(cat android/ndk-version)" > /dev/null
+      - name: Licenses of the third-party code
+        env:
+          OPTIONS: ${{ matrix.options }}
+        run: |
+          # shellcheck disable=SC2086
+          .github/scripts/target-notices.sh THIRD-PARTY-NOTICES.txt $OPTIONS
+        shell: bash
       - name: Build
         env:
+          BONK_NOTICES: ${{ github.workspace }}/THIRD-PARTY-NOTICES.txt
           GLIBC: ${{ matrix.glibc }}
           DEPLOYMENT: ${{ matrix.deployment }}
           OPTIONS: ${{ matrix.options }}
@@ -128,6 +136,7 @@ jobs:
         run: |
           "target/$TARGET/release/bonk$EXE" --version
           "target/$TARGET/release/bonk$EXE" explain E2001
+          .github/scripts/check-licenses.sh "target/$TARGET/release/bonk$EXE" THIRD-PARTY-NOTICES.txt
         shell: bash
       - name: Archive name
         id: name
@@ -152,13 +161,6 @@ jobs:
             echo "archive=$root.$ext"
             echo "executable=bonk-$v-$NAME.exe"
           } >> "$GITHUB_OUTPUT"
-        shell: bash
-      - name: Licenses of the third-party code
-        env:
-          OPTIONS: ${{ matrix.options }}
-        run: |
-          # shellcheck disable=SC2086
-          .github/scripts/target-notices.sh THIRD-PARTY-NOTICES.txt $OPTIONS
         shell: bash
       - name: Archive
         env:
@@ -241,14 +243,19 @@ jobs:
           ARCHIVE: ${{ steps.name.outputs.archive }}
           DEPLOYMENT: ${{ matrix.deployment }}
           SMOKE: ${{ matrix.smoke }}
+          BONK_NOTICES: ${{ github.workspace }}/cli-notices.txt
         run: |
+          .github/scripts/target-notices.sh cli-notices.txt --no-default-features
           .github/scripts/cargo-target.sh --release --locked -p bonk --no-default-features
-          if [ "$SMOKE" = true ]; then "target/$TARGET/release/bonk$EXE" --version; fi
+          if [ "$SMOKE" = true ]; then
+            "target/$TARGET/release/bonk$EXE" --version
+            .github/scripts/check-licenses.sh "target/$TARGET/release/bonk$EXE" cli-notices.txt
+          fi
           folder="${FOLDER/#bonk-/bonk-cli-}"
           archive="${ARCHIVE/#bonk-/bonk-cli-}"
           mkdir -p "cli/$folder"
           cp "target/$TARGET/release/bonk$EXE" LICENSE "cli/$folder/"
-          .github/scripts/target-notices.sh "cli/$folder/THIRD-PARTY-NOTICES.txt" --no-default-features
+          cp cli-notices.txt "cli/$folder/THIRD-PARTY-NOTICES.txt"
           if [ -n "$EXE" ]; then
             (cd cli && 7z a -tzip "$archive" "$folder" > /dev/null)
           else

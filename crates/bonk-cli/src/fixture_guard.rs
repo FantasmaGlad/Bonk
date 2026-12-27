@@ -67,6 +67,7 @@ pub(crate) fn fixture_conflict(command: &Option<Command>) -> Option<&'static str
             action: debug::DebugAction::Filter(_),
         }
         | Command::Explain(_)
+        | Command::Licenses
         | Command::Config { .. }
         | Command::Network { .. }
         | Command::Cache { .. }
