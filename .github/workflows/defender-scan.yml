@@ -45,8 +45,14 @@ jobs:
 
       - name: Update the signatures
         run: |
-          & $env:DEFENDER -SignatureUpdate
-          Get-MpComputerStatus | Format-List AntivirusEnabled, RealTimeProtectionEnabled, AMEngineVersion, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+          foreach ($try in 1..10) {
+            & $env:DEFENDER -SignatureUpdate
+            $status = Get-MpComputerStatus
+            if ($status.AntivirusSignatureAge -le 1) { break }
+            Start-Sleep -Seconds 30
+          }
+          $status | Format-List AntivirusEnabled, RealTimeProtectionEnabled, AMEngineVersion, AntivirusSignatureVersion, AntivirusSignatureLastUpdated, AntivirusSignatureAge
+          exit [int]($status.AntivirusSignatureAge -gt 1)
 
       - name: Scan every file
         run: |
