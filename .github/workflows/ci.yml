@@ -34,8 +34,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check that each source file has its header
-        run: .github/scripts/check-headers.sh
       - name: Install reuse
         run: |
           python3 -m venv "$RUNNER_TEMP/reuse"

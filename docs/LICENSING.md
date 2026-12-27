@@ -4,7 +4,17 @@ Bonk is under the [MIT license](../LICENSE). This page says how the project decl
 
 ## Source files
 
-Each source file opens with its SPDX license identifier and its copyright. `REUSE.toml` covers the files that cannot hold a comment, and the few that come from elsewhere: the Gradle wrapper (Apache-2.0) and the Fira Mono font (OFL-1.1). The logos of `docs/icons`, which name other projects, stay under the terms of their owners. The texts are in `LICENSES/`. The repository follows version 3.3 of the [REUSE specification](https://reuse.software/spec-3.3/), and a pull request that breaks it is refused.
+Each source file opens with its SPDX license identifier and its copyright. `REUSE.toml` names every other file, and the texts of the licenses are in `LICENSES/`. The repository follows version 3.3 of the [REUSE specification](https://reuse.software/spec-3.3/): the check of each pull request refuses a file whose license is not stated.
+
+Some files come from elsewhere:
+
+| File | License |
+|---|---|
+| Gradle wrapper | Apache-2.0 |
+| Fira Mono font, and the texts of the other fonts | OFL-1.1 |
+| Code of conduct, adapted from the Contributor Covenant 2.1 | CC-BY-4.0 |
+| Logos of other projects, also seen in the screenshots | the terms of their owners |
+| Up-case table of exFAT, public key of Arch Linux ARM | the terms of their owners |
 
 ## Third-party software
 
@@ -18,7 +28,7 @@ The document is written by the build that makes the program. The build stops whe
 
 ## Accepted licenses
 
-`.cargo/deny.toml` lists them: MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, MPL-2.0, CC0-1.0, 0BSD and BSL-1.0. A dependency under another license fails the check of its pull request. It is replaced, or the license is discussed in that pull request before the list changes. A license that would extend its terms to the code of Bonk is refused.
+`.cargo/deny.toml` lists them: MIT, Apache-2.0 (also with the LLVM exception), BSD, ISC, Zlib, Unicode, MPL-2.0, CC0-1.0, 0BSD and BSL-1.0. A dependency under another license fails the check of its pull request. It is replaced, or the license is discussed in that pull request before the list changes. A license that would extend its terms to the code of Bonk is refused.
 
 GRUB, which a vault installs, is under the GPL. It is a separate program: the catalog serves it with its sources, and no package of Bonk holds it.
 

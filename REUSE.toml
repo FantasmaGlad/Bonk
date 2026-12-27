@@ -1,8 +1,63 @@
 version = 1
 
 [[annotations]]
-path = "**"
-precedence = "closest"
+path = "docs/icons/*"
+SPDX-FileCopyrightText = "The owner of each mark"
+SPDX-License-Identifier = "LicenseRef-Others"
+
+[[annotations]]
+path = [
+    ".cargo/*.toml",
+    ".gitattributes",
+    ".github/*.json",
+    ".github/*.toml",
+    ".github/*.txt",
+    ".github/arch/PKGBUILD",
+    ".github/lintian/*",
+    ".github/macos/Info.plist",
+    ".github/notices/**/crates",
+    ".github/notices/**/sha256",
+    ".github/pip/*.txt",
+    ".gitignore",
+    "Cargo.lock",
+    "Cargo.toml",
+    "README.md",
+    "android/.gitignore",
+    "android/app/proguard-rules.pro",
+    "android/app/src/main/AndroidManifest.xml",
+    "android/app/src/main/res/**",
+    "android/app/src/test/resources/*.json",
+    "android/gradle.properties",
+    "android/gradle/wrapper/gradle-wrapper.properties",
+    "android/ndk-version",
+    "clippy.toml",
+    "crates/*/Cargo.toml",
+    "crates/bonk-catalog/src/manifest/trusted-keys.txt",
+    "crates/bonk-catalog/src/search/cases.json",
+    "crates/bonk-core/boot/*.bin",
+    "crates/bonk-core/src/boot/*.bin",
+    "crates/bonk-core/src/codec/bzip2/fixtures/*.bz2",
+    "crates/bonk-core/src/codec/sevenzip/fixtures/*.7z",
+    "crates/bonk-core/src/vault/families.json",
+    "crates/bonk-core/src/vault/initrd/vault-iso.rules",
+    "crates/bonk-core/src/vault/menu/*.cfg",
+    "crates/bonk-gui/assets/bonk-64.rgba",
+    "crates/bonk-gui/assets/incognito-64.a8",
+    "crates/bonk-hal/tests/fixtures/**",
+    "crates/bonk-optical/src/linux/captures/*.txt",
+    "crates/bonk/assets/**",
+    "docs/CONTRIBUTING.md",
+    "docs/LICENSING.md",
+    "docs/README.fr.md",
+    "docs/SECURITY*.md",
+    "docs/icons/bonk-collaboration.png",
+    "docs/security/*.asc",
+    "fastlane/metadata/**",
+    "fuzz/.gitignore",
+    "fuzz/Cargo.*",
+    "osv-scanner.toml",
+    "rust-toolchain.toml",
+]
 SPDX-FileCopyrightText = "2026 FantasmaGlad"
 SPDX-License-Identifier = "MIT"
 
@@ -12,18 +67,34 @@ SPDX-FileCopyrightText = "2026 FantasmaGlad"
 SPDX-License-Identifier = "CC0-1.0"
 
 [[annotations]]
-path = ["android/gradlew.bat", "android/gradle/wrapper/gradle-wrapper.jar"]
+path = "docs/CODE_OF_CONDUCT.md"
+SPDX-FileCopyrightText = "The authors of the Contributor Covenant"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = [
+    "android/gradlew.bat",
+    "android/gradle/wrapper/gradle-wrapper.jar",
+]
 SPDX-FileCopyrightText = "2015 the original authors of Gradle"
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
-path = "crates/bonk-gui/assets/fonts/**"
+path = [
+    "crates/bonk-gui/assets/fonts/FiraMono-Regular.ttf",
+    "crates/bonk-gui/assets/fonts/OFL.txt",
+]
 SPDX-FileCopyrightText = "2012-2015 The Mozilla Foundation and Telefonica S.A."
 SPDX-License-Identifier = "OFL-1.1"
 
 [[annotations]]
-path = ".github/notices/**/OFL.txt"
+path = ".github/notices/fonts/*/OFL.txt"
 SPDX-FileCopyrightText = "The authors named in each file"
+SPDX-License-Identifier = "OFL-1.1"
+
+[[annotations]]
+path = ".github/notices/fonts/Iced-Icons.ttf/COPYRIGHT"
+SPDX-FileCopyrightText = "2020 by original authors @ fontello.com"
 SPDX-License-Identifier = "OFL-1.1"
 
 [[annotations]]
@@ -32,21 +103,11 @@ SPDX-FileCopyrightText = "The Apache Software Foundation"
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
-path = ".github/notices/fonts/Iced-Icons.ttf/COPYRIGHT"
-SPDX-FileCopyrightText = "2020 by original authors @ fontello.com"
-SPDX-License-Identifier = "OFL-1.1"
-
-[[annotations]]
-path = "docs/icons/**"
-SPDX-FileCopyrightText = "The owner of each mark"
+path = ".github/arch/archlinuxarm.asc"
+SPDX-FileCopyrightText = "Arch Linux ARM"
 SPDX-License-Identifier = "LicenseRef-Others"
 
 [[annotations]]
-path = "docs/icons/bonk-collaboration.png"
-SPDX-FileCopyrightText = "2026 FantasmaGlad"
-SPDX-License-Identifier = "MIT"
-
-[[annotations]]
-path = ".github/arch/archlinuxarm.asc"
-SPDX-FileCopyrightText = "Arch Linux ARM"
+path = "crates/bonk-core/src/format/exfat/upcase.bin"
+SPDX-FileCopyrightText = "Microsoft"
 SPDX-License-Identifier = "LicenseRef-Others"
