@@ -30,6 +30,8 @@ on:
       - ".github/scripts/android-start-test.sh"
       - ".github/scripts/notices.py"
       - ".github/scripts/target-notices.sh"
+      - ".github/scripts/sboms.py"
+      - ".github/workflows/sbom.yml"
       - ".github/notices/**"
       - ".github/scripts/cargo-target.sh"
       - "android/ndk-*"
@@ -187,7 +189,7 @@ jobs:
 
   sbom:
     name: sbom
-    needs: [tag, analysis, codeql]
+    needs: [tag, build, android]
     if: ${{ !cancelled() && needs.tag.result == 'success' && !contains(needs.*.result, 'failure') }}
     uses: ./.github/workflows/sbom.yml
     permissions:
@@ -367,7 +369,7 @@ jobs:
             echo "gh attestation verify <file> --repo $GITHUB_REPOSITORY"
             echo '```'
             echo
-            echo "Hashes: \`SHA256SUMS\`, signed by the release key (\`SHA256SUMS.asc\`, \`bonk-release-key.asc\`). SBOM: \`bonk.cdx.json\`."
+            echo "Hashes: \`SHA256SUMS\`, signed by the release key (\`SHA256SUMS.asc\`, \`bonk-release-key.asc\`). SBOM of each build: \`bonk.cdx.zip\`; of the Linux x86_64 build alone: \`bonk.cdx.json\`."
           } > notes.md
           title="Bonk ${TAG#v} ($(date -u +%F))"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$title" --notes-file notes.md \

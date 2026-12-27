@@ -166,8 +166,8 @@ class NoticesTest(unittest.TestCase):
     def test_a_text_is_written_once_with_all_its_owners(self):
         text = notices.document([("b 1", "One\ntwo\n"), ("a 1", "One  two"), ("c 1", "Three")])
         self.assertEqual(text.count("One"), 1)
-        self.assertIn("\na 1\nb 1\n", text)
-        self.assertLess(text.index("a 1"), text.index("c 1"))
+        self.assertEqual(text.split("\n\n")[1], "a 1\nb 1\nc 1")
+        self.assertIn("=\na 1\nb 1\n\nOne  two\n", text)
         with self.assertRaisesRegex(ValueError, "c 1: empty license text"):
             notices.document([("c 1", " \n")])
 
