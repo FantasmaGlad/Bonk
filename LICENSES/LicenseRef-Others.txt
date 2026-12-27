@@ -1,0 +1,4 @@
+These files belong to others and are not under the license of Bonk.
+
+The logos name the projects and the products of their owners, and stay under the
+terms of each owner. The public key checks what its owner signs.

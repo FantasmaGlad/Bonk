@@ -4,7 +4,7 @@ Bonk is under the [MIT license](../LICENSE). This page says how the project decl
 
 ## Source files
 
-Each source file opens with its SPDX license identifier and its copyright. `REUSE.toml` covers the files that cannot hold a comment, and the few that come from elsewhere: the Gradle wrapper (Apache-2.0) and the Fira Mono font (OFL-1.1). The texts are in `LICENSES/`. The repository follows version 3.3 of the [REUSE specification](https://reuse.software/spec-3.3/), and a pull request that breaks it is refused.
+Each source file opens with its SPDX license identifier and its copyright. `REUSE.toml` covers the files that cannot hold a comment, and the few that come from elsewhere: the Gradle wrapper (Apache-2.0) and the Fira Mono font (OFL-1.1). The logos of `docs/icons`, which name other projects, stay under the terms of their owners. The texts are in `LICENSES/`. The repository follows version 3.3 of the [REUSE specification](https://reuse.software/spec-3.3/), and a pull request that breaks it is refused.
 
 ## Third-party software
 
