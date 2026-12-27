@@ -112,6 +112,42 @@ fn space_acts_like_a_click() {
 }
 
 #[test]
+fn the_privacy_policy_is_the_last_stop_of_the_settings() {
+    let mut app = loaded(sample());
+    let _ = app.update(Message::Settings(SettingsMessage::Open));
+    nav(&mut app, Nav::Previous);
+    assert_eq!(app.focus, Some(Focus::Privacy));
+    let effects = app.model.update(Message::Nav(Nav::Activate));
+    assert_eq!(
+        effects,
+        vec![bonk_ui::model::Effect::OpenLink(
+            "https://bonk-os.app/fr/privacy/"
+        )]
+    );
+}
+
+#[test]
+fn a_click_on_the_privacy_policy_only_asks_for_it() -> Result<(), Box<dyn std::error::Error>> {
+    let mut app = loaded(sample());
+    let _ = app.update(Message::Settings(SettingsMessage::Open));
+    let mut simulator = Simulator::with_size(
+        iced::Settings::default(),
+        Size::new(960.0, 1600.0),
+        app.view(),
+    );
+    simulator.click("Politique de confidentialité")?;
+    let messages: Vec<Message> = simulator.into_messages().collect();
+    assert!(
+        matches!(
+            messages.as_slice(),
+            [Message::Settings(SettingsMessage::Privacy)]
+        ),
+        "{messages:?}"
+    );
+    Ok(())
+}
+
+#[test]
 fn nothing_is_activated_without_focus() {
     let mut app = loaded(sample());
     nav(&mut app, Nav::Activate);

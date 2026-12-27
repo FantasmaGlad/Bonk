@@ -100,7 +100,7 @@ pub(crate) fn state(model: &Model) -> Value {
         ),
         "about": {
             "title": lang.pick("About", "À propos"),
-            "privacy": lang.pick("Privacy policy", "Politique de confidentialité"),
+            "privacy": bonk_ui::settings::privacy_label(lang),
             "licenses": lang.pick("Third-party licenses", "Licences des bibliothèques"),
             "licenses_title": lang.pick("Licenses", "Licences"),
         },

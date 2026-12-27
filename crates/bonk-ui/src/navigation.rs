@@ -271,6 +271,7 @@ impl Model {
             }
             Focus::ProxyRemove => Message::Proxy(ProxyMessage::Remove),
             Focus::Notify => Message::Settings(SettingsMessage::Notify(!self.notify)),
+            Focus::Privacy => Message::Settings(SettingsMessage::Privacy),
             _ => return None,
         })
     }
