@@ -118,3 +118,10 @@ path = "fuzz_targets/iso9660_vault.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "usb_drive"
+path = "fuzz_targets/usb_drive.rs"
+test = false
+doc = false
+bench = false

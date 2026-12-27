@@ -80,7 +80,16 @@ impl<T: BulkTransport> MassStorage<T> {
         let mut reply = [0u8; MODE_REPLY_LEN as usize];
         let cdb = [0x1A, 0, ALL_PAGES, 0, MODE_REPLY_LEN, 0];
         match self.command(&cdb, Data::In(&mut reply)) {
-            Ok(done) => Ok(WriteCache::from_mode_reply(&reply[..done])),
+            Ok(done) => {
+                let announced = reply.len().min(usize::from(reply[0]) + 1);
+                if done < announced {
+                    return Err(MscError::Short {
+                        expected: announced,
+                        done,
+                    });
+                }
+                Ok(WriteCache::from_mode_reply(&reply[..done]))
+            }
             Err(error) if command_refused(&error) => Ok(WriteCache::Unreported),
             Err(error) => Err(error),
         }

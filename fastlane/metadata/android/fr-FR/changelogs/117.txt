@@ -1,0 +1,1 @@
+La langue se choisit dans un menu des paramètres, dans la fenêtre et dans l'application Android. Le menu nomme la langue du système.
