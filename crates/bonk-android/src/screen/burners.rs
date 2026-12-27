@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_hal::usb_id;
 use bonk_ops::job::{DriveInfo, UsbBurner};
 use bonk_ui::burn::BurnMessage;

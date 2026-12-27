@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 """Usage: notices.py <package> <output> --target <triple>... [--no-default-features] [--library <triple>]
                   [--also <name> <license file>]... [--maven <list>]
        notices.py --check

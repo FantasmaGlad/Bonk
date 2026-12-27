@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use iced::widget::{
     Column, center, column, container, opaque, responsive, row, scrollable, stack, text,
 };

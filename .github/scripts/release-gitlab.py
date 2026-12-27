@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 """Usage: release-gitlab.py <tag vX.Y.Z> <directory of the signed release files>"""
 import json
 import os

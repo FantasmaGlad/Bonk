@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 #![no_std]
 
 core::arch::global_asm!(include_str!("mbr.s"), options(raw));

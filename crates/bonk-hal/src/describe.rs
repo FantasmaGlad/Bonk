@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::disk::{Bus, DiskKind};
 use crate::lang::Lang;
 use crate::safety::{Eligibility, Exclusion, HiddenReason, Warning};

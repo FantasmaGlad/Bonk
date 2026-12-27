@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 # Test boot sector, never written to a key: checks the MBR jumped with DL and DS:SI on the active
 # table entry.
 

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 const SHORT_PUNCTUATION: &[u8] = b"$%'-_@~`!(){}^#&";
 
 pub(super) fn short_name(part: &str) -> Option<[u8; 11]> {

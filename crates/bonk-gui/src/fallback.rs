@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 pub(crate) fn run_with_fallback(
     open: impl FnOnce() -> Result<(), String> + std::panic::UnwindSafe,
     can_fall_back: bool,

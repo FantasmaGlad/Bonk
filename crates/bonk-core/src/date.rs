@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 #[must_use]
 pub fn civil_from_days(days: u64) -> (i64, i64, i64) {
     let shifted = i64::try_from(days).unwrap_or(0) + 719_468;

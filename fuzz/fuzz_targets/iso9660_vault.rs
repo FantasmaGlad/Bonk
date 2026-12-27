@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 #![no_main]
 use std::io::Cursor;
 use std::sync::LazyLock;

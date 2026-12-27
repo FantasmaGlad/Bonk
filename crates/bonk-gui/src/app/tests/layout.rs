@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::*;
 
 fn shows_at(app: &App, width: f32, text: &str) -> bool {

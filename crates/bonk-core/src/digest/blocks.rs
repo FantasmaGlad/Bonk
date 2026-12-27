@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 pub(super) const BLOCK: usize = 64;
 
 pub(super) struct Blocks {

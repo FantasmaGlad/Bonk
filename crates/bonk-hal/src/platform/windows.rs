@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::mem::size_of;
 use std::path::Path;
 use std::ptr::null_mut;

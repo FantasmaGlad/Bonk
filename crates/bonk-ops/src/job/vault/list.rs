@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_core::format::FormatError;
 use bonk_core::format::exfat::read::FileEntry;
 use bonk_core::vault::{self, VaultPlan};

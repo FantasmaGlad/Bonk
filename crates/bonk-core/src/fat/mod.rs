@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::collections::HashSet;
 
 use crate::bytes::{u16_le, u32_le};

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::transport::{BulkError, BulkTransport, Direction, MscError, Sense};
 use super::{CBW_LEN, CBW_SIGNATURE, CSW_LEN, CSW_SIGNATURE, DEVICE_TYPE_MMC, READY_ATTEMPTS};
 

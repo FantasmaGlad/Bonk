@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 # Bonk writes the FAT32 BPB over bytes 3 to 89; the second stage lies in volume sectors 9 to 16.
 
 .pushsection .bonk_vbr, "ax"

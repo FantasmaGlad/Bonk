@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_core::BlockDevice;
 use bonk_core::partition::inspect;
 use bonk_core::repair::needs_repair;

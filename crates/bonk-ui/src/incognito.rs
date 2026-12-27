@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::catalog::CatalogState;
 use crate::model::{Effect, Effects, Focus, Message, Model};
 

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 # Usage: archriscv-image.sh <image name>
 # Arch Linux publishes no riscv64 image and the Arch Linux RISC-V root filesystem is unsigned: a dated one, by its hash.
 set -euo pipefail

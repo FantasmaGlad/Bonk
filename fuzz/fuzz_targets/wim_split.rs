@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 #![no_main]
 use bonk_core::wim;
 use libfuzzer_sys::fuzz_target;

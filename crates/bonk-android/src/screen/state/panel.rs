@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_core::write::Phase;
 use bonk_ui::burn::text::copy_line;
 use bonk_ui::model::{Model, WriteState};

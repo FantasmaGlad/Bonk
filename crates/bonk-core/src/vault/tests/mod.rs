@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::block::BlockDevice;
 use crate::format::NewFile;
 use crate::format::exfat::read::Reader;

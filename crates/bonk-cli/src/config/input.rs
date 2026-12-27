@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::io::{self, BufRead, IsTerminal, Read};
 
 use bonk_net::Secret;

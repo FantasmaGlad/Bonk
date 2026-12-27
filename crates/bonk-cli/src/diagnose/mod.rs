@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::path::PathBuf;

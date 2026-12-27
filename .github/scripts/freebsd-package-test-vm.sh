@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 set -e
 until host -W 2 pkg.freebsd.org > /dev/null 2>&1; do sleep 2; done
 ASSUME_ALWAYS_YES=yes pkg bootstrap > /dev/null

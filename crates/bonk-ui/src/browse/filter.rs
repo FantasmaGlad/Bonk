@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_catalog::search::{self, Support};
 
 use crate::catalog::{Choice, System};

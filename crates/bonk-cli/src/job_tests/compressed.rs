@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::*;
 
 fn gzip_stored(data: &[u8]) -> Vec<u8> {

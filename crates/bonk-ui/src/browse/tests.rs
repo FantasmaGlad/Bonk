@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::*;
 use crate::catalog::{Choice, ChoiceSource};
 use crate::event::{Event, Outcome};

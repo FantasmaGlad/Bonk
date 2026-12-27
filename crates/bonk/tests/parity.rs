@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_gui::{ViewOptions, WriteView, equivalent_commands};
 
 const IMAGES: [&str; 4] = [

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     Empty,

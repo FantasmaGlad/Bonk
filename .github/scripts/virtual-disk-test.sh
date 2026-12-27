@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 # sudo: macOS only gives raw access to root, and authopen would ask for a password on screen.
 set -eu
 cargo build -p bonk --locked

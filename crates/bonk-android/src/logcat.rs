@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::fmt::Write as _;
 
 use log::kv::{Error, Key, Value, VisitSource};

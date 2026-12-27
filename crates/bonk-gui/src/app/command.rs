@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 pub(crate) fn run_json<S: AsRef<std::ffi::OsStr>>(
     program: &std::path::Path,
     args: &[S],

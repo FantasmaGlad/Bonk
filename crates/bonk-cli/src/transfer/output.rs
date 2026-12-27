@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::io::{self, IsTerminal, Write};
 use std::time::{Duration, Instant};
 

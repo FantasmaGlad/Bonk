@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 mod check;
 
 use bonk_net::{ProxyAddress, ProxySetting};

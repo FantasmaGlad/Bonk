@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::model::{Effect, Effects, Focus, Model, Nav};
 use crate::settings::{LangChoice, Screen};
 

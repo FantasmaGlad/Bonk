@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_hal::{Lang, format_size};
 use bonk_ops::job::{CopyCount, Tray};
 use serde_json::Value;

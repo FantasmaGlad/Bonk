@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 // Each test crate uses only part of these helpers.
 #![allow(dead_code)]
 

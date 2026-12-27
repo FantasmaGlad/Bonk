@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 #[must_use]
 pub fn is_plain_file_name(name: &str) -> bool {
     !name.is_empty()

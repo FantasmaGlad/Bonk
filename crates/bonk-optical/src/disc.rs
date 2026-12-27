@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::mmc::Status;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

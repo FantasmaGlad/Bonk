@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::io::{self, Write as _};
 use std::path::PathBuf;
 use std::process::ExitCode;

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::{Mmc, QUERY};
 use crate::disc::{Family, KINDS};
 use crate::error::OpticalError;

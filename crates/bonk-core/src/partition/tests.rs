@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::testing::{ESP, LINUX, gpt_image};
 use super::*;
 use crate::block::MemoryDevice;

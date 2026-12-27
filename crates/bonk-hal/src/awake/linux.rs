@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::os::fd::OwnedFd;
 
 use zbus::{Connection, block_on};

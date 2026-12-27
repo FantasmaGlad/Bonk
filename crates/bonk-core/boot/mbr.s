@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 # BIOS loads this sector at 0000:7C00 with DL = drive; the partition table follows these 440 bytes.
 
 .pushsection .bonk_mbr, "ax"

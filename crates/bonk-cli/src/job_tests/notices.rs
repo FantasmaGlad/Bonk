@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::sync::{Arc, Mutex};
 
 use bonk_hal::notify::{Notice, Notifications, Notifier};

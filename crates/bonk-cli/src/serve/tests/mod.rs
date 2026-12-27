@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use std::io::{self, Cursor, Read};

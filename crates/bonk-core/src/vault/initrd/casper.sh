@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 # Stands in for casper's scripts/casper-premount/20iso_scan, which GRUB replaces in Ubuntu's initrd. casper's
 # initrd has no exFAT driver: instead of finding the ISO in the file system, this hands casper the BonkVault
 # partition and the offset of the ISO in it (bonk.offset, written by `bonk vault add`), which casper maps as a

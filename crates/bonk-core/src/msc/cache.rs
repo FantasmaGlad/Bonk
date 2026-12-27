@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::session::{Data, MassStorage};
 use super::transport::{BulkTransport, MscError, Sense};
 use super::{ASC_INVALID_FIELD, ASC_INVALID_OPCODE, SENSE_ILLEGAL_REQUEST};

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_hal::redact::{HIDDEN, SERIAL, USER};
 use bonk_hal::{Disk, SourceRead};
 use serde_json::Value;

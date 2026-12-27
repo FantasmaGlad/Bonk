@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_hal::{Access, Disk, DiskKind, Elevation, Partition, is_user_mount};
 use bonk_optical::{BLOCK, BurnOptions, Burner, Drive, Family, Fit, KINDS, OpticalError};
 

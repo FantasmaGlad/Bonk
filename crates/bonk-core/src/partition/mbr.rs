@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::{MBR_PROTECTIVE, Mbr, MbrEntry, Severity, u32_le};
 use crate::bytes::put_u32;
 

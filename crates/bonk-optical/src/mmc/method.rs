@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::info::{DiscInfo, Status};
 use crate::disc::KINDS;
 use crate::error::OpticalError;

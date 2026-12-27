@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 BIN=$("$root/android/ndk-bin.sh")

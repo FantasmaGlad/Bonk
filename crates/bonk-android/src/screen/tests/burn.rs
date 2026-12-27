@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_core::write::CopyNumber;
 use bonk_ops::job::{UsbBurner, UsbDisc};
 use bonk_ui::burn::text as words;

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::bytes::{Bytes, END, invalid};
 use super::streams::{self, MAX_ITEMS, Streams};
 use crate::codec::CodecError;

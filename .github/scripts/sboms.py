@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 """Usage: sboms.py <folder of the archives and of the universal APK> <output archive>
 
 Writes a CycloneDX document for each build of .github/targets.json and for the Android application, and puts them in one
