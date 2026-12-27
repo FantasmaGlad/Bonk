@@ -1,17 +1,24 @@
+use std::io::{self, Write as _};
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::{env, fs, io};
+use std::{env, fs};
+
+use flate2::Compression;
+use flate2::write::GzEncoder;
 
 fn embed() -> io::Result<()> {
     let notices = match env::var_os("BONK_NOTICES").map(PathBuf::from) {
         Some(path) => {
             println!("cargo:rerun-if-changed={}", path.display());
-            fs::read_to_string(path)?
+            fs::read(path)?
         }
-        None => String::new(),
+        None => Vec::new(),
     };
     let folder = PathBuf::from(env::var_os("OUT_DIR").unwrap_or_default());
-    fs::write(folder.join("notices.txt"), notices)
+    let file = fs::File::create(folder.join("notices.txt.gz"))?;
+    let mut packed = GzEncoder::new(file, Compression::best());
+    packed.write_all(&notices)?;
+    packed.finish()?.flush()
 }
 
 fn main() -> ExitCode {

@@ -136,8 +136,7 @@ jobs:
         run: |
           "target/$TARGET/release/bonk$EXE" --version
           "target/$TARGET/release/bonk$EXE" explain E2001
-          "target/$TARGET/release/bonk$EXE" licenses > printed.txt
-          grep -xF -- "$(sed -n 4p THIRD-PARTY-NOTICES.txt)" printed.txt
+          .github/scripts/check-licenses.sh "target/$TARGET/release/bonk$EXE" THIRD-PARTY-NOTICES.txt
         shell: bash
       - name: Archive name
         id: name
@@ -248,7 +247,10 @@ jobs:
         run: |
           .github/scripts/target-notices.sh cli-notices.txt --no-default-features
           .github/scripts/cargo-target.sh --release --locked -p bonk --no-default-features
-          if [ "$SMOKE" = true ]; then "target/$TARGET/release/bonk$EXE" --version; fi
+          if [ "$SMOKE" = true ]; then
+            "target/$TARGET/release/bonk$EXE" --version
+            .github/scripts/check-licenses.sh "target/$TARGET/release/bonk$EXE" cli-notices.txt
+          fi
           folder="${FOLDER/#bonk-/bonk-cli-}"
           archive="${ARCHIVE/#bonk-/bonk-cli-}"
           mkdir -p "cli/$folder"
