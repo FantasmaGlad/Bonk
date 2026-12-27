@@ -342,7 +342,7 @@ jobs:
             echo "gh attestation verify <file> --repo $GITHUB_REPOSITORY"
             echo '```'
             echo
-            echo "Hashes: \`SHA256SUMS\`, signed by the release key (\`SHA256SUMS.asc\`, \`bonk-release-key.asc\`). SBOM of each build: \`bonk.cdx.zip\`; of all of them: \`bonk.cdx.json\`."
+            echo "Hashes: \`SHA256SUMS\`, signed by the release key (\`SHA256SUMS.asc\`, \`bonk-release-key.asc\`). SBOM of each build: \`bonk.cdx.zip\`; of the Linux x86_64 build alone: \`bonk.cdx.json\`."
           } > notes.md
           title="Bonk ${TAG#v} ($(date -u +%F))"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$title" --notes-file notes.md \
