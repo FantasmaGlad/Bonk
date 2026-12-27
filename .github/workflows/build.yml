@@ -137,7 +137,7 @@ jobs:
           "target/$TARGET/release/bonk$EXE" --version
           "target/$TARGET/release/bonk$EXE" explain E2001
           "target/$TARGET/release/bonk$EXE" licenses > printed.txt
-          grep -xF -- "$(sed -n 4p THIRD-PARTY-NOTICES.txt)" printed.txt
+          grep -xF -- "$(sed -n 3p THIRD-PARTY-NOTICES.txt)" printed.txt
         shell: bash
       - name: Archive name
         id: name
