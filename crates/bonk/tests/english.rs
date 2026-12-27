@@ -46,6 +46,7 @@ const COMMANDS: &[&[&str]] = &[
     &["debug", "layout", "--help"],
     &["debug", "hexdump", "--help"],
     &["explain", "--help"],
+    &["licenses", "--help"],
     &["config", "--help"],
     &["config", "list", "--help"],
     &["config", "get", "--help"],
