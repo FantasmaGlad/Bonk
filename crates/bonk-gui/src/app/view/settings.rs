@@ -1,7 +1,7 @@
 use iced::widget::{Column, button, checkbox, column, row, scrollable, text, toggler};
 use iced::{Element, Fill};
 
-use bonk_ui::settings::{LangChoice, SettingsMessage, ThemeChoice};
+use bonk_ui::settings::{LangChoice, SettingsMessage, ThemeChoice, privacy_label};
 
 use crate::theme;
 
@@ -60,7 +60,8 @@ impl App {
             self.network_section(),
             self.incognito_section(),
             self.proxy_section(),
-            self.notify_section()
+            self.notify_section(),
+            self.about_section()
         ]
         .spacing(28);
         column![title, scrollable(sections).height(Fill)]
@@ -164,6 +165,30 @@ impl App {
                 "Chaque étape d'une écriture, puis sa fin, dans les notifications du système : téléchargement, contrôle de l'image, écriture, relecture. Rien ne quitte cet ordinateur.",
             ),
             ring(switch, self.has_focus(Focus::Notify)),
+        )
+    }
+
+    fn about_section(&self) -> Element<'_, Message> {
+        let lang = self.lang;
+        let policy = button(text(privacy_label(lang)).size(14))
+            .on_press(Message::Settings(SettingsMessage::Privacy))
+            .padding([8, 16])
+            .style(theme::card_button(false));
+        section(
+            lang.pick("About", "À propos"),
+            lang.pick(
+                concat!(
+                    "Bonk ",
+                    env!("CARGO_PKG_VERSION"),
+                    ", under the MIT license. The bonk licenses command prints the licenses of the third-party software; each release also gives them in THIRD-PARTY-NOTICES.txt."
+                ),
+                concat!(
+                    "Bonk ",
+                    env!("CARGO_PKG_VERSION"),
+                    ", sous licence MIT. La commande bonk licenses affiche les licences des logiciels tiers ; chaque version les donne aussi dans THIRD-PARTY-NOTICES.txt."
+                ),
+            ),
+            ring(policy, self.has_focus(Focus::Privacy)),
         )
     }
 

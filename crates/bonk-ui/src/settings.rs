@@ -111,6 +111,11 @@ pub enum SettingsMessage {
     Privacy,
 }
 
+#[must_use]
+pub fn privacy_label(lang: Lang) -> &'static str {
+    lang.pick("Privacy policy", "Politique de confidentialité")
+}
+
 impl Model {
     #[must_use]
     pub fn can_relaunch(&self) -> bool {
@@ -154,10 +159,13 @@ impl Model {
                 self.notify = on;
                 vec![Effect::save_flag("notifications", on)]
             }
-            SettingsMessage::Privacy => vec![Effect::OpenLink(self.lang.pick(
-                "https://bonk-os.app/privacy/",
-                "https://bonk-os.app/fr/privacy/",
-            ))],
+            SettingsMessage::Privacy => {
+                self.focus = Some(Focus::Privacy);
+                vec![Effect::OpenLink(self.lang.pick(
+                    "https://bonk-os.app/privacy/",
+                    "https://bonk-os.app/fr/privacy/",
+                ))]
+            }
         }
     }
 
@@ -222,7 +230,7 @@ impl Model {
         if self.proxy_removable() {
             order.push(Focus::ProxyRemove);
         }
-        order.push(Focus::Notify);
+        order.extend([Focus::Notify, Focus::Privacy]);
         order
     }
 }
