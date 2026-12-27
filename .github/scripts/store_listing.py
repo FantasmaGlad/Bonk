@@ -4,21 +4,47 @@
 Checks the listing of the application against the limits of Google Play, whose layout F-Droid reads too, and gives its
 screenshots a shape that every store takes. Fails when a language or a file is missing, unknown, out of these limits
 or damaged, and when a description has other paragraphs or links than the English one.
+
+changelogs/<version code>.txt says what a release brings to the application: one paragraph of its entry in the metainfo
+a line, copied as it is, the same ones in each language. The latest release must have it.
 """
 import re
 import struct
 import sys
 import zlib
 from pathlib import Path
+from xml.etree import ElementTree
 
+from android_package import workspace_version
+
+METAINFO = Path(__file__).resolve().parents[2] / "crates/bonk/assets/app.bonk_os.bonk.metainfo.xml"
+XML_LANGUAGE = "{http://www.w3.org/XML/1998/namespace}lang"
 LISTING = Path(__file__).resolve().parents[2] / "fastlane/metadata/android"
 LANGUAGES = {"en-US": "https://bonk-os.app/", "fr-FR": "https://bonk-os.app/fr/"}
+METAINFO_LANGUAGES = {"en-US": None, "fr-FR": "fr"}
+CHANGELOG = re.compile(r"changelogs/(\d+)\.txt")
+CHANGELOG_LIMIT = 500
 LIMITS = {"title.txt": 30, "short_description.txt": 80, "full_description.txt": 4000}
 RGB, RGBA = 2, 6
 IMAGES = {"images/icon.png": (512, 512, RGBA), "images/featureGraphic.png": (1024, 500, RGB)}
 SCREENSHOT = re.compile(r"images/phoneScreenshots/\d_[a-z]+\.png")
 SCREENSHOTS = range(4, 9)
 SHORT_SIDE, LONG_SIDE, RATIO = 1080, 3840, 2
+
+
+Changes = dict[str, dict[str, list[str]]]
+
+
+def release_changes(metainfo: Path) -> Changes:
+    """The paragraphs of each release, by version code then language, the latest release first."""
+    changes: Changes = {}
+    for release in ElementTree.parse(metainfo).findall("releases/release"):
+        code = workspace_version(f'version = "{release.attrib["version"]}"')[1]
+        paragraphs = [(p.get(XML_LANGUAGE), " ".join("".join(p.itertext()).split())) for p in release.findall("description/p")]
+        changes[str(code)] = {
+            language: [text for tag, text in paragraphs if tag == METAINFO_LANGUAGES[language]] for language in LANGUAGES
+        }
+    return changes
 
 
 def png_chunks(content: bytes) -> dict[bytes, bytes]:
@@ -67,6 +93,8 @@ def image_problem(path: Path, expected: tuple[int, int, int] | None) -> str | No
 def file_problem(path: Path, name: str) -> str | None:
     if name in LIMITS:
         return text_problem(path, LIMITS[name])
+    if CHANGELOG.fullmatch(name):
+        return text_problem(path, CHANGELOG_LIMIT)
     if name in IMAGES or SCREENSHOT.fullmatch(name):
         return image_problem(path, IMAGES.get(name))
     return "unknown file"
@@ -91,11 +119,26 @@ def outline(folder: Path) -> tuple[int, list[str]]:
     return text.count("\n\n"), [link.replace(LANGUAGES[folder.name], "site:", 1) for link in links]
 
 
-def listing_problems(listing: Path) -> list[str]:
+def changelog_problems(listing: Path, changes: Changes) -> list[str]:
+    latest = f"changelogs/{next(iter(changes))}.txt"
+    problems = [f"{language}/{latest}: missing" for language in LANGUAGES if not (listing / language / latest).is_file()]
+    chosen: dict[str, list[list[int]]] = {}
+    for language in LANGUAGES:
+        for path in sorted((listing / language).glob("changelogs/*.txt")):
+            known = changes.get(path.stem, {}).get(language, [])
+            lines = path.read_text(encoding="utf-8").splitlines()
+            problems += [f"{language}/changelogs/{path.name}: not in the metainfo: {line}" for line in lines if line not in known]
+            chosen.setdefault(path.name, []).append([known.index(line) for line in lines if line in known])
+    uneven = [name for name, picked in chosen.items() if len(picked) != len(LANGUAGES) or picked != picked[:1] * len(picked)]
+    return problems or [f"changelogs/{name}: other changes from one language to another" for name in uneven]
+
+
+def listing_problems(listing: Path, changes: Changes) -> list[str]:
     found = {path.name for path in listing.iterdir()}
     if found != set(LANGUAGES):
         return [f"languages {sorted(found)} instead of {sorted(LANGUAGES)}"]
     problems = [problem for language in LANGUAGES for problem in language_problems(listing / language)]
+    problems += changelog_problems(listing, changes)
     if problems:
         return problems
     english = outline(listing / "en-US")
@@ -103,7 +146,7 @@ def listing_problems(listing: Path) -> list[str]:
 
 
 def main(arguments: list[str]) -> int:
-    problems = listing_problems(Path(arguments[0]) if arguments else LISTING)
+    problems = listing_problems(Path(arguments[0]) if arguments else LISTING, release_changes(METAINFO))
     for problem in problems:
         print(f"ERROR {problem}", file=sys.stderr)
     if not problems:

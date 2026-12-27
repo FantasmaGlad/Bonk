@@ -205,8 +205,11 @@ impl<T: BulkTransport> MassStorage<T> {
         }
         let mut last = [0u8; 8];
         last.copy_from_slice(&long[..8]);
+        let blocks = u64::from_be_bytes(last)
+            .checked_add(1)
+            .ok_or(MscError::Protocol("capacity out of range"))?;
         Ok((
-            u64::from_be_bytes(last) + 1,
+            blocks,
             u32::from_be_bytes([long[8], long[9], long[10], long[11]]),
         ))
     }

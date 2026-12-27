@@ -24,6 +24,7 @@ enum Fault {
 struct Fake {
     storage: Vec<u8>,
     huge: bool,
+    last_block: u64,
     fault: (u8, Fault),
     pending_in: Vec<u8>,
     pending_csw: Option<[u8; CSW_LEN]>,
@@ -59,6 +60,7 @@ impl Fake {
             mode_refusal: None,
             storage: vec![0; blocks * BLOCK],
             huge: false,
+            last_block: 1 << 33,
             fault: (0, Fault::None),
             pending_in: Vec::new(),
             pending_csw: None,
@@ -167,7 +169,7 @@ impl Fake {
             }
             0x9E => {
                 let mut reply = vec![0u8; 32];
-                reply[..8].copy_from_slice(&(1u64 << 33).to_be_bytes());
+                reply[..8].copy_from_slice(&self.last_block.to_be_bytes());
                 reply[8..12].copy_from_slice(&(BLOCK as u32).to_be_bytes());
                 self.pending_in = reply;
             }
@@ -359,6 +361,20 @@ fn identification_and_large_capacity() -> Result<(), MscError> {
     );
     assert_eq!(session.capacity()?, ((1 << 33) + 1, BLOCK as u32));
     Ok(())
+}
+
+#[test]
+fn capacity_past_the_largest_number_is_refused() {
+    let mut fake = Fake::new(16);
+    fake.huge = true;
+    fake.last_block = u64::MAX;
+    let error = UsbDisk::open(&mut fake).err().map(|e| e.to_string());
+    assert!(
+        error
+            .as_deref()
+            .is_some_and(|e| e.contains("capacity out of range")),
+        "{error:?}"
+    );
 }
 
 #[test]

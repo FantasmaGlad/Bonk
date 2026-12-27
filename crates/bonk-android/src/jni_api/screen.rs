@@ -33,6 +33,7 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_start<'caller>(
     files: JString<'caller>,
 ) {
     env.with_env(|env| -> Result<_, Error> {
+        crate::logcat::install();
         let lang = text_of(env, &lang)?;
         let theme = text_of(env, &theme)?;
         let files = text_of(env, &files)?;
