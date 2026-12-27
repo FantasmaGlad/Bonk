@@ -27,6 +27,7 @@ on:
       - ".github/targets.json"
       - ".github/scripts/android_package.py"
       - ".github/scripts/android-packages.sh"
+      - ".github/scripts/android-start-test.sh"
       - ".github/scripts/notices.py"
       - ".github/scripts/target-notices.sh"
       - ".github/scripts/sboms.py"
@@ -223,6 +224,32 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  android-start:
+    name: android, started
+    needs: [tag, android]
+    if: ${{ !cancelled() && needs.tag.result == 'success' && needs.android.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts/android-start-test.sh
+          sparse-checkout-cone-mode: false
+      - name: Take the application
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+          path: dist
+      - name: Emulator, and KVM open to the runner
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-36;google_apis_ps16k;x86_64" > /dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start it with memory pages of 16 KiB
+        run: .github/scripts/android-start-test.sh dist/bonk-*-android-universal.apk
+
   android-sign:
     name: android, signed
     needs: [tag, android]
@@ -310,7 +337,7 @@ jobs:
   publish:
     name: release (draft)
     if: github.ref_type == 'tag'
-    needs: [tag, analysis, codeql, build, compatibility, packages, sbom, android-check]
+    needs: [tag, analysis, codeql, build, compatibility, packages, sbom, android-check, android-start]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
