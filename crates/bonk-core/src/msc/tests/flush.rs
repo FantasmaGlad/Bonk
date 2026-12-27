@@ -63,6 +63,27 @@ fn enabled_cache_that_cannot_be_flushed_is_an_error() -> Result<(), BlockError> 
 }
 
 #[test]
+fn reply_shorter_than_it_announces_is_an_error() -> Result<(), BlockError> {
+    let whole = mode_reply(&[&HEADER, &[0x01, 2, 0, 0], &[0x08, 2, 0x04, 0]]);
+    for length in 1..whole.len() {
+        let mut fake = refusing(SENSE_ILLEGAL_REQUEST, ASC_INVALID_FIELD);
+        fake.mode_reply = whole[..length].to_vec();
+        let error = UsbDisk::open(&mut fake)?.flush().err();
+        assert!(
+            error
+                .as_ref()
+                .is_some_and(|e| e.to_string().contains("short USB transfer")),
+            "{length} bytes: {error:?}"
+        );
+    }
+    let mut longer = refusing(SENSE_ILLEGAL_REQUEST, ASC_INVALID_FIELD);
+    longer.mode_reply = vec![0; 192];
+    longer.mode_reply[0] = 0xFF;
+    UsbDisk::open(&mut longer)?.flush()?;
+    Ok(())
+}
+
+#[test]
 fn failure_while_asking_for_the_cache_is_an_error() -> Result<(), BlockError> {
     for (key, code) in [(3, 0x0C), (4, 0x44), (SENSE_ILLEGAL_REQUEST, 0x25)] {
         let mut fake = refusing(SENSE_ILLEGAL_REQUEST, ASC_INVALID_FIELD);
