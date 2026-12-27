@@ -2,7 +2,6 @@ name: sbom
 
 on:
   workflow_call:
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,15 +30,23 @@ jobs:
           cargo cyclonedx --format json --spec-version 1.5 --override-filename bonk.cdx
           mkdir sbom
           cp crates/bonk/bonk.cdx.json sbom/bonk.cdx.json
+      - name: Download the archives of every build and the application
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{binary-*,android-unsigned}"
+          merge-multiple: true
+          path: archives
+      - name: Generate one SBOM for each build, and compare it with its notices
+        run: .github/scripts/sboms.py archives sbom/bonk.cdx.zip
       - name: Provenance attestation
         if: github.event_name != 'pull_request' && !github.event.repository.private
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: sbom/bonk.cdx.json
+          subject-path: sbom/bonk.cdx.*
       - name: Keep the SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
-          path: sbom/bonk.cdx.json
+          path: sbom/bonk.cdx.*
           if-no-files-found: error
           retention-days: ${{ github.ref_type == 'tag' && 7 || 3 }}

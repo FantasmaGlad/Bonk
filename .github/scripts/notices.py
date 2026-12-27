@@ -174,7 +174,8 @@ def document(notices: list[Notice]) -> str:
             raise ValueError(f"{owner}: empty license text")
         texts.setdefault(key, text.strip("\n").replace("\r\n", "\n"))
         owners.setdefault(key, set()).add(owner)
-    parts = ["Bonk includes the following third-party software, under the licenses reproduced below."]
+    names = sorted({owner for named in owners.values() for owner in named})
+    parts = ["Bonk includes the following third-party software, under the licenses reproduced below.", "\n".join(names)]
     for key in sorted(texts, key=lambda key: (sorted(owners[key]), key)):
         parts.append("=" * 32 + "\n" + "\n".join(sorted(owners[key])) + "\n\n" + texts[key])
     return "\n\n".join(parts) + "\n"
