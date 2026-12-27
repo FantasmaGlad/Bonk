@@ -38,13 +38,14 @@ contents() {
 }
 
 check_contents() {
-  local package=$1 file expected=("${COMMON[@]}")
+  local package=$1 file name=bonk expected=("${COMMON[@]}")
+  if [[ "${package##*/}" == bonk-cli* ]]; then name=bonk-cli; fi
   contents "$package"
   case "$package" in
-    *.deb) expected+=(usr/share/zsh/vendor-completions/_bonk) ;;
-    *) expected+=(usr/share/zsh/site-functions/_bonk) ;;
+    *.deb) expected+=(usr/share/zsh/vendor-completions/_bonk "usr/share/doc/$name/THIRD-PARTY-NOTICES.txt") ;;
+    *) expected+=(usr/share/zsh/site-functions/_bonk "usr/share/licenses/$name/THIRD-PARTY-NOTICES.txt") ;;
   esac
-  if [[ "${package##*/}" == bonk-cli* ]]; then
+  if [ "$name" = bonk-cli ]; then
     if grep -qxF "$METAINFO" "$work/contents"; then fail "$package: holds the metainfo of the window"; fi
   else
     expected+=("${WINDOW[@]}")
