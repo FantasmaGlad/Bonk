@@ -27,7 +27,7 @@ fn opener(url: &str) -> Option<Command> {
         ("rundll32", &["url.dll,FileProtocolHandler"])
     } else if cfg!(target_os = "macos") {
         ("/usr/bin/open", &[])
-    } else if cfg!(target_os = "linux") {
+    } else if cfg!(any(target_os = "linux", target_os = "freebsd")) {
         ("xdg-open", &[])
     } else {
         return None;

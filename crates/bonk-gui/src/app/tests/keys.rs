@@ -127,6 +127,27 @@ fn the_privacy_policy_is_the_last_stop_of_the_settings() {
 }
 
 #[test]
+fn a_click_on_the_privacy_policy_only_asks_for_it() -> Result<(), Box<dyn std::error::Error>> {
+    let mut app = loaded(sample());
+    let _ = app.update(Message::Settings(SettingsMessage::Open));
+    let mut simulator = Simulator::with_size(
+        iced::Settings::default(),
+        Size::new(960.0, 1600.0),
+        app.view(),
+    );
+    simulator.click("Politique de confidentialité")?;
+    let messages: Vec<Message> = simulator.into_messages().collect();
+    assert!(
+        matches!(
+            messages.as_slice(),
+            [Message::Settings(SettingsMessage::Privacy)]
+        ),
+        "{messages:?}"
+    );
+    Ok(())
+}
+
+#[test]
 fn nothing_is_activated_without_focus() {
     let mut app = loaded(sample());
     nav(&mut app, Nav::Activate);
