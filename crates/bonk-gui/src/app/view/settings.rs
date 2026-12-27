@@ -183,12 +183,12 @@ impl App {
                 concat!(
                     "Bonk ",
                     env!("CARGO_PKG_VERSION"),
-                    ", under the MIT license. The bonk licenses command prints the licenses of the third-party software; each release also gives them in THIRD-PARTY-NOTICES.txt."
+                    ", under the MIT license. In a terminal, this program followed by \"licenses\" prints the licenses of the third-party software; each release also gives them in a file."
                 ),
                 concat!(
                     "Bonk ",
                     env!("CARGO_PKG_VERSION"),
-                    ", sous licence MIT. La commande bonk licenses affiche les licences des logiciels tiers ; chaque version les donne aussi dans THIRD-PARTY-NOTICES.txt."
+                    ", sous licence MIT. Dans un terminal, ce programme suivi de « licenses » affiche les licences des logiciels tiers ; chaque version les donne aussi dans un fichier."
                 ),
             ),
             ring(policy, self.has_focus(Focus::Privacy)),
