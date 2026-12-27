@@ -22,6 +22,7 @@ mod grammar;
 mod gui;
 mod hash;
 mod info;
+mod licenses;
 mod list;
 mod logging;
 #[cfg(test)]
