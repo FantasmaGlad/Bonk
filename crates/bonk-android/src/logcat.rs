@@ -36,10 +36,10 @@ impl<'kvs> VisitSource<'kvs> for Fields {
 fn line_of(record: &Record<'_>) -> String {
     let mut fields = Fields(format!("{}: {}", record.target(), record.args()));
     let _ = record.key_values().visit(&mut fields);
-    without_secrets(&fields.0.replace('\0', " "))
+    with_bare_addresses(&fields.0.replace('\0', " "))
 }
 
-fn without_secrets(line: &str) -> String {
+fn with_bare_addresses(line: &str) -> String {
     let mut shown = String::with_capacity(line.len());
     let mut rest = line;
     while let Some(start) = rest.find("://") {
@@ -123,7 +123,7 @@ mod tests {
             ("no address: 10 % of é", "no address: 10 % of é"),
             ("://", "://"),
         ] {
-            assert_eq!(without_secrets(line), expected);
+            assert_eq!(with_bare_addresses(line), expected);
         }
         let record = Record::builder()
             .target("bonk::catalog")
