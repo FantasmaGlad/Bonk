@@ -6,9 +6,7 @@ export PATH="$BIN:$PATH"
 registry=${CARGO_HOME:-$HOME/.cargo}
 library=$(rustc --print sysroot)/lib/rustlib/src/rust
 commit=$(rustc -vV | sed -n 's/^commit-hash: //p')
-RUSTFLAGS="--remap-path-prefix=$registry=/cargo --remap-path-prefix=$root=/bonk --remap-path-prefix=$library=/rustc/$commit"
-export RUSTFLAGS
-export CFLAGS="-ffile-prefix-map=$registry=/cargo -ffile-prefix-map=$root=/bonk"
+export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$registry=/cargo"$'\x1f'"--remap-path-prefix=$library=/rustc/$commit"
 options=()
 if [ -n "${BONK_BENCH_SERIAL:-}" ]; then
   options=(--features bench)

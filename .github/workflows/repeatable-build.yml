@@ -99,11 +99,11 @@ jobs:
         run: CARGO_HOME="$RUNNER_TEMP/registry" android/build-native.sh "$RUNNER_TEMP/first"
       - name: Copy the sources elsewhere, and install those of Rust
         run: |
-          mkdir -p a/longer/path
-          git -C first archive --format=tar --prefix=second/ HEAD | tar -xf - -C a/longer/path
+          mkdir -p "a longer/path"
+          git -C first archive --format=tar --prefix=second/ HEAD | tar -xf - -C "a longer/path"
           rustup component add rust-src --toolchain "$(sed -n 's/^channel = "\(.*\)"/\1/p' first/rust-toolchain.toml)"
       - name: Build in the other folder, with another registry
-        working-directory: a/longer/path/second
+        working-directory: a longer/path/second
         run: CARGO_HOME="$RUNNER_TEMP/another/registry" android/build-native.sh "$RUNNER_TEMP/second"
       - name: Compare
         run: |
