@@ -100,6 +100,7 @@ def homebrew(r: Release, package: str = "bonk") -> str:
 
   def install
     bin.install "bonk"
+    doc.install "LICENSE", "THIRD-PARTY-NOTICES.txt"
   end
 
   test do
@@ -138,7 +139,8 @@ conflicts=({AUR_CONFLICTS} '{other}')
 {source("x86_64", "linux-x86_64")}{source("aarch64", "linux-aarch64")}
 package() {{
   install -Dm755 "$srcdir/{package}-$pkgver-linux-$CARCH/bonk" "$pkgdir/usr/bin/bonk"
-  install -Dm644 "$srcdir/{package}-$pkgver-linux-$CARCH/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  cd "$srcdir/{package}-$pkgver-linux-$CARCH"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE THIRD-PARTY-NOTICES.txt
 }}
 '''
 
@@ -148,8 +150,10 @@ GENTOO_ARCHES = {"amd64": "amd64", "arm64": "arm64", "riscv": "riscv64", "x86": 
 
 def ebuild_install(cli: bool) -> str:
     desktop = "" if cli else "\tinsinto /usr/share\n\tdoins -r usr/share/applications usr/share/icons usr/share/metainfo\n"
+    package = "bonk-cli" if cli else "bonk"
     return f"""src_install() {{
 	dobin usr/bin/bonk
+	dodoc usr/share/doc/{package}/THIRD-PARTY-NOTICES.txt
 {desktop}	gunzip usr/share/man/man1/*.gz || die
 	doman usr/share/man/man1/*.1
 	dobashcomp usr/share/bash-completion/completions/bonk

@@ -33,6 +33,7 @@ on:
       - ".github/scripts/cargo-target.sh"
       - "android/ndk-*"
       - ".github/pip/ziglang.txt"
+      - "rust-toolchain.toml"
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:

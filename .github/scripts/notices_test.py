@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 import contextlib
 import io
 import json
@@ -65,7 +66,7 @@ class NoticesTest(unittest.TestCase):
             notices.shipped(metadata, "used")
 
     def test_every_license_file_of_a_crate_is_taken(self):
-        for name in ("LICENSE-MIT", "LICENCE.txt", "COPYING", "NOTICE", "UNLICENSE", "licenses.rs", "README.md"):
+        for name in ("LICENSE-MIT", "LICENCE.txt", "COPYING", "NOTICE", "UNLICENSE", "licenses.rs", "copying.rs", "README.md"):
             self.write(f"used/{name}", name)
         found = list(notices.crate_notices([crate("used", self.root)]))
         self.assertEqual(found, [("used 1.0.0", name) for name in ("COPYING", "LICENCE.txt", "LICENSE-MIT", "NOTICE", "UNLICENSE")])
@@ -83,6 +84,24 @@ class NoticesTest(unittest.TestCase):
         self.write("supplied/twin/crates", "used 1.0.0\n")
         with self.assertRaisesRegex(ValueError, r"used 1\.0\.0: supplied twice"):
             list(notices.crate_notices([crate("used", self.root)]))
+
+    def test_a_text_in_a_subfolder_does_not_stand_for_that_of_the_crate(self):
+        self.write("used/src/layout/DRUID_LICENSE", "DRUID")
+        self.write("used/src/new_license.rs", "CODE")
+        with self.assertRaisesRegex(ValueError, "used 1.0.0"):
+            list(notices.crate_notices([crate("used", self.root)]))
+        self.write("supplied/project/LICENSE", "MIT")
+        self.write("supplied/project/crates", "used 1.0.0\n")
+        self.assertEqual(list(notices.crate_notices([crate("used", self.root)])), [("used 1.0.0", "MIT"), ("used 1.0.0", "DRUID")])
+
+    def test_a_font_that_a_crate_puts_in_the_executable_needs_its_text(self):
+        self.write("used/LICENSE", "MIT")
+        self.write("used/examples/demo.rs", 'include_bytes!("Other.ttf")')
+        self.write("used/src/text.rs", 'const FONT: &[u8] = include_bytes!(\n    "../fonts/Sans.ttf"\n);\n/// include_bytes!("Example.ttf")\n')
+        with self.assertRaisesRegex(ValueError, "Sans.ttf, a font in used 1.0.0: no license text"):
+            list(notices.crate_notices([crate("used", self.root)]))
+        self.write("supplied/fonts/Sans.ttf/OFL.txt", "OFL")
+        self.assertEqual(list(notices.crate_notices([crate("used", self.root)])), [("used 1.0.0", "MIT"), ("Sans.ttf", "OFL")])
 
     def test_a_file_of_others_kept_in_the_workspace_is_named(self):
         self.write("app/src/main.rs", "")
@@ -162,6 +181,8 @@ class NoticesTest(unittest.TestCase):
 
     def test_the_command_writes_every_source_or_fails(self):
         self.write("used/LICENSE", "USED")
+        self.write("app/assets/OFL.txt", "FONT")
+        self.write("app/assets/Mono.ttf", "")
         self.write("lib/rustlib/here/lib/libstd-0a1b.rlib", "")
         self.write("share/doc/rust/COPYRIGHT-library.html", PAGE)
         self.write("share/doc/rust/licenses/MIT.txt", "MIT")
@@ -169,11 +190,23 @@ class NoticesTest(unittest.TestCase):
         listing = self.write("list", f"group:name:1.0 {self.write('maven.txt', 'MAVEN')}\n")
         self.assertEqual(self.run_main("--maven", str(listing), "--also", "zig", str(self.write("zig.txt", "ZIG"))), (0, ""))
         text = (self.root / "out/notices.txt").read_text(encoding="utf-8")
-        for expected in ("used 1.0.0\n\nUSED", "Rust standard library\n\nMIT", "group:name:1.0\n\nMAVEN", "zig\n\nZIG"):
+        for expected in ("used 1.0.0\n\nUSED", "Rust standard library\n\nMIT", "group:name:1.0\n\nMAVEN", "zig\n\nZIG", "Mono.ttf\n\nFONT"):
             self.assertIn(expected, text)
         self.assertEqual(self.run_main("--library", "elsewhere"), (1, "ERROR no standard library for these targets\n"))
         (self.root / "used/LICENSE").unlink()
         self.assertEqual(self.run_main(), (1, "ERROR used 1.0.0 (MIT): no license text\n"))
+
+    def test_the_crates_are_asked_for_the_package_and_its_features(self):
+        with mock.patch.object(notices, "output_of", return_value="{}") as asked:
+            notices.metadata_of("bonk", "here", ["--no-default-features"])
+        command = asked.call_args.args
+        self.assertEqual(command[command.index("--manifest-path") + 1], "crates/bonk/Cargo.toml")
+        self.assertEqual(command[-3:], ("--filter-platform", "here", "--no-default-features"))
+        options = {"package": "bonk", "target": ["here"], "library": None, "also": [], "maven": None}
+        for windowless, features in ((True, ["--no-default-features"]), (False, [])):
+            with mock.patch.object(notices, "metadata_of", side_effect=ValueError) as asked, self.assertRaises(ValueError):
+                notices.package_notices(argparse.Namespace(no_default_features=windowless, **options))
+            asked.assert_called_once_with("bonk", "here", features)
 
     def test_the_check_reads_every_target_with_its_options(self):
         asked = []

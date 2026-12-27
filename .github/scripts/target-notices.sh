@@ -15,8 +15,12 @@ case "${TOOL:?}" in
   zigbuild | build-std)
     zig=$("$python" -c 'import pathlib, ziglang; print(pathlib.Path(ziglang.__file__).parent)')
     options+=(--also "Zig runtime" "$zig/LICENSE")
-    if [[ "$TARGET" == *-musl ]]; then options+=(--also musl "$zig/lib/libc/musl/COPYRIGHT"); fi
+    case "$TARGET" in
+      *-musl) options+=(--also musl "$zig/lib/libc/musl/COPYRIGHT") ;;
+      *-freebsd) options+=(--also "FreeBSD startup files" "$zig/lib/libc/freebsd/COPYRIGHT") ;;
+    esac
     ;;
+  ndk) options+=(--also "Android NDK" "$("$here/../../android/ndk-bin.sh")/../sysroot/NOTICE") ;;
 esac
 if [ "$TOOL" = build-std ]; then options+=(--library "$(rustc -vV | sed -n 's/^host: //p')"); fi
 "$python" "$here/notices.py" bonk "$output" "${options[@]}" "$@"

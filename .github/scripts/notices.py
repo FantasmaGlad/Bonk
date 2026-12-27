@@ -10,7 +10,8 @@ built from source. Fails when a component comes without its text. --check looks 
 target of .github/targets.json, and writes nothing.
 
 .github/notices holds the texts that packages lack: a folder for a project, whose file "crates" lists the versions that
-it covers, and rust-standard-library/<name>/ for a crate that the standard library links without naming it in its notices.
+it covers, and rust-standard-library/<name>/ for a crate that the standard library links without naming it in its notices, and
+fonts/<file>/ for a font that a crate puts in the executable.
 """
 import argparse
 import html
@@ -23,7 +24,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SUPPLIED = ROOT / ".github/notices"
-LICENSE_FILE = re.compile(r"(licen[sc]e|copying|copyright|notice|unlicense|ofl)([-_.].*)?", re.IGNORECASE)
+LICENSE_FILE = re.compile(r"(?!.*\.rs$)(licen[sc]e|copying|copyright|notice|unlicense|ofl)([-_.].*)?", re.IGNORECASE)
+PREFIXED_LICENSE = re.compile(r".+[-_.](licen[sc]e|copying|notice)(\.(txt|md))?", re.IGNORECASE)
+EMBEDDED_FONT = re.compile(r'include_bytes!\(\s*"([^"]+\.(?:ttf|otf|ttc|woff2?))"', re.IGNORECASE)
 OUT_OF_TREE = '<h2 id="out-of-tree-dependencies">'
 FIELDS = re.compile(r"<b>(File/Directory|License|Copyright):</b>\s*(.*?)\s*</p>", re.DOTALL)
 IN_TREE = re.compile(
@@ -66,15 +69,30 @@ def supplied_folders() -> dict[str, Path]:
     return folders
 
 
+def font_notices(name: str, folder: Path) -> Iterator[Notice]:
+    lines = [line for path in sorted((folder / "src").rglob("*.rs")) for line in path.read_text(encoding="utf-8").splitlines()]
+    source = "\n".join(line for line in lines if not line.lstrip().startswith("//"))
+    for font in sorted({Path(found).name for found in EMBEDDED_FONT.findall(source)}):
+        texts = license_texts(SUPPLIED / "fonts" / font)
+        if not texts:
+            raise ValueError(f"{font}, a font in {name}: no license text")
+        yield from ((font, text) for text in texts)
+
+
 def crate_notices(crates: list[dict]) -> Iterator[Notice]:
     supplied = supplied_folders()
     for crate in crates:
         name = f"{crate['name']} {crate['version']}"
-        texts = license_texts(Path(crate["manifest_path"]).parent)
-        texts = texts or (license_texts(supplied[name]) if name in supplied else [])
+        folder = Path(crate["manifest_path"]).parent
+        own = any(path.is_file() and LICENSE_FILE.fullmatch(path.name) for path in folder.iterdir())
+        if not own and name not in supplied:
+            raise ValueError(f"{name} ({crate['license']}): no license text")
+        texts = license_texts(folder) + (license_texts(supplied[name]) if name in supplied else [])
+        texts += [path.read_text(encoding="utf-8") for path in sorted((folder / "src").rglob("*")) if PREFIXED_LICENSE.fullmatch(path.name)]
         if not texts:
             raise ValueError(f"{name} ({crate['license']}): no license text")
         yield from ((name, text) for text in texts)
+        yield from font_notices(name, folder)
 
 
 def kept_notices(crates: list[dict]) -> Iterator[Notice]:
