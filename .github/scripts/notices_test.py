@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import contextlib
+import hashlib
 import io
 import json
 import tempfile
@@ -100,7 +101,12 @@ class NoticesTest(unittest.TestCase):
         self.write("used/src/text.rs", 'const FONT: &[u8] = include_bytes!(\n    "../fonts/Sans.ttf"\n);\n/// include_bytes!("Example.ttf")\n')
         with self.assertRaisesRegex(ValueError, "Sans.ttf, a font in used 1.0.0: no license text"):
             list(notices.crate_notices([crate("used", self.root)]))
+        self.write("used/fonts/Sans.ttf", "FONT")
         self.write("supplied/fonts/Sans.ttf/OFL.txt", "OFL")
+        self.write("supplied/fonts/Sans.ttf/sha256", hashlib.sha256(b"OLD").hexdigest() + "\n")
+        with self.assertRaisesRegex(ValueError, "Sans.ttf, a font in used 1.0.0: another file"):
+            list(notices.crate_notices([crate("used", self.root)]))
+        self.write("supplied/fonts/Sans.ttf/sha256", hashlib.sha256(b"FONT").hexdigest() + "\n")
         self.assertEqual(list(notices.crate_notices([crate("used", self.root)])), [("used 1.0.0", "MIT"), ("Sans.ttf", "OFL")])
 
     def test_a_file_of_others_kept_in_the_workspace_is_named(self):
