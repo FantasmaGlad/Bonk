@@ -12,7 +12,7 @@ use crate::logging::Settings;
 use crate::startup::{Env, Prepared, prepare};
 use crate::{
     cache, capabilities, catalog, config, debug, diagnose, errors, format, grammar, gui, hash,
-    info, list, network, schema, serve, transfer, vault,
+    info, licenses, list, network, schema, serve, transfer, vault,
 };
 
 pub(crate) fn execute<I, T, O, E, L, F, G>(
@@ -149,6 +149,7 @@ where
         Some(Command::Serve) => serve::run_serve(env, view),
         Some(Command::Debug { action }) => debug::run_debug(action, out, err, enumerate),
         Some(Command::Explain(args)) => errors::run_explain(&args, out, err),
+        Some(Command::Licenses) => licenses::run_licenses(out, err),
         Some(Command::Diagnose(args)) => diagnose::run_diagnose(&args, out, err, enumerate),
     }
 }
