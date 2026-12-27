@@ -47,8 +47,8 @@ within() {
 
 booted() { [ "$("${device[@]}" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; }
 paged() { page=$("${device[@]}" shell getconf PAGE_SIZE | tr -d '\r') && [ -n "$page" ]; }
-cleared() { "${device[@]}" logcat -c; }
-installed() { "${device[@]}" install -r "$apk" > /dev/null; }
+cleared() { "${device[@]}" logcat -G 16M && "${device[@]}" logcat -c; }
+installed() { "${device[@]}" install -r "$apk" > "$work/install.log" 2>&1; }
 front() { "${device[@]}" shell dumpsys activity activities | sed -n 's/.*topResumedActivity=.* \([^ ]*\)\/.*/\1/p'; }
 home() { [[ "$(front)" == *launcher* ]]; }
 shown() { [ "$(front)" = "$package" ]; }
@@ -64,16 +64,16 @@ start() {
 }
 
 echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" --silent create avd --name start --package "$image" > /dev/null
-"$ANDROID_HOME/emulator/emulator" -avd start -port "$port" -memory 2560 -no-window -no-audio -no-boot-anim -no-snapshot \
+"$ANDROID_HOME/emulator/emulator" -avd start -port "$port" -memory 4096 -no-window -no-audio -no-boot-anim -no-snapshot \
   -gpu swiftshader_indirect > "$work/emulator.log" 2>&1 &
 emulator=$!
 within 300 booted || { cat "$work/emulator.log" >&2; fail "the emulator did not start"; }
 within 30 paged || fail "the device does not answer"
 [ "$page" = 16384 ] || fail "memory pages of $page bytes, 16384 expected"
-within 60 installed || fail "the application was not installed"
+within 60 installed || fail "the application was not installed: $(cat "$work/install.log")"
 within 120 home || fail "the home screen did not come"
 within 30 cleared || fail "the log of the device cannot be cleared"
-start || start || fail "the application does not stay on the screen, $(front) does"
+start || fail "the application does not stay on the screen, $(front) does"
 log=$("${device[@]}" logcat -d -b main,system,crash)
 if grep -q "PageSizeMismatchDialog for package $package" <<< "$log"; then
   fail "Android warns that the libraries are not made for 16 KiB pages"
