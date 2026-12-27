@@ -102,6 +102,7 @@ jobs:
           mkdir -p "target/$TARGET/release"
           tar -xzf archive/bonk-*.tar.gz -C archive
           cp archive/bonk-*/bonk "target/$TARGET/release/bonk"
+          cp archive/bonk-*/THIRD-PARTY-NOTICES.txt .
       - name: Build the packages
         shell: bash
         run: |
@@ -251,7 +252,7 @@ jobs:
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
           mkdir -p build dist
           tar -xzf archive/bonk-*.tar.gz -C archive
-          cp archive/bonk-*/bonk LICENSE crates/bonk/assets/*.desktop crates/bonk/assets/*.metainfo.xml build/
+          cp archive/bonk-*/{bonk,THIRD-PARTY-NOTICES.txt} LICENSE crates/bonk/assets/*.desktop crates/bonk/assets/*.metainfo.xml build/
           cp -r crates/bonk/assets/icons man completions build/
           sed "s/@VERSION@/$version/" .github/arch/PKGBUILD > build/PKGBUILD
           SOURCE_DATE_EPOCH=$(.github/scripts/package-docs.py epoch)
@@ -387,6 +388,7 @@ jobs:
           for package in dist/*.pkg; do
             test "$("$PKG" query -F "$package" %q)" = "FreeBSD:*:$PROCESSOR"
             "$PKG" query -F "$package" %Fp | grep -qx /usr/local/share/man/man1/bonk-write.1.gz
+            "$PKG" query -F "$package" %Fp | grep -qxE '/usr/local/share/licenses/bonk(-cli)?/THIRD-PARTY-NOTICES\.txt'
           done
           window=$(ls dist/bonk-[0-9]*.pkg)
           "$PKG" query -F "$window" %Fp | grep -qx /usr/local/share/applications/bonk.desktop
@@ -451,7 +453,9 @@ jobs:
           folder="bonk-$v-macos-universal"
           mkdir -p "dist/$folder"
           lipo -create -output "dist/$folder/bonk" arm/bonk-*/bonk intel/bonk-*/bonk
-          cp arm/bonk-*/LICENSE "dist/$folder/"
+          same_notices() { cmp "$1/THIRD-PARTY-NOTICES.txt" "$2/THIRD-PARTY-NOTICES.txt"; }
+          same_notices arm/bonk-* intel/bonk-*
+          cp arm/bonk-*/{LICENSE,THIRD-PARTY-NOTICES.txt} "dist/$folder/"
           lipo -info "dist/$folder/bonk"
           "dist/$folder/bonk" --version
           version=$("dist/$folder/bonk" --version | cut -d' ' -f2)
@@ -460,7 +464,7 @@ jobs:
             local binary=$1 image=$2 app="dmg-$2/Bonk.app/Contents"
             mkdir -p "$app/MacOS" "$app/Resources"
             cp "$binary" "$app/MacOS/bonk"
-            cp crates/bonk/assets/bonk.icns "$app/Resources/bonk.icns"
+            cp crates/bonk/assets/bonk.icns arm/bonk-*/{LICENSE,THIRD-PARTY-NOTICES.txt} "$app/Resources/"
             sed "s/@VERSION@/$version/g" .github/macos/Info.plist > "$app/Info.plist"
             plutil -lint "$app/Info.plist"
             ln -s /Applications "dmg-$image/Applications"
@@ -473,6 +477,7 @@ jobs:
           for image in "$folder.dmg" "bonk-$v-macos-aarch64.dmg"; do
             point=$(patient hdiutil attach -nobrowse -readonly "dist/$image" | tail -n 1 | cut -f3)
             "$point/Bonk.app/Contents/MacOS/bonk" --version
+            test -s "$point/Bonk.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
             hdiutil detach "$point"
           done
           tar -C dist -czf "dist/$folder.tar.gz" "$folder"
@@ -482,7 +487,8 @@ jobs:
           tar -xzf "archives/binary-cli-macos-aarch64/bonk-cli-$v-macos-aarch64.tar.gz" -C arm-cli
           tar -xzf "archives/binary-cli-macos-x86_64/bonk-cli-$v-macos-x86_64.tar.gz" -C intel-cli
           lipo -create -output "dist/$cli/bonk" arm-cli/bonk-cli-*/bonk intel-cli/bonk-cli-*/bonk
-          cp arm-cli/bonk-cli-*/LICENSE "dist/$cli/"
+          same_notices arm-cli/bonk-cli-* intel-cli/bonk-cli-*
+          cp arm-cli/bonk-cli-*/{LICENSE,THIRD-PARTY-NOTICES.txt} "dist/$cli/"
           lipo -info "dist/$cli/bonk"
           "dist/$cli/bonk" --version
           tar -C dist -czf "dist/$cli.tar.gz" "$cli"

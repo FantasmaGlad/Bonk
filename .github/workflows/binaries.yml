@@ -29,10 +29,12 @@ on:
       - ".github/scripts/android-packages.sh"
       - ".github/scripts/android-start-test.sh"
       - ".github/scripts/notices.py"
+      - ".github/scripts/target-notices.sh"
       - ".github/notices/**"
       - ".github/scripts/cargo-target.sh"
       - "android/ndk-*"
       - ".github/pip/ziglang.txt"
+      - "rust-toolchain.toml"
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
@@ -349,7 +351,7 @@ jobs:
         working-directory: dist
         run: |
           for f in *.sha256; do sha256sum --check "$f"; done
-          sha256sum -- *.tar.gz *.zip *.exe *.dmg *.deb *.rpm *.pkg.tar.zst *.pkg *.apk *.json > SHA256SUMS
+          sha256sum -- *.tar.gz *.zip *.exe *.dmg *.deb *.rpm *.pkg.tar.zst *.pkg *.apk *.json *-THIRD-PARTY-NOTICES.txt > SHA256SUMS
           cat SHA256SUMS
       - name: Create the draft release
         env:
@@ -369,4 +371,4 @@ jobs:
           } > notes.md
           title="Bonk ${TAG#v} ($(date -u +%F))"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$title" --notes-file notes.md \
-            dist/*.tar.gz dist/*.zip dist/*.exe dist/*.dmg dist/*.deb dist/*.rpm dist/*.pkg.tar.zst dist/*.pkg dist/*.apk dist/bonk.cdx.json dist/SHA256SUMS
+            dist/*.tar.gz dist/*.zip dist/*.exe dist/*.dmg dist/*.deb dist/*.rpm dist/*.pkg.tar.zst dist/*.pkg dist/*.apk dist/*-THIRD-PARTY-NOTICES.txt dist/bonk.cdx.json dist/SHA256SUMS
