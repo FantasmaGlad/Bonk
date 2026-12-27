@@ -26,6 +26,8 @@ ArchitecturesInstallIn64BitMode={#GetEnv("BONK_64")}
 
 [Files]
 Source: "{#GetEnv('BONK_EXE')}"; DestDir: "{app}"; DestName: "bonk.exe"; Flags: ignoreversion
+Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\Bonk"; Filename: "{app}\bonk.exe"

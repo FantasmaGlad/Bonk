@@ -51,6 +51,7 @@ build_deb() {
   local source=$1 deb=$2 root="$work/deb-$2"
   install_common "$source" "$root" vendor-completions
   "$SCRIPTS/package-docs.py" debian bonk-cli "$root/usr/share/doc/bonk-cli"
+  install -Dm644 -t "$root/usr/share/doc/bonk-cli" "$source/THIRD-PARTY-NOTICES.txt"
   install -Dm644 "$SCRIPTS/../lintian/bonk-cli" "$root/usr/share/lintian/overrides/bonk-cli"
   mkdir "$root/DEBIAN"
   cat > "$root/DEBIAN/control" <<CONTROL
@@ -74,7 +75,7 @@ CONTROL
 build_rpm() {
   local source=$1 rpm=$2 root="$work/rpm-$2"
   install_common "$source" "$root" site-functions
-  install -Dm644 "$source/LICENSE" "$root/usr/share/licenses/bonk-cli/LICENSE"
+  install -Dm644 -t "$root/usr/share/licenses/bonk-cli" "$source/LICENSE" "$source/THIRD-PARTY-NOTICES.txt"
   cat > "$work/bonk-cli.spec" <<SPEC
 %global debug_package %{nil}
 %global __os_install_post %{nil}
@@ -97,6 +98,7 @@ cp -a $root/. %{buildroot}/
 %files
 /usr/bin/bonk
 %license /usr/share/licenses/bonk-cli/LICENSE
+%license /usr/share/licenses/bonk-cli/THIRD-PARTY-NOTICES.txt
 /usr/share/man/man1/*.1.gz
 /usr/share/bash-completion/completions/bonk
 /usr/share/zsh/site-functions/_bonk
@@ -110,7 +112,7 @@ SPEC
 build_pacman() {
   local source=$1 arch=$2 root="$work/pacman-$2"
   install_common "$source" "$root" site-functions
-  install -Dm644 "$source/LICENSE" "$root/usr/share/licenses/bonk-cli/LICENSE"
+  install -Dm644 -t "$root/usr/share/licenses/bonk-cli" "$source/LICENSE" "$source/THIRD-PARTY-NOTICES.txt"
   cat > "$root/.PKGINFO" <<INFO
 pkgname = bonk-cli
 pkgbase = bonk-cli

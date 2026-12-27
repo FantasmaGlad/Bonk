@@ -195,6 +195,8 @@ fun licenseAddresses(component: String): List<String> {
     return licenseAddresses("$group:$name:$version")
 }
 
+val ndkFolder = File(System.getenv("ANDROID_HOME") ?: "${System.getProperty("user.home")}/Android/Sdk", "ndk/${android.ndkVersion}")
+
 val generateNotices by tasks.registering(Exec::class) {
     val apache = Regex("""https?://www\.apache\.org/licenses/LICENSE-2\.0(\.txt)?""")
     val notice = Regex("""notice(\.(txt|md))?""", RegexOption.IGNORE_CASE)
@@ -222,6 +224,7 @@ val generateNotices by tasks.registering(Exec::class) {
         noticesOutput.get().file("THIRD-PARTY-NOTICES.txt").asFile.path,
         "--target", "aarch64-linux-android",
         "--target", "x86_64-linux-android",
+        "--also", "Android NDK", ndkFolder.resolve("toolchains/llvm/prebuilt/linux-x86_64/sysroot/NOTICE").path,
         "--maven", listing.path,
     )
 }
