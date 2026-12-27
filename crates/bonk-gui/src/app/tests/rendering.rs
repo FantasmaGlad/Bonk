@@ -28,6 +28,8 @@ fn settings_leave_the_main_page() {
         "Sombre",
         "Disques internes non système",
         "Bonk redémarre aussitôt pour l'appliquer.",
+        "À propos",
+        "Politique de confidentialité",
     ] {
         assert!(shows(&app, present), "{present}");
     }

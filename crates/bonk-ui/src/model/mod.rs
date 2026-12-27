@@ -145,6 +145,7 @@ pub enum Focus {
     ProxyPause,
     ProxyRemove,
     Notify,
+    Privacy,
     Disk(String),
     Details,
     Image,
