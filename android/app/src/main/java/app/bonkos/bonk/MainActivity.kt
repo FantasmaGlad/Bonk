@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
         lastAnswer = raw
         val answer =
             runCatching { Protocol.answer(raw) }
-                .onFailure { Log.e(TAG, "unreadable answer from the native library", it) }
+                .onFailure { Log.e(TAG, "unreadable answer from the native library: ${it.javaClass.simpleName}") }
                 .getOrElse { return }
         val state = answer.state
         runOnUiThread {
@@ -103,7 +103,6 @@ class MainActivity : ComponentActivity() {
                 screen = state
                 Bridge.language = state.lang
                 keepScreenOn(state.running)
-                (state.panel as? FinishedPanel)?.let { Log.i(TAG, it.message) }
             }
             answer.effects.forEach(::accomplish)
         }
