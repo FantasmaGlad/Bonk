@@ -7,6 +7,9 @@ on:
     paths:
       - ".github/workflows/repeatable-build.yml"
       - ".github/pip/ziglang.txt"
+      - "android/build-native.sh"
+      - "android/ndk-version"
+      - "rust-toolchain.toml"
   workflow_dispatch:
 
 permissions:
@@ -73,3 +76,37 @@ jobs:
             echo "| second | $second |"
           } | tee -a "$GITHUB_STEP_SUMMARY"
           test "$first" = "$second"
+
+  android:
+    name: two folders, one library (Android)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: first
+      - name: Install the NDK and the targets of the repository
+        working-directory: first
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$(cat android/ndk-version)" > /dev/null
+          rustup toolchain install
+          rustup target add aarch64-linux-android x86_64-linux-android
+      - name: Build in a folder
+        working-directory: first
+        run: CARGO_HOME="$RUNNER_TEMP/registry" android/build-native.sh "$RUNNER_TEMP/first"
+      - name: Copy the sources elsewhere, and install those of Rust
+        run: |
+          mkdir -p a/longer/path
+          git -C first archive --format=tar --prefix=second/ HEAD | tar -xf - -C a/longer/path
+          rustup component add rust-src --toolchain "$(sed -n 's/^channel = "\(.*\)"/\1/p' first/rust-toolchain.toml)"
+      - name: Build in the other folder, with another registry
+        working-directory: a/longer/path/second
+        run: CARGO_HOME="$RUNNER_TEMP/another/registry" android/build-native.sh "$RUNNER_TEMP/second"
+      - name: Compare
+        run: |
+          sha256sum "$RUNNER_TEMP"/{first,second}/*/libbonk_android.so | tee -a "$GITHUB_STEP_SUMMARY"
+          for abi in arm64-v8a x86_64; do
+            cmp "$RUNNER_TEMP/first/$abi/libbonk_android.so" "$RUNNER_TEMP/second/$abi/libbonk_android.so"
+          done

@@ -3,6 +3,12 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 BIN=$("$root/android/ndk-bin.sh")
 export PATH="$BIN:$PATH"
+registry=${CARGO_HOME:-$HOME/.cargo}
+library=$(rustc --print sysroot)/lib/rustlib/src/rust
+commit=$(rustc -vV | sed -n 's/^commit-hash: //p')
+RUSTFLAGS="--remap-path-prefix=$registry=/cargo --remap-path-prefix=$root=/bonk --remap-path-prefix=$library=/rustc/$commit"
+export RUSTFLAGS
+export CFLAGS="-ffile-prefix-map=$registry=/cargo -ffile-prefix-map=$root=/bonk"
 options=()
 if [ -n "${BONK_BENCH_SERIAL:-}" ]; then
   options=(--features bench)
