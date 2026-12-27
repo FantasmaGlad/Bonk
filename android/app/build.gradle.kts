@@ -1,4 +1,5 @@
 import groovy.json.JsonSlurper
+import java.awt.Color
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.util.zip.ZipFile
@@ -153,21 +154,56 @@ val generateTokens by tasks.registering {
 
 val generateIcons by tasks.registering {
     val input = rootProject.file("../crates/bonk/assets/icons/512x512/bonk.png")
-    val densities = mapOf("mdpi" to 48, "hdpi" to 72, "xhdpi" to 96, "xxhdpi" to 144, "xxxhdpi" to 192)
+    val tokens = rootProject.file("../crates/bonk/assets/design/tokens.json")
+    val densities = mapOf("mdpi" to 108, "hdpi" to 162, "xhdpi" to 216, "xxhdpi" to 324, "xxxhdpi" to 432)
     val output = iconsOutput.get().asFile
-    inputs.file(input)
+    inputs.files(input, tokens)
     outputs.dir(output)
     doLast {
+        output.deleteRecursively()
         val source = ImageIO.read(input)
         densities.forEach { (density, size) ->
-            var image: BufferedImage = source
-            while (image.width / 2 >= size) image = scaled(image, image.width / 2)
-            image = scaled(image, size)
-            val file = File(output, "mipmap-$density/ic_launcher.png")
-            file.parentFile.mkdirs()
-            ImageIO.write(image, "png", file)
+            val logo = reduced(source, size * LOGO_DP / ICON_DP)
+            val folder = File(output, "drawable-$density")
+            folder.mkdirs()
+            ImageIO.write(centered(logo, size), "png", File(folder, "launcher_logo.png"))
+            ImageIO.write(centered(shaded(logo), size), "png", File(folder, "launcher_shape.png"))
+        }
+        val accent = ((JsonSlurper().parse(tokens) as Map<*, *>)["light"] as Map<*, *>)["accent"]
+        val values = File(output, "values/launcher.xml")
+        values.parentFile.mkdirs()
+        values.writeText("<resources><color name=\"launcher_background\">$accent</color></resources>\n")
+    }
+}
+
+val ICON_DP = 108
+val LOGO_DP = 60
+
+fun reduced(source: BufferedImage, size: Int): BufferedImage {
+    var image = source
+    while (image.width / 2 >= size) image = scaled(image, image.width / 2)
+    return scaled(image, size)
+}
+
+fun centered(logo: BufferedImage, size: Int): BufferedImage {
+    val result = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
+    val graphics = result.createGraphics()
+    graphics.drawImage(logo, (size - logo.width) / 2, (size - logo.height) / 2, null)
+    graphics.dispose()
+    return result
+}
+
+fun shaded(logo: BufferedImage): BufferedImage {
+    val result = BufferedImage(logo.width, logo.height, BufferedImage.TYPE_INT_ARGB)
+    for (y in 0 until logo.height) {
+        for (x in 0 until logo.width) {
+            val color = Color(logo.getRGB(x, y), true)
+            val light = minOf(color.red, color.green, color.blue)
+            val opacity = ((light - 90) * 255 / 165).coerceIn(60, 255)
+            result.setRGB(x, y, (color.alpha * opacity / 255) shl 24)
         }
     }
+    return result
 }
 
 fun scaled(image: BufferedImage, size: Int): BufferedImage {
