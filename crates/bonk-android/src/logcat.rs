@@ -36,7 +36,31 @@ impl<'kvs> VisitSource<'kvs> for Fields {
 fn line_of(record: &Record<'_>) -> String {
     let mut fields = Fields(format!("{}: {}", record.target(), record.args()));
     let _ = record.key_values().visit(&mut fields);
-    fields.0.replace('\0', " ")
+    without_secrets(&fields.0.replace('\0', " "))
+}
+
+fn without_secrets(line: &str) -> String {
+    let mut shown = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(start) = rest.find("://") {
+        let (before, address) = rest.split_at(start + 3);
+        shown.push_str(before);
+        let end = address
+            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\''))
+            .unwrap_or(address.len());
+        let (address, after) = address.split_at(end);
+        let place = address.split(['?', '#']).next().unwrap_or_default();
+        let host_end = place.find('/').unwrap_or(place.len());
+        let (host, path) = place.split_at(host_end);
+        shown.push_str(host.rsplit('@').next().unwrap_or_default());
+        shown.push_str(path);
+        if place.len() < address.len() {
+            shown.push_str("?***");
+        }
+        rest = after;
+    }
+    shown.push_str(rest);
+    shown
 }
 
 #[cfg(target_os = "android")]
@@ -78,6 +102,37 @@ mod tests {
         assert!(enabled(Level::Warn, "bonk::vault"));
         assert!(!enabled(Level::Info, "bonk::write"));
         assert!(!enabled(Level::Error, "rustls::client"));
+    }
+
+    #[test]
+    fn address_is_written_without_what_it_may_hide() {
+        for (line, expected) in [
+            (
+                "https://me:secret@host.org/a/x.iso?token=1&b: response lost",
+                "https://host.org/a/x.iso?*** response lost",
+            ),
+            (
+                "from \"http://me@host:81/x#part\" to https://h.org/@y/z",
+                "from \"http://host:81/x?***\" to https://h.org/@y/z",
+            ),
+            ("https://host?key=1", "https://host?***"),
+            (
+                "socks5h://a:b@c@127.0.0.1:9050 refused",
+                "socks5h://127.0.0.1:9050 refused",
+            ),
+            ("no address: 10 % of é", "no address: 10 % of é"),
+            ("://", "://"),
+        ] {
+            assert_eq!(without_secrets(line), expected);
+        }
+        let record = Record::builder()
+            .target("bonk::catalog")
+            .args(format_args!("download interrupted: https://a:b@h/x"))
+            .build();
+        assert_eq!(
+            line_of(&record),
+            "bonk::catalog: download interrupted: https://h/x"
+        );
     }
 
     #[test]
