@@ -11,9 +11,10 @@ target of .github/targets.json, and writes nothing.
 
 .github/notices holds the texts that packages lack: a folder for a project, whose file "crates" lists the versions that
 it covers, and rust-standard-library/<name>/ for a crate that the standard library links without naming it in its notices, and
-fonts/<file>/ for a font that a crate puts in the executable.
+fonts/<file>/ for a font that a crate puts in the executable, with the hash of the font that was read.
 """
 import argparse
+import hashlib
 import html
 import json
 import re
@@ -70,13 +71,19 @@ def supplied_folders() -> dict[str, Path]:
 
 
 def font_notices(name: str, folder: Path) -> Iterator[Notice]:
-    lines = [line for path in sorted((folder / "src").rglob("*.rs")) for line in path.read_text(encoding="utf-8").splitlines()]
-    source = "\n".join(line for line in lines if not line.lstrip().startswith("//"))
-    for font in sorted({Path(found).name for found in EMBEDDED_FONT.findall(source)}):
-        texts = license_texts(SUPPLIED / "fonts" / font)
+    fonts: set[Path] = set()
+    for path in (folder / "src").rglob("*.rs"):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        source = "\n".join(line for line in lines if not line.lstrip().startswith("//"))
+        fonts |= {(path.parent / found).resolve() for found in EMBEDDED_FONT.findall(source)}
+    for font in sorted(fonts):
+        supplied = SUPPLIED / "fonts" / font.name
+        texts = license_texts(supplied)
         if not texts:
-            raise ValueError(f"{font}, a font in {name}: no license text")
-        yield from ((font, text) for text in texts)
+            raise ValueError(f"{font.name}, a font in {name}: no license text")
+        if hashlib.sha256(font.read_bytes()).hexdigest() != (supplied / "sha256").read_text(encoding="utf-8").strip():
+            raise ValueError(f"{font.name}, a font in {name}: another file than the one whose license was read")
+        yield from ((font.name, text) for text in texts)
 
 
 def crate_notices(crates: list[dict]) -> Iterator[Notice]:
@@ -186,7 +193,8 @@ def metadata_of(package: str, target: str, features: list[str]) -> dict:
 def check_targets() -> None:
     for entry in json.loads((ROOT / ".github/targets.json").read_text(encoding="utf-8")):
         others, _ = shipped(metadata_of("bonk", entry["target"], entry.get("options", "").split()), "bonk")
-        print(f"OK {entry['name']}: {len({name for name, _ in crate_notices(others)})} crates")
+        list(crate_notices(others))
+        print(f"OK {entry['name']}: {len(others)} crates")
 
 
 def package_notices(options: argparse.Namespace) -> list[Notice]:
