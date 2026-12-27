@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_hal::{Disk, Lang, bus_label, format_size, kind_label};
 
 #[must_use]

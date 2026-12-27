@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::method::{CLOSE_SESSION, CLOSE_TRACK};
 use super::tests::{drive, image};
 use super::{BLOCK, BurnOptions, Burned, Mmc, OptionRefusal, Status};

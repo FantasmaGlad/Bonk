@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::*;
 
 fn with_grub(grub: &str) -> Vec<u8> {

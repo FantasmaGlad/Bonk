@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::enumerate::EnumerateError;
 use crate::windows_facts::WindowsFacts;
 

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::config::ConfigAction;
 use crate::errors::ExplainArgs;
 use crate::logging::LogArgs;

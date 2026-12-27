@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::bytes::{put_u32, put_u64};
 
 use super::{GPT_HEADER_MIN, GPT_SIGNATURE, crc32};

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use jni::EnvUnowned;
 use jni::errors::Error;
 use jni::objects::{JClass, JString};

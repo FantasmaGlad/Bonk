@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 import groovy.json.JsonSlurper
 import java.awt.Color
 import java.awt.RenderingHints

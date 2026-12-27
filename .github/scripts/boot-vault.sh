@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 # Usage: boot-vault.sh <bonk> <catalog image id> <work dir> <proof> [boot-qemu.py options]
 # MODE: uefi (default) or bios. FAMILIES: vault families file, for a family the catalog does not serve yet.
 set -euo pipefail

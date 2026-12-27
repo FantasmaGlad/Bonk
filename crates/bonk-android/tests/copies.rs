@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 #![cfg(any(target_os = "linux", target_os = "android"))]
 
 use std::error::Error;

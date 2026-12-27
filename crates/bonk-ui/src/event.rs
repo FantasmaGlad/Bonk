@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use serde_json::Value;
 
 use bonk_core::write::{CopyNumber, Phase};

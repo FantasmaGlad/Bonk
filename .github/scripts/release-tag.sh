@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 set -euo pipefail
 
 TAG=${1:?usage: release-tag.sh <tag> [<key path on main> <fingerprint>]}

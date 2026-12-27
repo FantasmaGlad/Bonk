@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 # Usage: boot-qemu.sh <bonk> <catalog image id> <mode> <work dir> <proof> [boot-qemu.py options]
 set -euo pipefail
 

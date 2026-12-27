@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::menu::{catalog_versions, shelf};
 use super::panel::app_with_panel;
 use super::rendering::shows;

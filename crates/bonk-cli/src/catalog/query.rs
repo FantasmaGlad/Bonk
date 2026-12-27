@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_catalog::manifest::Channel;
 use bonk_catalog::manifest::{self, Catalog, Image, ImageSource};
 use bonk_catalog::search::{self, FamilyFacts, ImageFacts};

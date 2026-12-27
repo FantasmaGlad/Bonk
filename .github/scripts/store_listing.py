@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 """Usage: store_listing.py [<folder of the languages>]
 
 Checks the listing of the application against the limits of Google Play, whose layout F-Droid reads too, and gives its

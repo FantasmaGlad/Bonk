@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::file_name::download_name;
 use crate::manifest::{Image, ImageSource};
 

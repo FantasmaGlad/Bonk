@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_hal::{Disk, Lang, format_size};
 
 use crate::catalog::{CatalogState, find_url};

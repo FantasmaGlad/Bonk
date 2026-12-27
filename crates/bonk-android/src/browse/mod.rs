@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 pub(crate) mod download;
 
 use bonk_ui::browse::{BrowseMessage, anyway_button, variant_facts};

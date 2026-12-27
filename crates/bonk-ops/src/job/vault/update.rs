@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_core::format::Ids;
 use bonk_core::vault::{self, GrubInfo, VaultBoot};
 use bonk_hal::{Access, Elevation, FilterOptions};

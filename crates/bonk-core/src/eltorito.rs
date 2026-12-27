@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::iso9660::{self, BOOT_RECORD_DESCRIPTOR, is_descriptor};
 use crate::read_at::ReadAt;
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 # Runs at 0000:7E00, BPB at 0000:7C00; starts BOOTMGR at 2000:0000 with DL = drive, as Windows boot code does.
 # Memory: FAT sector at 0000:9000, directory cluster at 1000:0000, BOOTMGR up to the INT 12h top.
 

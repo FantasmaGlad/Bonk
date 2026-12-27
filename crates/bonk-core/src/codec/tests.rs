@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::io::Cursor;
 
 use super::testing::{gzip, xz_stored, xz_stored_with_dictionary};

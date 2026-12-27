@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 pub const MBR: &[u8; 440] = include_bytes!("mbr.bin");
 
 pub const VBR: &[u8; 512] = include_bytes!("vbr.bin");

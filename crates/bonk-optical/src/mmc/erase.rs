@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::method::Method;
 use super::{Mmc, QUERY, be32, short};
 use crate::error::OpticalError;

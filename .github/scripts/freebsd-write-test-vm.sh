@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 bonk=/bonk-write/bonk
 image=/bonk-write/boot.img
 failed=0

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::view::seconds_left;
 use bonk_hal::{Bus, DiskKind, Partition};
 use iced::keyboard::{Key, key::Named};

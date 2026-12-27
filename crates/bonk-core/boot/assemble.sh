@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 set -eu
 cd "$(dirname "$0")"
 sysroot=$(rustc --print sysroot)

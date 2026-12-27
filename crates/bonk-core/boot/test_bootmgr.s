@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 # Test BOOTMGR, never written to a key. The harness writes its size at 4, each 4 KiB block's number at its
 # start and "BONKEND!" at the end: the whole file must arrive in order.
 

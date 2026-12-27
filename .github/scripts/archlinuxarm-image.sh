@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 # Usage: archlinuxarm-image.sh <image name>
 # Arch Linux publishes no aarch64 image: the Arch Linux ARM root filesystem, checked against its build key.
 set -euo pipefail

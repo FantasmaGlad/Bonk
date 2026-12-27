@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::bytes::{put_u16, put_u32, put_u64};
 use crate::format::FormatError;
 use crate::format::exfat::tree::{

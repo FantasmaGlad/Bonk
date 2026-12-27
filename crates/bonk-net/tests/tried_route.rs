@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 #[test]
 fn a_tried_proxy_serves_its_thread_alone_and_only_while_it_runs()
 -> Result<(), Box<dyn std::error::Error>> {

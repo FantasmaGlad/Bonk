@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::block::{BlockDevice, BlockError};
 
 pub const FLUSH_EVERY: u64 = 16 * 1024 * 1024;

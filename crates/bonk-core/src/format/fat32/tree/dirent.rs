@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::fat::{LONG_NAME_SLOTS, short_checksum};

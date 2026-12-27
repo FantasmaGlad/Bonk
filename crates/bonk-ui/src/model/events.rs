@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::*;
 
 pub fn ui_event(message: &Message) -> Option<(&'static str, String)> {

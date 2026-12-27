@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::browse::BrowseMessage;
 use crate::burn::BurnMessage;
 use crate::catalog::CatalogState;

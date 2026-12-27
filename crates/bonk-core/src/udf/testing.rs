@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::raw::*;
 
 fn tag(sector: &mut [u8], id: u16) {

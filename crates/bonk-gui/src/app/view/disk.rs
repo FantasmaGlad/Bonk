@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_hal::{Disk, Eligibility, Lang, format_size, state_label, verdict_badge};
 use bonk_ui::disk as disk_text;
 use iced::widget::{button, column, container, row, text};

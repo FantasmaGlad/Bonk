@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::PathBuf;

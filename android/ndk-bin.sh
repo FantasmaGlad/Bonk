@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 set -euo pipefail
 sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
 version=$(cat "$(dirname "$0")/ndk-version")

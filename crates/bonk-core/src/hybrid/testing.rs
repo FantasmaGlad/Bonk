@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::iso9660::testing::image;
 
 pub const SECTOR: usize = 2048;

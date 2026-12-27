@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 #![no_main]
 use bonk_core::MemoryDevice;
 use bonk_core::format::exfat::read::Reader;

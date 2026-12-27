@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::path::PathBuf;
 
 use crate::catalog::{CatalogState, find_sha256};

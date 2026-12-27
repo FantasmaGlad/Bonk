@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 set -euo pipefail
 
 if [ $# -lt 3 ] || [ $# -gt 4 ]; then

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 #![allow(clippy::unwrap_used)]
 
 use std::collections::BTreeSet;

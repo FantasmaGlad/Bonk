@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_hal::Lang;
 use bonk_ui::catalog::{
     CatalogState, System, all_arches, all_bases, all_categories, all_systems, arch_label,

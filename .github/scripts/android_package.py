@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 """Usage: android_package.py <file.apk|file.aab> <abi>... [--certificate <SHA-256>]
 
 Fails unless the package holds these ABIs and no other, with the library of Bonk in each, every native library is

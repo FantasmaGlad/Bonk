@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};

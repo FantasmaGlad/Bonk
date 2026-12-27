@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 #![cfg_attr(
     test,
     allow(clippy::too_many_lines, reason = "a scenario test reads in one piece")

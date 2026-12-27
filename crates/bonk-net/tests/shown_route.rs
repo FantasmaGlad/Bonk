@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 #[test]
 fn shown_route_names_each_route_and_never_the_password() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(bonk_net::route_shown(), "direct");

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use iced::keyboard::{self, Key, key::Named};
 
 use super::{Message, Nav};

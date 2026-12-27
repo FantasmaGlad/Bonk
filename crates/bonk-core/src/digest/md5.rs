@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::blocks::{BLOCK, Blocks, words};
 
 const SINES: [u32; 64] = [

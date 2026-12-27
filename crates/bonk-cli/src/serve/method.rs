@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 macro_rules! methods {
     ($($variant:ident => $name:literal, $about:literal;)*) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]

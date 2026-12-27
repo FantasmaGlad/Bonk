@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use iced::futures::channel::oneshot;
 
 pub(super) fn off_thread<T: Send + 'static>(

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::path::PathBuf;
 
 pub(crate) use bonk_ui::catalog::*;

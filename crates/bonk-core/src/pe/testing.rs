@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::{COMMON_NAME_OID, OPTIONAL_PE32_PLUS};
 
 pub const X86_64: u16 = super::MACHINE_X86_64;

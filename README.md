@@ -179,7 +179,7 @@ gh attestation verify FILE --repo FantasmaGlad/Bonk
 
 ## License
 
-MIT: [LICENSE](LICENSE).
+MIT: [LICENSE](LICENSE). Licenses of the files and of the third-party software: [LICENSING.md](docs/LICENSING.md).
 
 Report a vulnerability as described in [SECURITY.md](docs/SECURITY.md). Contributions: [CONTRIBUTING.md](docs/CONTRIBUTING.md). Conduct: [CODE_OF_CONDUCT.md](docs/CODE_OF_CONDUCT.md).
 

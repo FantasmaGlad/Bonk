@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::*;
 
 fn record(name: &str, extent: u32, size: u32, directory: bool) -> Vec<u8> {

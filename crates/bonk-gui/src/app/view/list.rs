@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_hal::{Disk, Eligibility};
 use iced::widget::{Column, column, container, scrollable, text};
 use iced::{Element, Fill};

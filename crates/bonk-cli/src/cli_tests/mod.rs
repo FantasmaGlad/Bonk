@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::cell::RefCell;
 
 use bonk_hal::{Bus, Disk, DiskKind, EnumerateError, Partition};

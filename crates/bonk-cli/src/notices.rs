@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_core::write::{Control, Progress};
 use bonk_hal::Lang;
 use bonk_hal::notify::{Notice, Notifications, Step};

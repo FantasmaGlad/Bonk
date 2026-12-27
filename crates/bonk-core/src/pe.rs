@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::bytes::{get_u16, get_u32};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

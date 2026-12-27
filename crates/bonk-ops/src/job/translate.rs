@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_core::BlockError;
 use bonk_core::codec::Format;
 use bonk_core::write::{Control, Progress, VerifyError, WriteError};

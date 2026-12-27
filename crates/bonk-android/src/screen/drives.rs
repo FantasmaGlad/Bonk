@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_core::partition::Layout;
 use bonk_hal::{Bus, Disk, DiskKind, Partition, state_label, usb_id, usb_port, verdict_badge};
 use bonk_ui::model::Model;

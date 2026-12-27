@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_optical::sim::Sim;
 
 use super::burn::{CD_R_BLOCKS, DRIVE_ID, blank, bonk, burn, burner};

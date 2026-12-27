@@ -1,3 +1,5 @@
+; SPDX-License-Identifier: MIT
+; SPDX-FileCopyrightText: 2026 FantasmaGlad
 ; Per-user install without administrator rights: elevation is asked only when a disk is written.
 #define Version GetEnv("BONK_VERSION")
 #define Arch GetEnv("BONK_ARCH")

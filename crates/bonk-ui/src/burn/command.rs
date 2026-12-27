@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::command::shell_quote;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

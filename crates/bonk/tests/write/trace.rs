@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use super::*;
 
 fn write_trace(target: &Path, source: &Path, trace: &str) -> Result<Output, std::io::Error> {

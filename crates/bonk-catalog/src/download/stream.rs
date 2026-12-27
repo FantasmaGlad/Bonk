@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::io::Read;
 use std::sync::mpsc::{self, Receiver, SyncSender};
 

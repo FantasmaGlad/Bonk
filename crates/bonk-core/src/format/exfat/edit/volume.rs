@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use crate::block::BlockDevice;
 use crate::format::FormatError;
 use crate::format::exfat::edit::{ATTR_HIDDEN, ENTRY_BITMAP, IN_USE, VOLUME_DIRTY, VOLUME_FLAGS};

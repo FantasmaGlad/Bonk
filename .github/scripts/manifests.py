@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 FantasmaGlad
 """Usage: manifests.py <SHA256SUMS> <tag vX.Y.Z> <output directory>"""
 import json
 import re

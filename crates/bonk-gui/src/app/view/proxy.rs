@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use iced::widget::{Column, Row, column, text, text_input};
 use iced::{Element, Fill};
 

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::num::{IntErrorKind, ParseIntError};
 
 use bonk_ops::job::{BurnOptions, BurnRefusal};

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Mutex;

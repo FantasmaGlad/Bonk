@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 fn main() {
     println!("cargo:rerun-if-changed=assets/bonk.ico");
     println!("cargo:rerun-if-changed=build.rs");

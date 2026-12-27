@@ -45,4 +45,4 @@ After a change to `crates/bonk/assets/bonk-logo.png`, `python3 crates/bonk/asset
 
 Commits follow Conventional Commits, in lower case, with a scope: `fix(parser): reject truncated headers`.
 
-Contributions are accepted under the [MIT license](../LICENSE). Conduct follows the [code of conduct](CODE_OF_CONDUCT.md). Security issues follow [SECURITY.md](SECURITY.md).
+Contributions are accepted under the [MIT license](../LICENSE); a new source file opens with the two SPDX lines of the others ([LICENSING.md](LICENSING.md)). Conduct follows the [code of conduct](CODE_OF_CONDUCT.md). Security issues follow [SECURITY.md](SECURITY.md).

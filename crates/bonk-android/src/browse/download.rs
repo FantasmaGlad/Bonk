@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_hal::{Lang, format_size};
 use bonk_ui::browse::{BrowseMessage, DownloadState};
 use bonk_ui::catalog::{ChoiceSource, System};

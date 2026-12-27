@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_hal::Lang;
 
 const DESKTOPS: [(&str, &str, &str); 19] = [

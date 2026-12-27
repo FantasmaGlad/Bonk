@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use sha2::{Digest, Sha256};
 
 use crate::block::BlockDevice;

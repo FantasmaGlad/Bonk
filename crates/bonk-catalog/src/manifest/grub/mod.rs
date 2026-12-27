@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
 use bonk_core::vault::{self as core_vault, BiosGrub, GrubInfo, VaultBoot, VaultFamily};
 
 use super::{Asset, Grub, GrubBios};
