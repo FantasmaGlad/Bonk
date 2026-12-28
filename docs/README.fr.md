@@ -183,6 +183,10 @@ MIT : [LICENSE](../LICENSE). Licences des fichiers et des logiciels tiers : [LIC
 
 Signaler une faille comme indiqué dans [SECURITY.fr.md](SECURITY.fr.md). Contributions : [CONTRIBUTING.md](CONTRIBUTING.md). Conduite : [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
+## Discord
+
+Le [robot](https://discord.bonk-os.app) joue des commandes Bonk sur des machines simulées, trouve des images du catalogue et annonce ses changements : [l'ajouter à un serveur ou à un compte](https://discord.com/oauth2/authorize?client_id=1586737515727949866), ou [rejoindre le serveur](https://discord.bonk-os.app/join).
+
 ## Liens
 
 | Dépôt | Site | Contenu |

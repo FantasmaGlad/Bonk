@@ -183,6 +183,10 @@ MIT: [LICENSE](LICENSE). Licenses of the files and of the third-party software: 
 
 Report a vulnerability as described in [SECURITY.md](docs/SECURITY.md). Contributions: [CONTRIBUTING.md](docs/CONTRIBUTING.md). Conduct: [CODE_OF_CONDUCT.md](docs/CODE_OF_CONDUCT.md).
 
+## Discord
+
+The [bot](https://discord.bonk-os.app) runs Bonk commands on simulated machines, finds images of the catalog and announces its changes: [add it to a server or to an account](https://discord.com/oauth2/authorize?client_id=1586737515727949866), or [join the server](https://discord.bonk-os.app/join).
+
 ## Related
 
 | Repository | Website | Content |
