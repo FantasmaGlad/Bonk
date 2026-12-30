@@ -169,6 +169,7 @@ struct Scenario {
     cancel_on_host_format: bool,
     seen_elevation: Rc<Cell<Option<Elevation>>>,
     on_first_enumeration: Option<Rc<dyn Fn()>>,
+    on_unmount: Option<Rc<dyn Fn()>>,
     vars: Vec<(String, String)>,
     capabilities: Vec<Capability>,
     catalog: ServedCatalog,
@@ -193,6 +194,7 @@ impl Scenario {
             cancel_on_host_format: false,
             seen_elevation: Rc::new(Cell::new(None)),
             on_first_enumeration: None,
+            on_unmount: None,
             vars: Vec::new(),
             capabilities: Vec::new(),
             catalog: ServedCatalog::default(),
@@ -293,7 +295,11 @@ impl Scenario {
             self.unmount.clone(),
             Rc::clone(&self.seen_elevation),
         );
+        let hook = self.on_unmount.clone();
         Box::new(move |disk: &Disk, elevation| {
+            if let Some(hook) = &hook {
+                hook();
+            }
             seen.set(Some(elevation));
             log.borrow_mut().push(format!("unmount:{}", disk.id));
             unmount.clone().map_err(OpenTargetError::Unmount)

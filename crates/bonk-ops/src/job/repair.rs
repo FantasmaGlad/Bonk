@@ -48,7 +48,12 @@ pub fn repair(job: &RepairJob, deps: &Deps<'_>) -> Result<RepairDone, JobError> 
     }
     require_confirmation("repair", job.yes || job.force)?;
     let chosen = choose(&job.target, job.options, Access::ReadWrite, deps)?;
-    confirm_internal(&chosen, job.options, job.force)?;
+    confirm_internal(
+        &chosen,
+        job.options,
+        job.force,
+        "its partition table would be rewritten",
+    )?;
     let request = OpenRequest {
         options: job.options,
         access: Access::ReadWrite,

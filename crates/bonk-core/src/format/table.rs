@@ -157,7 +157,9 @@ fn gpt_entries(slots: &[Slot<'_>], len: usize) -> Vec<u8> {
     table
 }
 
-fn write_gpt(dev: &mut dyn BlockDevice, slots: &[Slot<'_>], ids: &Ids) -> Result<(), FormatError> {
+type Written = Vec<(u64, Vec<u8>)>;
+
+fn gpt_table(dev: &dyn BlockDevice, slots: &[Slot<'_>], ids: &Ids) -> Written {
     let block = u64::from(dev.block_size());
     let block_len = dev.block_size() as usize;
     let last = dev.size() / block - 1;
@@ -180,18 +182,72 @@ fn write_gpt(dev: &mut dyn BlockDevice, slots: &[Slot<'_>], ids: &Ids) -> Result
         entry_size: GPT_ENTRY_SIZE,
         table_crc,
     };
-    dev.write_at(backup_entries * block, &table)?;
-    dev.write_at(
-        last * block,
-        &gpt_header_bytes(block_len, &header(last, 1, backup_entries)),
-    )?;
-    dev.write_at(GPT_ENTRIES_LBA * block, &table)?;
-    dev.write_at(
-        block,
-        &gpt_header_bytes(block_len, &header(1, last, GPT_ENTRIES_LBA)),
-    )?;
-    dev.write_at(0, &protective_mbr(block_len, last))?;
-    Ok(())
+    let sector = |fields: &GptHeaderFields| gpt_header_bytes(block_len, fields);
+    vec![
+        (backup_entries * block, table.clone()),
+        (last * block, sector(&header(last, 1, backup_entries))),
+        (GPT_ENTRIES_LBA * block, table),
+        (block, sector(&header(1, last, GPT_ENTRIES_LBA))),
+        (0, protective_mbr(block_len, last)),
+    ]
+}
+
+fn mbr_table(
+    dev: &dyn BlockDevice,
+    slots: &[Slot<'_>],
+    ids: &Ids,
+    bios_boot: bool,
+) -> Result<Written, FormatError> {
+    let sector32 = |value: u64| {
+        u32::try_from(value).map_err(|_| {
+            FormatError::TooLarge(format!("sector {value}: beyond what MBR addresses"))
+        })
+    };
+    let entries = slots
+        .iter()
+        .map(|slot| {
+            Ok((
+                slot.mbr_type,
+                sector32(slot.part.first_lba)?,
+                sector32(slot.part.sectors())?,
+            ))
+        })
+        .collect::<Result<Vec<(u8, u32, u32)>, FormatError>>()?;
+    let mut sector = mbr_sector(dev.block_size() as usize, ids.disk_signature, &entries);
+    if bios_boot {
+        sector[..crate::boot::MBR.len()].copy_from_slice(crate::boot::MBR);
+        sector[446] = ACTIVE;
+    }
+    Ok(vec![(0, sector)])
+}
+
+fn table_of(
+    dev: &dyn BlockDevice,
+    kind: TableKind,
+    slots: &[Slot<'_>],
+    ids: &Ids,
+    bios_boot: bool,
+) -> Result<Written, FormatError> {
+    match kind {
+        TableKind::Gpt => Ok(gpt_table(dev, slots, ids)),
+        TableKind::Mbr => mbr_table(dev, slots, ids, bios_boot),
+    }
+}
+
+fn whole_drive<'a>(
+    dev: &dyn BlockDevice,
+    kind: TableKind,
+    fs: Filesystem,
+    label: Option<&'a str>,
+    ids: &Ids,
+) -> Result<Slot<'a>, FormatError> {
+    Ok(Slot {
+        part: plan(dev.size(), dev.block_size(), kind)?,
+        gpt_type: gpt_type(fs),
+        mbr_type: mbr_type(fs),
+        guid: ids.partition_guid,
+        name: label,
+    })
 }
 
 const ACTIVE: u8 = 0x80;
@@ -209,14 +265,8 @@ pub fn write_table(
             "BIOS boot code needs an MBR table".to_owned(),
         ));
     }
-    let part = plan(dev.size(), dev.block_size(), kind)?;
-    let slot = Slot {
-        part,
-        gpt_type: gpt_type(fs),
-        mbr_type: mbr_type(fs),
-        guid: ids.partition_guid,
-        name: label,
-    };
+    let slot = whole_drive(dev, kind, fs, label, ids)?;
+    let part = slot.part;
     write_slots(dev, kind, &[slot], ids, bios_boot)?;
     Ok(part)
 }
@@ -228,6 +278,7 @@ pub(crate) fn write_slots(
     ids: &Ids,
     bios_boot: bool,
 ) -> Result<(), FormatError> {
+    let table = table_of(dev, kind, slots, ids, bios_boot)?;
     let block = u64::from(dev.block_size());
     let size = dev.size();
     let first = slots.first().map_or(0, |slot| slot.part.first_lba * block);
@@ -239,44 +290,29 @@ pub(crate) fn write_slots(
     }
     let tail = ALIGNMENT.min(size - wiped);
     zero_range(dev, size - tail, tail)?;
-    match kind {
-        TableKind::Gpt => write_gpt(dev, slots, ids)?,
-        TableKind::Mbr => {
-            let sector32 = |value: u64| {
-                u32::try_from(value).map_err(|_| {
-                    FormatError::TooLarge(format!("sector {value}: beyond what MBR addresses"))
-                })
-            };
-            let entries = slots
-                .iter()
-                .map(|slot| {
-                    Ok((
-                        slot.mbr_type,
-                        sector32(slot.part.first_lba)?,
-                        sector32(slot.part.sectors())?,
-                    ))
-                })
-                .collect::<Result<Vec<(u8, u32, u32)>, FormatError>>()?;
-            let mut sector = mbr_sector(dev.block_size() as usize, ids.disk_signature, &entries);
-            if bios_boot {
-                sector[..crate::boot::MBR.len()].copy_from_slice(crate::boot::MBR);
-                sector[446] = ACTIVE;
-            }
-            dev.write_at(0, &sector)?;
-        }
+    for (at, bytes) in table {
+        dev.write_at(at, &bytes)?;
     }
     Ok(())
 }
 
-pub fn verify_bios_boot(dev: &dyn BlockDevice) -> Result<(), FormatError> {
-    let sector = read_range(dev, 0, 512)?;
-    if sector[..crate::boot::MBR.len()] == crate::boot::MBR[..] && sector[446] == ACTIVE {
-        Ok(())
-    } else {
-        Err(FormatError::Mismatch(
-            "MBR boot code read back differently".to_owned(),
-        ))
+pub fn verify_table(
+    dev: &dyn BlockDevice,
+    kind: TableKind,
+    fs: Filesystem,
+    label: Option<&str>,
+    ids: &Ids,
+    bios_boot: bool,
+) -> Result<(), FormatError> {
+    let slot = whole_drive(dev, kind, fs, label, ids)?;
+    for (at, bytes) in table_of(dev, kind, &[slot], ids, bios_boot)? {
+        if read_range(dev, at, bytes.len() as u64)? != bytes {
+            return Err(FormatError::Mismatch(format!(
+                "partition table read back differently at byte {at}"
+            )));
+        }
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -452,7 +488,10 @@ mod tests {
             &ids(),
             false,
         )?;
-        assert!(verify_bios_boot(&dev).is_err());
+        let verify = |dev: &MemoryDevice, boots| {
+            verify_table(dev, TableKind::Mbr, Filesystem::Fat32, None, &ids(), boots)
+        };
+        assert!(verify(&dev, true).is_err());
         write_table(
             &mut dev,
             TableKind::Mbr,
@@ -462,11 +501,47 @@ mod tests {
             true,
         )?;
         no_error(&dev);
-        verify_bios_boot(&dev)?;
+        verify(&dev, true)?;
         let sector = &dev.as_bytes()[..512];
         assert_eq!(&sector[..440], &crate::boot::MBR[..]);
         assert_eq!(sector[446], 0x80);
         assert_eq!(sector[440..444], ids().disk_signature.to_le_bytes());
+        Ok(())
+    }
+
+    #[test]
+    fn a_table_read_back_with_one_wrong_byte_is_refused() -> Result<(), Box<dyn std::error::Error>>
+    {
+        for (kind, sectors) in [
+            (TableKind::Mbr, &[0][..]),
+            (TableKind::Gpt, &[0, 1, 2, 33, 131_039, 131_070, 131_071]),
+        ] {
+            let mut dev = MemoryDevice::new(64 * MIB, 512)?;
+            let written = |dev: &MemoryDevice| {
+                verify_table(dev, kind, Filesystem::Exfat, Some("KEY"), &ids(), false)
+            };
+            write_table(
+                &mut dev,
+                kind,
+                Filesystem::Exfat,
+                Some("KEY"),
+                &ids(),
+                false,
+            )?;
+            written(&dev)?;
+            for sector in sectors {
+                let mut bytes = read_range(&dev, sector * 512, 512)?;
+                bytes[460] ^= 1;
+                dev.write_at(sector * 512, &bytes)?;
+                assert!(
+                    matches!(written(&dev), Err(FormatError::Mismatch(_))),
+                    "{kind:?}, sector {sector}"
+                );
+                bytes[460] ^= 1;
+                dev.write_at(sector * 512, &bytes)?;
+            }
+            written(&dev)?;
+        }
         Ok(())
     }
 

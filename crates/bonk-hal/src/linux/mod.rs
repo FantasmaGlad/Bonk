@@ -146,7 +146,7 @@ fn read_disk(ctx: &Context<'_>, dir: &Path, name: &str) -> Result<Option<Disk>, 
 
     let mut partitions = read_partitions(ctx, dir)?;
     let disk_mounts = ctx.mounts.of(&devnum, name);
-    if partitions.is_empty() && !disk_mounts.is_empty() {
+    if !disk_mounts.is_empty() {
         partitions.push(whole_disk_volume(&path, &udev, size_bytes, disk_mounts));
     }
 
@@ -154,20 +154,14 @@ fn read_disk(ctx: &Context<'_>, dir: &Path, name: &str) -> Result<Option<Disk>, 
         id: stable_id(&udev, name),
         path,
         model: model(dir, &udev, name),
-        serial: udev
-            .prop("ID_SERIAL_SHORT")
-            .map(str::to_owned)
-            .or_else(|| read_optional(&dir.join("device/serial"))),
+        serial: serial(dir, &udev),
         size_bytes,
         bus,
         kind,
         removable_flag: read_optional(&dir.join("removable")).as_deref() == Some("1"),
         logical_block_size: read_optional(&dir.join("queue/logical_block_size"))
             .and_then(|text| text.parse().ok()),
-        location: udev
-            .prop("ID_PATH_WITH_USB_REVISION")
-            .or_else(|| udev.prop("ID_PATH"))
-            .map(str::to_owned),
+        location: location(&udev),
         fs_type,
         holders: list_dir_optional(&dir.join("holders"))?,
         partitions,
@@ -281,6 +275,18 @@ fn model(dir: &Path, udev: &UdevRecord, name: &str) -> String {
     } else {
         collapsed
     }
+}
+
+fn serial(dir: &Path, udev: &UdevRecord) -> Option<String> {
+    udev.prop("ID_SERIAL_SHORT")
+        .map(str::to_owned)
+        .or_else(|| read_optional(&dir.join("device/serial")))
+}
+
+fn location(udev: &UdevRecord) -> Option<String> {
+    udev.prop("ID_PATH_WITH_USB_REVISION")
+        .or_else(|| udev.prop("ID_PATH"))
+        .map(str::to_owned)
 }
 
 fn stable_id(udev: &UdevRecord, name: &str) -> String {

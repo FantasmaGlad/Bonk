@@ -190,13 +190,7 @@ impl Layout {
         dev: &mut dyn BlockDevice,
         volume: &Volume<'_>,
     ) -> Result<(), FormatError> {
-        write_boot(
-            dev,
-            volume,
-            &self.geometry,
-            self.geometry.clusters - u64::from(self.used_clusters),
-            ROOT_CLUSTER + self.used_clusters,
-        )
+        write_boot(dev, volume, &self.geometry, self.used_clusters)
     }
 
     pub fn verify_structures(
@@ -204,7 +198,7 @@ impl Layout {
         dev: &dyn BlockDevice,
         volume: &Volume<'_>,
     ) -> Result<(), FormatError> {
-        fat32::verify_boot(dev, volume)?;
+        fat32::verify_boot(dev, volume, &self.geometry, self.used_clusters)?;
         let fat = self.fat_bytes();
         for copy in 0..FATS {
             let sector = self.geometry.reserved_sectors + copy * self.geometry.fat_sectors;

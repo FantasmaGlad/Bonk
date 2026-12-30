@@ -87,6 +87,31 @@ fn reply_shorter_than_it_announces_is_an_error() -> Result<(), BlockError> {
 }
 
 #[test]
+fn a_caching_page_past_the_end_of_a_long_reply_is_asked_for_alone() -> Result<(), BlockError> {
+    let first = [&HEADER[..], &[0x01, 200, 0x04], &[0; 185]].concat();
+    let split = [&HEADER[..], &[0x01, 184], &[0; 184], &[0x08, 18]].concat();
+    for mut truncated in [first, split] {
+        assert_eq!(truncated.len(), 192);
+        truncated[0] = 230;
+        let with_page = |flags| {
+            let mut fake = refusing(SENSE_ILLEGAL_REQUEST, ASC_INVALID_FIELD);
+            fake.mode_reply.clone_from(&truncated);
+            fake.caching_page = Some(mode_reply(&[&HEADER, &[0x08, 2, flags, 0]]));
+            fake
+        };
+        assert!(UsbDisk::open(&mut with_page(0x04))?.flush().is_err());
+        assert!(UsbDisk::open(&mut with_page(0))?.flush().is_ok());
+        let mut without_page = with_page(0);
+        without_page.caching_page = None;
+        assert!(UsbDisk::open(&mut without_page)?.flush().is_ok());
+        let mut broken = with_page(0);
+        broken.caching_page = Some(vec![7, 0, 0]);
+        assert!(UsbDisk::open(&mut broken)?.flush().is_err());
+    }
+    Ok(())
+}
+
+#[test]
 fn failure_while_asking_for_the_cache_is_an_error() -> Result<(), BlockError> {
     for (key, code) in [(3, 0x0C), (4, 0x44), (SENSE_ILLEGAL_REQUEST, 0x25)] {
         let mut fake = refusing(SENSE_ILLEGAL_REQUEST, ASC_INVALID_FIELD);

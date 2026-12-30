@@ -156,6 +156,11 @@ fn format_lines(done: &FormatDone, out: &mut dyn Write) -> std::io::Result<()> {
     }
     if done.verified {
         writeln!(out, "  Read-back: matches")?;
+    } else if !done.dry_run {
+        writeln!(
+            out,
+            "  Read-back: the table matches; the system wrote the file system"
+        )?;
     }
     Ok(())
 }

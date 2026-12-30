@@ -115,6 +115,27 @@ fn file_system_on_the_whole_disk_stays_visible() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_mount_of_the_whole_disk_counts_beside_its_partitions() -> Result<(), Box<dyn Error>> {
+    let fake = FakeRoot::new("enum")?;
+    desktop(&fake)?;
+    usb_stick(&fake)?;
+    let info = fs::read_to_string(fake.base().join("proc/self/mountinfo"))?;
+    let mounted = |on: &str| -> Result<Vec<Disk>, Box<dyn Error>> {
+        fake.mountinfo(&format!(
+            "{info}93 44 8:16 / {on} ro - iso9660 /dev/sdb ro\n"
+        ))?;
+        Ok(enumerate(&fake.roots())?)
+    };
+    let by_user = mounted("/run/media/u/LIVE")?;
+    let key = find(&by_user, "/dev/sdb")?;
+    assert_eq!(crate::target::mount_points(key), ["/run/media/u/LIVE"]);
+    assert!(verdict(key).is_writable());
+    let by_system = mounted("/run/live/medium")?;
+    assert!(!verdict(find(&by_system, "/dev/sdb")?).is_writable());
+    Ok(())
+}
+
+#[test]
 fn btrfs_mount_found_by_its_source() -> Result<(), Box<dyn Error>> {
     let fake = FakeRoot::new("enum")?;
     desktop(&fake)?;

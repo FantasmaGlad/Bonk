@@ -6,11 +6,13 @@ use crate::windows_facts::WindowsFacts;
 
 mod disks;
 mod ioctl;
+mod start;
 mod volumes;
 
 use disks::*;
 use ioctl::*;
 pub(super) use ioctl::{Handle, ioctl_raw, wide};
+use start::system_partition;
 pub(super) use volumes::read_volumes;
 
 const MAX_DISKS: u32 = 128;
@@ -32,6 +34,7 @@ pub(super) fn collect() -> Result<WindowsFacts, EnumerateError> {
     }
     Ok(WindowsFacts {
         system_drive: std::env::var("SystemDrive").ok(),
+        system_partition: system_partition(),
         disks,
         volumes: read_volumes().map_err(failed("volumes"))?,
     })

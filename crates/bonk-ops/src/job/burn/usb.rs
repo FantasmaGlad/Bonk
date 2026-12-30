@@ -53,6 +53,8 @@ impl UsbBurner {
             path,
             model: self.model.clone(),
             bus: Bus::Usb,
+            serial: None,
+            location: None,
             records: self.records.iter().copied().filter_map(kind_of).collect(),
             disc: self.disc.as_ref().map(|disc| Disc {
                 kind: disc.profile.and_then(kind_of),
@@ -125,6 +127,8 @@ mod tests {
             path: info.path,
             model: info.model,
             bus: info.bus,
+            serial: None,
+            location: None,
             records: probed.records.iter().copied().filter_map(kind_of).collect(),
             disc: Some(Disc {
                 kind: kind_of(0x09),

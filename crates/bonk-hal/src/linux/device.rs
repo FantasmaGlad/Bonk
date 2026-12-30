@@ -3,22 +3,21 @@
 
 use std::path::Path;
 
-use crate::disk::Bus;
+use crate::disk::{Bus, Disk, DiskKind};
 use crate::enumerate::EnumerateError;
+use crate::twins::tell_apart;
 
 use super::mounts::{MountIndex, parse_mountinfo};
 use super::sources::{canonical, list_dir, read_devnum, read_required, read_size};
 use super::udev::{UdevRecord, load_udev};
-use super::{LinuxRoots, model, natural_cmp, placed, stable_id};
+use super::{
+    LinuxRoots, location, model, natural_cmp, placed, serial, stable_id, whole_disk_volume,
+};
 
 #[derive(Debug)]
 pub struct Device {
-    pub id: String,
-    pub path: String,
-    pub model: String,
-    pub bus: Bus,
+    pub disk: Disk,
     pub udev: UdevRecord,
-    pub mount_points: Vec<String>,
     pub size_bytes: Option<u64>,
 }
 
@@ -32,7 +31,7 @@ pub fn devices(
     let sys_block = roots.sys.join("block");
     let mut names = list_dir(&sys_block)?;
     names.sort_by(|a, b| natural_cmp(a, b));
-    let mut found = Vec::new();
+    let (mut disks, mut media) = (Vec::new(), Vec::new());
     for name in names {
         let dir = sys_block.join(&name);
         let devnum = read_devnum(&dir)?;
@@ -40,18 +39,55 @@ pub fn devices(
         if !keep(&udev) {
             continue;
         }
-        let (_, bus) = placed(&canonical_sys, &dir, &name)?;
-        found.push(Device {
-            id: stable_id(&udev, &name),
-            path: format!("/dev/{name}"),
-            model: model(&dir, &udev, &name),
-            bus,
-            mount_points: mounts.of(&devnum, &name),
-            size_bytes: size(&dir, &name),
-            udev,
-        });
+        let place = placed(&canonical_sys, &dir, &name)?;
+        disks.push(described(
+            &dir,
+            &name,
+            &udev,
+            place,
+            mounts.of(&devnum, &name),
+        ));
+        media.push((udev, size(&dir, &name)));
     }
-    Ok(found)
+    tell_apart(&mut disks);
+    Ok(disks
+        .into_iter()
+        .zip(media)
+        .map(|(disk, (udev, size_bytes))| Device {
+            disk,
+            udev,
+            size_bytes,
+        })
+        .collect())
+}
+
+fn described(
+    dir: &Path,
+    name: &str,
+    udev: &UdevRecord,
+    (kind, bus): (DiskKind, Bus),
+    mounts: Vec<String>,
+) -> Disk {
+    let path = format!("/dev/{name}");
+    let mounted = Some(mounts).filter(|mounts| !mounts.is_empty());
+    Disk {
+        id: stable_id(udev, name),
+        model: model(dir, udev, name),
+        serial: serial(dir, udev),
+        size_bytes: 0,
+        bus,
+        kind,
+        removable_flag: true,
+        logical_block_size: None,
+        location: location(udev),
+        fs_type: None,
+        holders: Vec::new(),
+        partitions: mounted
+            .map(|mounts| whole_disk_volume(&path, udev, 0, mounts))
+            .into_iter()
+            .collect(),
+        path,
+    }
 }
 
 fn size(dir: &Path, name: &str) -> Option<u64> {

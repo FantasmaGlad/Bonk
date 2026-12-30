@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use bonk_core::analysis::{self, ImageReport};
+use bonk_core::codec::Format;
 use bonk_core::route::Refusal;
 use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Progress, VerifyError};
 use bonk_hal::{FilterOptions, evaluate};
@@ -18,8 +19,10 @@ use super::*;
 
 pub(in crate::job) fn confirm(job: &WriteJob, chosen: &Chosen) -> Result<(), JobError> {
     require_confirmation("write", job.yes || job.force)?;
-    confirm_internal(chosen, job.options, job.force)
+    confirm_internal(chosen, job.options, job.force, ERASED)
 }
+
+pub(in crate::job) const ERASED: &str = "all its data would be erased";
 
 pub(in crate::job) fn require_confirmation(
     operation: &str,
@@ -54,14 +57,45 @@ pub(in crate::job) fn rehearse(
     mode: WriteMode,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
-) -> Result<(), JobError> {
+) -> Result<Content, JobError> {
     let (mut source, info) = image_file.decoded()?;
     let mut report = guarded(deps, progress);
-    let (len, _) =
+    let (len, sha256) =
         engine::hash_source_ignoring(&mut source.reader, None, DEFAULT_CHUNK, &[], &mut report)
             .map_err(|e| map_verify_error(e, info.format))?;
     refuse_if_too_large(Some(len), available)?;
-    check_complete(image, len, mode)
+    check_complete(image, len, mode)?;
+    Ok(Content {
+        bytes: Some(len),
+        sha256: Some(sha256),
+    })
+}
+
+pub(in crate::job) fn refuse_changed_image(
+    write: &engine::WriteReport,
+    checked: &Content,
+) -> Result<(), JobError> {
+    let same = checked.bytes.is_none_or(|bytes| bytes == write.bytes)
+        && checked
+            .sha256
+            .as_ref()
+            .is_none_or(|sha256| *sha256 == write.sha256);
+    if same {
+        return Ok(());
+    }
+    Err(changed_image(&format!(
+        "{} bytes written, SHA-256 {}",
+        write.bytes, write.sha256
+    )))
+}
+
+pub(in crate::job) fn changed_image(found: &str) -> JobError {
+    fail(
+        Code::VerifyMismatch,
+        format!(
+            "the image changed between its check and the write: {found}; start again once nothing else writes to it"
+        ),
+    )
 }
 
 pub(in crate::job) fn check_sha256(
@@ -72,17 +106,7 @@ pub(in crate::job) fn check_sha256(
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<(), JobError> {
     let expected = normalize_sha256(expected)?;
-    let mut report = guarded(deps, progress);
-    let actual = engine::hash_stream(
-        &mut image.raw(),
-        Some(image.size()),
-        DEFAULT_CHUNK,
-        &mut report,
-    )
-    .map_err(|e| match e {
-        VerifyError::Cancelled => fail(Code::Cancelled, e),
-        _ => fail(Code::SourceUnreadable, format!("{}: {e}", path.display())),
-    })?;
+    let actual = file_sha256(image, path, deps, progress)?;
     if actual == expected {
         Ok(())
     } else {
@@ -91,6 +115,53 @@ pub(in crate::job) fn check_sha256(
             format!("{}: expected {expected}, computed {actual}", path.display()),
         ))
     }
+}
+
+pub(in crate::job) fn recheck_sha256(
+    image: &ImageFile,
+    path: &Path,
+    expected: &str,
+    written: Option<(Format, &str)>,
+    deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<(), JobError> {
+    let expected = normalize_sha256(expected)?;
+    let actual = match written {
+        Some((Format::Raw, sha256)) => sha256.to_owned(),
+        _ => file_sha256(image, path, deps, progress).map_err(|error| match error.code {
+            Code::Cancelled => fail(
+                Code::Cancelled,
+                "cancelled while the image was read again: written, not confirmed to match the given SHA-256",
+            ),
+            _ => error,
+        })?,
+    };
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(changed_image(&format!(
+            "SHA-256 {actual}, {expected} expected"
+        )))
+    }
+}
+
+fn file_sha256(
+    image: &ImageFile,
+    path: &Path,
+    deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<String, JobError> {
+    let mut report = guarded(deps, progress);
+    engine::hash_stream(
+        &mut image.raw(),
+        Some(image.size()),
+        DEFAULT_CHUNK,
+        &mut report,
+    )
+    .map_err(|e| match e {
+        VerifyError::Cancelled => fail(Code::Cancelled, e),
+        _ => fail(Code::SourceUnreadable, format!("{}: {e}", path.display())),
+    })
 }
 
 pub(in crate::job) fn analyze_source(
@@ -172,6 +243,7 @@ pub(in crate::job) fn confirm_internal(
     chosen: &Chosen,
     options: FilterOptions,
     force: bool,
+    consequence: &str,
 ) -> Result<(), JobError> {
     let Some(disk) = chosen.disk() else {
         return Ok(());
@@ -180,13 +252,13 @@ pub(in crate::job) fn confirm_internal(
         return Ok(());
     }
     if force {
-        log::warn!(target: "bonk::write", path = disk.path.as_str(), model = disk.model.as_str(); "internal disk: all its data will be erased, --force given");
+        log::warn!(target: "bonk::write", path = disk.path.as_str(), model = disk.model.as_str(), consequence = consequence; "internal disk: --force given");
         return Ok(());
     }
     Err(fail(
         Code::InternalConfirmationRequired,
         format!(
-            "{} ({}) is an internal disk: all its data would be erased. Add --force to confirm",
+            "{} ({}) is an internal disk: {consequence}. Add --force to confirm",
             disk.path, disk.model
         ),
     ))

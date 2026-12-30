@@ -20,7 +20,7 @@ pub enum Phase {
     Download,
     /// Waiting for system authorization.
     Authorize,
-    /// Check of the image hash, before touching the drive.
+    /// Check of the image hash, before touching the drive and again after writing it.
     Source,
     Erase,
     /// Writing the image.

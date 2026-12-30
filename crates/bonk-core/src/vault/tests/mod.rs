@@ -93,6 +93,83 @@ fn ubuntu_iso_leaves_its_slot_and_removal_erases_it() -> Result<(), FormatError>
     Ok(())
 }
 
+fn added_with_its_place(
+    dev: &mut MemoryDevice,
+    plan: &VaultPlan,
+) -> Result<crate::format::exfat::edit::Added, FormatError> {
+    let data = vec![9u8; 100_000];
+    add_image(
+        dev,
+        plan,
+        "ubuntu.iso",
+        data.len() as u64,
+        true,
+        &mut data.as_slice(),
+        &mut |_| true,
+    )
+}
+
+fn small(dev: &mut MemoryDevice, plan: &VaultPlan, name: &str) -> Result<(), FormatError> {
+    add_image(dev, plan, name, 4, false, &mut &b"left"[..], &mut |_| true).map(drop)
+}
+
+#[test]
+fn an_image_whose_place_cannot_be_recorded_is_taken_off() -> Result<(), FormatError> {
+    let mut dev = MemoryDevice::new(256 << 20, 512)?;
+    let plan = init(&mut dev, TableKind::Mbr)?;
+    let mut count = 0;
+    while small(&mut dev, &plan, &format!("filler-{count}")).is_ok() {
+        count += 1;
+    }
+    remove_image(&mut dev, &plan, &format!("filler-{}", count - 1))?;
+    assert!(matches!(
+        added_with_its_place(&mut dev, &plan),
+        Err(FormatError::TooLarge(what)) if what.starts_with("ubuntu.iso.bonk")
+    ));
+    assert!(images(&dev, &plan)?.is_empty());
+    remove_image(&mut dev, &plan, "filler-0")?;
+    added_with_its_place(&mut dev, &plan)?;
+    Ok(())
+}
+
+#[test]
+fn a_place_left_by_an_image_deleted_elsewhere_is_replaced() -> Result<(), FormatError> {
+    let mut dev = MemoryDevice::new(256 << 20, 512)?;
+    let plan = init(&mut dev, TableKind::Mbr)?;
+    small(&mut dev, &plan, "ubuntu.iso.bonk")?;
+    let added = added_with_its_place(&mut dev, &plan)?;
+    verify_image(&dev, &plan, &added, true, &mut |_| true)?;
+    assert!(matches!(
+        added_with_its_place(&mut dev, &plan),
+        Err(FormatError::Name(_))
+    ));
+    verify_image(&dev, &plan, &added, true, &mut |_| true)
+}
+
+#[test]
+fn the_recorded_place_of_an_image_is_read_back() -> Result<(), FormatError> {
+    let mut dev = MemoryDevice::new(256 << 20, 512)?;
+    let plan = init(&mut dev, TableKind::Mbr)?;
+    let added = added_with_its_place(&mut dev, &plan)?;
+    let verified = |dev: &MemoryDevice| verify_image(dev, &plan, &added, true, &mut |_| true);
+    verified(&dev)?;
+    let span = vault_span(&plan);
+    crate::format::exfat::edit::remove_file(&mut dev, span, "ubuntu.iso.bonk")?;
+    assert!(verified(&dev).is_err());
+    let elsewhere = location_file(added.volume_offset + 1);
+    add_image(
+        &mut dev,
+        &plan,
+        "ubuntu.iso.bonk",
+        elsewhere.len() as u64,
+        false,
+        &mut elsewhere.as_slice(),
+        &mut |_| true,
+    )?;
+    assert!(matches!(verified(&dev), Err(FormatError::Mismatch(_))));
+    Ok(())
+}
+
 #[test]
 fn updating_the_boot_keeps_the_isos() -> Result<(), FormatError> {
     let mut dev = MemoryDevice::new(256 << 20, 512)?;
@@ -123,7 +200,7 @@ fn updating_the_boot_keeps_the_isos() -> Result<(), FormatError> {
     assert_eq!(detect(&dev)?, Some(plan));
     let names: Vec<String> = images(&dev, &plan)?.into_iter().map(|f| f.path).collect();
     assert_eq!(names, ["debian-live.iso"]);
-    verify_image(&dev, &plan, "debian-live.iso", &added.sha256, &mut |_| true)?;
+    verify_image(&dev, &plan, &added, false, &mut |_| true)?;
     Ok(())
 }
 

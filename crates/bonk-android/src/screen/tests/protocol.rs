@@ -228,11 +228,13 @@ fn effect_samples(model: &mut Model) -> Vec<Value> {
                 Some("/proc/self/fd/43"),
                 false,
                 false,
+                false,
             )),
             Effect::RunVault(bonk_ui::vault::vault_args(
                 VaultAction::Update,
                 "usb-S1-001-002",
                 None,
+                false,
                 false,
                 false,
             )),

@@ -18,7 +18,7 @@ use crate::job::target::{OpenedForWriting, open_for_writing};
 use crate::job::translate::support_lost;
 use crate::job::types::{Deps, JobError, SCHEMA_VERSION, Target, TargetInfo, TraceIo, fail};
 use crate::job::verify::drop_cache_before_verify;
-use crate::job::write::{confirm_internal, require_confirmation};
+use crate::job::write::{ERASED, confirm_internal, require_confirmation};
 
 pub struct VaultInitJob {
     pub target: Target,
@@ -80,7 +80,9 @@ pub(super) fn write_vault(
         ));
     }
     vault::write_volumes(device, &plan, ids, boot).map_err(init_error)?;
-    device.flush().map_err(|e| fail(Code::FormatFailed, e))?;
+    device
+        .flush()
+        .map_err(|e| init_error(FormatError::Device(e)))?;
     drop_cache_before_verify(device);
     vault::verify(device, &plan, ids, boot).map_err(init_error)?;
     Ok(plan)
@@ -110,7 +112,7 @@ pub(super) fn init_done(
 }
 
 #[must_use]
-pub fn vault_init_writes(dry_run: bool, yes: bool, force: bool) -> bool {
+pub fn vault_writes(dry_run: bool, yes: bool, force: bool) -> bool {
     !dry_run && (yes || force)
 }
 
@@ -123,7 +125,7 @@ pub fn vault_init(job: &VaultInitJob, deps: &Deps<'_>) -> Result<VaultInitDone, 
         return Ok(init_done(job, chosen.info, planned, block, chosen.mounts));
     }
     require_confirmation("vault init", job.yes || job.force)?;
-    confirm_internal(&chosen, job.options, job.force)?;
+    confirm_internal(&chosen, job.options, job.force, ERASED)?;
     init_target(job, chosen, size, deps)
 }
 
