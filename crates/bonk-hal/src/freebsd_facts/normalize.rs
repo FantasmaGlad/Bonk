@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use super::{RawFacts, RawGeom, RawProvider, SOURCE};
 use crate::disk::{Bus, Disk, DiskKind, Partition};
 use crate::enumerate::EnumerateError;
+use crate::twins::{device_name, tell_apart};
 
 const NOT_HOLDERS: [&str; 8] = [
     "DISK",
@@ -276,11 +277,6 @@ pub fn normalize(facts: &RawFacts) -> Result<Vec<Disk>, EnumerateError> {
         .filter(|(geom, provider)| is_listed(geom, provider))
         .map(|(geom, provider)| disk_of(&index, &usage, geom, provider))
         .collect();
-    let ids: Vec<String> = disks.iter().map(|d| d.id.clone()).collect();
-    for disk in &mut disks {
-        if ids.iter().filter(|id| **id == disk.id).count() > 1 {
-            disk.id = format!("{}-{}", disk.id, disk.path.trim_start_matches("/dev/"));
-        }
-    }
+    tell_apart(&mut disks, device_name);
     Ok(disks)
 }

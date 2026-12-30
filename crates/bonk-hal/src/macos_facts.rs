@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::disk::{Bus, Disk, DiskKind, Partition};
 use crate::enumerate::{EnumerateError, SourceRead};
 use crate::redact;
+use crate::twins::{device_name, tell_apart};
 
 pub const SOURCE: &str = "macos:facts";
 
@@ -135,12 +136,7 @@ pub fn normalize(media: &[RawMedia]) -> Result<Vec<Disk>, EnumerateError> {
         });
     }
     mark_active_esp(media, &mut disks);
-    let ids: Vec<String> = disks.iter().map(|d| d.id.clone()).collect();
-    for disk in &mut disks {
-        if ids.iter().filter(|id| **id == disk.id).count() > 1 {
-            disk.id = format!("{}-{}", disk.id, disk.path.trim_start_matches("/dev/"));
-        }
-    }
+    tell_apart(&mut disks, device_name);
     Ok(disks)
 }
 

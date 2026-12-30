@@ -65,6 +65,47 @@ fn usb_stick(fake: &FakeRoot) -> Result<(), Box<dyn Error>> {
     fake.udev("8:17", "E:ID_FS_TYPE=vfat\nE:ID_FS_LABEL=KEY\n")
 }
 
+fn twin_stick(fake: &FakeRoot, id_path: &str) -> Result<(), Box<dyn Error>> {
+    let path = USB_PATH.replace("1-1", "1-2").replace("sdb", "sdc");
+    fake.disk("sdc", &path, "8:32", 31_260_672, &[("removable", "1\n")])?;
+    fake.udev(
+        "8:32",
+        &format!("S:disk/by-id/usb-SanDisk_Cruzer_Blade_4C530001-0:0\nE:ID_SERIAL_SHORT=4C530001\nE:ID_BUS=usb\n{id_path}"),
+    )
+}
+
+#[test]
+fn two_keys_with_one_serial_keep_an_identifier_each() -> Result<(), Box<dyn Error>> {
+    let fake = FakeRoot::new("twins")?;
+    usb_stick(&fake)?;
+    let alone = enumerate(&fake.roots())?;
+    assert_eq!(alone[0].id, "usb-SanDisk_Cruzer_Blade_4C530001-0:0");
+
+    twin_stick(
+        &fake,
+        "E:ID_PATH=pci-0000:00:14.0-usb-0:3:1.0-scsi-0:0:0:0\n",
+    )?;
+    let disks = enumerate(&fake.roots())?;
+    assert_eq!(
+        find(&disks, "/dev/sdb")?.id,
+        "usb-SanDisk_Cruzer_Blade_4C530001-0:0-pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0"
+    );
+    assert_eq!(
+        find(&disks, "/dev/sdc")?.id,
+        "usb-SanDisk_Cruzer_Blade_4C530001-0:0-pci-0000:00:14.0-usb-0:3:1.0-scsi-0:0:0:0"
+    );
+
+    let unplaced = FakeRoot::new("twins-unplaced")?;
+    usb_stick(&unplaced)?;
+    twin_stick(&unplaced, "")?;
+    let disks = enumerate(&unplaced.roots())?;
+    assert_eq!(
+        find(&disks, "/dev/sdc")?.id,
+        "usb-SanDisk_Cruzer_Blade_4C530001-0:0-sdc"
+    );
+    Ok(())
+}
+
 fn verdict(disk: &Disk) -> Eligibility {
     evaluate(disk, FilterOptions::default())
 }

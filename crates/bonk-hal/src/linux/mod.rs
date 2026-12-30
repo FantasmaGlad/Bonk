@@ -18,6 +18,7 @@ use std::time::Instant;
 
 use crate::disk::{Bus, Disk, DiskKind, Partition};
 use crate::enumerate::EnumerateError;
+use crate::twins::{device_name, tell_apart};
 
 use mounts::{MountIndex, active_swaps, parse_mountinfo};
 use sources::{
@@ -73,7 +74,10 @@ pub fn enumerate(roots: &LinuxRoots) -> Result<Vec<Disk>, EnumerateError> {
         candidates = names.len(), mounts = mounts.len(), swaps = ctx.swaps.len();
         "enumerating block devices"
     );
-    let disks = read_disks(&ctx, &sys_block, names)?;
+    let mut disks = read_disks(&ctx, &sys_block, names)?;
+    tell_apart(&mut disks, |disk| {
+        disk.location.clone().unwrap_or_else(|| device_name(disk))
+    });
     log::debug!(
         target: "bonk_hal::linux",
         disks = disks.len(), millis = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);

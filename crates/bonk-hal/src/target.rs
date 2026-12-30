@@ -73,6 +73,14 @@ impl fmt::Display for OpenTargetError {
 
 impl std::error::Error for OpenTargetError {}
 
+fn has_a_twin(disk: &Disk, disks: &[Disk]) -> bool {
+    disks.iter().any(|other| {
+        other.path != disk.path
+            && other.serial == disk.serial
+            && other.size_bytes == disk.size_bytes
+    })
+}
+
 pub fn reverify<'a>(
     expected: &TargetIdentity,
     disks: &'a [Disk],
@@ -87,7 +95,8 @@ pub fn reverify<'a>(
         return Err(OpenTargetError::Refused(verdict));
     }
     let actual = TargetIdentity::from(disk);
-    if actual != *expected {
+    let moved = has_a_twin(disk, disks) && actual.location != expected.location;
+    if actual != *expected || moved {
         return Err(OpenTargetError::IdentityChanged {
             expected: Box::new(expected.clone()),
             actual: Box::new(actual),
@@ -172,6 +181,31 @@ mod tests {
         let expected = TargetIdentity::from(&with_serial);
         with_serial.location = Some("b".to_owned());
         assert!(reverify(&expected, &[with_serial], FilterOptions::default()).is_ok());
+    }
+
+    #[test]
+    fn beside_a_twin_the_location_counts_even_with_a_serial() {
+        let placed = |id: &str, path: &str, location: &str| {
+            let mut key = usb();
+            id.clone_into(&mut key.id);
+            path.clone_into(&mut key.path);
+            key.location = Some(location.to_owned());
+            key
+        };
+        let before = [
+            placed("usb-a-1", r"\\.\PhysicalDrive1", "left"),
+            placed("usb-a-2", r"\\.\PhysicalDrive2", "right"),
+        ];
+        let expected = TargetIdentity::from(&before[0]);
+        assert!(reverify(&expected, &before, FilterOptions::default()).is_ok());
+        let renumbered = [
+            placed("usb-a-1", r"\\.\PhysicalDrive1", "right"),
+            placed("usb-a-2", r"\\.\PhysicalDrive2", "left"),
+        ];
+        assert!(matches!(
+            reverify(&expected, &renumbered, FilterOptions::default()),
+            Err(OpenTargetError::IdentityChanged { .. })
+        ));
     }
 
     #[test]

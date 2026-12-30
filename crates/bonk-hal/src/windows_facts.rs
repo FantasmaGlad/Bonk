@@ -8,6 +8,7 @@ use crate::disk::{Bus, Disk, DiskKind, Partition};
 use crate::enumerate::{EnumerateError, SourceRead};
 use crate::redact;
 use crate::safety::Exclusion;
+use crate::twins::tell_apart;
 
 pub const SOURCE: &str = "windows:facts";
 
@@ -160,7 +161,7 @@ pub fn normalize(facts: &WindowsFacts) -> Result<Vec<Disk>, EnumerateError> {
         return Err(malformed("no enumerated disk holds the system volume"));
     }
     let mut disks: Vec<Disk> = facts.disks.iter().map(|raw| host.disk(raw)).collect();
-    disambiguate(&mut disks);
+    tell_apart(&mut disks, number_of);
     Ok(disks)
 }
 
@@ -254,14 +255,8 @@ impl Host<'_> {
     }
 }
 
-fn disambiguate(disks: &mut [Disk]) {
-    let ids: Vec<String> = disks.iter().map(|d| d.id.clone()).collect();
-    for disk in disks.iter_mut() {
-        if ids.iter().filter(|id| **id == disk.id).count() > 1 {
-            let number = disk.path.rsplit("PhysicalDrive").next().unwrap_or_default();
-            disk.id = format!("{}-{number}", disk.id);
-        }
-    }
+fn number_of(disk: &Disk) -> String {
+    disk_number(&disk.path).map_or_else(String::new, |number| number.to_string())
 }
 
 #[must_use]
