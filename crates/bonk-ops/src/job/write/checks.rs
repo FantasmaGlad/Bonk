@@ -18,8 +18,10 @@ use super::*;
 
 pub(in crate::job) fn confirm(job: &WriteJob, chosen: &Chosen) -> Result<(), JobError> {
     require_confirmation("write", job.yes || job.force)?;
-    confirm_internal(chosen, job.options, job.force)
+    confirm_internal(chosen, job.options, job.force, ERASED)
 }
+
+pub(in crate::job) const ERASED: &str = "all its data would be erased";
 
 pub(in crate::job) fn require_confirmation(
     operation: &str,
@@ -172,6 +174,7 @@ pub(in crate::job) fn confirm_internal(
     chosen: &Chosen,
     options: FilterOptions,
     force: bool,
+    consequence: &str,
 ) -> Result<(), JobError> {
     let Some(disk) = chosen.disk() else {
         return Ok(());
@@ -180,13 +183,13 @@ pub(in crate::job) fn confirm_internal(
         return Ok(());
     }
     if force {
-        log::warn!(target: "bonk::write", path = disk.path.as_str(), model = disk.model.as_str(); "internal disk: all its data will be erased, --force given");
+        log::warn!(target: "bonk::write", path = disk.path.as_str(), model = disk.model.as_str(), consequence = consequence; "internal disk: --force given");
         return Ok(());
     }
     Err(fail(
         Code::InternalConfirmationRequired,
         format!(
-            "{} ({}) is an internal disk: all its data would be erased. Add --force to confirm",
+            "{} ({}) is an internal disk: {consequence}. Add --force to confirm",
             disk.path, disk.model
         ),
     ))

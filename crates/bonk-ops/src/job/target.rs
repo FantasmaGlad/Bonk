@@ -268,18 +268,23 @@ fn open_disk(
         ..
     } = request;
     let identity = TargetIdentity::from(disk);
+    let found_again = || -> Result<Disk, JobError> {
+        let disks = enumerate(deps)?;
+        reverify(&identity, &disks, options, access)
+            .cloned()
+            .map_err(map_open_target)
+    };
     let prepared = (deps.io.prepare)(Path::new(&disk.path), access, elevation);
     if (deps.io.cancelled)() {
         return Err(fail(Code::Cancelled, "cancelled before opening the disk"));
     }
     prepared.map_err(open_error)?;
     let unmounted = if access == Access::ReadWrite {
-        (deps.io.unmount)(disk, elevation).map_err(map_open_target)?
+        (deps.io.unmount)(&found_again()?, elevation).map_err(map_open_target)?
     } else {
         Vec::new()
     };
-    let fresh = enumerate(deps)?;
-    let again = reverify(&identity, &fresh, options, access).map_err(map_open_target)?;
+    let again = found_again()?;
     let opened = (deps.io.open_node)(Path::new(&again.path), access, elevation);
     if (deps.io.cancelled)() {
         return Err(fail(Code::Cancelled, "cancelled before opening the disk"));

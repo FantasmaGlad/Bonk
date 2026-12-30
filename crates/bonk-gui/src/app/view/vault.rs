@@ -6,10 +6,9 @@ use bonk_hal::{Disk, Lang, format_size};
 use iced::Element;
 use iced::widget::{button, column, progress_bar, row, text};
 
-use bonk_ui::disk as disk_text;
+use bonk_ui::outcome;
 use bonk_ui::text as phrases;
-use bonk_ui::vault::{VaultAction, VaultWords};
-use bonk_ui::{outcome, recap};
+use bonk_ui::vault::{VaultAction, VaultConfirmation, VaultWords};
 
 use crate::theme;
 
@@ -67,7 +66,7 @@ impl App {
             ]
             .spacing(8)
             .into(),
-            VaultState::Confirming { .. } => confirming(lang, &words, disk),
+            VaultState::Confirming { .. } => confirming(lang, self.vault_confirmation()?),
             VaultState::Ready { images, .. } => ready(lang, &words, images, self.network_closed()),
             VaultState::Finished { outcome, .. } => column![
                 text(outcome::message_with_explain(lang, outcome)).size(13),
@@ -111,22 +110,24 @@ fn busy<'a>(
     panel.into()
 }
 
-fn confirming<'a>(lang: Lang, words: &VaultWords, disk: &Disk) -> Element<'a, Message> {
-    column![
-        text(disk_text::summary(lang, disk)).size(13),
-        text(recap::warning(lang)).size(13).color(theme::muted()),
-        row![
-            action_button(words.erase, Some(VaultMessage::ConfirmPrepare), true),
-            action_button(
-                lang.pick("Cancel", "Annuler"),
-                Some(VaultMessage::Open),
-                false
-            ),
-        ]
-        .spacing(8),
-    ]
-    .spacing(8)
-    .into()
+fn confirming<'a>(lang: Lang, asked: VaultConfirmation) -> Element<'a, Message> {
+    let mut panel = column![].spacing(8);
+    for line in asked.lines {
+        panel = panel.push(text(line).size(13));
+    }
+    panel
+        .push(
+            row![
+                action_button(asked.button, Some(VaultMessage::Confirm), true),
+                action_button(
+                    lang.pick("Cancel", "Annuler"),
+                    Some(VaultMessage::Open),
+                    false
+                ),
+            ]
+            .spacing(8),
+        )
+        .into()
 }
 
 fn offline_note<'a>(words: &VaultWords, offline: bool) -> Option<Element<'a, Message>> {

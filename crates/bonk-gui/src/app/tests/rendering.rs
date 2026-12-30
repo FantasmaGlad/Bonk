@@ -330,7 +330,11 @@ fn captures_vault(dir: &std::path::Path) -> Capture {
         ),
         (
             "window-vault-confirm",
-            VaultState::Confirming { disk_id: disk_id() },
+            VaultState::Confirming {
+                disk_id: disk_id(),
+                action: bonk_ui::vault::VaultAction::Prepare,
+                iso: None,
+            },
         ),
     ] {
         vault_app.vault = state;
@@ -350,6 +354,8 @@ fn vault_shows_under_its_disk() {
     assert!(shows(&app, "archlinux-x86_64.iso"));
     app.vault = VaultState::Confirming {
         disk_id: "usb-key".to_owned(),
+        action: bonk_ui::vault::VaultAction::Prepare,
+        iso: None,
     };
     assert!(shows(&app, "Effacer et préparer") || shows(&app, "Erase and prepare"));
     app.vault = VaultState::NotVault {

@@ -6,7 +6,7 @@ use std::path::Path;
 use bonk_core::format::FormatError;
 use bonk_core::vault;
 use bonk_core::write::{Control, PacedFlush, Phase, Progress};
-use bonk_hal::{Access, Elevation, FilterOptions};
+use bonk_hal::{Elevation, FilterOptions};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -17,7 +17,7 @@ use crate::job::translate::guarded;
 use crate::job::translate::support_lost;
 use crate::job::types::{Deps, JobError, SCHEMA_VERSION, Target, TargetInfo, TraceIo, fail};
 use crate::job::verify::drop_cache_before_verify;
-use crate::job::write::require_yes;
+use crate::job::write::require_confirmation;
 
 use super::*;
 
@@ -28,6 +28,7 @@ pub struct VaultAddJob {
     pub options: FilterOptions,
     pub trace_io: Option<TraceIo>,
     pub yes: bool,
+    pub force: bool,
     pub elevation: Elevation,
     pub families: Vec<vault::VaultFamily>,
 }
@@ -56,6 +57,7 @@ pub struct VaultRemoveJob {
     pub options: FilterOptions,
     pub trace_io: Option<TraceIo>,
     pub yes: bool,
+    pub force: bool,
     pub elevation: Elevation,
 }
 
@@ -143,15 +145,9 @@ pub fn vault_add(
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<VaultAddDone, JobError> {
     let (name, size, kind) = vault_source(&job.source, job.name.as_deref(), &job.families)?;
-    require_yes("vault add", job.yes)?;
-    let (mut device, info, plan) = open_vault(
-        &job.target,
-        Access::ReadWrite,
-        job.options,
-        job.elevation,
-        job.trace_io,
-        deps,
-    )?;
+    require_confirmation("vault add", job.yes || job.force)?;
+    let request = OpenRequest::read_write(job.options, job.elevation, job.trace_io, None);
+    let (mut device, info, plan) = open_vault(&job.target, &request, job.force, deps)?;
     refuse_unknown_family(&*device, &plan, &name, &kind)?;
     let _awake = keep_awake(&info, deps, "Adding a file to a vault");
     let mut file = std::fs::File::open(&job.source).map_err(|e| {
@@ -236,15 +232,9 @@ fn add_and_verify(
 }
 
 pub fn vault_remove(job: &VaultRemoveJob, deps: &Deps<'_>) -> Result<VaultRemoveDone, JobError> {
-    require_yes("vault remove", job.yes)?;
-    let (mut device, info, plan) = open_vault(
-        &job.target,
-        Access::ReadWrite,
-        job.options,
-        job.elevation,
-        job.trace_io,
-        deps,
-    )?;
+    require_confirmation("vault remove", job.yes || job.force)?;
+    let request = OpenRequest::read_write(job.options, job.elevation, job.trace_io, None);
+    let (mut device, info, plan) = open_vault(&job.target, &request, job.force, deps)?;
     let freed = vault::remove_image(&mut *device, &plan, &job.name).map_err(edit_error)?;
     device.flush().map_err(|e| fail(Code::WriteFailed, e))?;
     log::info!(target: "bonk::write", name = job.name.as_str(); "vault remove finished");

@@ -18,7 +18,7 @@ use crate::logging::iso8601;
 
 mod redact;
 
-use redact::{redact, sanitize_reads, serials};
+use redact::{masked, redact, sanitize_reads, serials};
 
 const SCHEMA_VERSION: u32 = 1;
 
@@ -150,6 +150,7 @@ pub(crate) fn build_with_capture(
         Ok(disks) => (true, None, disks.as_slice()),
         Err(error) => (false, Some(error.to_string()), [].as_slice()),
     };
+    let shown = shown(disks, args.include_serials);
     let report = Report {
         schema_version: SCHEMA_VERSION,
         generated_at: iso8601(env.now),
@@ -173,7 +174,7 @@ pub(crate) fn build_with_capture(
         enumeration: Enumeration {
             ok,
             error,
-            disks: entries(disks),
+            disks: entries(&shown),
         },
         capture: reads.map(|reads| Capture {
             schema_version: 1,
@@ -186,6 +187,14 @@ pub(crate) fn build_with_capture(
         redact(&mut value, &serials(disks, reads), env.user.as_deref());
     }
     Ok(value)
+}
+
+fn shown(disks: &[Disk], include_serials: bool) -> Vec<Disk> {
+    if include_serials {
+        disks.to_vec()
+    } else {
+        disks.iter().map(masked).collect()
+    }
 }
 
 fn entries(disks: &[Disk]) -> Vec<Entry<'_>> {

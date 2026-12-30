@@ -175,7 +175,7 @@ pub const CATALOG: &[Entry] = &[
         title: "Confirmation required for an internal disk",
         title_fr: "Confirmation requise pour un disque interne",
         causes: &["a write to an internal disk without `--force`: `--yes` is not enough"],
-        remedy: "Check the target with `bonk info <disk>`: all its data will be lost. Run again with `--force` to confirm.",
+        remedy: "Check the target with `bonk info <disk>`: a write, a format or `bonk vault init` erases all its data. Run again with `--force` to confirm.",
     },
     Entry {
         code: Code::DiscRefused,

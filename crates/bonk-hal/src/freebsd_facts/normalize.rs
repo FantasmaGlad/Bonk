@@ -231,13 +231,13 @@ fn disk_of(index: &Index<'_>, usage: &Usage, geom: &RawGeom, provider: &RawProvi
     let (bus, kind) = placement(index.facts, geom, &provider.name);
     let raw = index.partitions_of(&provider.name);
     let mut partitions: Vec<Partition> = raw.iter().map(|p| partition_of(usage, p)).collect();
-    if partitions.is_empty() && usage.mounts.contains_key(&provider.name) {
-        partitions.push(partition_of(usage, provider));
-    }
     if partitions.iter().any(|p| p.is_system_volume) {
         for (partition, raw) in partitions.iter_mut().zip(&raw) {
             partition.is_active_esp = raw.kind.as_deref() == Some("efi");
         }
+    }
+    if usage.mounts.contains_key(&provider.name) {
+        partitions.push(partition_of(usage, provider));
     }
     Disk {
         id: stable_id(provider, bus),

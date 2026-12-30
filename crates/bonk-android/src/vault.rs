@@ -197,6 +197,7 @@ fn add_job(target: Target, request: &Request<'_>) -> VaultAddJob {
         options: FilterOptions::default(),
         trace_io: None,
         yes: true,
+        force: false,
         elevation: Elevation::Never,
         families: families(),
     }
@@ -211,6 +212,7 @@ fn update_job(target: Target, boot: VaultBoot, grub: GrubInfo) -> VaultUpdateJob
         trace_io: None,
         dry_run: false,
         yes: true,
+        force: false,
         elevation: Elevation::Never,
     }
 }

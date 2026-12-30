@@ -12,7 +12,7 @@ use super::target::{Chosen, OpenRequest, choose};
 use super::target::{OpenedForWriting, open_for_writing};
 use super::types::{Deps, FormatDone, JobError, SCHEMA_VERSION, Target, TargetInfo, TraceIo, fail};
 use super::verify::drop_cache_before_verify;
-use super::write::{confirm_internal, require_confirmation};
+use super::write::{ERASED, confirm_internal, require_confirmation};
 use crate::errors::Code;
 
 mod host;
@@ -206,7 +206,7 @@ pub fn format(job: &FormatJob, deps: &Deps<'_>) -> Result<FormatDone, JobError> 
         return Ok(done(job, &settled, chosen.info, chosen.mounts));
     }
     require_confirmation("format", job.yes || job.force)?;
-    confirm_internal(&chosen, job.options, job.force)?;
+    confirm_internal(&chosen, job.options, job.force, ERASED)?;
     format_target(job, chosen, settled, deps)
 }
 

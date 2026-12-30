@@ -5,18 +5,102 @@ use bonk_hal::redact::{HIDDEN, SERIAL, USER};
 use bonk_hal::{Disk, SourceRead};
 use serde_json::Value;
 
-pub(super) fn serials<'a>(disks: &'a [Disk], reads: Option<&'a [SourceRead]>) -> Vec<&'a str> {
-    disks
-        .iter()
-        .filter_map(|disk| disk.serial.as_deref())
-        .chain(reads.unwrap_or_default().iter().flat_map(serials_read))
-        .filter(|serial| serial.chars().count() >= 4)
-        .collect()
+const DISTINCTIVE: usize = 4;
+const NAMED_BY_HARDWARE: [&str; 4] = ["wwn-", "nvme-eui.", "nvme-uuid.", "nvme-nvme."];
+const NAMED_BY_WINDOWS: &str = "disk-";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Hidden(String);
+
+impl Hidden {
+    fn spellings(serial: &str) -> Vec<Self> {
+        let serial = serial.trim().to_ascii_lowercase();
+        let joined = serial.split_whitespace().collect::<Vec<_>>().join("_");
+        let mut spelled = vec![bonk_hal::windows_facts::lowered(&serial), joined, serial];
+        spelled.sort();
+        spelled.dedup();
+        spelled
+            .into_iter()
+            .filter(|text| !text.is_empty())
+            .map(Self)
+            .collect()
+    }
+
+    fn is_distinctive(&self) -> bool {
+        self.0.chars().count() >= DISTINCTIVE
+    }
+
+    fn is_at(&self, text: &str, at: usize) -> bool {
+        let joins = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric());
+        self.is_distinctive()
+            || !(joins(text[..at].chars().next_back())
+                || joins(text[at + self.0.len()..].chars().next()))
+    }
 }
 
-const UDEV_SENSITIVE_KEYS: [&str; 11] = [
-    "ID_SERIAL",
-    "ID_SERIAL_SHORT",
+fn mask(text: &str, hidden: &[Hidden]) -> String {
+    let mut masked = text.to_owned();
+    for word in hidden {
+        let lower = masked.to_ascii_lowercase();
+        let mut kept = String::with_capacity(masked.len());
+        let mut from = 0;
+        for (at, found) in lower.match_indices(&word.0) {
+            if word.is_at(&lower, at) {
+                kept.push_str(&masked[from..at]);
+                kept.push_str(SERIAL);
+                from = at + found.len();
+            }
+        }
+        kept.push_str(&masked[from..]);
+        masked = kept;
+    }
+    masked
+}
+
+fn mask_id(id: &str, serial: Option<&str>, location: Option<&str>) -> String {
+    if let Some(prefix) = NAMED_BY_HARDWARE
+        .iter()
+        .find(|known| id.starts_with(**known))
+    {
+        return format!("{prefix}{SERIAL}");
+    }
+    match serial {
+        Some(serial) => mask(id, &longest_first(Hidden::spellings(serial))),
+        None if location.is_none() && id.starts_with(NAMED_BY_WINDOWS) => {
+            format!("{NAMED_BY_WINDOWS}{SERIAL}")
+        }
+        None => id.to_owned(),
+    }
+}
+
+pub(super) fn masked(disk: &Disk) -> Disk {
+    let hidden = longest_first(disk.serial.iter().flat_map(|s| Hidden::spellings(s)));
+    Disk {
+        id: mask_id(&disk.id, disk.serial.as_deref(), disk.location.as_deref()),
+        serial: disk.serial.as_ref().map(|_| SERIAL.to_owned()),
+        location: disk.location.as_deref().map(|port| mask(port, &hidden)),
+        ..disk.clone()
+    }
+}
+
+fn longest_first(hidden: impl IntoIterator<Item = Hidden>) -> Vec<Hidden> {
+    let mut hidden: Vec<Hidden> = hidden.into_iter().collect();
+    hidden.sort_by_key(|word| std::cmp::Reverse(word.0.len()));
+    hidden
+}
+
+pub(super) fn serials(disks: &[Disk], reads: Option<&[SourceRead]>) -> Vec<Hidden> {
+    longest_first(
+        disks
+            .iter()
+            .filter_map(|disk| disk.serial.as_deref())
+            .chain(reads.unwrap_or_default().iter().flat_map(serials_read))
+            .flat_map(Hidden::spellings)
+            .filter(Hidden::is_distinctive),
+    )
+}
+
+const UDEV_SENSITIVE_KEYS: [&str; 9] = [
     "ID_WWN",
     "ID_WWN_WITH_EXTENSION",
     "ID_FS_UUID",
@@ -28,19 +112,25 @@ const UDEV_SENSITIVE_KEYS: [&str; 11] = [
     "ID_FS_LABEL_ENC",
 ];
 
+fn udev_serials(text: &str) -> impl Iterator<Item = &str> {
+    text.lines()
+        .filter_map(|line| line.strip_prefix("E:ID_SERIAL_SHORT="))
+}
+
 fn sanitize_udev(text: &str) -> String {
+    let hidden = longest_first(udev_serials(text).flat_map(Hidden::spellings));
     text.lines()
         .map(|line| {
             if let Some(entry) = line.strip_prefix("E:")
                 && let Some((key, _)) = entry.split_once('=')
-                && UDEV_SENSITIVE_KEYS.contains(&key)
             {
-                let token = if key.starts_with("ID_SERIAL") {
-                    SERIAL
+                return if key.contains("SERIAL") {
+                    format!("E:{key}={SERIAL}")
+                } else if UDEV_SENSITIVE_KEYS.contains(&key) {
+                    format!("E:{key}={HIDDEN}")
                 } else {
-                    HIDDEN
+                    line.to_owned()
                 };
-                return format!("E:{key}={token}");
             }
             if let Some(link) = line.strip_prefix("S:")
                 && [
@@ -56,7 +146,7 @@ fn sanitize_udev(text: &str) -> String {
                 let (dir, _) = link.rsplit_once('/').unwrap_or(("", link));
                 return format!("S:{dir}/{HIDDEN}");
             }
-            line.to_owned()
+            mask(line, &hidden)
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -70,10 +160,7 @@ fn serials_read(read: &SourceRead) -> Vec<&str> {
     if !read.path.contains(bonk_hal::UDEV_DATA) {
         return Vec::new();
     }
-    content
-        .lines()
-        .filter_map(|line| line.strip_prefix("E:ID_SERIAL_SHORT="))
-        .collect()
+    udev_serials(content).collect()
 }
 
 pub(super) fn sanitize_reads(reads: &[SourceRead]) -> Vec<SourceRead> {
@@ -107,14 +194,10 @@ pub(super) fn sanitize_reads(reads: &[SourceRead]) -> Vec<SourceRead> {
         .collect()
 }
 
-pub(super) fn redact(value: &mut Value, serials: &[&str], user: Option<&str>) {
+pub(super) fn redact(value: &mut Value, serials: &[Hidden], user: Option<&str>) {
     match value {
         Value::String(text) => {
-            for serial in serials {
-                if text.contains(serial) {
-                    *text = text.replace(serial, SERIAL);
-                }
-            }
+            *text = mask(text, serials);
             if let Some(user) = user.filter(|u| u.chars().count() >= 3)
                 && text.contains('/')
                 && text.split('/').any(|part| part == user)

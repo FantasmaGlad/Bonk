@@ -77,6 +77,7 @@ fn add(
         options: args.common.write_options(),
         trace_io: args.common.trace_io.map(TraceIo::from),
         yes: args.yes,
+        force: args.internal.force,
         elevation: args.common.elevate.into(),
         families: families(args, access)?,
     };
@@ -101,10 +102,10 @@ fn source(
     let Some(id) = &args.image else {
         return Ok(args.iso.clone().unwrap_or_default());
     };
-    if !args.yes {
+    if !args.yes && !args.internal.force {
         return Err(JobError {
             code: Code::ConfirmationRequired,
-            message: "nothing downloaded or written without --yes".to_owned(),
+            message: "nothing downloaded or written without --yes or --force".to_owned(),
         });
     }
     let request = download::Request {

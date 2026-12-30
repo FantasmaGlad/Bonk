@@ -142,11 +142,13 @@ pub fn normalize(media: &[RawMedia]) -> Result<Vec<Disk>, EnumerateError> {
 
 fn disk_of(media: &[RawMedia], whole: &RawMedia) -> Disk {
     let (bus, kind) = bus_of(whole);
-    let partitions = media
+    let mut partitions: Vec<Partition> = media
         .iter()
         .filter(|m| !m.whole && m.parent == whole.device && !synthesized(m))
         .map(|part| partition_of(media, part))
         .collect();
+    partitions
+        .extend(Some(partition_of(media, whole)).filter(|volume| !volume.mount_points.is_empty()));
     Disk {
         id: stable_id(whole, bus),
         path: format!("/dev/{}", whole.device),
@@ -351,6 +353,22 @@ mod tests {
             evaluate(&disks[1], FilterOptions::default()),
             Eligibility::Offered { .. }
         ));
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_system_on_the_whole_disk_shows_its_mount() -> Result<(), EnumerateError> {
+        for (mount, offered) in [("/Volumes/KEY", true), ("/private/var/data", false)] {
+            let mut media = mac();
+            media[5].mount = Some(mount.to_owned());
+            media[5].file_system = Some("msdos".to_owned());
+            media.truncate(6);
+            let disks = normalize(&media)?;
+            assert_eq!(crate::target::mount_points(&disks[1]), [mount]);
+            assert_eq!(disks[1].partitions[0].path, "/dev/disk2");
+            let verdict = evaluate(&disks[1], FilterOptions::default());
+            assert_eq!(verdict.is_writable(), offered, "{mount}");
+        }
         Ok(())
     }
 

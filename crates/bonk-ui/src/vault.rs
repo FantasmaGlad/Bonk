@@ -9,6 +9,10 @@ use bonk_hal::Lang;
 use crate::event::{Event, Outcome, VaultDone};
 use crate::model::{Effect, Effects, Model, WriteState};
 
+mod confirm;
+
+pub use confirm::VaultConfirmation;
+
 const NOT_A_VAULT: &str = "E7003";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +40,8 @@ pub struct VaultWords {
     pub secure_boot: &'static str,
     pub prepare: &'static str,
     pub erase: &'static str,
+    pub internal: &'static str,
+    pub write_internal: &'static str,
     pub empty: &'static str,
     pub add: &'static str,
     pub update: &'static str,
@@ -61,6 +67,14 @@ impl VaultWords {
             ),
             prepare: lang.pick("Prepare as a vault...", "Préparer en coffre..."),
             erase: lang.pick("Erase and prepare", "Effacer et préparer"),
+            internal: lang.pick(
+                "WARNING: this internal disk is part of this machine.",
+                "ATTENTION : ce disque interne fait partie de cette machine.",
+            ),
+            write_internal: lang.pick(
+                "Write to this internal disk",
+                "Écrire sur ce disque interne",
+            ),
             empty: lang.pick("No ISO image yet.", "Aucune image ISO pour l'instant."),
             add: lang.pick("Add an ISO...", "Ajouter une ISO..."),
             update: lang.pick("Update GRUB", "Mettre à jour GRUB"),
@@ -107,6 +121,8 @@ pub enum VaultState {
     },
     Confirming {
         disk_id: String,
+        action: VaultAction,
+        iso: Option<String>,
     },
     Ready {
         disk_id: String,
@@ -125,7 +141,7 @@ impl VaultState {
             Self::Closed => None,
             Self::Busy { disk_id, .. }
             | Self::NotVault { disk_id }
-            | Self::Confirming { disk_id }
+            | Self::Confirming { disk_id, .. }
             | Self::Ready { disk_id, .. }
             | Self::Finished { disk_id, .. } => Some(disk_id),
         }
@@ -142,7 +158,7 @@ pub enum VaultMessage {
     Open,
     Close,
     Prepare,
-    ConfirmPrepare,
+    Confirm,
     Browse,
     Picked(Option<PathBuf>),
     Update,
@@ -155,6 +171,7 @@ pub fn vault_args(
     action: VaultAction,
     disk_id: &str,
     extra: Option<&str>,
+    internal: bool,
     show_internal: bool,
     allow_virtual: bool,
 ) -> Vec<String> {
@@ -166,6 +183,9 @@ pub fn vault_args(
     args.extend(extra.map(str::to_owned));
     if action != VaultAction::List {
         args.push("--yes".to_owned());
+        if internal {
+            args.push("--force".to_owned());
+        }
     }
     args.extend(["--progress", "json"].map(str::to_owned));
     if show_internal {
@@ -191,6 +211,7 @@ impl Model {
             action,
             &disk_id,
             extra,
+            self.is_internal(&disk_id),
             self.show_internal,
             self.allow_virtual,
         );
@@ -223,28 +244,20 @@ impl Model {
                 self.vault = VaultState::Closed;
                 Vec::new()
             }
-            VaultMessage::Prepare | VaultMessage::ConfirmPrepare | VaultMessage::Update
-                if self.offline =>
-            {
-                Vec::new()
-            }
+            VaultMessage::Prepare | VaultMessage::Update if self.offline => Vec::new(),
             VaultMessage::Prepare => {
                 if let VaultState::NotVault { disk_id } | VaultState::Ready { disk_id, .. } =
                     &self.vault
                 {
                     self.vault = VaultState::Confirming {
                         disk_id: disk_id.clone(),
+                        action: VaultAction::Prepare,
+                        iso: None,
                     };
                 }
                 Vec::new()
             }
-            VaultMessage::ConfirmPrepare => match &self.vault {
-                VaultState::Confirming { disk_id } if !writing => {
-                    let disk_id = disk_id.clone();
-                    self.run_vault(disk_id, VaultAction::Prepare, None)
-                }
-                _ => Vec::new(),
-            },
+            VaultMessage::Confirm => self.confirmed_vault(writing),
             VaultMessage::Browse if matches!(self.vault, VaultState::Ready { .. }) => {
                 vec![Effect::PickVaultIso]
             }
@@ -267,6 +280,14 @@ impl Model {
                 if !matches!(self.write, WriteState::Running { .. }) =>
             {
                 let disk_id = disk_id.clone();
+                if self.is_internal(&disk_id) {
+                    self.vault = VaultState::Confirming {
+                        disk_id,
+                        action,
+                        iso: iso.map(str::to_owned),
+                    };
+                    return Vec::new();
+                }
                 self.run_vault(disk_id, action, iso)
             }
             _ => Vec::new(),
@@ -317,7 +338,11 @@ impl Model {
     #[must_use]
     pub fn vault_equivalent(&self) -> Option<String> {
         let (action, disk_id, extra) = match &self.vault {
-            VaultState::Confirming { disk_id } => (VaultAction::Prepare, disk_id, None),
+            VaultState::Confirming {
+                disk_id,
+                action,
+                iso,
+            } => (*action, disk_id, iso.as_deref()),
             VaultState::Ready { disk_id, .. } => (VaultAction::Add, disk_id, Some("<image.iso>")),
             VaultState::Busy {
                 disk_id, action, ..
@@ -328,6 +353,7 @@ impl Model {
             action,
             disk_id,
             extra,
+            self.is_internal(disk_id),
             self.show_internal,
             self.allow_virtual,
         );
@@ -376,13 +402,13 @@ mod tests {
             r#"{"event":"error","code":"E7003","message":"no Bonk vault on this disk"}"#,
         );
         assert!(matches!(model.vault, VaultState::NotVault { .. }));
-        assert!(model.apply_vault(VaultMessage::ConfirmPrepare).is_empty());
+        assert!(model.apply_vault(VaultMessage::Confirm).is_empty());
         let _ = model.apply_vault(VaultMessage::Prepare);
         assert_eq!(
             model.vault_equivalent().as_deref(),
             Some("bonk vault init usb-a --yes")
         );
-        let effects = model.apply_vault(VaultMessage::ConfirmPrepare);
+        let effects = model.apply_vault(VaultMessage::Confirm);
         assert!(matches!(&effects[..], [Effect::RunVault(args)] if args[1] == "init"));
         finish(
             &mut model,
@@ -410,8 +436,10 @@ mod tests {
         assert!(matches!(model.vault, VaultState::NotVault { .. }));
         model.vault = VaultState::Confirming {
             disk_id: "usb-a".to_owned(),
+            action: VaultAction::Prepare,
+            iso: None,
         };
-        assert!(model.apply_vault(VaultMessage::ConfirmPrepare).is_empty());
+        assert!(model.apply_vault(VaultMessage::Confirm).is_empty());
         model.vault = VaultState::Ready {
             disk_id: "usb-a".to_owned(),
             images: Vec::new(),

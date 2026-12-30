@@ -26,6 +26,10 @@ const MBR_LDM: u8 = 0x42;
 pub struct WindowsFacts {
     /// `%SystemDrive%`, such as `C:`.
     pub system_drive: Option<String>,
+    /// Partition the firmware starts Windows from, such as `\Device\HarddiskVolume1`: it can be on
+    /// another disk than the system drive.
+    #[serde(default)]
+    pub system_partition: Option<String>,
     pub disks: Vec<RawDisk>,
     pub volumes: Vec<RawVolume>,
 }
@@ -63,6 +67,9 @@ pub struct RawPartition {
 pub struct RawVolume {
     /// `\\?\Volume{...}\`.
     pub name: String,
+    /// Kernel name, such as `\Device\HarddiskVolume3`.
+    #[serde(default)]
+    pub device: Option<String>,
     pub mount_points: Vec<String>,
     /// Filesystem name as Windows gives it (`NTFS`, `FAT32`...).
     pub file_system: Option<String>,
@@ -117,8 +124,12 @@ fn is_on_drive(mount: &str, drive: &str) -> bool {
 
 fn instance_id(instance: &str) -> String {
     let path = instance.strip_prefix(r"\\?\").unwrap_or(instance);
-    let path = path.rsplit_once("#{").map_or(path, |(head, _)| head);
-    path.to_ascii_lowercase()
+    lowered(path.rsplit_once("#{").map_or(path, |(head, _)| head))
+}
+
+#[must_use]
+pub fn lowered(text: &str) -> String {
+    text.to_ascii_lowercase()
         .chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() || c == '_' {
@@ -167,7 +178,11 @@ pub fn normalize(facts: &WindowsFacts) -> Result<Vec<Disk>, EnumerateError> {
         .as_deref()
         .filter(|d| !d.is_empty())
         .ok_or_else(|| malformed("system drive unknown"))?;
-    let host = Host { facts, drive };
+    let host = Host {
+        facts,
+        drive,
+        start: started_from(facts),
+    };
     if !facts.volumes.iter().filter(|v| host.is_system(v)).any(|v| {
         v.extents
             .iter()
@@ -180,9 +195,25 @@ pub fn normalize(facts: &WindowsFacts) -> Result<Vec<Disk>, EnumerateError> {
     Ok(disks)
 }
 
+fn started_from(facts: &WindowsFacts) -> Option<RawExtent> {
+    let name = facts.system_partition.as_deref()?;
+    let volume = facts.volumes.iter().find(|volume| {
+        volume
+            .device
+            .as_deref()
+            .is_some_and(|device| device.eq_ignore_ascii_case(name))
+    })?;
+    volume.extents.iter().copied().find(|extent| {
+        facts.disks.iter().any(|disk| {
+            disk.number == extent.disk && disk.partitions.iter().any(|p| p.offset == extent.offset)
+        })
+    })
+}
+
 struct Host<'a> {
     facts: &'a WindowsFacts,
     drive: &'a str,
+    start: Option<RawExtent>,
 }
 
 impl Host<'_> {
@@ -191,6 +222,16 @@ impl Host<'_> {
             .mount_points
             .iter()
             .any(|m| is_on_drive(m, self.drive))
+    }
+
+    fn may_start_windows(&self, raw: &RawDisk, partition: &RawPartition) -> bool {
+        match self.start {
+            Some(start) => (start.disk, start.offset) == (raw.number, partition.offset),
+            None => {
+                let (bus, kind) = bus_of(raw.bus_type);
+                is_esp(partition) && kind == DiskKind::Physical && !bus.is_removable()
+            }
+        }
     }
 
     fn disk(&self, raw: &RawDisk) -> Disk {
@@ -258,6 +299,7 @@ impl Host<'_> {
         let volume = self.facts.volumes.iter().find(|v| {
             matches!(v.extents.as_slice(), [e] if e.disk == raw.number && e.offset == partition.offset)
         });
+        let starts_windows = self.may_start_windows(raw, partition);
         let file_system = volume
             .and_then(|v| v.file_system.as_deref())
             .map(file_system_name);
@@ -268,8 +310,9 @@ impl Host<'_> {
             size_bytes: partition.size_bytes,
             mount_points: volume.map(|v| v.mount_points.clone()).unwrap_or_default(),
             holders: Vec::new(),
-            is_system_volume: volume.is_some_and(|v| self.is_system(v)),
-            is_active_esp: hosts_system && is_esp(partition),
+            is_system_volume: volume.is_some_and(|v| self.is_system(v))
+                || (starts_windows && !is_esp(partition)),
+            is_active_esp: (hosts_system || starts_windows) && is_esp(partition),
         }
     }
 }
@@ -370,6 +413,7 @@ mod tests {
     fn volume(name: &str, mount: &[&str], fs: &str, extents: &[(u32, u64)]) -> RawVolume {
         RawVolume {
             name: name.to_owned(),
+            device: Some(device(name)),
             mount_points: mount.iter().map(|m| (*m).to_owned()).collect(),
             file_system: Some(fs.to_owned()),
             label: None,
@@ -378,6 +422,10 @@ mod tests {
                 .map(|&(disk, offset)| RawExtent { disk, offset })
                 .collect(),
         }
+    }
+
+    fn device(volume: &str) -> String {
+        format!(r"\Device\Volume-{volume}")
     }
 
     fn part(number: u32, offset: u64, gpt: Option<&str>) -> RawPartition {
@@ -393,6 +441,7 @@ mod tests {
     fn workstation() -> WindowsFacts {
         WindowsFacts {
             system_drive: Some("C:".to_owned()),
+            system_partition: Some(device("esp")),
             disks: vec![
                 RawDisk {
                     number: 0,
@@ -415,6 +464,7 @@ mod tests {
                 },
             ],
             volumes: vec![
+                volume("esp", &[], "FAT32", &[(0, 1 << 20)]),
                 volume("sys", &["c:\\"], "NTFS", &[(0, 1 << 30)]),
                 volume("key", &["E:\\"], "FAT32", &[(1, 1 << 20)]),
             ],
@@ -466,6 +516,102 @@ mod tests {
         Ok(())
     }
 
+    const BOOT_PATH: &str = r"\\.\PhysicalDrive2";
+
+    fn boot_disk(bus_type: i32, gpt_type: Option<&str>, mbr_type: Option<u8>) -> RawDisk {
+        RawDisk {
+            number: 2,
+            bus_type,
+            serial: Some("S2".to_owned()),
+            size_bytes: 250 << 30,
+            partitions: vec![RawPartition {
+                mbr_type,
+                ..part(1, 1 << 20, gpt_type)
+            }],
+            ..RawDisk::default()
+        }
+    }
+
+    fn started_from(disk: RawDisk) -> WindowsFacts {
+        let mut facts = workstation();
+        facts.volumes[0] = volume("esp", &[], "FAT32", &[(disk.number, 1 << 20)]);
+        facts.disks[0].partitions.remove(0);
+        facts.disks.push(disk);
+        facts
+    }
+
+    fn with_internal(disk: &Disk) -> Eligibility {
+        let options = FilterOptions {
+            show_internal: true,
+            allow_virtual: true,
+        };
+        evaluate(disk, options)
+    }
+
+    #[test]
+    fn the_disk_windows_starts_from_is_forbidden_away_from_the_system_drive()
+    -> Result<(), EnumerateError> {
+        for (bus_type, gpt_type, mbr_type) in [
+            (17, Some(GPT_ESP), None),
+            (11, None, Some(MBR_ESP)),
+            (7, Some(GPT_ESP), None),
+            (11, None, Some(0x07)),
+        ] {
+            let disks = normalize(&started_from(boot_disk(bus_type, gpt_type, mbr_type)))?;
+            assert_eq!(disks[2].path, BOOT_PATH);
+            assert!(
+                matches!(
+                    with_internal(&disks[2]),
+                    Eligibility::Excluded { reasons } if reasons.iter().any(|reason| matches!(
+                        reason,
+                        Exclusion::ActiveEsp { partition } | Exclusion::SystemVolume { partition }
+                            if *partition == format!(r"{BOOT_PATH}\Partition1")
+                    ))
+                ),
+                "bus {bus_type}, {gpt_type:?} {mbr_type:?}"
+            );
+            assert!(matches!(verdict(&disks[1]), Eligibility::Offered { .. }));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_second_internal_disk_with_an_efi_partition_is_writable_when_windows_starts_elsewhere()
+    -> Result<(), EnumerateError> {
+        let mut facts = workstation();
+        facts.disks.push(boot_disk(17, Some(GPT_ESP), None));
+        assert!(with_internal(&normalize(&facts)?[2]).is_internal());
+        Ok(())
+    }
+
+    #[test]
+    fn an_unknown_start_partition_forbids_internal_disks_with_an_efi_partition()
+    -> Result<(), EnumerateError> {
+        let mut unread = started_from(boot_disk(17, Some(GPT_ESP), None));
+        unread.system_partition = None;
+        let mut unmatched = unread.clone();
+        unmatched.system_partition = Some(device("absent"));
+        let mut elsewhere = unread.clone();
+        elsewhere.system_partition = Some(device("esp"));
+        elsewhere.volumes[0].extents = vec![RawExtent { disk: 9, offset: 0 }];
+        for mut facts in [unread, unmatched, elsewhere] {
+            facts.disks[1].partitions[0].gpt_type = Some(GPT_ESP.to_owned());
+            let disks = normalize(&facts)?;
+            assert!(matches!(
+                with_internal(&disks[2]),
+                Eligibility::Excluded { reasons }
+                    if reasons.iter().any(|r| matches!(r, Exclusion::ActiveEsp { .. }))
+            ));
+            assert!(
+                matches!(verdict(&disks[1]), Eligibility::Offered { .. }),
+                "a key keeps its EFI partition"
+            );
+            facts.disks[2].partitions[0].gpt_type = None;
+            assert!(with_internal(&normalize(&facts)?[2]).is_internal());
+        }
+        Ok(())
+    }
+
     #[test]
     fn usb_hard_disk_reported_fixed_stays_usb() -> Result<(), EnumerateError> {
         let mut facts = workstation();
@@ -486,7 +632,7 @@ mod tests {
         absent.system_drive = Some("Z:".to_owned());
         assert!(normalize(&absent).is_err());
         let mut subfolder = workstation();
-        subfolder.volumes[0].mount_points = vec!["C:\\mnt\\x\\".to_owned()];
+        subfolder.volumes[1].mount_points = vec!["C:\\mnt\\x\\".to_owned()];
         assert!(normalize(&subfolder).is_err());
     }
 
@@ -611,7 +757,7 @@ mod tests {
     #[test]
     fn capture_replays_and_masks_what_identifies() -> Result<(), Box<dyn std::error::Error>> {
         let mut facts = workstation();
-        facts.volumes[1].label = Some("PERSONAL".to_owned());
+        facts.volumes[2].label = Some("PERSONAL".to_owned());
         let sanitized = sanitize(&serde_json::to_string(&facts)?);
         assert!(
             !sanitized.contains("S0") && !sanitized.contains("PERSONAL"),
@@ -631,6 +777,23 @@ mod tests {
         let disks = from_capture(std::slice::from_ref(&read)).ok_or("capture")??;
         assert_eq!(disks.len(), 2);
         assert!(from_capture(&[]).is_none());
+
+        let started = started_from(boot_disk(17, Some(GPT_ESP), None));
+        let masked = SourceRead {
+            content: Some(sanitize(&serde_json::to_string(&started)?)),
+            ..read.clone()
+        };
+        let disks = from_capture(&[masked]).ok_or("capture")??;
+        assert!(disks[2].partitions[0].is_active_esp);
+        let older = serde_json::to_string(&started)?
+            .replace("system_partition", "unread")
+            .replace("\"device\"", "\"ignored\"");
+        let read = SourceRead {
+            content: Some(older),
+            ..read
+        };
+        let disks = from_capture(&[read]).ok_or("capture")??;
+        assert!(disks[2].partitions[0].is_active_esp);
         Ok(())
     }
 }

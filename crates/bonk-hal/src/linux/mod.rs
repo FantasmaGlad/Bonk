@@ -146,7 +146,7 @@ fn read_disk(ctx: &Context<'_>, dir: &Path, name: &str) -> Result<Option<Disk>, 
 
     let mut partitions = read_partitions(ctx, dir)?;
     let disk_mounts = ctx.mounts.of(&devnum, name);
-    if partitions.is_empty() && !disk_mounts.is_empty() {
+    if !disk_mounts.is_empty() {
         partitions.push(whole_disk_volume(&path, &udev, size_bytes, disk_mounts));
     }
 

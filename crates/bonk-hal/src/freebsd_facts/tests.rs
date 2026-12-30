@@ -115,6 +115,20 @@ fn mounted_usb_key_under_media_is_offered() -> Result<(), EnumerateError> {
 }
 
 #[test]
+fn a_mount_of_the_whole_disk_counts_beside_its_partitions() -> Result<(), EnumerateError> {
+    let mut facts = facts()?;
+    facts.mounts.push(mount("/dev/da0", "/mnt/live", "cd9660"));
+    let disks = normalize(&facts)?;
+    let key = find(&disks, "/dev/da0");
+    assert!(crate::target::mount_points(key).contains(&"/mnt/live".to_owned()));
+    assert!(matches!(
+        excluded(key).as_slice(),
+        [Exclusion::MountedOutsideUserPaths { mount, .. }] if mount == "/mnt/live"
+    ));
+    Ok(())
+}
+
+#[test]
 fn system_disk_is_virtual_and_holds_root_swap_and_the_active_esp() -> Result<(), EnumerateError> {
     let disks = normalize(&facts()?)?;
     let system = find(&disks, "/dev/vtbd0");

@@ -173,6 +173,75 @@ fn udev_read(path: &str, content: &str) -> SourceRead {
     }
 }
 
+fn windows_disk(serial: Option<&str>, id: &str, location: Option<&str>) -> Disk {
+    Disk {
+        id: id.to_owned(),
+        path: r"\\.\PhysicalDrive1".to_owned(),
+        serial: serial.map(str::to_owned),
+        location: location.map(str::to_owned),
+        partitions: Vec::new(),
+        ..disk()
+    }
+}
+
+#[test]
+fn a_serial_is_masked_in_every_case_and_spelling() -> Result<(), serde_json::Error> {
+    let port = "usbstor-disk-ven_general-prod_udisk-7-2e0b4c3c-0-aa_bb-00c-0";
+    let disks = [
+        windows_disk(
+            Some("AA_BB 00C"),
+            "usb-AA_BB_00C-usbstor-disk-ven_general-prod_udisk-7-2e0b4c3c-0-aa_bb-00c-0",
+            Some(port),
+        ),
+        windows_disk(Some("S1"), "usb-S1-2", Some("1-0:1:s1-7")),
+        windows_disk(
+            None,
+            "disk-usbstor-disk-ven_x-prod_y-rev_1-0a1b2c3d4e-0",
+            None,
+        ),
+        windows_disk(None, "wwn-0x5000CCA01234", None),
+        windows_disk(None, "nvme-eui.002538bc31bf297e", None),
+    ];
+    let report = build(&args(false), &env(), &Ok(disks.to_vec()))?;
+    let shown = |at: usize, field: &str| {
+        report["enumeration"]["disks"][at][field]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
+    };
+    assert_eq!(
+        shown(0, "id"),
+        "usb-<serial>-usbstor-disk-ven_general-prod_udisk-7-2e0b4c3c-0-<serial>-0"
+    );
+    assert_eq!(
+        shown(0, "location"),
+        "usbstor-disk-ven_general-prod_udisk-7-2e0b4c3c-0-<serial>-0"
+    );
+    assert_eq!(shown(1, "serial"), "<serial>");
+    assert_eq!(shown(1, "id"), "usb-<serial>-2");
+    assert_eq!(shown(1, "location"), "1-0:1:<serial>-7");
+    assert_eq!(shown(2, "id"), "disk-<serial>");
+    assert_eq!(shown(3, "id"), "wwn-<serial>");
+    assert_eq!(shown(4, "id"), "nvme-eui.<serial>");
+    let kept = build(&args(true), &env(), &Ok(disks.to_vec()))?.to_string();
+    assert!(kept.contains("0x5000CCA01234") && kept.contains(port));
+    Ok(())
+}
+
+#[test]
+fn a_capture_masks_the_serial_in_links_and_in_every_serial_property()
+-> Result<(), serde_json::Error> {
+    let udev = "S:disk/by-id/usb-Key_Ab1-0:0\nE:ID_SERIAL_SHORT=Ab1\nE:ID_SCSI_SERIAL=ZX81ZX81\nE:SCSI_IDENT_SERIAL=ZX82ZX82\nE:ID_USB_SERIAL=Key_Ab1\nE:ID_VENDOR=ab1corp\n";
+    let reads = [udev_read("/run/udev/data/b8:16", udev)];
+    let failed = Err(EnumerateError::Unsupported { os: "test" });
+    let report = build_with_capture(&args(false), &env(), &failed, Some(&reads))?;
+    assert_eq!(
+        report["capture"]["reads"][0]["content"],
+        "S:disk/by-id/usb-Key_<serial>-0:0\nE:ID_SERIAL_SHORT=<serial>\nE:ID_SCSI_SERIAL=<serial>\nE:SCSI_IDENT_SERIAL=<serial>\nE:ID_USB_SERIAL=<serial>\nE:ID_VENDOR=ab1corp"
+    );
+    Ok(())
+}
+
 #[test]
 fn failed_enumeration_leaks_no_serial_number() -> Result<(), serde_json::Error> {
     let reads = vec![

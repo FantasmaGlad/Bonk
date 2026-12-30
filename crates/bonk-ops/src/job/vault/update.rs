@@ -22,6 +22,7 @@ pub struct VaultUpdateJob {
     pub trace_io: Option<TraceIo>,
     pub dry_run: bool,
     pub yes: bool,
+    pub force: bool,
     pub elevation: Elevation,
 }
 
@@ -44,20 +45,16 @@ pub struct VaultUpdateDone {
 }
 
 pub fn vault_update(job: &VaultUpdateJob, deps: &Deps<'_>) -> Result<VaultUpdateDone, JobError> {
-    let dry_run = job.dry_run || !job.yes;
-    let access = if dry_run {
-        Access::ReadOnly
-    } else {
-        Access::ReadWrite
+    let dry_run = !vault_writes(job.dry_run, job.yes, job.force);
+    let request = OpenRequest {
+        access: if dry_run {
+            Access::ReadOnly
+        } else {
+            Access::ReadWrite
+        },
+        ..OpenRequest::read_write(job.options, job.elevation, job.trace_io, None)
     };
-    let (mut device, info, plan) = open_vault(
-        &job.target,
-        access,
-        job.options,
-        job.elevation,
-        job.trace_io,
-        deps,
-    )?;
+    let (mut device, info, plan) = open_vault(&job.target, &request, job.force, deps)?;
     let up_to_date = vault::boot_matches(&*device, &plan, &job.boot).map_err(read_error)?;
     let block_size = device.block_size();
     let done = |event, updated, verified, target| VaultUpdateDone {
