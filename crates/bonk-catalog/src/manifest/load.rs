@@ -1,33 +1,40 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use std::fs;
 use std::path::Path;
 
-use super::verify::*;
+use super::copy::{self, Pair};
+use super::verify::verify;
 use super::*;
+use crate::Caches;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Loaded {
     pub catalog: Catalog,
-    pub saved_copy: bool,
+    pub saved: Option<SavedReason>,
 }
 
 pub const MANIFEST: &str = "catalog.json";
 pub const SIGNATURE: &str = "catalog.json.sig";
-const SEEN: &str = "seen";
 
-pub(super) fn seen_sequence(dir: &Path) -> u64 {
-    fs::read_to_string(dir.join(SEEN))
-        .ok()
-        .and_then(|text| text.trim().parse().ok())
-        .unwrap_or(0)
+pub type Fetch<'a> = dyn Fn(&str, u64, Caches) -> Result<Vec<u8>, String> + 'a;
+
+enum Failure {
+    NotReceived(String),
+    Refused(CatalogError),
 }
 
-pub(crate) fn replace(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let partial = path.with_extension("part");
-    fs::write(&partial, bytes)?;
-    fs::rename(&partial, path)
+impl Failure {
+    fn may_come_from_a_cache(&self) -> bool {
+        matches!(
+            self,
+            Self::Refused(
+                CatalogError::BadSignature
+                    | CatalogError::Rollback { .. }
+                    | CatalogError::Expired { .. }
+            )
+        )
+    }
 }
 
 pub fn load(
@@ -35,58 +42,110 @@ pub fn load(
     dir: &Path,
     now_unix: u64,
     keys: &[[u8; 32]],
-    fetch: &dyn Fn(&str) -> Result<Vec<u8>, String>,
+    fetch: &Fetch<'_>,
 ) -> Result<Loaded, CatalogError> {
-    let trust = Trust {
+    let trust = trust(dir, now_unix, keys);
+    let received = receive(base, &trust, fetch, Caches::Allowed).or_else(|first| {
+        if !first.may_come_from_a_cache() {
+            return Err(first);
+        }
+        receive(base, &trust, fetch, Caches::Bypassed).map_err(|second| match second {
+            Failure::NotReceived(_) => first,
+            Failure::Refused(_) => second,
+        })
+    });
+    match received {
+        Ok((catalog, pair)) => {
+            keep(dir, keys, &catalog, &pair);
+            Ok(Loaded {
+                catalog,
+                saved: None,
+            })
+        }
+        Err(failure) => fall_back(base, dir, &trust, failure),
+    }
+}
+
+fn trust<'a>(dir: &Path, now_unix: u64, keys: &'a [[u8; 32]]) -> Trust<'a> {
+    Trust {
         keys,
         now_unix,
-        seen_sequence: seen_sequence(dir),
+        seen_sequence: copy::sequence(dir, keys),
+    }
+}
+
+fn receive(
+    base: &str,
+    trust: &Trust<'_>,
+    fetch: &Fetch<'_>,
+    caches: Caches,
+) -> Result<(Catalog, Pair), Failure> {
+    let read = |name: &str| {
+        fetch(&format!("{base}{name}"), MANIFEST_LIMIT, caches).map_err(|detail| {
+            log::warn!(target: "bonk::catalog", file = name, error = detail.as_str(), caches:? = caches; "catalog file not received");
+            Failure::NotReceived(detail)
+        })
     };
-    let received = fetch(&format!("{base}{MANIFEST}"))
-        .and_then(|manifest| Ok((manifest, fetch(&format!("{base}{SIGNATURE}"))?)));
-    match received {
-        Ok((manifest, signature)) => {
-            let catalog = verify(&manifest, &signature, &trust)?;
-            let saved = fs::create_dir_all(dir)
-                .and_then(|()| replace(&dir.join(MANIFEST), &manifest))
-                .and_then(|()| replace(&dir.join(SIGNATURE), &signature))
-                .and_then(|()| replace(&dir.join(SEEN), catalog.sequence.to_string().as_bytes()));
-            if let Err(error) = saved {
-                log::warn!(target: "bonk::catalog", error = error.to_string().as_str(); "catalog copy not saved");
+    let pair = Pair {
+        manifest: read(MANIFEST)?,
+        signature: read(SIGNATURE)?,
+    };
+    match verify(&pair.manifest, &pair.signature, trust) {
+        Ok(catalog) => Ok((catalog, pair)),
+        Err(error) => {
+            log::warn!(target: "bonk::catalog", error:% = error, base = base, caches:? = caches; "catalog received and refused");
+            Err(Failure::Refused(error))
+        }
+    }
+}
+
+fn keep(dir: &Path, keys: &[[u8; 32]], catalog: &Catalog, pair: &Pair) {
+    match copy::keep(dir, keys, catalog.sequence, pair) {
+        Ok(true) => {}
+        Ok(false) => {
+            log::info!(target: "bonk::catalog", sequence = catalog.sequence; "a newer catalog copy was saved meanwhile");
+        }
+        Err(error) => {
+            log::warn!(target: "bonk::catalog", error:% = error; "catalog copy not saved");
+        }
+    }
+}
+
+fn fall_back(
+    base: &str,
+    dir: &Path,
+    trust: &Trust<'_>,
+    failure: Failure,
+) -> Result<Loaded, CatalogError> {
+    let (saved, refusal) = match failure {
+        Failure::Refused(_) if !failure.may_come_from_a_cache() => return Err(failure.into()),
+        Failure::NotReceived(_) => (SavedReason::NotReceived, None),
+        Failure::Refused(ref error) => (SavedReason::Refused, Some(error)),
+    };
+    match (copy::open(dir, trust), refusal) {
+        (Ok(catalog), refusal) => {
+            if let Some(error) = refusal {
+                log::error!(target: "bonk::catalog", error:% = error, base = base, sequence = catalog.sequence; "the catalog received is refused and not used: the saved copy is");
             }
             Ok(Loaded {
                 catalog,
-                saved_copy: false,
+                saved: Some(saved),
             })
         }
-        Err(detail) => {
-            log::warn!(target: "bonk::catalog", error = detail.as_str(); "catalog not received");
-            let catalog = saved_with(dir, &trust).map_err(|error| match error {
-                CatalogError::Unavailable(_) => CatalogError::Unavailable(detail),
-                refused => refused,
-            })?;
-            Ok(Loaded {
-                catalog,
-                saved_copy: true,
-            })
+        (Err(CatalogError::Unavailable(_)), _) | (Err(_), Some(_)) => Err(failure.into()),
+        (Err(copy_refused), None) => Err(copy_refused),
+    }
+}
+
+impl From<Failure> for CatalogError {
+    fn from(failure: Failure) -> Self {
+        match failure {
+            Failure::NotReceived(detail) => Self::Unavailable(detail),
+            Failure::Refused(error) => error,
         }
     }
 }
 
 pub fn saved(dir: &Path, now_unix: u64, keys: &[[u8; 32]]) -> Result<Catalog, CatalogError> {
-    saved_with(
-        dir,
-        &Trust {
-            keys,
-            now_unix,
-            seen_sequence: seen_sequence(dir),
-        },
-    )
-}
-
-fn saved_with(dir: &Path, trust: &Trust<'_>) -> Result<Catalog, CatalogError> {
-    let (manifest, signature) = fs::read(dir.join(MANIFEST))
-        .and_then(|manifest| Ok((manifest, fs::read(dir.join(SIGNATURE))?)))
-        .map_err(|e| CatalogError::Unavailable(format!("{}: {e}", dir.display())))?;
-    verify(&manifest, &signature, trust)
+    copy::open(dir, &trust(dir, now_unix, keys))
 }

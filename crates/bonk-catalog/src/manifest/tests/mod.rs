@@ -4,7 +4,6 @@
 use std::fs;
 use std::path::PathBuf;
 
-use super::load::*;
 use super::verify::*;
 use super::*;
 use ring::signature::{Ed25519KeyPair, KeyPair};
@@ -12,6 +11,7 @@ use ring::signature::{Ed25519KeyPair, KeyPair};
 mod cache;
 mod fields;
 mod grub;
+mod load;
 mod signature;
 
 const NOW: u64 = 1_000;
@@ -81,16 +81,6 @@ impl TempDir {
 impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-fn server(manifest_bytes: Vec<u8>, signature: Vec<u8>) -> impl Fn(&str) -> Result<Vec<u8>, String> {
-    move |url: &str| {
-        Ok(if url.ends_with(".sig") {
-            signature.clone()
-        } else {
-            manifest_bytes.clone()
-        })
     }
 }
 

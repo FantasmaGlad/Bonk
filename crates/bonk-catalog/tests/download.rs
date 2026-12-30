@@ -10,7 +10,10 @@ use std::fs;
 use std::io::Write;
 use std::time::Duration;
 
-use bonk_catalog::{Advance, DownloadError, Hooks, download, fetch_limited, fetch_text, is_url};
+use bonk_catalog::{
+    Advance, Caches, DownloadError, Hooks, download, fetch_limited, fetch_text, fetch_through,
+    is_url,
+};
 use support::*;
 
 fn run(url: &str, dest: &std::path::Path) -> Result<u64, DownloadError> {
@@ -321,6 +324,17 @@ fn catalog_file_arrives_compressed_and_reads_as_is() {
         body
     );
     assert!(server.requests()[0].contains("accept-encoding: gzip"));
+}
+
+#[test]
+fn a_read_that_bypasses_caches_says_so_without_touching_the_address() {
+    let server = Server::start(b"content".to_vec(), |_| Reply::Serve);
+    for (caches, asked) in [(Caches::Allowed, false), (Caches::Bypassed, true)] {
+        assert_eq!(fetch_through(&server.url(), 7, caches).unwrap(), b"content");
+        let request = server.requests().pop().unwrap();
+        assert!(request.starts_with("get /image.iso http/1.1"), "{request}");
+        assert_eq!(request.contains("cache-control: no-cache"), asked);
+    }
 }
 
 #[test]

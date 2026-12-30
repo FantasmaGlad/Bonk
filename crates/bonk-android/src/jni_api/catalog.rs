@@ -21,7 +21,7 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_syncCatalog<'caller>(
     env.with_env(|env| -> Result<_, Error> {
         let dir = text_of(env, &dir)?;
         let result =
-            catalog::load(&dir, &catalog::network).map(|()| serde_json::json!({"ok": true}));
+            catalog::load(&dir, &catalog::signed).map(|()| serde_json::json!({"ok": true}));
         answer(env, result)
     })
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()

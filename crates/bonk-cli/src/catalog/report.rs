@@ -26,11 +26,12 @@ pub(crate) fn schema() -> serde_json::Value {
 const ICON_WORKERS: usize = 8;
 
 pub(crate) fn report_value(
+    access: &Access,
     url: Option<&str>,
     cache_dir: Option<&Path>,
     query: &Query,
 ) -> Result<serde_json::Value, JobError> {
-    let (loaded, dir, base) = load_from(&Access::default(), url, cache_dir)?;
+    let (loaded, dir, base) = load_from(access, url, cache_dir)?;
     let fetch = |address: &str| bonk_catalog::fetch_bytes(address).map_err(|e| e.to_string());
     let catalog = &loaded.catalog;
     let icons = bonk_catalog::icons::paths(&base, &dir, &catalog.families, ICON_WORKERS, &fetch);
@@ -38,7 +39,8 @@ pub(crate) fn report_value(
         schema_version: job::SCHEMA_VERSION,
         sequence: catalog.sequence,
         expires_unix: catalog.expires_unix,
-        saved_copy: loaded.saved_copy,
+        saved_copy: loaded.saved.is_some(),
+        saved_reason: loaded.saved,
         families: catalog
             .families
             .iter()

@@ -303,3 +303,32 @@ fn a_relay_named_tor_carries_nothing_before_it_proves_it() -> Outcome {
 fn common_stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
+
+#[test]
+fn a_refused_catalog_is_asked_again_around_the_caches() -> Outcome {
+    let dir = scratch("reread")?;
+    let server = TcpListener::bind("127.0.0.1:0")?;
+    let base = format!("http://127.0.0.1:{}/", server.local_addr()?.port());
+    let (requests, received) = mpsc::channel();
+    std::thread::spawn(move || {
+        while let Ok((stream, _)) = server.accept() {
+            let mut reader = BufReader::new(stream);
+            let (mut head, mut line) = (String::new(), String::new());
+            while reader.read_line(&mut line).is_ok_and(|n| n > 2) {
+                head.push_str(&line.to_ascii_lowercase());
+                line.clear();
+            }
+            let _ = requests.send(head.contains("cache-control: no-cache"));
+            let _ = reader.into_inner().write_all(
+                b"HTTP/1.1 200 OK\r\ncontent-length: 4\r\nconnection: close\r\n\r\nfake",
+            );
+        }
+    });
+    let output = catalog_list(&dir, "{}", &base, None)?;
+    assert!(!output.status.success());
+    assert!(common_stderr(&output).contains("signature"));
+    let around: Vec<bool> = received.try_iter().collect();
+    assert_eq!(around, [false, false, true, true]);
+    std::fs::remove_dir_all(&dir)?;
+    Ok(())
+}

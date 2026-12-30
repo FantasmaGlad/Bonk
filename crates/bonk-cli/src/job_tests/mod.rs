@@ -28,6 +28,7 @@ pub(crate) mod burn;
 mod burn_options;
 mod cache;
 mod catalog_check;
+mod catalog_copy;
 mod compressed;
 mod devices;
 mod download;
@@ -138,7 +139,7 @@ impl ServedCatalog {
         let keys = self.keys.clone();
         crate::catalog::Access {
             keys: self.keys.clone(),
-            fetch: Box::new(move |address| {
+            fetch: Box::new(move |address, _, _| {
                 files
                     .get(address)
                     .cloned()

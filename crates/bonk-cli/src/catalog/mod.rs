@@ -48,7 +48,7 @@ fn run_list(
     let cache = args.cache_dir.as_deref();
     let written = list_query(args, optical, deps).and_then(|query| {
         if args.json {
-            report_value(url, cache, &query).map(|value| {
+            report_value(&Access::default(), url, cache, &query).map(|value| {
                 serde_json::to_writer_pretty(&mut *out, &value)
                     .map_err(io::Error::from)
                     .and_then(|()| writeln!(out))

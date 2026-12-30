@@ -3,7 +3,8 @@
 
 use std::io::{self, Write};
 
-use bonk_catalog::manifest::SIGNATURE;
+use bonk_catalog::Caches;
+use bonk_catalog::manifest::{MANIFEST_LIMIT, SIGNATURE};
 use clap::Subcommand;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -64,7 +65,7 @@ pub(crate) fn run(
 ) -> u8 {
     let NetworkAction::Check { json } = action;
     let url = format!("{base}{SIGNATURE}");
-    let error = fetch(&url).err();
+    let error = fetch(&url, MANIFEST_LIMIT, Caches::Allowed).err();
     let checked = CheckReport {
         schema_version: 1,
         route: shown(route),
@@ -132,7 +133,7 @@ mod tests {
     use super::*;
 
     fn check(route: &Route, fetched: Result<Vec<u8>, String>) -> (u8, String, String) {
-        let fetch: FetchFn = Box::new(move |_| fetched.clone());
+        let fetch: FetchFn = Box::new(move |_, _, _| fetched.clone());
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let code = run(
             &NetworkAction::Check { json: false },
