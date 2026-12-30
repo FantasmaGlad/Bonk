@@ -19,7 +19,7 @@ pub(super) fn run_init(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
-    let (boot, grub) = if job::vault_init_writes(args.dry_run, args.yes, args.force) {
+    let (boot, grub) = if job::vault_writes(args.dry_run, args.yes, args.internal.force) {
         match grub(&args.grub, &env.catalog) {
             Ok((boot, info)) => (boot, Some(info)),
             Err(error) => {
@@ -38,7 +38,7 @@ pub(super) fn run_init(
         trace_io: args.common.trace_io.map(TraceIo::from),
         dry_run: args.dry_run,
         yes: args.yes,
-        force: args.force,
+        force: args.internal.force,
         elevation: args.common.elevate.into(),
     };
     let result = job::vault_init(&job, deps);

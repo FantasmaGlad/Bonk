@@ -6,6 +6,7 @@ use std::time::Instant;
 use bonk_core::write::{Control, CopyNumber, Phase, Progress};
 use bonk_optical::{BurnOptions, Burned, Burner, Fit, OpticalError};
 
+use super::access::untouched;
 use super::disc::{refused, shown};
 use super::report::{BurnDone, BurnedTrack};
 use super::verify::{Read, compare};
@@ -62,6 +63,12 @@ impl Copies<'_> {
             erase,
             ..self.options
         };
+        self.burner
+            .check(done.image_bytes, options)
+            .map_err(|e| refused(e, Code::WriteFailed))?;
+        if (self.deps.io.cancelled)() {
+            return Err(untouched());
+        }
         let burned = self
             .burner
             .burn(

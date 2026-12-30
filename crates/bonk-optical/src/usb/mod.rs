@@ -79,6 +79,8 @@ pub fn usb_drive<T: BulkTransport>(
     let mut mmc = Mmc::new(scsi);
     let profiles = mmc.profiles()?;
     Ok(Some(Drive {
+        serial: None,
+        location: None,
         id,
         path,
         model,

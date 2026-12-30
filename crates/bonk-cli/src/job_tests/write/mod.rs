@@ -3,6 +3,7 @@
 
 use super::*;
 
+mod changed;
 mod failures;
 mod hybrid;
 mod order;

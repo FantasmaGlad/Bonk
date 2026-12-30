@@ -7,10 +7,14 @@ mod backup;
 mod backup_tests;
 #[cfg(test)]
 mod bench;
+#[cfg(test)]
+mod changed_tests;
 mod copies;
 #[cfg(test)]
 mod copies_tests;
 mod disc;
+#[cfg(test)]
+mod guard_tests;
 mod refusal;
 mod report;
 #[cfg(test)]
@@ -32,7 +36,7 @@ use bonk_optical::{Burner, Drive, OpticalError};
 use super::source::ImageFile;
 use super::translate::{guarded, map_verify_error};
 use super::types::{Deps, JobError, fail};
-use super::write::{analyze_source, check_sha256, require_yes};
+use super::write::{analyze_source, check_sha256, recheck_sha256, require_yes};
 use crate::errors::Code;
 pub use backup::{DiscBackupDone, DiscBackupJob, backup_disc};
 use copies::Copies;
@@ -104,7 +108,8 @@ pub fn burn(
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<BurnDone, JobError> {
     let options = checked(job)?;
-    let drive = find(&job.drive, optical)?;
+    let drives = listed(optical)?;
+    let drive = access::told_apart(&named(&job.drive, drives.clone())?, drives)?;
     if !job.dry_run {
         confirmed(job)?;
     }
@@ -130,6 +135,12 @@ pub fn burn(
         deps,
     };
     copies.burn(&mut done, progress)?;
+    if let Some(expected) = &job.expected_sha256 {
+        let read_back = done
+            .verified
+            .then_some((done.source.format, done.sha256.as_str()));
+        recheck_sha256(&image, &job.source, expected, read_back, deps, progress)?;
+    }
     if !job.test {
         done.tray = Some(Tray::from(burner.reload()));
     }
@@ -180,8 +191,15 @@ pub fn disc_room(id: &str, optical: &Optical) -> Result<Option<u64>, JobError> {
     Ok(access::room(&drive, optical))
 }
 
+fn listed(optical: &Optical) -> Result<Vec<Drive>, JobError> {
+    (optical.drives)().map_err(|e| refused(e, Code::EnumerationFailed))
+}
+
 fn find(id: &str, optical: &Optical) -> Result<Drive, JobError> {
-    let mut drives = (optical.drives)().map_err(|e| refused(e, Code::EnumerationFailed))?;
+    named(id, listed(optical)?)
+}
+
+fn named(id: &str, mut drives: Vec<Drive>) -> Result<Drive, JobError> {
     if let Some(at) = drives.iter().position(|drive| drive.id == id) {
         return Ok(drives.swap_remove(at));
     }

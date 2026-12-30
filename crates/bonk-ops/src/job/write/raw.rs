@@ -46,6 +46,7 @@ pub(in crate::job) fn write_raw(
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<WriteOutcome, JobError> {
     let Checked {
+        content,
         source_info,
         image,
         sha256_checked,
@@ -78,6 +79,7 @@ pub(in crate::job) fn write_raw(
     )
     .map_err(|e| map_write_error(e, source_info.format))?;
     log::info!(target: "bonk::write", bytes = write.bytes, millis = write.elapsed_ms; "write finished");
+    refuse_changed_image(&write, &content)?;
     check_complete(&image, write.bytes, job.mode)?;
     let verify = verify_written(
         &mut *device,

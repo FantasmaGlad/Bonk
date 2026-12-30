@@ -228,6 +228,38 @@ fn vault_through_the_service() {
 }
 
 #[test]
+fn vault_changes_through_the_service_take_force_only_when_asked() {
+    use crate::job_tests::vault::{BASE, GRUB, served_catalog};
+    use crate::serve::jobs::{Kind, Task, VaultKind, prepare};
+
+    let mut f = fake(false, fixed());
+    f.cfg.catalog = served_catalog(Some(GRUB)).access();
+    let cache = TempSource::path("serve-vault-force");
+    let forced = |kind: VaultKind, more: serde_json::Value| {
+        [false, true].map(|force| {
+            let mut params = more.clone();
+            params["target"] = "usb-a".into();
+            params["yes"] = true.into();
+            params["force"] = force.into();
+            match prepare(Kind::Vault(kind), &params, &f.cfg) {
+                Ok(Task::VaultAdd(job)) => job.force,
+                Ok(Task::VaultRemove(job)) => job.force,
+                Ok(Task::VaultUpdate(job)) => job.force,
+                Ok(_) => panic!("another task"),
+                Err(failure) => panic!("{}", failure.message),
+            }
+        })
+    };
+    let as_asked = [false, true];
+    let add = serde_json::json!({"iso": "/x.iso", "cache_dir": cache.arg()});
+    assert_eq!(forced(VaultKind::Add, add), as_asked);
+    let remove = serde_json::json!({"name": "x.iso"});
+    assert_eq!(forced(VaultKind::Remove, remove), as_asked);
+    let update = serde_json::json!({"catalog_url": BASE, "cache_dir": cache.arg()});
+    assert_eq!(forced(VaultKind::Update, update), as_asked);
+}
+
+#[test]
 fn panicking_operation_gives_an_error_output() {
     let job = |panics: bool| JobHandle {
         cancel: Arc::new(AtomicBool::new(false)),

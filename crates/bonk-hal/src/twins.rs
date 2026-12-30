@@ -22,7 +22,7 @@ fn port(disk: &Disk) -> Option<&str> {
 }
 
 pub(crate) fn are_twins(disk: &Disk, other: &Disk) -> bool {
-    other.serial == disk.serial && other.size_bytes == disk.size_bytes
+    other.kind == disk.kind && other.serial == disk.serial && other.size_bytes == disk.size_bytes
 }
 
 pub(crate) fn each_has_its_own_port(twins: &[&Disk]) -> bool {

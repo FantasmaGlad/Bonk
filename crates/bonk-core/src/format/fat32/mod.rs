@@ -175,6 +175,15 @@ fn first_fat_sector(block: u32) -> Vec<u8> {
     s
 }
 
+fn first_root_sector(block: u32, volume: &Volume<'_>) -> Vec<u8> {
+    let mut sector = vec![0u8; block as usize];
+    if volume.label.is_some() {
+        sector[..11].copy_from_slice(&label_field(volume.label));
+        sector[11] = 0x08;
+    }
+    sector
+}
+
 pub fn write(dev: &mut dyn BlockDevice, volume: &Volume<'_>) -> Result<Geometry, FormatError> {
     let block = dev.block_size();
     let block64 = u64::from(block);
@@ -193,75 +202,74 @@ pub fn write(dev: &mut dyn BlockDevice, volume: &Volume<'_>) -> Result<Geometry,
         let sector = geo.reserved_sectors + fat * geo.fat_sectors;
         dev.write_at(at(sector), &first_fat_sector(block))?;
     }
-    if let Some(label) = volume.label {
-        let mut entry = vec![0u8; block as usize];
-        entry[..11].copy_from_slice(&label_field(Some(label)));
-        entry[11] = 0x08;
-        dev.write_at(at(data_start), &entry)?;
+    if volume.label.is_some() {
+        dev.write_at(at(data_start), &first_root_sector(block, volume))?;
     }
-    write_boot(dev, volume, &geo, geo.clusters - 1, ROOT_CLUSTER + 1)?;
+    write_boot(dev, volume, &geo, 1)?;
     Ok(geo)
+}
+
+fn boot_region(
+    block: u32,
+    volume: &Volume<'_>,
+    geo: &Geometry,
+    used_clusters: u32,
+) -> Result<Vec<(u64, Vec<u8>)>, FormatError> {
+    check_bios_boot(block, volume)?;
+    let boot = boot_sector(block, geo, volume)?;
+    let free = geo.clusters - u64::from(used_clusters);
+    let fsinfo = fsinfo_sector(block, free, ROOT_CLUSTER + used_clusters)?;
+    let mut third = vec![0u8; block as usize];
+    third[510] = 0x55;
+    third[511] = 0xAA;
+    let mut region = Vec::new();
+    if volume.bios_boot {
+        let stage = u64::from(crate::boot::STAGE2_SECTOR);
+        region.push((stage, crate::boot::STAGE2.to_vec()));
+    }
+    for start in [BACKUP_BOOT_SECTOR, 0] {
+        region.push((start + 1, fsinfo.clone()));
+        region.push((start + 2, third.clone()));
+        region.push((start, boot.clone()));
+    }
+    Ok(region)
 }
 
 pub(super) fn write_boot(
     dev: &mut dyn BlockDevice,
     volume: &Volume<'_>,
     geo: &Geometry,
-    free_clusters: u64,
-    next_free: u32,
+    used_clusters: u32,
 ) -> Result<(), FormatError> {
     let block = dev.block_size();
-    check_bios_boot(block, volume)?;
-    let at = |sector: u64| (volume.first_lba + sector) * u64::from(block);
-    if volume.bios_boot {
-        dev.write_at(
-            at(u64::from(crate::boot::STAGE2_SECTOR)),
-            crate::boot::STAGE2,
-        )?;
-    }
-    let boot = boot_sector(block, geo, volume)?;
-    let fsinfo = fsinfo_sector(block, free_clusters, next_free)?;
-    let mut third = vec![0u8; block as usize];
-    third[510] = 0x55;
-    third[511] = 0xAA;
-    for start in [BACKUP_BOOT_SECTOR, 0] {
-        dev.write_at(at(start + 1), &fsinfo)?;
-        dev.write_at(at(start + 2), &third)?;
-        dev.write_at(at(start), &boot)?;
+    for (sector, bytes) in boot_region(block, volume, geo, used_clusters)? {
+        dev.write_at((volume.first_lba + sector) * u64::from(block), &bytes)?;
     }
     Ok(())
 }
 
 pub fn verify(dev: &dyn BlockDevice, volume: &Volume<'_>) -> Result<(), FormatError> {
     let block = dev.block_size();
-    let geo = verify_boot(dev, volume)?;
+    let geo = geometry(volume.sectors, block)?;
+    verify_boot(dev, volume, &geo, 1)?;
     let fat = first_fat_sector(block);
     for sector in [geo.reserved_sectors, geo.reserved_sectors + geo.fat_sectors] {
         compare_sector(dev, volume, sector, &fat)?;
     }
-    Ok(())
+    let root = geo.reserved_sectors + FATS * geo.fat_sectors;
+    compare_sector(dev, volume, root, &first_root_sector(block, volume))
 }
 
 pub(super) fn verify_boot(
     dev: &dyn BlockDevice,
     volume: &Volume<'_>,
-) -> Result<Geometry, FormatError> {
-    let block = dev.block_size();
-    let geo = geometry(volume.sectors, block)?;
-    check_bios_boot(block, volume)?;
-    let boot = boot_sector(block, &geo, volume)?;
-    for sector in [0, BACKUP_BOOT_SECTOR] {
-        compare_sector(dev, volume, sector, &boot)?;
+    geo: &Geometry,
+    used_clusters: u32,
+) -> Result<(), FormatError> {
+    for (sector, bytes) in boot_region(dev.block_size(), volume, geo, used_clusters)? {
+        compare_sector(dev, volume, sector, &bytes)?;
     }
-    if volume.bios_boot {
-        compare_sector(
-            dev,
-            volume,
-            u64::from(crate::boot::STAGE2_SECTOR),
-            crate::boot::STAGE2,
-        )?;
-    }
-    Ok(geo)
+    Ok(())
 }
 
 fn compare_sector(
@@ -397,6 +405,25 @@ mod tests {
         let root = fat + usize::try_from(2 * geo.fat_sectors * 512)?;
         assert_eq!(&bytes[root..root + 11], b"KEY        ");
         assert_eq!(bytes[root + 11], 0x08);
+        Ok(())
+    }
+
+    #[test]
+    fn every_written_structure_is_read_back() -> Result<(), Box<dyn std::error::Error>> {
+        let mut dev = MemoryDevice::new(65 * MIB, 512)?;
+        let vol = volume(64 * MIB / 512);
+        let geo = write(&mut dev, &vol)?;
+        let root = geo.reserved_sectors + FATS * geo.fat_sectors;
+        for sector in [0, 1, 2, 6, 7, 8, geo.reserved_sectors, root] {
+            let at = (vol.first_lba + sector) * 512;
+            let mut bytes = read_range(&dev, at, 512)?;
+            bytes[4] ^= 1;
+            dev.write_at(at, &bytes)?;
+            assert!(verify(&dev, &vol).is_err(), "sector {sector}");
+            bytes[4] ^= 1;
+            dev.write_at(at, &bytes)?;
+        }
+        verify(&dev, &vol)?;
         Ok(())
     }
 

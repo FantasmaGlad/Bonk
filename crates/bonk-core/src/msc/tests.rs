@@ -48,6 +48,7 @@ struct Fake {
     sense_code: u8,
     sense_lost: bool,
     mode_reply: Vec<u8>,
+    caching_page: Option<Vec<u8>>,
     mode_refusal: Option<(u8, u8)>,
     inquiry_len: usize,
     peripheral: u8,
@@ -60,6 +61,7 @@ impl Fake {
             sense_code: 0x28,
             sense_lost: false,
             mode_reply: vec![0x0B, 0, 0, 8, 0, 0, 0, 0, 0, 0, 2, 0],
+            caching_page: None,
             mode_refusal: None,
             storage: vec![0; blocks * BLOCK],
             huge: false,
@@ -150,14 +152,23 @@ impl Fake {
                 self.pending_in = reply;
             }
             0x1A => {
-                assert_eq!(cdb, [0x1A, 0, 0x3F, 0, 192, 0]);
-                if let Some((key, code)) = self.mode_refusal {
+                let asked = match cdb[2] {
+                    0x08 => self.caching_page.clone(),
+                    _ => Some(self.mode_reply.clone()),
+                };
+                assert_eq!(cdb, [0x1A, 0, cdb[2], 0, 192, 0]);
+                assert!([0x3F, 0x08].contains(&cdb[2]));
+                let refused = asked
+                    .is_none()
+                    .then_some((SENSE_ILLEGAL_REQUEST, ASC_INVALID_FIELD));
+                let reply = asked.unwrap_or_default();
+                if let Some((key, code)) = self.mode_refusal.or(refused) {
                     (self.sense_key, self.sense_code) = (key, code);
                     self.status = 1;
                     self.stall_in = true;
                 } else {
-                    self.residue = 192 - u32::try_from(self.mode_reply.len()).unwrap_or(0);
-                    self.pending_in.clone_from(&self.mode_reply);
+                    self.residue = 192 - u32::try_from(reply.len()).unwrap_or(0);
+                    self.pending_in = reply;
                 }
             }
             0x25 => {

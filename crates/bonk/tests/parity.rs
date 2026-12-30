@@ -191,12 +191,14 @@ fn window_vault_download_and_cache_are_accepted_by_the_cli() -> Result<(), Strin
                 disk,
                 None,
                 show_internal,
+                show_internal,
                 allow_virtual,
             ));
             launched.push(vault_args(
                 VaultAction::Prepare,
                 disk,
                 None,
+                show_internal,
                 show_internal,
                 allow_virtual,
             ));
@@ -205,12 +207,14 @@ fn window_vault_download_and_cache_are_accepted_by_the_cli() -> Result<(), Strin
                 disk,
                 Some(IMAGES[1]),
                 show_internal,
+                show_internal,
                 allow_virtual,
             ));
             launched.push(vault_args(
                 VaultAction::Update,
                 disk,
                 None,
+                show_internal,
                 show_internal,
                 allow_virtual,
             ));

@@ -112,7 +112,7 @@ fn key_unplugged_during_write_stops_everything() {
     let (code, out, err) = write_to_key(&scenario, &source);
     assert_ne!(code, 0, "{out}");
     assert!(
-        err.contains("disappeared during the write") && err.contains("[E4001]"),
+        err.contains("the drive disappeared") && err.contains("[E4001]"),
         "{err}"
     );
     assert!(err.trim_end().ends_with(']'), "error code expected: {err}");

@@ -75,8 +75,14 @@ pub(super) fn write_files(
     Ok(sums)
 }
 
+pub(super) struct WrittenTable<'a> {
+    pub(super) kind: TableKind,
+    pub(super) ids: &'a Ids,
+}
+
 pub(super) fn verify_all(
     device: &mut dyn BlockDevice,
+    written: &WrittenTable<'_>,
     layout: &Layout,
     volume: &Volume<'_>,
     sums: &[String],
@@ -88,12 +94,13 @@ pub(super) fn verify_all(
         log::warn!(target: "bonk::write", "cache not dropped: the verification may have read cached data");
     }
     let verify_failure = |e| format_failure(Code::VerifyMismatch, e);
+    let (kind, ids) = (written.kind, written.ids);
+    let fs = Filesystem::Fat32;
+    table::verify_table(device, kind, fs, Some(LABEL), ids, volume.bios_boot)
+        .map_err(verify_failure)?;
     layout
         .verify_structures(device, volume)
         .map_err(verify_failure)?;
-    if volume.bios_boot {
-        table::verify_bios_boot(device).map_err(verify_failure)?;
-    }
     let mut advance = Advance {
         phase: Phase::Verify,
         done: 0,

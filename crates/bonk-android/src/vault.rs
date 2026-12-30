@@ -193,10 +193,12 @@ fn add_job(target: Target, request: &Request<'_>) -> VaultAddJob {
     VaultAddJob {
         target,
         source: request.iso.into(),
+        expected_sha256: None,
         name: (!request.name.is_empty()).then(|| request.name.to_owned()),
         options: FilterOptions::default(),
         trace_io: None,
         yes: true,
+        force: false,
         elevation: Elevation::Never,
         families: families(),
     }
@@ -211,6 +213,7 @@ fn update_job(target: Target, boot: VaultBoot, grub: GrubInfo) -> VaultUpdateJob
         trace_io: None,
         dry_run: false,
         yes: true,
+        force: false,
         elevation: Elevation::Never,
     }
 }

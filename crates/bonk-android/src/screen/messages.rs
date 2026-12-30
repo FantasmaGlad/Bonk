@@ -17,7 +17,7 @@ fn vault_message(action: &str) -> Option<VaultMessage> {
         "open" => VaultMessage::Open,
         "close" => VaultMessage::Close,
         "prepare" => VaultMessage::Prepare,
-        "confirm" => VaultMessage::ConfirmPrepare,
+        "confirm" => VaultMessage::Confirm,
         "browse" => VaultMessage::Browse,
         "update" => VaultMessage::Update,
         "cancel" => VaultMessage::Cancel,

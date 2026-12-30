@@ -3,7 +3,7 @@
 
 use super::*;
 
-fn gzip_stored(data: &[u8]) -> Vec<u8> {
+pub(super) fn gzip_stored(data: &[u8]) -> Vec<u8> {
     let mut out = vec![0x1F, 0x8B, 8, 0, 0, 0, 0, 0, 0, 0xFF];
     let mut chunks = data.chunks(0xFFFF).peekable();
     while let Some(chunk) = chunks.next() {

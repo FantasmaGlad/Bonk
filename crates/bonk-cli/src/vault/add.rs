@@ -69,14 +69,16 @@ fn add(
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<VaultAddDone, JobError> {
-    let source = source(args, deps, progress)?;
+    let (source, expected_sha256) = source(args, deps, progress)?;
     let job = VaultAddJob {
         target: args.common.target(),
         source,
+        expected_sha256,
         name: None,
         options: args.common.write_options(),
         trace_io: args.common.trace_io.map(TraceIo::from),
         yes: args.yes,
+        force: args.internal.force,
         elevation: args.common.elevate.into(),
         families: families(args, access)?,
     };
@@ -97,14 +99,14 @@ fn source(
     args: &AddArgs,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
-) -> Result<PathBuf, JobError> {
+) -> Result<(PathBuf, Option<String>), JobError> {
     let Some(id) = &args.image else {
-        return Ok(args.iso.clone().unwrap_or_default());
+        return Ok((args.iso.clone().unwrap_or_default(), None));
     };
-    if !args.yes {
+    if !args.yes && !args.internal.force {
         return Err(JobError {
             code: Code::ConfirmationRequired,
-            message: "nothing downloaded or written without --yes".to_owned(),
+            message: "nothing downloaded or written without --yes or --force".to_owned(),
         });
     }
     let request = download::Request {
@@ -113,5 +115,6 @@ fn source(
         cache_dir: args.cache_dir.as_deref(),
         destination: Destination::Vault,
     };
-    download::fetch_checked(&request, deps, progress).map(|kept| PathBuf::from(kept.path))
+    let kept = download::fetch_checked(&request, deps, progress)?;
+    Ok((PathBuf::from(kept.path), Some(kept.sha256)))
 }

@@ -71,6 +71,33 @@ fn blank_cd_r_in_a_usb_writer() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn two_burners_with_one_serial_keep_an_identifier_each() -> Result<(), Box<dyn Error>> {
+    let fake = FakeRoot::new("optical")?;
+    let burner = |port: u32| {
+        format!(
+            "S:disk/by-id/usb-Maker_Burner_0001-0:0\nE:ID_CDROM=1\nE:ID_CDROM_CD_R=1\nE:ID_SERIAL_SHORT=0001\nE:ID_PATH=pci-0000:03:00.3-usb-0:{port}:1.0\n"
+        )
+    };
+    block(&fake, "sr0", USB, "11:0", &burner(1))?;
+    block(&fake, "sr1", &USB.replace("1-1", "1-2"), "11:1", &burner(2))?;
+    let drives = drives(&fake.roots())?;
+    let ids: Vec<&str> = drives.iter().map(|drive| drive.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "usb-Maker_Burner_0001-0:0-pci-0000:03:00.3-usb-0:1:1.0",
+            "usb-Maker_Burner_0001-0:0-pci-0000:03:00.3-usb-0:2:1.0"
+        ]
+    );
+    assert_eq!(drives[1].serial.as_deref(), Some("0001"));
+    assert_eq!(
+        drives[1].location.as_deref(),
+        Some("pci-0000:03:00.3-usb-0:2:1.0")
+    );
+    Ok(())
+}
+
+#[test]
 fn mounted_dvd_keeps_its_reader_busy_and_names_its_volume_and_size() -> Result<(), Box<dyn Error>> {
     let fake = FakeRoot::new("optical")?;
     block(

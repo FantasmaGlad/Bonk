@@ -109,6 +109,8 @@ fn nixos_catalog() -> CatalogState {
         choices: vec![Choice {
             id: "nixos-aarch64".to_owned(),
             name: "NixOS".to_owned(),
+            version: "25.11".to_owned(),
+            channel: bonk_catalog::manifest::Channel::Stable,
             edition: None,
             label: "25.11".to_owned(),
             end_of_life: false,

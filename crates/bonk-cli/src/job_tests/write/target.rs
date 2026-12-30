@@ -73,8 +73,19 @@ fn disk_replaced_between_the_two_enumerations_is_not_written() {
         out.is_empty() && err.trim_end().ends_with("[E2002]"),
         "{err}"
     );
-    assert_eq!(scenario.log(), ["prepare:/dev/sdb", "unmount:usb-a"]);
+    assert_eq!(scenario.log(), ["prepare:/dev/sdb"]);
     assert!(scenario.written(4096).iter().all(|b| *b == 0));
+}
+
+#[test]
+fn disk_replaced_during_the_unmount_is_not_written() {
+    let source = TempSource::new("replaced-unmount", 4096);
+    let mut scenario = Scenario::new();
+    scenario.enumerations = vec![vec![usb("S1")], vec![usb("S1")], vec![usb("S2")]];
+    let (code, _, err) = write_to_key(&scenario, &source);
+    assert_eq!(code, EXIT_TARGET_REFUSED);
+    assert!(err.trim_end().ends_with("[E2002]"), "{err}");
+    assert_eq!(scenario.log(), ["prepare:/dev/sdb", "unmount:usb-a"]);
 }
 
 #[test]
@@ -202,7 +213,7 @@ fn disk_forbidden_between_the_two_enumerations_is_not_written() {
     let (code, _, err) = write_to_key(&scenario, &source);
     assert_eq!(code, EXIT_TARGET_REFUSED);
     assert!(err.trim_end().ends_with("[E2001]"), "{err}");
-    assert_eq!(scenario.log(), ["prepare:/dev/sdb", "unmount:usb-a"]);
+    assert_eq!(scenario.log(), ["prepare:/dev/sdb"]);
 }
 
 #[test]

@@ -20,6 +20,8 @@ fn drive() -> Drive {
         path: "/dev/sr9".to_owned(),
         model: "Test Burner".to_owned(),
         bus: Bus::Usb,
+        serial: None,
+        location: None,
         records: [CD_R, 0x0A].into_iter().filter_map(kind).collect(),
         disc: Some(Disc {
             kind: kind(CD_R),

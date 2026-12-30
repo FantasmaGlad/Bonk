@@ -6,6 +6,7 @@ mod sg;
 mod tests;
 
 use bonk_hal::linux::{LinuxRoots, UdevRecord, devices};
+use bonk_hal::mount_points;
 
 use crate::disc::{Disc, DiscState, KINDS, Kind, recordable};
 use crate::drive::Drive;
@@ -21,11 +22,13 @@ pub(crate) fn drives(roots: &LinuxRoots) -> Result<Vec<Drive>, OpticalError> {
         .map(|device| Drive {
             records: records(&device.udev),
             disc: disc(&device.udev, device.size_bytes),
-            id: device.id,
-            path: device.path,
-            model: device.model,
-            bus: device.bus,
-            mount_points: device.mount_points,
+            mount_points: mount_points(&device.disk),
+            id: device.disk.id,
+            path: device.disk.path,
+            model: device.disk.model,
+            bus: device.disk.bus,
+            serial: device.disk.serial,
+            location: device.disk.location,
         })
         .collect())
 }

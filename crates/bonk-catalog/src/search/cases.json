@@ -9,6 +9,8 @@
     {
       "id": "ubuntu-desktop",
       "family": "ubuntu",
+      "channel": "stable",
+      "version": "26.10",
       "name": "Ubuntu",
       "edition": "desktop",
       "desktop": "gnome",
@@ -19,6 +21,8 @@
     {
       "id": "ubuntu-server-arm",
       "family": "ubuntu",
+      "channel": "lts",
+      "version": "26.04",
       "name": "Ubuntu",
       "edition": "server",
       "desktop": "none",
@@ -29,6 +33,8 @@
     {
       "id": "kubuntu",
       "family": "ubuntu",
+      "channel": "stable",
+      "version": "26.10",
       "name": "Kubuntu",
       "edition": null,
       "desktop": "kde",
@@ -39,6 +45,8 @@
     {
       "id": "rpi-lite",
       "family": "rpi",
+      "channel": "stable",
+      "version": "2026-11-19",
       "name": "Raspberry Pi OS",
       "edition": "Lite",
       "desktop": "none",
@@ -49,6 +57,8 @@
     {
       "id": "elan",
       "family": "elan",
+      "channel": "stable",
+      "version": "8",
       "name": "Élan",
       "edition": null,
       "desktop": "xfce",
@@ -59,6 +69,8 @@
     {
       "id": "freedos-cd",
       "family": "freedos",
+      "channel": "stable",
+      "version": "1.4",
       "name": "FreeDOS",
       "edition": "LiveCD",
       "desktop": null,
@@ -88,6 +100,32 @@
       "query": { "text": "ubuntu server" },
       "images": ["ubuntu-server-arm"]
     },
+    {
+      "name": "the version counts",
+      "query": { "text": "ubuntu 26.10" },
+      "images": ["ubuntu-desktop", "kubuntu"]
+    },
+    {
+      "name": "a name copied from the list is found",
+      "query": { "text": "Ubuntu 26.04 server aarch64" },
+      "images": ["ubuntu-server-arm"]
+    },
+    {
+      "name": "a name copied with its LTS mark is found",
+      "query": { "text": "Ubuntu 26.04 server LTS" },
+      "images": ["ubuntu-server-arm"]
+    },
+    {
+      "name": "a processor counts from its first letters",
+      "query": { "text": "aarch64" },
+      "images": ["ubuntu-server-arm", "rpi-lite"]
+    },
+    {
+      "name": "the end of a processor's name does not count",
+      "query": { "text": "arch" },
+      "images": []
+    },
+    { "name": "nor do the figures in it", "query": { "text": "64" }, "images": [] },
     { "name": "the family id counts", "query": { "text": "rpi" }, "images": ["rpi-lite"] },
     {
       "name": "accents and case are ignored both ways",

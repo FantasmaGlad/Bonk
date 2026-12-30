@@ -237,6 +237,8 @@ mod tests {
         };
         assert_eq!(ids(&catalog, &query(text(" KUBU "))), ["u22"]);
         assert_eq!(ids(&catalog, &query(text("ubuntu"))), ["u22", "u26"]);
+        catalog.images[1].version = "22.04.9".to_owned();
+        assert_eq!(ids(&catalog, &query(text("ubuntu 22.04.9"))), ["u22"]);
         let office = search::Query {
             uses: Some("office".to_owned()),
             ..search::Query::default()

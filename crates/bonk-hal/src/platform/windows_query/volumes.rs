@@ -10,7 +10,7 @@ use windows_sys::Win32::Foundation::{
 };
 use windows_sys::Win32::Storage::FileSystem::{
     FindFirstVolumeW, FindNextVolumeW, FindVolumeClose, GetVolumeInformationW,
-    GetVolumePathNamesForVolumeNameW, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
+    GetVolumePathNamesForVolumeNameW, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, QueryDosDeviceW,
 };
 use windows_sys::Win32::System::Ioctl::{DISK_EXTENT, VOLUME_DISK_EXTENTS};
 
@@ -47,6 +47,25 @@ pub(super) fn mount_points(volume: &str) -> io::Result<Vec<String>> {
         .take_while(|part| !part.is_empty())
         .map(from_wide)
         .collect())
+}
+
+fn kernel_name(volume: &str) -> Option<String> {
+    let name = wide(volume.trim_start_matches(r"\\?\").trim_end_matches('\\'));
+    let mut target = [0u16; 512];
+    // SAFETY: zero-terminated name, buffer valid for the declared length.
+    let written = unsafe {
+        QueryDosDeviceW(
+            name.as_ptr(),
+            target.as_mut_ptr(),
+            u32::try_from(target.len()).unwrap_or(0),
+        )
+    };
+    if written == 0 {
+        let error = io::Error::last_os_error();
+        log::debug!(target: "bonk_hal::windows", volume = volume, error = error.to_string().as_str(); "kernel name of a volume not read");
+        return None;
+    }
+    Some(from_wide(&target)).filter(|name| !name.is_empty())
 }
 
 pub(super) fn extents(volume: &str) -> io::Result<Option<Vec<RawExtent>>> {
@@ -130,6 +149,7 @@ pub(in crate::platform) fn read_volumes() -> io::Result<Vec<RawVolume>> {
             (Ok(Some(extents)), Ok(mount_points)) => {
                 let (file_system, label) = volume_information(&volume);
                 volumes.push(RawVolume {
+                    device: kernel_name(&volume),
                     name: volume,
                     mount_points,
                     file_system,
