@@ -9,10 +9,12 @@ pub(crate) fn state(model: &Model) -> Value {
     if model.offline {
         return Value::Null;
     }
+    let lock = model.incognito_lock();
     json!({
-        "available": model.tor.is_some() || model.use_tor,
+        "available": (model.tor.is_some() || model.use_tor) && lock.is_none(),
         "on": model.incognito(),
         "label": model.incognito_label(),
+        "lock": lock,
         "link": model.tor_source.shown,
     })
 }
@@ -125,6 +127,28 @@ mod tests {
         assert_eq!(model.proxy(), Some(ORBOT));
         touch(&mut model);
         assert_eq!(model.proxy(), None);
+    }
+
+    #[test]
+    fn during_a_transfer_the_button_waits_and_says_why() {
+        let mut model = Model::default();
+        let _ = model.update(Message::TorDetected(Some(ORBOT.to_owned())));
+        assert_eq!(state(&model)["lock"], Value::Null);
+        model.browse.download = Some(bonk_ui::browse::DownloadState::Running {
+            id: "debian-13".to_owned(),
+            pid: None,
+            step: None,
+        });
+        touch(&mut model);
+        let shown = state(&model);
+        assert_eq!(
+            (&shown["available"], &shown["on"]),
+            (&json!(false), &json!(false))
+        );
+        assert_eq!(
+            shown["lock"],
+            "L'incognito pourra changer à la fin du transfert en cours."
+        );
     }
 
     #[test]

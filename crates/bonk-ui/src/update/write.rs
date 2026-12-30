@@ -84,6 +84,12 @@ impl Model {
     }
 
     #[must_use]
+    pub fn refuses_draft(&self) -> bool {
+        matches!(&self.write, WriteState::Draft { image, hash, .. }
+            if self.refuses_address(image) || self.refuses_address(hash))
+    }
+
+    #[must_use]
     pub fn address_refusal(&self) -> &'static str {
         if self.offline {
             self.lang.pick(
@@ -102,7 +108,7 @@ impl Model {
     pub fn write_ready(&self, image: &str, elapsed: Duration) -> bool {
         !image.trim().is_empty()
             && elapsed >= WRITE_DELAY
-            && !self.refuses_address(image)
+            && !self.refuses_draft()
             && !self.vault.is_busy()
     }
 

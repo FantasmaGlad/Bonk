@@ -12,6 +12,7 @@ mod link_macos {
     }
 }
 mod locale;
+mod session;
 mod startup;
 mod theme;
 mod transfer;
@@ -21,6 +22,7 @@ pub use bonk_ui::settings::ThemeChoice;
 
 use crate::app::Start;
 use crate::fallback::{fallback_allowed, relaunch_with_software_renderer, run_with_fallback};
+use crate::session::Session;
 use crate::startup::{display_available, launch, system_theme};
 
 pub fn run(
@@ -34,6 +36,8 @@ pub fn run(
         return Err("no graphical display (neither WAYLAND_DISPLAY nor DISPLAY)".to_owned());
     }
     let dark = theme.is_dark(system_theme);
+    let session = Session::begin(initial.incognito, |name| std::env::var_os(name));
+    let kept = session.clone();
     run_with_fallback(
         move || {
             launch(Start {
@@ -43,9 +47,10 @@ pub fn run(
                 dark,
                 image,
                 proxy,
+                session,
             })
         },
         fallback_allowed(|name| std::env::var_os(name)),
-        relaunch_with_software_renderer,
+        || relaunch_with_software_renderer(&kept),
     )
 }

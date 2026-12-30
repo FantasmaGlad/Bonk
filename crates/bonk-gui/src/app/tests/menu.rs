@@ -277,6 +277,7 @@ fn single_offered_disk_is_selected_once() {
 #[test]
 fn tor_offered_only_when_present_never_checked_alone() {
     let mut app = app_with_panel();
+    let _ = app.update(Message::CatalogLoaded(Ok(shelf())));
     let _ = app.update(Message::ToggleTor(true));
     assert!(!app.use_tor, "without Tor detected, the box stays empty");
     let _ = app.update(Message::TorDetected(Some(

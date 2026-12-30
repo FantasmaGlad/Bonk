@@ -54,19 +54,22 @@ pub fn download_args(id: &str, proxy: Option<&str>) -> Vec<String> {
 }
 
 impl Model {
-    pub(super) fn start_download(&mut self, id: String) -> Effects {
-        let busy = self
-            .browse
+    #[must_use]
+    pub fn downloading(&self) -> bool {
+        self.browse
             .download
             .as_ref()
-            .is_some_and(DownloadState::running);
+            .is_some_and(DownloadState::running)
+    }
+
+    pub(super) fn start_download(&mut self, id: String) -> Effects {
         let downloadable = self.opened_system().is_some_and(|system| {
             system
                 .choices
                 .iter()
                 .any(|choice| choice.id == id && choice.downloads())
         });
-        if busy || !downloadable || self.network_closed() {
+        if self.downloading() || !downloadable || self.network_closed() {
             return Vec::new();
         }
         let args = download_args(&id, self.proxy());

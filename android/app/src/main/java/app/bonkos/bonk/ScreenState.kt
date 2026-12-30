@@ -30,7 +30,13 @@ data class ScreenState(
 )
 
 @Serializable
-data class IncognitoView(val available: Boolean, val on: Boolean, val label: String, val link: String)
+data class IncognitoView(
+    val available: Boolean,
+    val on: Boolean,
+    val label: String,
+    val link: String,
+    val lock: String? = null,
+)
 
 @Serializable
 data class VaultView(

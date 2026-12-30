@@ -19,6 +19,14 @@ private const val NARROW_DP = 600
 
 @Composable
 internal fun Header(state: ScreenState, send: (ToRust) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Tokens.SPACE_MEDIUM.dp)) {
+        Controls(state, send)
+        state.incognito?.lock?.let { Small(it) }
+    }
+}
+
+@Composable
+private fun Controls(state: ScreenState, send: (ToRust) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth < NARROW_DP.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(Tokens.SPACE_MEDIUM.dp)) {

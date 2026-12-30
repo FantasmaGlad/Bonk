@@ -122,7 +122,10 @@ fn keys_alone_choose_a_language() {
 fn a_write_turns_the_menu_off_and_the_note_says_why() -> Result<(), Box<dyn std::error::Error>> {
     let mut app = settings_page();
     writing(&mut app);
-    assert!(shows(&app, "Indisponible pendant l'écriture d'une clé."));
+    assert!(shows(
+        &app,
+        "Indisponible jusqu'à la fin du transfert en cours."
+    ));
     click(&mut app, SYSTEM)?;
     assert!(!app.languages_open && !shows(&app, "English"));
     Ok(())

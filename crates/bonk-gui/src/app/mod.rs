@@ -33,6 +33,7 @@ pub(crate) use bonk_ui::model::{Effect, Focus, Message, Model, Nav, REFRESH_EVER
 use bonk_ui::proxy::ProxyMessage;
 pub(crate) use bonk_ui::vault::{VaultMessage, VaultState};
 
+use crate::session::Session;
 use crate::theme;
 use crate::transfer;
 #[cfg(test)]
@@ -51,6 +52,7 @@ pub(crate) struct Start {
     pub(crate) dark: bool,
     pub(crate) image: Option<String>,
     pub(crate) proxy: bonk_net::ProxySetting,
+    pub(crate) session: Session,
 }
 
 #[derive(Debug)]
@@ -59,6 +61,7 @@ pub(crate) struct App {
     model: Model,
     program: PathBuf,
     notifications: Option<Notifications>,
+    session: Session,
 }
 
 impl Deref for App {
@@ -96,6 +99,7 @@ impl App {
         model.theme_choice = start.theme;
         model.dark = start.dark;
         model.proxy.saved = start.proxy;
+        model.use_tor = start.session.incognito();
         if let Some(id) = start.image {
             effects.extend(model.request_image(id));
         }
@@ -103,6 +107,7 @@ impl App {
             model,
             program,
             notifications: None,
+            session: start.session,
         };
         (app, effects)
     }
@@ -113,6 +118,7 @@ impl App {
             effects.extend(self.model.update(Message::RequestImage(id)));
         }
         theme::set_incognito(self.incognito());
+        self.session.keep(self.use_tor);
         self.notify();
         self.run(effects)
     }
@@ -223,10 +229,11 @@ impl App {
                 .discard()
             }
             Effect::Relaunch { key, value } => {
-                let program = self.program.clone();
+                let (program, session) = (self.program.clone(), self.session.clone());
                 Task::perform(
                     off_thread(move || {
-                        settings::save(&program, key, value) && settings::relaunch(&program)
+                        settings::save(&program, key, value)
+                            && settings::relaunch(&program, &session)
                     }),
                     |started| started == Some(true),
                 )

@@ -178,7 +178,7 @@ impl App {
         let lang = self.lang;
         let elapsed = chosen.elapsed();
         let empty = image.trim().is_empty();
-        let refused = self.refuses_address(image);
+        let refused = self.refuses_draft();
         let ready = self.write_ready(image, elapsed);
         let refusal = refused.then(|| -> Element<'a, Message> {
             text(self.address_refusal())

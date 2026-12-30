@@ -57,7 +57,27 @@ impl Model {
         self.tor.as_deref().filter(|_| self.incognito())
     }
 
-    pub(crate) fn load_catalog(&self) -> Effect {
+    #[must_use]
+    pub fn incognito_lock(&self) -> Option<&'static str> {
+        if self.offline || (self.tor.is_none() && !self.use_tor) {
+            return None;
+        }
+        if self.transfer_running() {
+            return Some(self.lang.pick(
+                "Incognito can be switched once the current transfer ends.",
+                "L'incognito pourra changer à la fin du transfert en cours.",
+            ));
+        }
+        (!self.use_tor && self.catalog_reads > 0).then(|| {
+            self.lang.pick(
+                "Incognito can be switched once the catalog is read.",
+                "L'incognito pourra changer une fois le catalogue lu.",
+            )
+        })
+    }
+
+    pub(crate) fn load_catalog(&mut self) -> Effect {
+        self.catalog_reads += 1;
         Effect::LoadCatalog {
             proxy: self.proxy().map(str::to_owned),
         }
@@ -138,20 +158,13 @@ impl Model {
             Message::TorDetected(address) => {
                 let awaited = self.tor_awaited();
                 self.tor = address;
-                if !self.incognito_at_start {
-                    self.use_tor &= self.tor.is_some();
-                }
                 if awaited && self.incognito() {
                     return self.reload_catalog();
                 }
             }
             Message::ToggleTor(on) => {
                 self.focus = Some(Focus::Tor);
-                let before = (self.incognito(), self.tor_awaited());
-                self.use_tor = on && self.tor.is_some() && !self.offline;
-                if (self.incognito(), self.tor_awaited()) != before {
-                    return self.reload_catalog();
-                }
+                return self.switch_incognito(on);
             }
             Message::OpenTorProject => {
                 self.focus = Some(Focus::Tor);
@@ -160,6 +173,15 @@ impl Model {
             _ => {}
         }
         Vec::new()
+    }
+
+    fn switch_incognito(&mut self, on: bool) -> Effects {
+        let unreachable = self.offline || (on && self.tor.is_none());
+        if on == self.use_tor || unreachable || self.incognito_lock().is_some() {
+            return Vec::new();
+        }
+        self.use_tor = on;
+        self.reload_catalog()
     }
 }
 
@@ -224,24 +246,114 @@ mod tests {
         assert!(!model.update(Message::Tick).contains(&Effect::DetectTor));
     }
 
-    #[test]
-    fn tor_gone_cuts_incognito() {
-        let mut model = with_tor();
-        let _ = model.update(Message::ToggleTor(true));
-        let _ = model.update(Message::TorDetected(None));
-        assert!(!model.use_tor);
+    fn set_offline(model: &mut Model, on: bool) -> Effects {
+        model.update(Message::Settings(
+            crate::settings::SettingsMessage::Offline(on),
+        ))
+    }
+
+    fn draft() -> crate::model::WriteState {
+        crate::model::WriteState::Draft {
+            disk_id: "usb-a".to_owned(),
+            image: String::new(),
+            hash: String::new(),
+            raw: false,
+            mbr: true,
+            chosen: std::time::Instant::now(),
+        }
     }
 
     #[test]
-    fn offline_mode_cuts_incognito_and_refuses_it() {
+    fn tor_gone_closes_the_network_instead_of_going_direct() {
         let mut model = with_tor();
         let _ = model.update(Message::ToggleTor(true));
-        let _ = model.update(Message::Settings(
-            crate::settings::SettingsMessage::Offline(true),
-        ));
-        assert!(!model.incognito());
+        let _ = model.update(Message::TorDetected(None));
+        assert!(model.tor_awaited() && model.network_closed());
+        assert!(model.request_image("debian-13".to_owned()).is_empty());
         let _ = model.update(Message::ToggleTor(true));
-        assert!(!model.use_tor);
+        assert!(model.tor_awaited(), "asking again does not turn it off");
+    }
+
+    #[test]
+    fn offline_mode_suspends_incognito_which_returns_with_the_network() {
+        let mut model = with_tor();
+        let _ = model.update(Message::ToggleTor(true));
+        model.write = draft();
+        let _ = set_offline(&mut model, true);
+        assert!(!model.incognito() && model.network_closed());
+        for asked in [true, false] {
+            let _ = model.update(Message::ToggleTor(asked));
+        }
+        let through_tor = Effect::LoadCatalog {
+            proxy: Some(LOCAL_TOR.to_owned()),
+        };
+        assert!(set_offline(&mut model, false).contains(&through_tor));
+        assert!(model.incognito());
+    }
+
+    #[test]
+    fn incognito_at_start_outlives_a_start_offline() {
+        let options = crate::command::ViewOptions {
+            incognito: true,
+            offline: true,
+            ..crate::command::ViewOptions::default()
+        };
+        let (mut model, _) = Model::new(options, bonk_hal::Lang::En);
+        model.write = draft();
+        let effects = set_offline(&mut model, false);
+        assert!(model.tor_awaited());
+        let direct = Effect::LoadCatalog { proxy: None };
+        assert!(!effects.contains(&direct), "{effects:?}");
+    }
+
+    fn running_download() -> crate::browse::DownloadState {
+        crate::browse::DownloadState::Running {
+            id: "debian-13".to_owned(),
+            pid: None,
+            step: None,
+        }
+    }
+
+    #[test]
+    fn a_running_transfer_keeps_the_route_it_started_with() {
+        for on in [false, true] {
+            let mut model = with_tor();
+            let _ = model.update(Message::ToggleTor(on));
+            model.browse.download = Some(running_download());
+            assert!(model.update(Message::ToggleTor(!on)).is_empty());
+            assert_eq!(model.incognito(), on, "during a download");
+            model.browse.download = None;
+            model.write = crate::model::WriteState::Running {
+                disk_id: "usb-a".to_owned(),
+                pid: None,
+                phase: bonk_core::write::Phase::Write,
+                done: 0,
+                total: None,
+                rate: 0.0,
+                copy: None,
+            };
+            let _ = model.update(Message::ToggleTor(!on));
+            assert_eq!(model.incognito(), on, "during a write");
+            model.write = crate::model::WriteState::Idle;
+            let _ = model.update(Message::ToggleTor(!on));
+            assert_eq!(model.incognito(), !on);
+        }
+    }
+
+    #[test]
+    fn a_direct_catalog_read_ends_before_incognito_is_announced() {
+        let mut model = with_tor();
+        assert_eq!(
+            model.request_image("debian-13".to_owned()),
+            vec![Effect::LoadCatalog { proxy: None }]
+        );
+        let _ = model.update(Message::ToggleTor(true));
+        assert!(!model.incognito());
+        let _ = model.update(Message::CatalogLoaded(Err("cut".to_owned())));
+        assert!(!model.update(Message::ToggleTor(true)).is_empty());
+        assert!(model.incognito());
+        let _ = model.update(Message::ToggleTor(false));
+        assert!(!model.incognito(), "a read through Tor holds nothing back");
     }
 
     fn catalog_read(model: &mut Model, saved_copy: bool) {
@@ -346,6 +458,21 @@ mod tests {
             }]
         );
         assert!(model.incognito() && !model.network_closed());
+    }
+
+    #[test]
+    fn a_web_hash_file_waits_for_tor_like_a_web_image() {
+        let mut model = started_incognito();
+        let _ = model.update(Message::TorDetected(None));
+        model.write = draft();
+        let _ = model.update(Message::ImageInput("/home/u/a.iso".to_owned()));
+        let ready = |model: &Model| model.write_ready("/home/u/a.iso", crate::model::WRITE_DELAY);
+        assert!(ready(&model));
+        let sums = "https://example.org/SHA256SUMS";
+        let _ = model.update(Message::HashInput(sums.to_owned()));
+        assert!(!ready(&model));
+        let _ = model.update(Message::TorDetected(Some(LOCAL_TOR.to_owned())));
+        assert!(ready(&model));
     }
 
     #[test]

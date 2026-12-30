@@ -44,6 +44,7 @@ impl Model {
     }
 
     pub(super) fn on_catalog_loaded(&mut self, result: Result<catalog::Shelf, String>) -> Effects {
+        self.catalog_reads = self.catalog_reads.saturating_sub(1);
         if self.offline {
             return Vec::new();
         }
