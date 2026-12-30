@@ -47,7 +47,7 @@ pub fn repair(job: &RepairJob, deps: &Deps<'_>) -> Result<RepairDone, JobError> 
         return plan(job, deps);
     }
     require_confirmation("repair", job.yes || job.force)?;
-    let chosen = choose(&job.target, job.options, deps)?;
+    let chosen = choose(&job.target, job.options, Access::ReadWrite, deps)?;
     confirm_internal(&chosen, job.options, job.force)?;
     let request = OpenRequest {
         options: job.options,

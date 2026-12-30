@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use bonk_hal::{Access, FilterOptions, OpenTargetError, TargetIdentity, reverify};
+
 use super::*;
 
 #[test]
@@ -58,6 +60,25 @@ fn two_keys_of_the_same_serial_stay_distinct() {
         draft_of(&model).map(|draft| draft["device"].clone()),
         Some(json!("/dev/bus/usb/001/003"))
     );
+}
+
+#[test]
+fn a_bus_address_is_not_a_port_and_twins_are_not_written() {
+    let mut other = usb();
+    other["device"] = json!("/dev/bus/usb/001/003");
+    let disks: Vec<Disk> = [usb(), other].iter().filter_map(disk_of).collect();
+    for disk in &disks {
+        assert_eq!(disk.location, None);
+        assert!(matches!(
+            reverify(
+                &TargetIdentity::from(disk),
+                &disks,
+                FilterOptions::default(),
+                Access::ReadWrite
+            ),
+            Err(OpenTargetError::Indistinct(_))
+        ));
+    }
 }
 
 #[test]

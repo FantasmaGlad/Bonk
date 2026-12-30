@@ -14,7 +14,7 @@ mod macos_disk;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 mod termux;
 #[cfg(any(target_os = "linux", target_os = "android"))]
-pub use termux::{HandedOver, handed_over, usb_id, usb_port};
+pub use termux::{HandedOver, handed_over, usb_id};
 #[cfg(target_os = "linux")]
 mod udisks;
 mod unsupported;
@@ -126,6 +126,7 @@ pub fn format_capability(fs: Filesystem) -> String {
 pub struct OpenedDisk {
     pub device: Box<dyn BlockDevice>,
     pub disk: Disk,
+    pub others: Vec<Disk>,
 }
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
@@ -175,12 +176,18 @@ fn described_while_held(
     let listed = &path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     #[cfg(not(unix))]
     let listed = path;
-    let disk = disks
-        .map_err(|error| BlockError::Io(std::io::Error::other(error.to_string())))?
-        .into_iter()
-        .find(|disk| Path::new(&disk.path) == listed)
+    let mut others =
+        disks.map_err(|error| BlockError::Io(std::io::Error::other(error.to_string())))?;
+    let at = others
+        .iter()
+        .position(|disk| Path::new(&disk.path) == listed)
         .ok_or_else(gone)?;
-    Ok(OpenedDisk { device, disk })
+    let disk = others.remove(at);
+    Ok(OpenedDisk {
+        device,
+        disk,
+        others,
+    })
 }
 
 pub trait Platform: Send + Sync {

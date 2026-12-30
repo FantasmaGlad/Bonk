@@ -158,7 +158,7 @@ struct Scenario {
     log: Log,
     device: SharedDevice,
     enumerations: Vec<Vec<Disk>>,
-    held: Option<Disk>,
+    while_held: Option<Vec<Disk>>,
     prepare: Result<(), String>,
     unmount: Result<Vec<String>, String>,
     open: Result<(), io::ErrorKind>,
@@ -182,7 +182,7 @@ impl Scenario {
             log: Rc::new(RefCell::new(Vec::new())),
             device: SharedDevice::new(DISK_SIZE as u64, 512).expect("valid geometry"),
             enumerations: vec![vec![usb("S1"), system_disk()]],
-            held: None,
+            while_held: None,
             prepare: Ok(()),
             unmount: Ok(vec!["/run/media/u/A".to_owned()]),
             open: Ok(()),
@@ -307,14 +307,13 @@ impl Scenario {
             self.open,
             self.faults,
         );
-        let (held, last) = (self.held.clone(), self.enumerations.last().cloned());
+        let last = self.enumerations.last().cloned().unwrap_or_default();
+        let while_held = self.while_held.clone().unwrap_or(last);
         Box::new(move |path, access, _| {
-            let disk = held.clone().or_else(|| {
-                let mut found = last.iter().flatten();
-                found
-                    .find(|d| std::path::Path::new(&d.path) == path)
-                    .cloned()
-            });
+            let mut others = while_held.clone();
+            let at = others
+                .iter()
+                .position(|d| std::path::Path::new(&d.path) == path);
             log.borrow_mut()
                 .push(format!("open:{}:{access:?}", path.display()));
             match open {
@@ -327,6 +326,7 @@ impl Scenario {
                         first_read_done: Cell::new(false),
                     });
                     open_devices.set(open_devices.get() + 1);
+                    let disk = others.remove(at.expect("a disk at the opened path"));
                     Ok(OpenedDisk {
                         device: Box::new(Logged {
                             inner,
@@ -334,7 +334,8 @@ impl Scenario {
                             cache_clean: Cell::new(false),
                             open_devices: Rc::clone(&open_devices),
                         }),
-                        disk: disk.expect("a disk at the opened path"),
+                        disk,
+                        others,
                     })
                 }
             }

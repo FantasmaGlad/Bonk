@@ -130,8 +130,9 @@ pub const CATALOG: &[Entry] = &[
             "the disk holds the system, the active ESP, a swap space or a mount outside user paths",
             "the disk is a RAID, LVM or ZFS member, or holds a stacked volume",
             "the disk is internal or virtual and the matching option is not set",
+            "another connected disk has the same size and the same serial number, or neither has one, and the system does not give each a port of its own",
         ],
-        remedy: "See the reasons with `bonk debug filter <disk>`. A forbidden disk can never be written; unmount a manual mount or choose another disk.",
+        remedy: "See the reasons with `bonk debug filter <disk>`. A forbidden disk can never be written; unmount a manual mount or choose another disk. When two disks look the same, unplug the other one, then run `bonk list` again.",
     },
     Entry {
         code: Code::IdentityChanged,
@@ -142,6 +143,7 @@ pub const CATALOG: &[Entry] = &[
         causes: &[
             "the disk was unplugged and another plugged in at the same location",
             "the serial number or the size no longer match",
+            "the disk changed port while another one with the same size and serial number is connected",
         ],
         remedy: "List the disks again with `bonk list`, check the target and run again.",
     },

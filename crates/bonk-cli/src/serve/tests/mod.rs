@@ -45,6 +45,7 @@ fn usb(id: &str) -> Disk {
 fn system() -> Disk {
     Disk {
         bus: Bus::Nvme,
+        serial: Some("SYS".to_owned()),
         partitions: vec![partition("/dev/nvme0n1p2", &["/"], true)],
         ..usb("nvme-sys")
     }
@@ -79,11 +80,13 @@ fn fake(slow: bool, enumerate: EnumerateFn) -> Fake {
                     rescan: Box::new(|_, _| Ok(())),
                     pause: Box::new(|| {}),
                     open_node: Box::new(move |path, _, _| {
-                        let disks = listed().unwrap_or_default();
-                        let held = disks.into_iter().find(|d| Path::new(&d.path) == path);
+                        let mut others = listed().unwrap_or_default();
+                        let held = others.iter().position(|d| Path::new(&d.path) == path);
+                        let disk = others.remove(held.expect("a disk at the opened path"));
                         Ok(OpenedDisk {
                             device: Box::new(dev.clone()),
-                            disk: held.expect("a disk at the opened path"),
+                            disk,
+                            others,
                         })
                     }),
                     cancelled: Box::new(move || cancel.load(Ordering::SeqCst)),
