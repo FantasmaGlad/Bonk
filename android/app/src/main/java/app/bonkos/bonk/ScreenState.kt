@@ -35,7 +35,7 @@ data class IncognitoView(
     val on: Boolean,
     val label: String,
     val link: String,
-    val lock: String? = null,
+    val note: String? = null,
 )
 
 @Serializable

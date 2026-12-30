@@ -213,7 +213,7 @@ pub struct Model {
     pub confirming_internal: bool,
     pub catalog: crate::catalog::CatalogState,
     pub catalog_saved: bool,
-    pub catalog_reads: u32,
+    pub outside_tor: bool,
     pub offline: bool,
     pub terms: crate::terms::Terms,
     pub menu_filter: crate::catalog::MenuFilter,

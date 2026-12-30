@@ -3,6 +3,7 @@
 
 use bonk_core::write::Phase;
 
+use crate::command::tor_args;
 use crate::event::{Event, Outcome};
 use crate::model::{Effect, Effects, Model};
 
@@ -42,14 +43,12 @@ impl DownloadState {
 }
 
 #[must_use]
-pub fn download_args(id: &str, proxy: Option<&str>) -> Vec<String> {
+pub fn download_args(id: &str, tor: Option<&str>) -> Vec<String> {
     let mut args: Vec<String> = ["catalog", "download", id, "--progress", "json"]
         .iter()
         .map(|s| (*s).to_owned())
         .collect();
-    if let Some(proxy) = proxy {
-        args.extend(["--proxy".to_owned(), proxy.to_owned()]);
-    }
+    args.extend(tor_args(tor));
     args
 }
 

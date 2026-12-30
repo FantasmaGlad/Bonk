@@ -68,6 +68,10 @@ impl ProxyForm {
         matches!(self.status, ProxyStatus::Testing | ProxyStatus::Saving)
     }
 
+    pub(crate) fn testing(&self) -> bool {
+        self.status == ProxyStatus::Testing
+    }
+
     fn draft(&self) -> Option<Result<ProxyAddress, ProxyError>> {
         (!self.address.trim().is_empty())
             .then(|| ProxyAddress::with_login(&self.address, &self.user, &self.password))
@@ -153,11 +157,12 @@ impl Model {
             }
             ProxyMessage::Test => self.test_proxy(),
             ProxyMessage::Tested(result) => {
+                let announced = self.incognito();
                 self.proxy.status = match result {
                     Ok(elapsed) => ProxyStatus::Reached(elapsed),
                     Err(error) => ProxyStatus::Failed(error),
                 };
-                Vec::new()
+                self.once_incognito(announced)
             }
             ProxyMessage::Save => self.save_proxy(),
             ProxyMessage::Saved(result) => self.proxy_saved(result),

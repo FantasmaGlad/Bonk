@@ -22,6 +22,7 @@ mod disks;
 mod download;
 mod protocol;
 mod running;
+mod tor;
 mod vault;
 mod write;
 

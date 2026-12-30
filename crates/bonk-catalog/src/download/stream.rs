@@ -4,7 +4,7 @@
 use std::io::Read;
 use std::sync::mpsc::{self, Receiver, SyncSender};
 
-use ureq::Agent;
+use bonk_net::Client;
 use ureq::http::header;
 
 use super::{CHUNK, QUEUED_CHUNKS};
@@ -37,7 +37,7 @@ pub(super) fn range_validator(headers: &ureq::http::HeaderMap) -> Option<String>
 }
 
 pub(super) fn connect(
-    agent: Agent,
+    agent: Client,
     url: String,
     from: u64,
     validator: Option<String>,
@@ -52,7 +52,7 @@ pub(super) fn connect(
 }
 
 pub(super) fn read_response(
-    agent: &Agent,
+    agent: &Client,
     url: &str,
     from: u64,
     validator: Option<&str>,

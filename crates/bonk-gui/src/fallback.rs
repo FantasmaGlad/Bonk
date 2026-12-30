@@ -52,12 +52,10 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
 }
 
 fn software_command(exe: &Path, session: &Session) -> Command {
-    let mut command = Command::new(exe);
+    let mut command = session.restart(exe);
     command
-        .args(std::env::args_os().skip(1))
         .env("ICED_BACKEND", "tiny-skia")
         .env(FALLBACK_MARKER, "1");
-    session.hand_over(&mut command);
     command
 }
 
@@ -85,7 +83,7 @@ mod tests {
         let session = Session::default();
         session.keep(true);
         let command = software_command(Path::new("bonk"), &session);
-        assert!(crate::session::tests::received_by(&command, false));
+        assert!(crate::session::tests::hands_over(&command, true));
     }
 
     #[test]

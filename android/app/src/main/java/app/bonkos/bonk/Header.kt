@@ -21,7 +21,7 @@ private const val NARROW_DP = 600
 internal fun Header(state: ScreenState, send: (ToRust) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Tokens.SPACE_MEDIUM.dp)) {
         Controls(state, send)
-        state.incognito?.lock?.let { Small(it) }
+        state.incognito?.note?.let { Small(it) }
     }
 }
 

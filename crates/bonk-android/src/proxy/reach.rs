@@ -16,6 +16,10 @@ pub(super) fn prepare(route: Option<Secret>) {
     *lock(&ASKED) = Some(route);
 }
 
+pub(super) fn forget() -> bool {
+    lock(&ASKED).take().is_some()
+}
+
 pub(crate) fn tested() -> String {
     let outcome = match lock(&ASKED).take() {
         Some(route) => reach(route.as_ref(), &format!("{DEFAULT_BASE}{SIGNATURE}")),

@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use std::io::{Read, Write};
-use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::io::{self, Read, Write};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream};
 use std::time::Duration;
+
+use ureq::unversioned::transport::{ConnectionDetails, Connector};
+
+use crate::{ProxyAddress, ProxyError};
 
 const PORTS: [u16; 11] = [
     9050, 9150, 9051, 9052, 9053, 9054, 9055, 9056, 9057, 9058, 9059,
 ];
 const HOST: Ipv4Addr = Ipv4Addr::LOCALHOST;
-const PATIENCE: Duration = Duration::from_millis(300);
+const SEARCH: Duration = Duration::from_millis(300);
+const PROOF: Duration = Duration::from_secs(3);
 const GREETING: [u8; 3] = [5, 1, 0];
 const ACCEPTED: [u8; 2] = [5, 0];
 const RESOLVE: [u8; 16] = *b"\x05\xf0\x00\x03\x09192.0.2.7\x00\x00";
@@ -20,12 +25,12 @@ fn answers<const N: usize>(stream: &mut TcpStream, request: &[u8], expected: [u8
     stream.write_all(request).is_ok() && stream.read_exact(&mut reply).is_ok() && reply == expected
 }
 
-fn is_tor(address: &SocketAddr) -> bool {
-    let Ok(mut stream) = TcpStream::connect_timeout(address, PATIENCE) else {
+fn is_tor(address: &SocketAddr, patience: Duration) -> bool {
+    let Ok(mut stream) = TcpStream::connect_timeout(address, patience) else {
         return false;
     };
-    let relay = stream.set_read_timeout(Some(PATIENCE)).is_ok()
-        && stream.set_write_timeout(Some(PATIENCE)).is_ok()
+    let relay = stream.set_read_timeout(Some(patience)).is_ok()
+        && stream.set_write_timeout(Some(patience)).is_ok()
         && answers(&mut stream, &GREETING, ACCEPTED);
     let tor = relay && answers(&mut stream, &RESOLVE, RESOLVED);
     if relay && !tor {
@@ -38,7 +43,38 @@ fn first_tor(ports: &[u16]) -> Option<SocketAddr> {
     ports
         .iter()
         .map(|port| SocketAddr::from((HOST, *port)))
-        .find(is_tor)
+        .find(|address| is_tor(address, SEARCH))
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct Proof(SocketAddr);
+
+impl Proof {
+    pub(crate) fn of(address: &ProxyAddress) -> Result<Self, ProxyError> {
+        address
+            .host()
+            .parse()
+            .ok()
+            .filter(IpAddr::is_loopback)
+            .map(|host| Self(SocketAddr::new(host, address.port())))
+            .ok_or(ProxyError::NotLocalTor)
+    }
+}
+
+impl Connector for Proof {
+    type Out = ();
+
+    fn connect(
+        &self,
+        _: &ConnectionDetails<'_>,
+        chained: Option<()>,
+    ) -> Result<Option<()>, ureq::Error> {
+        if is_tor(&self.0, PROOF) {
+            return Ok(chained);
+        }
+        log::warn!(target: "bonk::net", address:% = self.0; "Tor no longer answers: nothing sent");
+        Err(io::Error::other(format!("Tor no longer answers on {}", self.0)).into())
+    }
 }
 
 #[must_use]
@@ -72,7 +108,6 @@ pub fn searched() -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::io;
     use std::net::TcpListener;
 
     use super::*;

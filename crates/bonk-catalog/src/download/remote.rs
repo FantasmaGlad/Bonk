@@ -5,8 +5,9 @@ use std::collections::{HashMap, VecDeque};
 use std::io::{self, Read};
 use std::sync::{Mutex, PoisonError};
 
+use bonk_net::Client;
+use ureq::ResponseExt;
 use ureq::http::{StatusCode, header};
-use ureq::{Agent, ResponseExt};
 
 use super::partial::parse_content_range;
 use super::stream::{header_text, range_validator};
@@ -17,7 +18,7 @@ const KEPT_BLOCKS: usize = 64;
 const ATTEMPTS: u32 = 3;
 
 pub struct RemoteFile {
-    agent: Agent,
+    agent: Client,
     url: String,
     len: u64,
     validator: Option<String>,
@@ -134,7 +135,7 @@ impl RemoteFile {
 }
 
 fn fetch_part(
-    agent: &Agent,
+    agent: &Client,
     url: &str,
     start: u64,
     len: u64,
@@ -153,7 +154,7 @@ fn fetch_part(
 }
 
 fn request_part(
-    agent: &Agent,
+    agent: &Client,
     url: &str,
     start: u64,
     len: u64,

@@ -10,11 +10,12 @@ pub(crate) fn state(model: &Model) -> Value {
         return Value::Null;
     }
     let lock = model.incognito_lock();
+    let closed = model.network_closed().then(|| model.incognito_label());
     json!({
         "available": (model.tor.is_some() || model.use_tor) && lock.is_none(),
         "on": model.incognito(),
         "label": model.incognito_label(),
-        "lock": lock,
+        "note": lock.or(closed),
         "link": model.tor_source.shown,
     })
 }
@@ -31,11 +32,11 @@ pub(crate) fn route(model: &Model) -> Route<'_> {
     if model.offline {
         return Route::Closed("offline");
     }
-    if model.tor_awaited() {
-        return Route::Closed("waiting for Tor");
-    }
-    if let Some(tor) = model.proxy() {
-        return Route::Tor(tor);
+    if model.use_tor {
+        return model
+            .tor
+            .as_deref()
+            .map_or(Route::Closed("waiting for Tor"), Route::Tor);
     }
     match &model.proxy.saved {
         ProxySetting::Saved(address) | ProxySetting::Variable(address) => Route::Proxy(address),
@@ -44,11 +45,19 @@ pub(crate) fn route(model: &Model) -> Route<'_> {
     }
 }
 
-pub(crate) fn install_route(model: &Model) {
+pub(crate) fn follow_route(model: &mut Model) {
+    install_route(model);
+    model.outside_tor = bonk_net::outside_tor();
+    if model.closing_outside_tor() {
+        bonk_net::stop_outside_tor();
+    }
+}
+
+fn install_route(model: &Model) {
     match route(model) {
         Route::Closed(reason) => bonk_net::block(reason),
         Route::Tor(address) => match ProxyAddress::parse(address) {
-            Ok(address) if bonk_net::route_through(&address).is_ok() => {}
+            Ok(address) if bonk_net::route_through_tor(&address).is_ok() => {}
             _ => bonk_net::block("Tor address refused"),
         },
         Route::Proxy(address) => {
@@ -133,7 +142,7 @@ mod tests {
     fn during_a_transfer_the_button_waits_and_says_why() {
         let mut model = Model::default();
         let _ = model.update(Message::TorDetected(Some(ORBOT.to_owned())));
-        assert_eq!(state(&model)["lock"], Value::Null);
+        assert_eq!(state(&model)["note"], Value::Null);
         model.browse.download = Some(bonk_ui::browse::DownloadState::Running {
             id: "debian-13".to_owned(),
             pid: None,
@@ -146,9 +155,30 @@ mod tests {
             (&json!(false), &json!(false))
         );
         assert_eq!(
-            shown["lock"],
+            shown["note"],
             "L'incognito pourra changer à la fin du transfert en cours."
         );
+    }
+
+    #[test]
+    fn a_closed_network_says_what_it_waits_for() {
+        let mut model = Model {
+            use_tor: true,
+            ..Model::default()
+        };
+        assert_eq!(state(&model)["note"], "Incognito : en attente de Tor");
+        let _ = model.update(Message::TorDetected(Some(ORBOT.to_owned())));
+        assert_eq!(state(&model)["note"], Value::Null);
+        let _ = model.set_outside_tor(true);
+        let shown = state(&model);
+        assert_eq!(
+            (&shown["on"], &shown["note"]),
+            (
+                &json!(false),
+                &json!("Incognito : fermeture de ce qui passait hors de Tor")
+            )
+        );
+        assert_eq!(route(&model), Route::Tor(ORBOT));
     }
 
     #[test]

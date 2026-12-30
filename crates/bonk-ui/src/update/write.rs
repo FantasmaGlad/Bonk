@@ -96,6 +96,11 @@ impl Model {
                 "Offline mode: a web address is not downloaded.",
                 "Mode hors ligne : une adresse web n'est pas téléchargée.",
             )
+        } else if self.closing_outside_tor() {
+            self.lang.pick(
+                "Incognito is starting: a web address is downloaded only through Tor.",
+                "L'incognito démarre : une adresse web ne se télécharge que par Tor.",
+            )
         } else {
             self.lang.pick(
                 "Waiting for Tor: a web address is downloaded only through it.",

@@ -2,37 +2,51 @@
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
 use std::ffi::OsString;
+use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-const INCOGNITO: &str = "BONK_SESSION_INCOGNITO";
+use crate::exits::Exits;
+
+const INCOGNITO: &str = "--session-incognito=";
 
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Session(Arc<AtomicBool>);
+pub(crate) struct Session {
+    incognito: Arc<AtomicBool>,
+    pub(crate) outside_tor: Exits,
+}
 
 impl Session {
-    pub(crate) fn begin(incognito_at_start: bool, var: impl Fn(&str) -> Option<OsString>) -> Self {
-        let handed_over = match var(INCOGNITO).as_ref().and_then(|value| value.to_str()) {
-            Some("true") => Some(true),
-            Some("false") => Some(false),
-            _ => None,
-        };
+    pub(crate) fn begin(handed_over: Option<bool>, incognito_at_start: bool) -> Self {
         let session = Self::default();
         session.keep(handed_over.unwrap_or(incognito_at_start));
         session
     }
 
     pub(crate) fn incognito(&self) -> bool {
-        self.0.load(Ordering::Relaxed)
+        self.incognito.load(Ordering::Relaxed)
     }
 
     pub(crate) fn keep(&self, incognito: bool) {
-        self.0.store(incognito, Ordering::Relaxed);
+        self.incognito.store(incognito, Ordering::Relaxed);
     }
 
-    pub(crate) fn hand_over(&self, command: &mut Command) {
-        command.env(INCOGNITO, self.incognito().to_string());
+    pub(crate) fn restart(&self, program: &Path) -> Command {
+        self.outside_tor.stop();
+        let mut command = Command::new(program);
+        command.args(self.arguments(std::env::args_os().skip(1)));
+        command
+    }
+
+    fn arguments(&self, own: impl Iterator<Item = OsString>) -> Vec<OsString> {
+        own.filter(|argument| {
+            !argument
+                .as_encoded_bytes()
+                .starts_with(INCOGNITO.as_bytes())
+        })
+        .chain([format!("{INCOGNITO}{}", self.incognito()).into()])
+        .collect()
     }
 }
 
@@ -40,35 +54,33 @@ impl Session {
 pub(crate) mod tests {
     use super::*;
 
-    pub(crate) fn received_by(command: &Command, incognito_at_start: bool) -> bool {
-        Session::begin(incognito_at_start, |name| {
-            command
-                .get_envs()
-                .find(|(key, _)| *key == name)
-                .and_then(|(_, value)| value.map(OsString::from))
-        })
-        .incognito()
+    pub(crate) fn hands_over(command: &Command, incognito: bool) -> bool {
+        let expected = format!("{INCOGNITO}{incognito}");
+        command.get_args().last() == Some(expected.as_ref()) && command.get_envs().all(unrelated)
+    }
+
+    fn unrelated((name, _): (&std::ffi::OsStr, Option<&std::ffi::OsStr>)) -> bool {
+        !name.to_string_lossy().contains("INCOGNITO")
     }
 
     #[test]
-    fn a_first_start_follows_the_setting() {
-        let nothing = |_: &str| None;
-        assert!(Session::begin(true, nothing).incognito());
-        assert!(!Session::begin(false, nothing).incognito());
-        let unreadable = |_: &str| Some(OsString::from("maybe"));
-        assert!(Session::begin(true, unreadable).incognito());
-    }
-
-    #[test]
-    fn a_restart_receives_the_state_whatever_the_setting() {
-        for incognito in [true, false] {
-            let session = Session::default();
-            session.keep(incognito);
-            let mut command = Command::new("bonk");
-            session.hand_over(&mut command);
-            for at_start in [true, false] {
-                assert_eq!(received_by(&command, at_start), incognito);
+    fn a_first_start_follows_the_setting_and_a_restart_the_session() {
+        for setting in [true, false] {
+            assert_eq!(Session::begin(None, setting).incognito(), setting);
+            for session in [true, false] {
+                assert_eq!(Session::begin(Some(session), setting).incognito(), session);
             }
         }
+    }
+
+    #[test]
+    fn a_second_restart_replaces_the_state_of_the_first() {
+        let own = ["gui", "--session-incognito=true", "--image", "debian-13"];
+        let arguments =
+            Session::begin(Some(false), true).arguments(own.map(Into::into).into_iter());
+        assert_eq!(
+            arguments,
+            ["gui", "--image", "debian-13", "--session-incognito=false"]
+        );
     }
 }

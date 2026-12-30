@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -254,6 +254,48 @@ fn network_check_through_a_refusing_proxy_fails_without_going_direct() -> Outcom
         direct.accept().is_err(),
         "direct connection despite the proxy"
     );
+    std::fs::remove_dir_all(&dir)?;
+    Ok(())
+}
+
+fn socks_relay_without_tor() -> std::io::Result<(u16, mpsc::Receiver<u8>)> {
+    let server = TcpListener::bind("127.0.0.1:0")?;
+    let port = server.local_addr()?.port();
+    let (commands, received) = mpsc::channel();
+    std::thread::spawn(move || {
+        for mut stream in server.incoming().flatten() {
+            let (mut greeting, mut request) = ([0; 3], [0; 5]);
+            let _ = stream.read_exact(&mut greeting);
+            let _ = stream.write_all(&[5, 0]);
+            let _ = stream.read_exact(&mut request);
+            let _ = commands.send(request[1]);
+            let _ = stream.write_all(b"\x05\x07\x00\x01\0\0\0\0\0\0");
+        }
+    });
+    Ok((port, received))
+}
+
+#[test]
+fn a_relay_named_tor_carries_nothing_before_it_proves_it() -> Outcome {
+    const RESOLVE: u8 = 0xf0;
+    let dir = scratch("not-tor")?;
+    let (direct, base) = direct_target()?;
+    let (port, commands) = socks_relay_without_tor()?;
+    let output = Command::new(env!("CARGO_BIN_EXE_bonk"))
+        .args(["catalog", "list", "--json", "--proxy-is-tor", "--proxy"])
+        .arg(format!("socks5h://127.0.0.1:{port}"))
+        .arg("--cache-dir")
+        .arg(dir.join("cache"))
+        .env("BONK_CONFIG", dir.join("config.json"))
+        .env("BONK_CATALOG_URL", &base)
+        .env_remove("BONK_PROXY")
+        .output()?;
+    let stderr = common_stderr(&output);
+    assert!(!output.status.success());
+    assert!(stderr.contains("Tor no longer answers"), "{stderr}");
+    let received: Vec<u8> = commands.try_iter().collect();
+    assert!(!received.is_empty() && received.iter().all(|command| *command == RESOLVE));
+    assert!(direct.accept().is_err());
     std::fs::remove_dir_all(&dir)?;
     Ok(())
 }

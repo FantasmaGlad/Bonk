@@ -118,6 +118,15 @@ pub fn cache_clean_args(sha256: &str) -> Vec<String> {
 }
 
 #[must_use]
+pub fn tor_args(address: Option<&str>) -> Vec<String> {
+    address.map_or_else(Vec::new, |address| {
+        ["--proxy-is-tor", "--proxy", address]
+            .map(str::to_owned)
+            .into()
+    })
+}
+
+#[must_use]
 pub fn config_set_args(key: &str, value: &str) -> Vec<String> {
     ["config", "set", key, value].map(str::to_owned).into()
 }

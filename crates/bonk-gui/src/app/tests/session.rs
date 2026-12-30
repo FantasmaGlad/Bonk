@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use super::*;
-use crate::session::tests::received_by;
+use crate::session::tests::hands_over;
 
 fn incognito_app() -> App {
     let mut app = App::default();
@@ -21,7 +21,7 @@ fn the_relaunched_window_receives_the_incognito_of_the_session() {
     for incognito in [true, false] {
         let _ = app.update(Message::ToggleTor(incognito));
         let command = settings::relaunch_command(Path::new("bonk"), &app.session);
-        assert_eq!(received_by(&command, !incognito), incognito);
+        assert!(hands_over(&command, incognito));
     }
 }
 
@@ -53,4 +53,112 @@ fn a_window_started_in_an_incognito_session_waits_for_tor() {
     assert!(effects.contains(&Effect::DetectTor));
     let direct = Effect::LoadCatalog { proxy: None };
     assert!(!effects.contains(&direct), "{effects:?}");
+}
+
+#[cfg(unix)]
+mod with_a_witness {
+    use std::os::unix::fs::symlink;
+    use std::time::Instant;
+
+    use super::*;
+
+    struct Witness(PathBuf);
+
+    impl Witness {
+        fn new(name: &str) -> std::io::Result<Self> {
+            let link = format!("bonk-witness-{name}-{}", std::process::id());
+            let link = std::env::temp_dir().join(link);
+            let _ = std::fs::remove_file(&link);
+            let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/witness.sh");
+            symlink(program, &link)?;
+            Ok(Self(link))
+        }
+
+        fn log(&self) -> PathBuf {
+            PathBuf::from(format!("{}.log", self.0.display()))
+        }
+
+        fn started_with(&self, arguments: &str) -> bool {
+            let deadline = Instant::now() + Duration::from_secs(30);
+            while Instant::now() < deadline {
+                let log = std::fs::read_to_string(self.log()).unwrap_or_default();
+                if log.lines().any(|line| line == arguments) {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            false
+        }
+    }
+
+    impl Drop for Witness {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(self.log());
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    fn ends(app: &App) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while app.session.outside_tor.any() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        !app.session.outside_tor.any()
+    }
+
+    fn app(witness: &Witness) -> App {
+        let mut app = App {
+            program: witness.0.clone(),
+            ..App::default()
+        };
+        let tor = "socks5h://127.0.0.1:9050".to_owned();
+        let _ = app.update(Message::TorDetected(Some(tor)));
+        app
+    }
+
+    const READ: &str = "catalog list --json";
+
+    #[test]
+    fn incognito_stops_the_direct_read_then_reads_through_tor() -> std::io::Result<()> {
+        let witness = Witness::new("read")?;
+        let mut app = app(&witness);
+        let _ = app.update(Message::RequestImage("debian-13".to_owned()));
+        assert!(witness.started_with(READ));
+        let _ = app.update(Message::ToggleTor(true));
+        assert!(app.closing_outside_tor() && !app.incognito());
+        assert!(ends(&app), "the read outlives the switch");
+        let _ = app.update(Message::CatalogLoaded(Err("signal: 9".to_owned())));
+        assert!(app.incognito());
+        assert!(witness.started_with(&format!(
+            "{READ} --proxy-is-tor --proxy socks5h://127.0.0.1:9050"
+        )));
+        Ok(())
+    }
+
+    #[test]
+    fn incognito_stops_a_proxy_test() -> std::io::Result<()> {
+        let witness = Witness::new("test")?;
+        let mut app = app(&witness);
+        app.proxy.saved = bonk_net::ProxyAddress::parse("http://192.0.2.1:3128")
+            .map_or(bonk_net::ProxySetting::None, bonk_net::ProxySetting::Saved);
+        let _ = app.update(Message::Proxy(ProxyMessage::Test));
+        assert!(witness.started_with("network check --json"));
+        let _ = app.update(Message::ToggleTor(true));
+        assert!(!app.incognito() && ends(&app));
+        let stopped = ProxyMessage::Tested(Err("signal: 9".to_owned()));
+        let _ = app.update(Message::Proxy(stopped));
+        assert!(app.incognito());
+        Ok(())
+    }
+
+    #[test]
+    fn a_relaunch_leaves_no_direct_read_behind() -> std::io::Result<()> {
+        let witness = Witness::new("relaunch")?;
+        let mut app = app(&witness);
+        let _ = app.update(Message::RequestImage("debian-13".to_owned()));
+        assert!(witness.started_with(READ));
+        let _ = settings::relaunch_command(&witness.0, &app.session);
+        assert!(ends(&app));
+        Ok(())
+    }
 }

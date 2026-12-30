@@ -21,11 +21,8 @@ pub(super) fn save(program: &Path, key: &str, value: &str) -> bool {
 }
 
 pub(super) fn relaunch_command(program: &Path, session: &Session) -> Command {
-    let mut command = Command::new(program);
-    command
-        .args(std::env::args_os().skip(1))
-        .stdin(Stdio::null());
-    session.hand_over(&mut command);
+    let mut command = session.restart(program);
+    command.stdin(Stdio::null());
     command
 }
 

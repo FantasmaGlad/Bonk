@@ -48,7 +48,9 @@ impl App {
         .width(Length::Fixed(SIDE))
         .height(Length::Fixed(SIDE))
         .padding((SIDE - GLYPH) / 2.0)
-        .style(theme::round_button(self.use_tor))
+        .style(theme::round_button(
+            self.use_tor && !self.closing_outside_tor(),
+        ))
         .into()
     }
 

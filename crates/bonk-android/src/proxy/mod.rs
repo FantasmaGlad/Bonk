@@ -80,6 +80,14 @@ pub(crate) fn message_of(input: &Value) -> Option<Message> {
     Some(Message::Proxy(message))
 }
 
+pub(crate) fn give_up_test(model: &mut Model) -> Vec<Effect> {
+    if !reach::forget() {
+        return Vec::new();
+    }
+    let stopped = ProxyMessage::Tested(Err("stopped by incognito".to_owned()));
+    model.update(Message::Proxy(stopped))
+}
+
 pub(crate) fn effect(model: &mut Model, effect: Effect) -> (Option<Value>, Vec<Effect>) {
     let saved = match effect {
         Effect::TestProxy(route) => {

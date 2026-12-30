@@ -15,6 +15,7 @@ fn window(request: bonk_cli::WindowRequest) -> Result<(), String> {
             incognito: view.incognito,
             notify: view.notify,
         },
+        request.session_incognito,
         view.lang,
         bonk_gui::ThemeChoice::from_config(Some(view.theme)),
         request.image,

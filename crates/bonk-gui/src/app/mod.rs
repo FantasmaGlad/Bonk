@@ -85,9 +85,10 @@ fn snap(id: &'static str, y: f32) -> Task<Message> {
 impl App {
     pub(crate) fn new(start: Start) -> (Self, Task<Message>) {
         let program = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("bonk"));
-        let (app, effects) = Self::started(start, crate::locale::detect(), program);
-        theme::set_incognito(app.incognito());
+        let (mut app, effects) = Self::started(start, crate::locale::detect(), program);
         let task = app.run(effects);
+        app.close_outside_tor();
+        theme::set_incognito(app.incognito());
         (app, task)
     }
 
@@ -117,10 +118,21 @@ impl App {
         for id in crate::link_macos::take() {
             effects.extend(self.model.update(Message::RequestImage(id)));
         }
-        theme::set_incognito(self.incognito());
+        let outside_tor = self.session.outside_tor.any();
+        effects.extend(self.model.set_outside_tor(outside_tor));
         self.session.keep(self.use_tor);
         self.notify();
-        self.run(effects)
+        let task = self.run(effects);
+        self.close_outside_tor();
+        theme::set_incognito(self.incognito());
+        task
+    }
+
+    fn close_outside_tor(&mut self) {
+        self.model.outside_tor = self.session.outside_tor.any();
+        if self.model.closing_outside_tor() {
+            self.session.outside_tor.stop();
+        }
     }
 
     fn notify(&mut self) {
@@ -143,8 +155,11 @@ impl App {
             Effect::Enumerate => enumerate(),
             Effect::LoadCatalog { proxy } => {
                 let program = self.program.clone();
+                let exit = proxy.is_none().then(|| self.session.outside_tor.open());
                 Task::perform(
-                    off_thread_result(move || catalog::read(program, proxy.as_deref())),
+                    off_thread_result(move || {
+                        catalog::read(&program, proxy.as_deref(), exit.as_deref())
+                    }),
                     Message::CatalogLoaded,
                 )
             }
@@ -189,10 +204,13 @@ impl App {
     fn proxy_task(&self, effect: Effect) -> Task<Message> {
         let program = self.program.clone();
         match effect {
-            Effect::TestProxy(route) => Task::perform(
-                off_thread_result(move || proxy::test(&program, route.as_ref())),
-                |tested| Message::Proxy(ProxyMessage::Tested(tested)),
-            ),
+            Effect::TestProxy(route) => {
+                let exit = self.session.outside_tor.open();
+                Task::perform(
+                    off_thread_result(move || proxy::test(&program, route.as_ref(), &exit)),
+                    |tested| Message::Proxy(ProxyMessage::Tested(tested)),
+                )
+            }
             Effect::SaveProxy(route) => Task::perform(
                 off_thread_result(move || proxy::save(&program, route.as_ref())),
                 |saved| Message::Proxy(ProxyMessage::Saved(saved)),

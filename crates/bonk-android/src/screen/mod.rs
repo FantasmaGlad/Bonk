@@ -65,7 +65,11 @@ pub fn dispatch(input: &str) -> String {
         effects.extend(model.update(message));
     }
     effects.extend(open_link(&mut model, &input));
+    effects.extend(model.set_outside_tor(bonk_net::outside_tor()));
+    if model.closing_outside_tor() {
+        effects.extend(crate::proxy::give_up_test(&mut model));
+    }
     let effects = effects_out(&mut model, effects, draft);
-    crate::incognito::install_route(&model);
+    crate::incognito::follow_route(&mut model);
     json!({"state": state(&model), "effects": effects}).to_string()
 }

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
 mod app;
+mod exits;
 mod fallback;
 #[cfg(target_os = "macos")]
 mod link_macos;
@@ -27,6 +28,7 @@ use crate::startup::{display_available, launch, system_theme};
 
 pub fn run(
     initial: ViewOptions,
+    session_incognito: Option<bool>,
     lang: Option<bonk_hal::Lang>,
     theme: ThemeChoice,
     image: Option<String>,
@@ -36,9 +38,9 @@ pub fn run(
         return Err("no graphical display (neither WAYLAND_DISPLAY nor DISPLAY)".to_owned());
     }
     let dark = theme.is_dark(system_theme);
-    let session = Session::begin(initial.incognito, |name| std::env::var_os(name));
+    let session = Session::begin(session_incognito, initial.incognito);
     let kept = session.clone();
-    run_with_fallback(
+    let ended = run_with_fallback(
         move || {
             launch(Start {
                 view: initial,
@@ -52,5 +54,7 @@ pub fn run(
         },
         fallback_allowed(|name| std::env::var_os(name)),
         || relaunch_with_software_renderer(&kept),
-    )
+    );
+    kept.outside_tor.stop();
+    ended
 }

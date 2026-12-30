@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use bonk_core::write::Phase;
 use bonk_hal::Lang;
 
+use crate::command::tor_args;
 use crate::event::{Event, Outcome, VaultDone};
 use crate::model::{Effect, Effects, Model, WriteState};
 
@@ -194,9 +195,7 @@ impl Model {
             self.show_internal,
             self.allow_virtual,
         );
-        if let Some(proxy) = self.proxy() {
-            args.extend(["--proxy".to_owned(), proxy.to_owned()]);
-        }
+        args.extend(tor_args(self.proxy()));
         log::info!(target: "bonk::gui", action = action.name(); "vault command");
         self.vault = VaultState::Busy {
             disk_id,

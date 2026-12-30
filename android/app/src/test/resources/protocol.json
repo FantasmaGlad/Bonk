@@ -420,7 +420,7 @@
         "available": false,
         "label": "Incognito : aucun Tor en marche. Lancez Orbot.",
         "link": "orbot.app",
-        "lock": null,
+        "note": null,
         "on": false
       },
       "lang": "fr",
@@ -454,7 +454,7 @@
         "available": true,
         "label": "Incognito activé (Tor)",
         "link": "orbot.app",
-        "lock": null,
+        "note": null,
         "on": true
       },
       "lang": "fr",
@@ -550,7 +550,7 @@
         "available": false,
         "label": "Incognito activé (Tor)",
         "link": "orbot.app",
-        "lock": "L'incognito pourra changer à la fin du transfert en cours.",
+        "note": "L'incognito pourra changer à la fin du transfert en cours.",
         "on": true
       },
       "lang": "fr",
@@ -591,7 +591,7 @@
         "available": true,
         "label": "Incognito activé (Tor)",
         "link": "orbot.app",
-        "lock": null,
+        "note": null,
         "on": true
       },
       "lang": "fr",
@@ -629,7 +629,7 @@
         "available": true,
         "label": "Incognito activé (Tor)",
         "link": "orbot.app",
-        "lock": null,
+        "note": null,
         "on": true
       },
       "lang": "fr",
@@ -753,7 +753,7 @@
         "available": false,
         "label": "Incognito activé (Tor)",
         "link": "orbot.app",
-        "lock": "L'incognito pourra changer à la fin du transfert en cours.",
+        "note": "L'incognito pourra changer à la fin du transfert en cours.",
         "on": true
       },
       "lang": "fr",
@@ -924,7 +924,7 @@
         "available": false,
         "label": "Incognito activé (Tor)",
         "link": "orbot.app",
-        "lock": "L'incognito pourra changer à la fin du transfert en cours.",
+        "note": "L'incognito pourra changer à la fin du transfert en cours.",
         "on": true
       },
       "lang": "fr",
@@ -1069,7 +1069,7 @@
         "available": false,
         "label": "Incognito activé (Tor)",
         "link": "orbot.app",
-        "lock": "L'incognito pourra changer à la fin du transfert en cours.",
+        "note": "L'incognito pourra changer à la fin du transfert en cours.",
         "on": true
       },
       "lang": "fr",
@@ -1169,7 +1169,7 @@
         "available": false,
         "label": "Incognito : aucun Tor en marche. Lancez Orbot.",
         "link": "orbot.app",
-        "lock": null,
+        "note": null,
         "on": false
       },
       "lang": "fr",
@@ -1309,7 +1309,7 @@
         "available": false,
         "label": "Incognito : aucun Tor en marche. Lancez Orbot.",
         "link": "orbot.app",
-        "lock": null,
+        "note": null,
         "on": false
       },
       "lang": "fr",
@@ -1370,7 +1370,7 @@
         "available": false,
         "label": "Incognito : aucun Tor en marche. Lancez Orbot.",
         "link": "orbot.app",
-        "lock": null,
+        "note": null,
         "on": false
       },
       "lang": "fr",
@@ -1445,7 +1445,7 @@
         "available": false,
         "label": "Incognito : aucun Tor en marche. Lancez Orbot.",
         "link": "orbot.app",
-        "lock": null,
+        "note": null,
         "on": false
       },
       "lang": "fr",

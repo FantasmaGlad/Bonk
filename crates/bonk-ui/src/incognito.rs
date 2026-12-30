@@ -39,7 +39,16 @@ impl Default for TorSource {
 impl Model {
     #[must_use]
     pub fn incognito(&self) -> bool {
-        self.use_tor && self.tor.is_some() && !self.offline
+        self.use_tor && self.tor.is_some() && !self.offline && !self.leaves_outside_tor()
+    }
+
+    fn leaves_outside_tor(&self) -> bool {
+        self.outside_tor || self.proxy.testing()
+    }
+
+    #[must_use]
+    pub fn closing_outside_tor(&self) -> bool {
+        self.use_tor && !self.offline && self.leaves_outside_tor()
     }
 
     #[must_use]
@@ -49,7 +58,7 @@ impl Model {
 
     #[must_use]
     pub fn network_closed(&self) -> bool {
-        self.offline || self.tor_awaited()
+        self.offline || (self.use_tor && !self.incognito())
     }
 
     #[must_use]
@@ -59,40 +68,40 @@ impl Model {
 
     #[must_use]
     pub fn incognito_lock(&self) -> Option<&'static str> {
-        if self.offline || (self.tor.is_none() && !self.use_tor) {
+        if self.offline || (self.tor.is_none() && !self.use_tor) || !self.transfer_running() {
             return None;
         }
-        if self.transfer_running() {
-            return Some(self.lang.pick(
-                "Incognito can be switched once the current transfer ends.",
-                "L'incognito pourra changer à la fin du transfert en cours.",
-            ));
-        }
-        (!self.use_tor && self.catalog_reads > 0).then(|| {
-            self.lang.pick(
-                "Incognito can be switched once the catalog is read.",
-                "L'incognito pourra changer une fois le catalogue lu.",
-            )
-        })
+        Some(self.lang.pick(
+            "Incognito can be switched once the current transfer ends.",
+            "L'incognito pourra changer à la fin du transfert en cours.",
+        ))
     }
 
-    pub(crate) fn load_catalog(&mut self) -> Effect {
-        self.catalog_reads += 1;
+    fn closed_reason(&self) -> &'static str {
+        if self.closing_outside_tor() {
+            self.lang.pick(
+                "Incognito is starting: what was opened outside Tor is closing, nothing new leaves.",
+                "L'incognito démarre : ce qui passait hors de Tor se ferme, rien de nouveau ne part.",
+            )
+        } else {
+            self.lang.pick(
+                "Waiting for Tor: incognito keeps everything off the network until it answers.",
+                "En attente de Tor : l'incognito ne laisse rien partir sur le réseau avant sa réponse.",
+            )
+        }
+    }
+
+    fn load_catalog(&self) -> Effect {
         Effect::LoadCatalog {
             proxy: self.proxy().map(str::to_owned),
         }
     }
 
     pub(crate) fn read_catalog(&mut self) -> Effects {
-        if self.tor_awaited() {
-            self.catalog = CatalogState::Failed(
-                self.lang
-                    .pick(
-                        "Waiting for Tor: incognito keeps everything off the network until it answers.",
-                        "En attente de Tor : l'incognito ne laisse rien partir sur le réseau avant sa réponse.",
-                    )
-                    .to_owned(),
-            );
+        if self.network_closed() {
+            if !matches!(self.catalog, CatalogState::Ready(_)) {
+                self.catalog = CatalogState::Failed(self.closed_reason().to_owned());
+            }
             return Vec::new();
         }
         self.catalog = CatalogState::Loading;
@@ -104,6 +113,7 @@ impl Model {
             _ if self.offline => Vec::new(),
             CatalogState::NotLoaded => Vec::new(),
             CatalogState::Failed(_) => self.read_catalog(),
+            _ if self.network_closed() => Vec::new(),
             _ => vec![self.load_catalog()],
         }
     }
@@ -113,7 +123,7 @@ impl Model {
         if !self.catalog_saved || !matches!(self.catalog, CatalogState::Ready(_)) {
             return None;
         }
-        Some(if self.incognito() {
+        Some(if self.use_tor && !self.closing_outside_tor() {
             self.lang.pick(
                 "Tor does not answer: the saved catalog is shown, nothing went out directly.",
                 "Tor ne répond pas : le catalogue enregistré est affiché, rien n'est parti en direct.",
@@ -133,6 +143,12 @@ impl Model {
 
     #[must_use]
     pub fn incognito_label(&self) -> &'static str {
+        if self.closing_outside_tor() {
+            return self.lang.pick(
+                "Incognito: closing what was opened outside Tor",
+                "Incognito : fermeture de ce qui passait hors de Tor",
+            );
+        }
         match (&self.tor, self.use_tor) {
             (None, true) => self.lang.pick(
                 "Incognito: waiting for Tor",
@@ -150,17 +166,31 @@ impl Model {
     }
 
     pub(crate) fn watch_tor(&self) -> Option<Effect> {
-        (!self.offline && self.tor.is_none()).then_some(Effect::DetectTor)
+        let used = self.use_tor && !self.transfer_running();
+        (!self.offline && (used || self.tor.is_none())).then_some(Effect::DetectTor)
+    }
+
+    #[must_use]
+    pub fn set_outside_tor(&mut self, outside: bool) -> Effects {
+        let announced = self.incognito();
+        self.outside_tor = outside;
+        self.once_incognito(announced)
+    }
+
+    pub(crate) fn once_incognito(&mut self, announced: bool) -> Effects {
+        if !announced && self.incognito() {
+            self.reload_by_the_new_route()
+        } else {
+            Vec::new()
+        }
     }
 
     pub(crate) fn apply_incognito(&mut self, message: Message) -> Effects {
         match message {
             Message::TorDetected(address) => {
-                let awaited = self.tor_awaited();
+                let announced = self.incognito();
                 self.tor = address;
-                if awaited && self.incognito() {
-                    return self.reload_catalog();
-                }
+                return self.once_incognito(announced);
             }
             Message::ToggleTor(on) => {
                 self.focus = Some(Focus::Tor);
@@ -181,6 +211,15 @@ impl Model {
             return Vec::new();
         }
         self.use_tor = on;
+        if on {
+            self.once_incognito(false)
+        } else {
+            self.reload_by_the_new_route()
+        }
+    }
+
+    fn reload_by_the_new_route(&mut self) -> Effects {
+        self.catalog_saved = false;
         self.reload_catalog()
     }
 }
@@ -341,19 +380,56 @@ mod tests {
     }
 
     #[test]
-    fn a_direct_catalog_read_ends_before_incognito_is_announced() {
+    fn incognito_asked_closes_the_network_until_nothing_leaves_outside_tor() {
         let mut model = with_tor();
+        model.lang = bonk_hal::Lang::En;
         assert_eq!(
             model.request_image("debian-13".to_owned()),
             vec![Effect::LoadCatalog { proxy: None }]
         );
-        let _ = model.update(Message::ToggleTor(true));
-        assert!(!model.incognito());
-        let _ = model.update(Message::CatalogLoaded(Err("cut".to_owned())));
-        assert!(!model.update(Message::ToggleTor(true)).is_empty());
+        let _ = model.set_outside_tor(true);
+        assert_eq!(model.incognito_lock(), None);
+        assert!(model.update(Message::ToggleTor(true)).is_empty());
+        assert!(model.closing_outside_tor() && model.network_closed());
+        assert!(!model.incognito() && !model.tor_awaited());
+        assert!(model.refuses_address("https://example.org/a.iso"));
+        for shown in [model.incognito_label(), &model.route_line()] {
+            assert!(shown.contains("closing what was opened outside Tor"));
+        }
+        let read = Message::CatalogLoaded(Err("signal: 9".to_owned()));
+        assert!(model.update(read).is_empty());
+        assert!(matches!(&model.catalog, CatalogState::Failed(why) if why.contains("nothing new")));
+        let through_tor = Effect::LoadCatalog {
+            proxy: Some(LOCAL_TOR.to_owned()),
+        };
+        assert_eq!(model.set_outside_tor(false), vec![through_tor]);
         assert!(model.incognito());
+    }
+
+    #[test]
+    fn incognito_asked_can_be_given_up_before_it_starts() {
+        let mut model = with_tor();
+        let _ = model.set_outside_tor(true);
+        let _ = model.update(Message::ToggleTor(true));
         let _ = model.update(Message::ToggleTor(false));
-        assert!(!model.incognito(), "a read through Tor holds nothing back");
+        assert!(!model.closing_outside_tor() && !model.network_closed());
+        assert!(model.set_outside_tor(false).is_empty());
+        assert!(!model.incognito());
+    }
+
+    #[test]
+    fn tor_in_use_is_proved_again_at_each_refresh() {
+        let mut model = with_tor();
+        let _ = model.update(Message::ToggleTor(true));
+        assert!(model.update(Message::Tick).contains(&Effect::DetectTor));
+        catalog_read(&mut model, false);
+        let moved = "socks5h://127.0.0.1:9051";
+        assert!(
+            model
+                .update(Message::TorDetected(Some(moved.to_owned())))
+                .is_empty()
+        );
+        assert_eq!(model.proxy(), Some(moved));
     }
 
     fn catalog_read(model: &mut Model, saved_copy: bool) {
@@ -423,6 +499,18 @@ mod tests {
                 .catalog_notice()
                 .is_some_and(|n| n.starts_with("Tor does not answer"))
         );
+    }
+
+    #[test]
+    fn a_copy_saved_by_a_direct_read_is_never_laid_on_tor() {
+        let mut model = with_tor();
+        let _ = model.set_outside_tor(true);
+        catalog_read(&mut model, true);
+        let _ = model.update(Message::ToggleTor(true));
+        let on_tor = |model: &Model| model.catalog_notice().is_some_and(|n| n.contains("Tor"));
+        assert!(!on_tor(&model));
+        assert!(!model.set_outside_tor(false).is_empty());
+        assert!(model.incognito() && !on_tor(&model));
     }
 
     fn started_incognito() -> Model {

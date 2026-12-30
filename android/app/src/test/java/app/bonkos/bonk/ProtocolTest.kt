@@ -188,9 +188,9 @@ class ProtocolTest {
         assertEquals(null, panel.menu.category)
 
         assertTrue(running.running)
-        assertEquals(null, checkNotNull(draft.incognito).lock)
+        assertEquals(null, checkNotNull(draft.incognito).note)
         val locked = checkNotNull(running.incognito)
-        assertTrue(!locked.available && !locked.lock.isNullOrEmpty())
+        assertTrue(!locked.available && !locked.note.isNullOrEmpty())
         assertEquals(0.25f, assertIs<RunningPanel>(running.panel).fraction)
 
         assertTrue("E2002" in assertIs<FinishedPanel>(finished.panel).message)

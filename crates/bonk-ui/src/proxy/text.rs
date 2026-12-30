@@ -43,6 +43,14 @@ impl Model {
         if self.incognito() {
             return lang.pick("Route: Tor", "Route : Tor").to_owned();
         }
+        if self.closing_outside_tor() {
+            return lang
+                .pick(
+                    "Route: closing what was opened outside Tor, nothing new leaves",
+                    "Route : fermeture de ce qui passait hors de Tor, rien de nouveau ne part",
+                )
+                .to_owned();
+        }
         if self.tor_awaited() {
             return lang
                 .pick(
@@ -112,11 +120,20 @@ impl Model {
     #[must_use]
     pub fn proxy_status(&self) -> Option<String> {
         let lang = self.lang;
-        if self.use_tor && !self.offline {
+        if self.incognito() {
             return Some(
                 lang.pick(
                     "Incognito is on: Tor carries everything, the proxy waits.",
                     "Incognito actif : Tor transporte tout, le proxy attend.",
+                )
+                .to_owned(),
+            );
+        }
+        if self.use_tor && !self.offline {
+            return Some(
+                lang.pick(
+                    "Incognito asked: nothing new leaves until Tor carries everything, the proxy waits.",
+                    "Incognito demandé : rien de nouveau ne part avant que Tor ne transporte tout, le proxy attend.",
                 )
                 .to_owned(),
             );
