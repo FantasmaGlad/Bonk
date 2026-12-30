@@ -28,7 +28,7 @@ pub(crate) struct ListArgs {
     /// Keep one system only (`ubuntu`)
     #[arg(long, value_name = "ID")]
     pub(super) family: Option<String>,
-    /// Keep the images whose system or image name holds every word, any case or accent (`kubuntu`)
+    /// Keep the images whose name, version, edition or processor holds every word, any case or accent (`debian 13`)
     #[arg(long, value_name = "TEXT")]
     pub(super) search: Option<String>,
     /// Keep one usage category of the catalog (`office`, `server`)

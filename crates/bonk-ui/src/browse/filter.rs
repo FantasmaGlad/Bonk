@@ -85,6 +85,8 @@ mod tests {
         Choice {
             id: format!("{name}-{desktop}-{media}"),
             name: name.to_owned(),
+            version: "1".to_owned(),
+            channel: bonk_catalog::manifest::Channel::Stable,
             edition: None,
             label: "1".to_owned(),
             end_of_life: false,

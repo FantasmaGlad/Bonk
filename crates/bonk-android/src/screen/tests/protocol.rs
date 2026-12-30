@@ -60,6 +60,8 @@ fn debian_catalog() -> CatalogState {
             Choice {
                 id: "debian-13-netinst-x86_64".to_owned(),
                 name: "Debian".to_owned(),
+                version: "1".to_owned(),
+                channel: bonk_catalog::manifest::Channel::Stable,
                 edition: None,
                 label: "13.7.0 netinst".to_owned(),
                 end_of_life: false,
@@ -85,6 +87,8 @@ fn debian_catalog() -> CatalogState {
             Choice {
                 id: "debian-13-dvd-x86_64".to_owned(),
                 name: "Debian".to_owned(),
+                version: "1".to_owned(),
+                channel: bonk_catalog::manifest::Channel::Stable,
                 edition: None,
                 label: "DVD".to_owned(),
                 end_of_life: false,
