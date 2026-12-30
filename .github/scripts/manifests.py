@@ -177,7 +177,7 @@ def ebuild(package: str) -> str:
     depend = "\t!sys-apps/bonk\n\t!sys-apps/bonk-bin\n" if cli else "\tsys-libs/glibc\n\t!sys-apps/bonk\n\t!sys-apps/bonk-cli-bin\n"
     refresh = "" if cli else "\txdg_pkg_postinst\n"
     return f"""# Copyright 2026 FantasmaGlad
-# Distributed under the terms of the Bonk View-Only License
+# Distributed under the terms of the {LICENSE} License
 
 EAPI=8
 
