@@ -11,6 +11,8 @@ mod copies;
 #[cfg(test)]
 mod copies_tests;
 mod disc;
+#[cfg(test)]
+mod guard_tests;
 mod refusal;
 mod report;
 #[cfg(test)]
@@ -104,7 +106,8 @@ pub fn burn(
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<BurnDone, JobError> {
     let options = checked(job)?;
-    let drive = find(&job.drive, optical)?;
+    let drives = listed(optical)?;
+    let drive = access::told_apart(&named(&job.drive, drives.clone())?, drives)?;
     if !job.dry_run {
         confirmed(job)?;
     }
@@ -180,8 +183,15 @@ pub fn disc_room(id: &str, optical: &Optical) -> Result<Option<u64>, JobError> {
     Ok(access::room(&drive, optical))
 }
 
+fn listed(optical: &Optical) -> Result<Vec<Drive>, JobError> {
+    (optical.drives)().map_err(|e| refused(e, Code::EnumerationFailed))
+}
+
 fn find(id: &str, optical: &Optical) -> Result<Drive, JobError> {
-    let mut drives = (optical.drives)().map_err(|e| refused(e, Code::EnumerationFailed))?;
+    named(id, listed(optical)?)
+}
+
+fn named(id: &str, mut drives: Vec<Drive>) -> Result<Drive, JobError> {
     if let Some(at) = drives.iter().position(|drive| drive.id == id) {
         return Ok(drives.swap_remove(at));
     }

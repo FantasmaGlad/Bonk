@@ -144,6 +144,8 @@ pub(super) fn drive() -> Drive {
         path: "/dev/sr9".to_owned(),
         model: "Test Burner".to_owned(),
         bus: Bus::Usb,
+        serial: None,
+        location: None,
         records: Vec::new(),
         disc: None,
         mount_points: Vec::new(),

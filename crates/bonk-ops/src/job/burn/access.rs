@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use bonk_hal::{Access, Disk, DiskKind, Elevation, Partition, is_user_mount};
+use bonk_hal::{Access, Disk, Elevation, OpenTargetError, TargetIdentity, identify, is_user_mount};
 use bonk_optical::{BLOCK, BurnOptions, Burner, Drive, Family, Fit, KINDS, OpticalError};
 
-use super::Optical;
 use super::disc::refused;
+use super::{Optical, listed};
 use crate::errors::Code;
 use crate::job::target::map_open_target;
 use crate::job::types::{Deps, JobError, fail};
@@ -49,14 +49,52 @@ pub(super) fn open_to_burn(
     optical: &Optical,
     deps: &Deps<'_>,
 ) -> Result<(Burner, Vec<String>), JobError> {
-    let unmounted = if drive.mount_points.is_empty() {
-        Vec::new()
-    } else {
-        unmount(drive, elevation, deps)?
-    };
+    let mut found = told_apart(drive, listed(optical)?)?;
+    if (deps.io.cancelled)() {
+        return Err(untouched());
+    }
+    let mut unmounted = Vec::new();
+    if !found.mount_points.is_empty() {
+        unmounted = unmount(&found, elevation, deps)?;
+        found = told_apart(drive, listed(optical)?)?;
+    }
     let burner =
-        (optical.open)(drive, Access::ReadWrite).map_err(|e| refused(e, Code::DiscRefused))?;
+        (optical.open)(&found, Access::ReadWrite).map_err(|e| refused(e, Code::DiscRefused))?;
     Ok((burner, unmounted))
+}
+
+pub(super) fn untouched() -> JobError {
+    fail(
+        Code::Cancelled,
+        "cancelled before the burn: nothing was burned or erased",
+    )
+}
+
+pub(super) fn told_apart(drive: &Drive, mut drives: Vec<Drive>) -> Result<Drive, JobError> {
+    let disks: Vec<Disk> = drives.iter().map(Drive::as_disk).collect();
+    let expected = TargetIdentity::from(&drive.as_disk());
+    let path = &identify(&expected, &disks)
+        .map_err(|error| refused_drive(error, &drive.id))?
+        .path;
+    drives
+        .iter()
+        .position(|found| found.path == *path)
+        .map(|at| drives.swap_remove(at))
+        .ok_or_else(|| refused_drive(OpenTargetError::NotFound(drive.id.clone()), &drive.id))
+}
+
+fn refused_drive(error: OpenTargetError, id: &str) -> JobError {
+    let message = match &error {
+        OpenTargetError::NotFound(_) => format!("the optical drive {id} is no longer connected"),
+        OpenTargetError::Indistinct(_) => format!(
+            "another connected optical drive looks the same as '{id}' and the system does not tell their ports apart: unplug the other one, then choose the drive again"
+        ),
+        OpenTargetError::IdentityChanged { .. } => {
+            format!("another optical drive now carries the identifier {id}: choose the drive again")
+        }
+        OpenTargetError::Refused(_) | OpenTargetError::Unmount(_) => error.to_string(),
+    };
+    fail(map_open_target(error).code, message)
 }
 
 fn unmount(drive: &Drive, elevation: Elevation, deps: &Deps<'_>) -> Result<Vec<String>, JobError> {
@@ -72,34 +110,7 @@ fn unmount(drive: &Drive, elevation: Elevation, deps: &Deps<'_>) -> Result<Vec<S
             ),
         ));
     }
-    (deps.io.unmount)(&volume(drive), elevation).map_err(map_open_target)
-}
-
-fn volume(drive: &Drive) -> Disk {
-    Disk {
-        id: drive.id.clone(),
-        path: drive.path.clone(),
-        model: drive.model.clone(),
-        serial: None,
-        size_bytes: 0,
-        bus: drive.bus,
-        kind: DiskKind::Physical,
-        removable_flag: true,
-        logical_block_size: None,
-        location: None,
-        fs_type: None,
-        holders: Vec::new(),
-        partitions: vec![Partition {
-            path: drive.path.clone(),
-            label: None,
-            fs_type: None,
-            size_bytes: 0,
-            mount_points: drive.mount_points.clone(),
-            holders: Vec::new(),
-            is_system_volume: false,
-            is_active_esp: false,
-        }],
-    }
+    (deps.io.unmount)(&drive.as_disk(), elevation).map_err(map_open_target)
 }
 
 fn refused_disc(error: OpticalError, drive: &Drive, bytes: u64, test: bool) -> JobError {
@@ -152,6 +163,8 @@ mod tests {
             path: "/dev/sr9".to_owned(),
             model: "Test Burner".to_owned(),
             bus: Bus::Usb,
+            serial: None,
+            location: None,
             records: KINDS
                 .iter()
                 .filter(|kind| profiles.contains(&kind.mmc))
