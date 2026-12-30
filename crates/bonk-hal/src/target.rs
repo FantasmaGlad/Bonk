@@ -4,7 +4,9 @@
 use std::fmt;
 
 use crate::disk::Disk;
+use crate::image::Access;
 use crate::safety::{Eligibility, FilterOptions, evaluate};
+use crate::twins::{are_twins, each_has_its_own_port};
 
 #[derive(Debug, Clone)]
 pub struct TargetIdentity {
@@ -40,6 +42,7 @@ impl Eq for TargetIdentity {}
 pub enum OpenTargetError {
     NotFound(String),
     Refused(Eligibility),
+    Indistinct(String),
     IdentityChanged {
         expected: Box<TargetIdentity>,
         actual: Box<TargetIdentity>,
@@ -55,6 +58,10 @@ impl fmt::Display for OpenTargetError {
                 f,
                 "{}",
                 crate::describe::state_label(verdict, crate::lang::Lang::En)
+            ),
+            Self::Indistinct(id) => write!(
+                f,
+                "another connected disk looks the same as '{id}' and the system does not tell their ports apart: unplug the other disk, then choose the target again"
             ),
             Self::IdentityChanged { expected, actual } => write!(
                 f,
@@ -73,27 +80,100 @@ impl fmt::Display for OpenTargetError {
 
 impl std::error::Error for OpenTargetError {}
 
-pub fn reverify<'a>(
+fn named<'a>(id: &str, disks: &'a [Disk]) -> Result<(&'a Disk, Vec<&'a Disk>), OpenTargetError> {
+    let (mut carrying, mut others): (Vec<&Disk>, Vec<&Disk>) =
+        disks.iter().partition(|disk| disk.id == id);
+    let disk = carrying
+        .pop()
+        .ok_or_else(|| OpenTargetError::NotFound(id.to_owned()))?;
+    others.append(&mut carrying);
+    refuse_shared_id(disk, &others)?;
+    Ok((disk, others))
+}
+
+fn refuse_shared_id(disk: &Disk, others: &[&Disk]) -> Result<(), OpenTargetError> {
+    if others.iter().any(|other| other.id == disk.id) {
+        return Err(OpenTargetError::Indistinct(disk.id.clone()));
+    }
+    Ok(())
+}
+
+fn same_disk(
     expected: &TargetIdentity,
-    disks: &'a [Disk],
-    options: FilterOptions,
-) -> Result<&'a Disk, OpenTargetError> {
-    let disk = disks
+    disk: &Disk,
+    others: &[&Disk],
+    access: Access,
+) -> Result<(), OpenTargetError> {
+    refuse_shared_id(disk, others)?;
+    let mut twins: Vec<&Disk> = others
         .iter()
-        .find(|disk| disk.id == expected.id)
-        .ok_or_else(|| OpenTargetError::NotFound(expected.id.clone()))?;
-    let verdict = evaluate(disk, options);
-    if !verdict.is_writable() {
-        return Err(OpenTargetError::Refused(verdict));
+        .copied()
+        .filter(|other| are_twins(disk, other))
+        .collect();
+    let has_a_twin = !twins.is_empty();
+    twins.push(disk);
+    if has_a_twin && access == Access::ReadWrite && !each_has_its_own_port(&twins) {
+        return Err(OpenTargetError::Indistinct(disk.id.clone()));
     }
     let actual = TargetIdentity::from(disk);
-    if actual != *expected {
+    if actual != *expected || (has_a_twin && actual.location != expected.location) {
         return Err(OpenTargetError::IdentityChanged {
             expected: Box::new(expected.clone()),
             actual: Box::new(actual),
         });
     }
+    Ok(())
+}
+
+pub fn identify<'a>(
+    expected: &TargetIdentity,
+    disks: &'a [Disk],
+) -> Result<&'a Disk, OpenTargetError> {
+    let (disk, others) = named(&expected.id, disks)?;
+    same_disk(expected, disk, &others, Access::ReadWrite)?;
     Ok(disk)
+}
+
+fn allowed(disk: &Disk, options: FilterOptions) -> Result<(), OpenTargetError> {
+    let verdict = evaluate(disk, options);
+    if verdict.is_writable() {
+        Ok(())
+    } else {
+        Err(OpenTargetError::Refused(verdict))
+    }
+}
+
+pub fn pick<'a>(
+    id: &str,
+    disks: &'a [Disk],
+    options: FilterOptions,
+    access: Access,
+) -> Result<&'a Disk, OpenTargetError> {
+    let (disk, _) = named(id, disks)?;
+    reverify(&TargetIdentity::from(disk), disks, options, access)
+}
+
+pub fn reverify<'a>(
+    expected: &TargetIdentity,
+    disks: &'a [Disk],
+    options: FilterOptions,
+    access: Access,
+) -> Result<&'a Disk, OpenTargetError> {
+    let (disk, others) = named(&expected.id, disks)?;
+    allowed(disk, options)?;
+    same_disk(expected, disk, &others, access)?;
+    Ok(disk)
+}
+
+pub fn reverify_held(
+    expected: &TargetIdentity,
+    disk: &Disk,
+    others: &[Disk],
+    options: FilterOptions,
+    access: Access,
+) -> Result<(), OpenTargetError> {
+    allowed(disk, options)?;
+    same_disk(expected, disk, &others.iter().collect::<Vec<_>>(), access)
 }
 
 #[must_use]
@@ -163,15 +243,193 @@ mod tests {
         moved.location = Some("pci-0000:05:00.3-usb-0:2:1.0".to_owned());
         let expected = TargetIdentity::from(&first);
         assert!(matches!(
-            reverify(&expected, &[moved.clone()], FilterOptions::default()),
+            reverify(
+                &expected,
+                &[moved.clone()],
+                FilterOptions::default(),
+                Access::ReadWrite
+            ),
             Err(OpenTargetError::IdentityChanged { .. })
         ));
-        assert!(reverify(&expected, &[first], FilterOptions::default()).is_ok());
+        assert!(
+            reverify(
+                &expected,
+                &[first],
+                FilterOptions::default(),
+                Access::ReadWrite
+            )
+            .is_ok()
+        );
         let mut with_serial = usb();
         with_serial.location = Some("a".to_owned());
         let expected = TargetIdentity::from(&with_serial);
         with_serial.location = Some("b".to_owned());
-        assert!(reverify(&expected, &[with_serial], FilterOptions::default()).is_ok());
+        assert!(
+            reverify(
+                &expected,
+                &[with_serial],
+                FilterOptions::default(),
+                Access::ReadWrite
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn beside_a_twin_the_location_counts_even_with_a_serial() {
+        let placed = |id: &str, path: &str, location: &str| {
+            let mut key = usb();
+            id.clone_into(&mut key.id);
+            path.clone_into(&mut key.path);
+            key.location = Some(location.to_owned());
+            key
+        };
+        let before = [
+            placed("usb-a-1", r"\\.\PhysicalDrive1", "left"),
+            placed("usb-a-2", r"\\.\PhysicalDrive2", "right"),
+        ];
+        let expected = TargetIdentity::from(&before[0]);
+        assert!(
+            reverify(
+                &expected,
+                &before,
+                FilterOptions::default(),
+                Access::ReadWrite
+            )
+            .is_ok()
+        );
+        let renumbered = [
+            placed("usb-a-1", r"\\.\PhysicalDrive1", "right"),
+            placed("usb-a-2", r"\\.\PhysicalDrive2", "left"),
+        ];
+        assert!(matches!(
+            reverify(
+                &expected,
+                &renumbered,
+                FilterOptions::default(),
+                Access::ReadWrite
+            ),
+            Err(OpenTargetError::IdentityChanged { .. })
+        ));
+    }
+
+    fn key(id: &str, path: &str, serial: Option<&str>, location: Option<&str>) -> Disk {
+        Disk {
+            id: id.to_owned(),
+            path: path.to_owned(),
+            serial: serial.map(str::to_owned),
+            location: location.map(str::to_owned),
+            partitions: Vec::new(),
+            ..usb()
+        }
+    }
+
+    fn checked(disks: &[Disk], access: Access) -> Vec<Result<(), OpenTargetError>> {
+        disks
+            .iter()
+            .map(|disk| {
+                let expected = TargetIdentity::from(disk);
+                reverify(&expected, disks, FilterOptions::default(), access).map(|_| ())
+            })
+            .collect()
+    }
+
+    fn are_refused(disks: &[Disk], access: Access) -> bool {
+        checked(disks, access)
+            .iter()
+            .all(|result| matches!(result, Err(OpenTargetError::Indistinct(_))))
+    }
+
+    #[test]
+    fn twins_are_written_only_when_each_has_a_port_of_its_own() {
+        for serial in [Some("S1"), None] {
+            let pair = |left, right| {
+                [
+                    key("usb-a-1", "/dev/sdb", serial, left),
+                    key("usb-a-2", "/dev/sdc", serial, right),
+                ]
+            };
+            for (left, right) in [
+                (None, None),
+                (Some("left"), None),
+                (None, Some("right")),
+                (Some("same"), Some("same")),
+            ] {
+                let twins = pair(left, right);
+                assert!(
+                    are_refused(&twins, Access::ReadWrite),
+                    "{serial:?} {left:?} {right:?}"
+                );
+                assert!(checked(&twins, Access::ReadOnly).iter().all(Result::is_ok));
+            }
+            let placed = pair(Some("left"), Some("right"));
+            assert!(
+                checked(&placed, Access::ReadWrite)
+                    .iter()
+                    .all(Result::is_ok)
+            );
+            let mut larger = pair(None, None);
+            larger[1].size_bytes *= 2;
+            assert!(
+                checked(&larger, Access::ReadWrite)
+                    .iter()
+                    .all(Result::is_ok)
+            );
+        }
+        let strangers = [
+            key("usb-a", "/dev/sdb", Some("S1"), None),
+            key("usb-b", "/dev/sdc", Some("S2"), None),
+        ];
+        assert!(
+            checked(&strangers, Access::ReadWrite)
+                .iter()
+                .all(Result::is_ok)
+        );
+    }
+
+    #[test]
+    fn an_identifier_carried_by_two_disks_names_neither() {
+        let mut disks = [
+            key("usb-a", "/dev/sdb", Some("S1"), Some("left")),
+            key("usb-a", "/dev/sdc", Some("S1"), Some("right")),
+        ];
+        disks[1].size_bytes *= 2;
+        for access in [Access::ReadOnly, Access::ReadWrite] {
+            assert!(are_refused(&disks, access));
+        }
+        assert!(matches!(
+            pick("usb-a", &disks, FilterOptions::default(), Access::ReadOnly),
+            Err(OpenTargetError::Indistinct(id)) if id == "usb-a"
+        ));
+        let expected = TargetIdentity::from(&disks[0]);
+        assert!(matches!(
+            reverify_held(
+                &expected,
+                &disks[0],
+                &disks[1..],
+                FilterOptions::default(),
+                Access::ReadOnly
+            ),
+            Err(OpenTargetError::Indistinct(_))
+        ));
+    }
+
+    #[test]
+    fn an_identifier_made_of_the_system_name_is_not_written_beside_a_twin() {
+        let mut disks = [
+            key("dev-sdb", "/dev/sdb", None, Some("left")),
+            key("dev-sdc", "/dev/sdc", None, Some("right")),
+        ];
+        assert!(are_refused(&disks, Access::ReadWrite));
+        disks[1].size_bytes *= 2;
+        assert!(checked(&disks, Access::ReadWrite).iter().all(Result::is_ok));
+    }
+
+    #[test]
+    fn a_refused_twin_says_which_disk_to_unplug() {
+        let refusal = OpenTargetError::Indistinct("usb-a".to_owned()).to_string();
+        assert!(refusal.contains("usb-a"), "{refusal}");
+        assert!(refusal.contains("unplug the other disk"), "{refusal}");
     }
 
     #[test]
@@ -181,6 +439,7 @@ mod tests {
             &TargetIdentity::from(&disks[0]),
             &disks,
             FilterOptions::default(),
+            Access::ReadWrite,
         )?;
         assert_eq!(found.id, "usb-a");
         Ok(())
@@ -189,7 +448,7 @@ mod tests {
     #[test]
     fn unplugged_disk_is_not_found() {
         let expected = TargetIdentity::from(&usb());
-        let error = reverify(&expected, &[], FilterOptions::default()).err();
+        let error = reverify(&expected, &[], FilterOptions::default(), Access::ReadWrite).err();
         assert!(matches!(error, Some(OpenTargetError::NotFound(id)) if id == "usb-a"));
     }
 
@@ -201,7 +460,13 @@ mod tests {
             disk("usb-a", "S1", 1 << 34, Bus::Usb, vec![]),
         ] {
             let disks = vec![replaced];
-            let error = reverify(&expected, &disks, FilterOptions::default()).err();
+            let error = reverify(
+                &expected,
+                &disks,
+                FilterOptions::default(),
+                Access::ReadWrite,
+            )
+            .err();
             assert!(
                 matches!(error, Some(OpenTargetError::IdentityChanged { .. })),
                 "{error:?}"
@@ -216,21 +481,31 @@ mod tests {
         now.partitions = vec![part("/dev/sdb1", &["/mnt/key"], false)];
         let disks = vec![now];
         assert!(matches!(
-            reverify(&expected, &disks, FilterOptions::default()),
+            reverify(
+                &expected,
+                &disks,
+                FilterOptions::default(),
+                Access::ReadWrite
+            ),
             Err(OpenTargetError::Refused(Eligibility::Excluded { .. }))
         ));
         let internal = disk("sata-x", "S9", 1 << 33, Bus::Sata, vec![]);
         let expected = TargetIdentity::from(&internal);
         let disks = vec![internal];
         assert!(matches!(
-            reverify(&expected, &disks, FilterOptions::default()),
+            reverify(
+                &expected,
+                &disks,
+                FilterOptions::default(),
+                Access::ReadWrite
+            ),
             Err(OpenTargetError::Refused(Eligibility::Hidden { .. }))
         ));
         let with_internal = FilterOptions {
             show_internal: true,
             ..FilterOptions::default()
         };
-        assert!(reverify(&expected, &disks, with_internal).is_ok());
+        assert!(reverify(&expected, &disks, with_internal, Access::ReadWrite).is_ok());
     }
 
     #[test]

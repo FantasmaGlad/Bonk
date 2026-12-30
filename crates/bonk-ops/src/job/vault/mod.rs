@@ -29,7 +29,7 @@ fn open_vault(
     trace_io: Option<TraceIo>,
     deps: &Deps<'_>,
 ) -> Result<(Box<dyn BlockDevice>, TargetInfo, VaultPlan), JobError> {
-    let chosen = choose(target, options, deps)?;
+    let chosen = choose(target, options, access, deps)?;
     let (device, info, _) = open_target(
         chosen,
         &OpenRequest {

@@ -3,7 +3,9 @@
 
 use super::*;
 use crate::disk::{Bus, DiskKind};
+use crate::image::Access;
 use crate::safety::{Eligibility, Exclusion, FilterOptions, evaluate};
+use crate::target::{OpenTargetError, TargetIdentity, reverify};
 
 const CONFXML_15_1_AMD64: &str =
     include_str!("../../tests/fixtures/freebsd/15.1-amd64-confxml.xml");
@@ -90,7 +92,7 @@ fn mounted_usb_key_under_media_is_offered() -> Result<(), EnumerateError> {
     assert_eq!(key.model, "QEMU QEMU HARDDISK");
     assert_eq!(key.serial.as_deref(), Some("1-0000:00:02.0-1"));
     assert_eq!(key.id, "usb-1-0000:00:02.0-1");
-    assert_eq!(key.location.as_deref(), Some("umass-sim0"));
+    assert_eq!(key.location, None);
     assert_eq!(
         (key.size_bytes, key.logical_block_size),
         (67_108_864, Some(512))
@@ -248,6 +250,33 @@ fn bus_comes_from_the_latest_attachment_or_stays_unknown() -> Result<(), Enumera
     let disks = normalize(&facts)?;
     assert_eq!(find(&disks, "/dev/da0").bus, Bus::Scsi);
     assert_eq!(find(&disks, "/dev/da1").bus, Bus::Unknown);
+    Ok(())
+}
+
+#[test]
+fn twin_keys_are_listed_apart_and_not_written() -> Result<(), EnumerateError> {
+    let mut facts = facts()?;
+    let keys = facts.geoms.iter_mut().filter(|geom| geom.class == "DISK");
+    for key in keys.flat_map(|geom| &mut geom.providers) {
+        if ["da0", "da1"].contains(&key.name.as_str()) {
+            key.ident = Some("S1".to_owned());
+            key.size_bytes = 67_108_864;
+        }
+    }
+    let disks = normalize(&facts)?;
+    for (path, id) in [("/dev/da0", "usb-S1-da0"), ("/dev/da1", "usb-S1-da1")] {
+        let key = find(&disks, path);
+        assert_eq!(key.id, id);
+        assert!(matches!(
+            reverify(
+                &TargetIdentity::from(key),
+                &disks,
+                FilterOptions::default(),
+                Access::ReadWrite
+            ),
+            Err(OpenTargetError::Indistinct(_))
+        ));
+    }
     Ok(())
 }
 

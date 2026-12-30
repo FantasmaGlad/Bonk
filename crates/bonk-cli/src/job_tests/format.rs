@@ -172,6 +172,61 @@ fn ntfs_does_not_format_another_key_that_arrived_meanwhile() {
     );
 }
 
+fn formatted_twins(chosen: &str, other: &str) -> Vec<Disk> {
+    let twin = |id: &str, name: &str, location: &str| {
+        let mut disk = usb_with_new_partition("");
+        id.clone_into(&mut disk.id);
+        disk.path = format!("/dev/{name}");
+        disk.location = Some(location.to_owned());
+        disk.partitions[0].path = format!("/dev/{name}1");
+        disk
+    };
+    vec![
+        twin("usb-a-left", chosen, "left"),
+        twin("usb-a-right", other, "right"),
+    ]
+}
+
+fn format_twin(shown: Vec<Disk>, at_the_format: Vec<Disk>) -> (Scenario, u8, String) {
+    let mut scenario = Scenario::new();
+    scenario.capabilities = vec![ntfs_capability(true)];
+    let mut blank = shown.clone();
+    for disk in &mut blank {
+        disk.partitions.clear();
+    }
+    scenario.while_held = Some(blank.clone());
+    scenario.enumerations = vec![blank.clone(), blank.clone(), blank, shown, at_the_format];
+    let (code, _, err) = scenario.run(&["format", "usb-a-left", "--fs", "ntfs", "--yes"]);
+    (scenario, code, err)
+}
+
+#[test]
+fn ntfs_formats_the_chosen_twin_under_the_name_it_now_has() {
+    let (scenario, _, err) =
+        format_twin(formatted_twins("sdb", "sdc"), formatted_twins("sdc", "sdb"));
+    let formatted: Vec<String> = scenario
+        .log()
+        .into_iter()
+        .filter(|call| call.starts_with("format:"))
+        .collect();
+    assert_eq!(formatted, ["format:/dev/sdc1:ntfs:"], "{err}");
+}
+
+#[test]
+fn ntfs_does_not_format_beside_a_twin_that_lost_its_port() {
+    let shown = formatted_twins("sdb", "sdc");
+    let mut unplaced = shown.clone();
+    unplaced[1].location = None;
+    let (scenario, code, err) = format_twin(shown, unplaced);
+    assert_eq!(code, EXIT_TARGET_REFUSED, "{err}");
+    assert!(err.trim_end().ends_with("[E2001]"), "{err}");
+    assert!(
+        !scenario.log().iter().any(|l| l.starts_with("format:")),
+        "{:?}",
+        scenario.log()
+    );
+}
+
 #[test]
 fn ntfs_without_a_new_partition_formats_nothing() {
     let mut scenario = Scenario::new();

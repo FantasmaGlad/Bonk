@@ -10,7 +10,7 @@ use bonk_core::format::table::TableKind;
 use bonk_core::hybrid::{MBR_LEN, hybrid_mbr};
 use bonk_core::route::{self, Route};
 use bonk_core::write::{Control, Progress};
-use bonk_hal::{Elevation, FilterOptions};
+use bonk_hal::{Access, Elevation, FilterOptions};
 
 use super::extract;
 use super::source::ImageFile;
@@ -60,7 +60,7 @@ pub fn normalize_sha256(text: &str) -> Result<String, JobError> {
 }
 
 pub fn precheck(job: &WriteJob, deps: &Deps<'_>) -> Result<(), JobError> {
-    let chosen = choose(&job.target, job.options, deps)?;
+    let chosen = choose(&job.target, job.options, Access::ReadWrite, deps)?;
     if job.dry_run {
         return Ok(());
     }
@@ -74,7 +74,7 @@ pub fn write(
 ) -> Result<WriteOutcome, JobError> {
     refuse_source_as_target(job)?;
     let file = ImageFile::open(&job.source)?.entry(job.entry.clone());
-    let chosen = choose(&job.target, job.options, deps)?;
+    let chosen = choose(&job.target, job.options, Access::ReadWrite, deps)?;
     if let Some(expected) = &job.expected_sha256 {
         check_sha256(&file, &job.source, expected, deps, progress)?;
     }

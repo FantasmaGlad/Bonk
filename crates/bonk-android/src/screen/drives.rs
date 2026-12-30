@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
 use bonk_core::partition::Layout;
-use bonk_hal::{Bus, Disk, DiskKind, Partition, state_label, usb_id, usb_port, verdict_badge};
+use bonk_hal::{Bus, Disk, DiskKind, Partition, state_label, usb_id, verdict_badge};
 use bonk_ui::model::Model;
 use serde_json::{Value, json};
 
@@ -11,7 +11,7 @@ pub(super) fn disk_of(value: &Value) -> Option<Disk> {
     let name = value["device"].as_str()?;
     Some(Disk {
         id: usb_id(name, serial),
-        location: Some(usb_port(name)),
+        location: None,
         path: name.to_owned(),
         model: value["model"].as_str()?.to_owned(),
         serial: serial.map(str::to_owned),

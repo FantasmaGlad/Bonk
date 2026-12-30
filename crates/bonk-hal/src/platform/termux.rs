@@ -42,8 +42,7 @@ pub(crate) fn from_env() -> Option<&'static Termux> {
         .as_ref()
 }
 
-#[must_use]
-pub fn usb_port(node: &str) -> String {
+fn usb_address(node: &str) -> String {
     node.strip_prefix("/dev/bus/usb/")
         .unwrap_or(node)
         .replace('/', "-")
@@ -51,10 +50,10 @@ pub fn usb_port(node: &str) -> String {
 
 #[must_use]
 pub fn usb_id(node: &str, serial: Option<&str>) -> String {
-    let port = usb_port(node);
+    let address = usb_address(node);
     match serial {
-        Some(serial) => format!("usb-{serial}-{port}"),
-        None => format!("usb-{port}"),
+        Some(serial) => format!("usb-{serial}-{address}"),
+        None => format!("usb-{address}"),
     }
 }
 
@@ -187,6 +186,7 @@ impl Platform for Termux {
         Ok(OpenedDisk {
             device: Box::new(drive),
             disk,
+            others: Vec::new(),
         })
     }
 

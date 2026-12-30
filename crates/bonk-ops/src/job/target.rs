@@ -12,7 +12,7 @@ use bonk_core::{BlockDevice, BlockError, DEFAULT_BLOCK_SIZE};
 use bonk_hal::awake::Awake;
 use bonk_hal::{
     Access, Disk, Elevation, FileDevice, FilterOptions, OpenTargetError, OpenedDisk,
-    TargetIdentity, mount_points, reverify,
+    TargetIdentity, mount_points, pick, reverify, reverify_held,
 };
 
 use super::types::{Deps, JobError, Target, TargetInfo, TargetKind, TraceIo, fail};
@@ -67,7 +67,7 @@ pub(super) fn keep_awake(target: &TargetInfo, deps: &Deps<'_>, why: &str) -> Awa
 pub(super) fn map_open_target(err: OpenTargetError) -> JobError {
     let code = match &err {
         OpenTargetError::NotFound(_) => Code::DiskNotFound,
-        OpenTargetError::Refused(_) => Code::TargetRefused,
+        OpenTargetError::Refused(_) | OpenTargetError::Indistinct(_) => Code::TargetRefused,
         OpenTargetError::IdentityChanged { .. } => Code::IdentityChanged,
         OpenTargetError::Unmount(_) => Code::UnmountFailed,
     };
@@ -81,22 +81,23 @@ pub(super) fn enumerate(deps: &Deps<'_>) -> Result<Vec<Disk>, JobError> {
 pub(super) fn choose(
     target: &Target,
     options: FilterOptions,
+    access: Access,
     deps: &Deps<'_>,
 ) -> Result<Chosen, JobError> {
     match target {
-        Target::Disk(id) => choose_disk(id, options, deps),
+        Target::Disk(id) => choose_disk(id, options, access, deps),
         Target::Image { path, size } => choose_image(path, *size),
     }
 }
 
-fn choose_disk(id: &str, options: FilterOptions, deps: &Deps<'_>) -> Result<Chosen, JobError> {
+fn choose_disk(
+    id: &str,
+    options: FilterOptions,
+    access: Access,
+    deps: &Deps<'_>,
+) -> Result<Chosen, JobError> {
     let disks = enumerate(deps)?;
-    let found = disks
-        .iter()
-        .find(|d| d.id == id)
-        .ok_or_else(|| map_open_target(OpenTargetError::NotFound(id.to_owned())))?;
-    let identity = TargetIdentity::from(found);
-    let disk = reverify(&identity, &disks, options).map_err(map_open_target)?;
+    let disk = pick(id, &disks, options, access).map_err(map_open_target)?;
     Ok(Chosen {
         info: TargetInfo {
             kind: TargetKind::Disk,
@@ -225,7 +226,7 @@ pub(super) fn open_read_only(
     trace_io: Option<TraceIo>,
     deps: &Deps<'_>,
 ) -> Result<(Box<dyn BlockDevice>, TargetInfo), JobError> {
-    let chosen = choose(target, options, deps)?;
+    let chosen = choose(target, options, Access::ReadOnly, deps)?;
     let (device, info, _) = open_target(
         chosen,
         &OpenRequest {
@@ -278,13 +279,17 @@ fn open_disk(
         Vec::new()
     };
     let fresh = enumerate(deps)?;
-    let again = reverify(&identity, &fresh, options).map_err(map_open_target)?;
+    let again = reverify(&identity, &fresh, options, access).map_err(map_open_target)?;
     let opened = (deps.io.open_node)(Path::new(&again.path), access, elevation);
     if (deps.io.cancelled)() {
         return Err(fail(Code::Cancelled, "cancelled before opening the disk"));
     }
-    let OpenedDisk { device, disk: held } = opened.map_err(open_error)?;
-    reverify(&identity, std::slice::from_ref(&held), options).map_err(map_open_target)?;
+    let OpenedDisk {
+        device,
+        disk: held,
+        others,
+    } = opened.map_err(open_error)?;
+    reverify_held(&identity, &held, &others, options, access).map_err(map_open_target)?;
     if device.size() != identity.size_bytes {
         return Err(map_open_target(OpenTargetError::IdentityChanged {
             expected: Box::new(identity.clone()),

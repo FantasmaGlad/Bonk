@@ -82,11 +82,106 @@ fn disk_replaced_after_the_last_enumeration_is_not_written() {
     let source = TempSource::new("swapped", 4096);
     for (held, code) in [(usb("S2"), "[E2002]"), (system_disk_at_sdb(), "[E2001]")] {
         let mut scenario = Scenario::new();
-        scenario.held = Some(held);
+        scenario.while_held = Some(vec![held]);
         let (exit, out, err) = write_to_key(&scenario, &source);
         assert_eq!(exit, EXIT_TARGET_REFUSED);
         assert!(out.is_empty() && err.trim_end().ends_with(code), "{err}");
         assert!(scenario.written(4096).iter().all(|b| *b == 0));
+    }
+}
+
+fn twins(left: Option<&str>, right: Option<&str>) -> Vec<Disk> {
+    let twin = |path: &str, suffix: &str, location: Option<&str>| Disk {
+        id: format!("usb-a-{suffix}"),
+        path: path.to_owned(),
+        location: location.map(str::to_owned),
+        partitions: vec![],
+        ..usb("S1")
+    };
+    vec![
+        twin("/dev/sdb", "1", left),
+        twin("/dev/sdc", "2", right),
+        system_disk(),
+    ]
+}
+
+fn write_to(scenario: &Scenario, id: &str, source: &TempSource) -> (u8, String, String) {
+    scenario.run(&["write", id, &source.arg(), "--yes", "--progress", "none"])
+}
+
+#[test]
+fn twins_exchanged_while_the_authorization_is_typed_are_not_written() {
+    let source = TempSource::new("exchanged", 4096);
+    let mut scenario = Scenario::new();
+    scenario.enumerations = vec![twins(Some("left"), Some("right"))];
+    scenario.while_held = Some(twins(Some("right"), Some("left")));
+    let (exit, out, err) = write_to(&scenario, "usb-a-1", &source);
+    assert_eq!(exit, EXIT_TARGET_REFUSED, "{err}");
+    assert!(
+        out.is_empty() && err.trim_end().ends_with("[E2002]"),
+        "{err}"
+    );
+    assert!(scenario.written(4096).iter().all(|b| *b == 0));
+}
+
+#[test]
+fn a_twin_plugged_while_the_authorization_is_typed_stops_the_write() {
+    let source = TempSource::new("arrived", 4096);
+    let mut arrived = twins(None, None);
+    arrived[0].id = "usb-a".to_owned();
+    let mut scenario = Scenario::new();
+    scenario.while_held = Some(arrived);
+    let (exit, _, err) = write_to_key(&scenario, &source);
+    assert_eq!(exit, EXIT_TARGET_REFUSED, "{err}");
+    assert!(err.trim_end().ends_with("[E2001]"), "{err}");
+    assert!(scenario.written(4096).iter().all(|b| *b == 0));
+}
+
+#[test]
+fn twins_without_a_port_are_refused_before_any_action() {
+    let source = TempSource::new("unplaced", 4096);
+    for unplaced in [
+        twins(None, None),
+        twins(Some("left"), None),
+        twins(Some("same"), Some("same")),
+    ] {
+        let mut scenario = Scenario::new();
+        scenario.enumerations = vec![unplaced];
+        for id in ["usb-a-1", "usb-a-2"] {
+            let (exit, _, err) = write_to(&scenario, id, &source);
+            assert_eq!(exit, EXIT_TARGET_REFUSED, "{err}");
+            assert!(err.trim_end().ends_with("[E2001]"), "{err}");
+            assert!(err.contains("unplug the other disk"), "{err}");
+        }
+        assert!(scenario.log().is_empty(), "{:?}", scenario.log());
+    }
+}
+
+#[test]
+fn an_identifier_carried_twice_is_refused_before_any_action() {
+    let source = TempSource::new("twice", 4096);
+    let mut disks = twins(Some("left"), Some("right"));
+    disks[1].id = disks[0].id.clone();
+    disks[1].size_bytes *= 2;
+    let mut scenario = Scenario::new();
+    scenario.enumerations = vec![disks];
+    let (exit, _, err) = write_to(&scenario, "usb-a-1", &source);
+    assert_eq!(exit, EXIT_TARGET_REFUSED, "{err}");
+    assert!(err.trim_end().ends_with("[E2001]"), "{err}");
+    assert!(scenario.log().is_empty(), "{:?}", scenario.log());
+}
+
+#[test]
+fn twins_on_two_ports_are_written_one_after_the_other() {
+    let mut scenario = Scenario::new();
+    scenario.enumerations = vec![twins(Some("left"), Some("right"))];
+    for (id, path, len) in [("usb-a-1", "/dev/sdb", 4096), ("usb-a-2", "/dev/sdc", 8192)] {
+        let source = TempSource::new("both", len);
+        let (exit, _, err) = write_to(&scenario, id, &source);
+        assert_eq!(exit, 0, "{err}");
+        assert_eq!(scenario.written(len), source.bytes());
+        let opened = format!("open:{path}:ReadWrite");
+        assert!(scenario.log().contains(&opened), "{:?}", scenario.log());
     }
 }
 

@@ -6,7 +6,7 @@ use bonk_core::format::table::{self, PartitionPlan, TableKind};
 use bonk_core::format::{Filesystem, FormatError, Ids, normalize_label};
 use bonk_core::partition::{Severity, inspect};
 use bonk_hal::platform::format_capability;
-use bonk_hal::{Elevation, FilterOptions};
+use bonk_hal::{Access, Elevation, FilterOptions};
 
 use super::target::{Chosen, OpenRequest, choose};
 use super::target::{OpenedForWriting, open_for_writing};
@@ -20,7 +20,7 @@ mod native;
 #[cfg(test)]
 mod tests;
 
-pub(super) use host::wait_for_partitions;
+pub(super) use host::partitions_appear;
 use host::*;
 use native::*;
 
@@ -200,7 +200,7 @@ fn done(job: &FormatJob, s: &Settled, target: TargetInfo, unmounted: Vec<String>
 }
 
 pub fn format(job: &FormatJob, deps: &Deps<'_>) -> Result<FormatDone, JobError> {
-    let chosen = choose(&job.target, job.options, deps)?;
+    let chosen = choose(&job.target, job.options, Access::ReadWrite, deps)?;
     let settled = settle(job, &chosen, deps)?;
     if job.dry_run {
         return Ok(done(job, &settled, chosen.info, chosen.mounts));

@@ -41,7 +41,7 @@ pub fn backup(
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<BackupDone, JobError> {
-    let chosen = choose(&job.target, job.options, deps)?;
+    let chosen = choose(&job.target, job.options, Access::ReadOnly, deps)?;
     let mounted = chosen.mounts.clone();
     refuse_destination_on_the_drive(&job.destination, &mounted)?;
     let request = OpenRequest {
