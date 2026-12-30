@@ -144,6 +144,8 @@ fn menu_filters<'a>(
         arch_filter(lists.arches, filter.arch.as_deref(), lang),
     ]
     .spacing(8)
+    .wrap()
+    .vertical_spacing(8)
     .into()
 }
 
@@ -193,18 +195,28 @@ fn menu_row<'a>(
     }
 }
 
+fn no_match<'a>(lang: Lang) -> Element<'a, Message> {
+    text(lang.pick(
+        "No image matches this search and these filters.",
+        "Aucune image ne correspond à cette recherche et à ces filtres.",
+    ))
+    .size(14)
+    .into()
+}
+
 pub(crate) fn menu_list<'a>(
     model: &'a Model,
     systems: &'a [System],
     highlighted: usize,
 ) -> Element<'a, Message> {
     let (filter, lang) = (&model.menu_filter, model.lang);
-    let lines = Column::with_children(model.menu_rows(systems).into_iter().map(
-        |(system, choice, index)| {
-            let note = index.is_none().then(|| model.choice_note(choice)).flatten();
-            menu_row(system, choice, index == Some(highlighted), note, lang)
-        },
-    ))
+    let rows = model.menu_rows(systems);
+    let nothing = rows.is_empty().then(|| no_match(lang));
+    let lines = Column::with_children(rows.into_iter().map(|(system, choice, index)| {
+        let note = index.is_none().then(|| model.choice_note(choice)).flatten();
+        menu_row(system, choice, index == Some(highlighted), note, lang)
+    }))
+    .push(nothing)
     .spacing(2);
     column![
         menu_search(filter, lang),

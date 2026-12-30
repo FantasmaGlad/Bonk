@@ -7,6 +7,7 @@ fn choice(id: &str, label: &str, source: catalog::ChoiceSource) -> catalog::Choi
     catalog::Choice {
         id: id.to_owned(),
         name: "Ubuntu".to_owned(),
+        version: "1".to_owned(),
         edition: None,
         label: label.to_owned(),
         end_of_life: false,
@@ -72,6 +73,16 @@ pub(super) fn app_with_menu() -> App {
     let mut app = app_with_panel();
     let _ = app.update(Message::CatalogLoaded(Ok(shelf())));
     app
+}
+
+#[test]
+fn a_search_without_an_image_is_said() {
+    let none = "Aucune image ne correspond à cette recherche et à ces filtres.";
+    let mut app = app_with_menu();
+    let _ = app.update(Message::ToggleMenu);
+    assert!(!shows(&app, none));
+    let _ = app.update(Message::MenuSearch("plan 9".to_owned()));
+    assert!(shows(&app, none));
 }
 
 #[test]

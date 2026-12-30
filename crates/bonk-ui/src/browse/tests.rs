@@ -10,6 +10,7 @@ fn debian() -> System {
     let download = |id: &str| Choice {
         id: id.to_owned(),
         name: "Debian".to_owned(),
+        version: "13".to_owned(),
         edition: None,
         label: "13".to_owned(),
         end_of_life: false,

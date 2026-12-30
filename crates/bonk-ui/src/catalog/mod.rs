@@ -14,6 +14,7 @@ pub use menu::*;
 pub struct Choice {
     pub id: String,
     pub name: String,
+    pub version: String,
     pub edition: Option<String>,
     pub label: String,
     pub end_of_life: bool,
@@ -63,6 +64,7 @@ impl Choice {
     pub fn facts(&self) -> ImageFacts<'_> {
         ImageFacts {
             name: &self.name,
+            version: &self.version,
             edition: self.edition.as_deref(),
             desktop: self.desktop.as_deref(),
             media: &self.media,
@@ -313,6 +315,7 @@ fn choice(image: &Image) -> Choice {
     Choice {
         id: image.id.clone(),
         name: image.name.clone(),
+        version: image.version.clone(),
         edition: image.edition.clone(),
         label: label_of(image),
         end_of_life: matches!(image.channel, Channel::EndOfLife | Channel::Archive),

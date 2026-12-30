@@ -30,6 +30,7 @@ pub struct FamilyFacts<'a> {
 #[derive(Debug, Clone, Copy)]
 pub struct ImageFacts<'a> {
     pub name: &'a str,
+    pub version: &'a str,
     pub edition: Option<&'a str>,
     pub desktop: Option<&'a str>,
     pub media: &'a str,
@@ -54,6 +55,7 @@ impl<'a> ImageFacts<'a> {
     pub fn of(image: &'a Image) -> Self {
         Self {
             name: &image.name,
+            version: &image.version,
             edition: image.edition.as_deref(),
             desktop: image.desktop.as_deref(),
             media: media_of(image.media.as_deref(), image.usb_boot),
@@ -96,7 +98,9 @@ impl Query {
                 family.id,
                 family.name,
                 image.name,
+                image.version,
                 image.edition.unwrap_or(""),
+                image.arch,
             ]
             .join(" "),
         );

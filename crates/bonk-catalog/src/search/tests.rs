@@ -25,6 +25,7 @@ struct CaseImage {
     id: String,
     family: String,
     name: String,
+    version: String,
     edition: Option<String>,
     desktop: Option<String>,
     media: Option<String>,
@@ -65,6 +66,7 @@ fn kept(table: &Table, query: &Query) -> Vec<String> {
                 };
                 let facts = ImageFacts {
                     name: &image.name,
+                    version: &image.version,
                     edition: image.edition.as_deref(),
                     desktop: image.desktop.as_deref(),
                     media: media_of(image.media.as_deref(), image.usb_boot),
@@ -100,6 +102,7 @@ fn case_table_shared_with_the_website() -> Result<(), serde_json::Error> {
 fn a_support_filters_like_the_other_kinds() {
     let facts = |routes| ImageFacts {
         name: "N",
+        version: "1",
         edition: None,
         desktop: None,
         media: "usb",
