@@ -7,6 +7,8 @@ mod backup;
 mod backup_tests;
 #[cfg(test)]
 mod bench;
+#[cfg(test)]
+mod changed_tests;
 mod copies;
 #[cfg(test)]
 mod copies_tests;
@@ -34,7 +36,7 @@ use bonk_optical::{Burner, Drive, OpticalError};
 use super::source::ImageFile;
 use super::translate::{guarded, map_verify_error};
 use super::types::{Deps, JobError, fail};
-use super::write::{analyze_source, check_sha256, require_yes};
+use super::write::{analyze_source, check_sha256, recheck_sha256, require_yes};
 use crate::errors::Code;
 pub use backup::{DiscBackupDone, DiscBackupJob, backup_disc};
 use copies::Copies;
@@ -133,6 +135,12 @@ pub fn burn(
         deps,
     };
     copies.burn(&mut done, progress)?;
+    if let Some(expected) = &job.expected_sha256 {
+        let read_back = done
+            .verified
+            .then_some((done.source.format, done.sha256.as_str()));
+        recheck_sha256(&image, &job.source, expected, read_back, deps, progress)?;
+    }
     if !job.test {
         done.tray = Some(Tray::from(burner.reload()));
     }

@@ -343,8 +343,8 @@ fn windows_pe_iso_is_written_by_extraction() {
 }
 
 #[test]
-fn a_windows_iso_is_hashed_once() {
-    let d = Scratch::dir("hashed-once").expect("test folder");
+fn a_windows_iso_is_hashed_once_before_and_once_after_the_copy() {
+    let d = Scratch::dir("hashed-around").expect("test folder");
     let (iso, key) = (d.file_arg("win.iso"), d.file_arg("key.img"));
     fs::write(&iso, windows_iso(0x8664)).expect("ISO write");
     let hashed = bonk(&["hash", &iso, "--json"]);
@@ -371,13 +371,14 @@ fn a_windows_iso_is_hashed_once() {
         "{}",
         String::from_utf8_lossy(&done.stderr)
     );
-    let ends = [&done.stdout[..], &done.stderr[..]]
+    let ended: Vec<String> = [&done.stdout[..], &done.stderr[..]]
         .concat()
         .split(|byte| *byte == b'\n')
         .filter_map(|line| serde_json::from_slice::<serde_json::Value>(line).ok())
-        .filter(|line| line["phase"] == "source" && line["bytes_done"] == line["bytes_total"])
-        .count();
-    assert_eq!(ends, 1);
+        .filter(|line| line["bytes_total"].is_u64() && line["bytes_done"] == line["bytes_total"])
+        .filter_map(|line| line["phase"].as_str().map(str::to_owned))
+        .collect();
+    assert_eq!(ended, ["source", "write", "verify", "source"]);
     fs::remove_file(&key).expect("key removed");
     for last in ["--yes", "--dry-run"] {
         let refused = run(&"0".repeat(64), last);

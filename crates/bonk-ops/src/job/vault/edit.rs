@@ -18,13 +18,14 @@ use crate::job::translate::guarded;
 use crate::job::translate::support_lost;
 use crate::job::types::{Deps, JobError, SCHEMA_VERSION, Target, TargetInfo, TraceIo, fail};
 use crate::job::verify::drop_cache_before_verify;
-use crate::job::write::require_confirmation;
+use crate::job::write::{changed_image, require_confirmation};
 
 use super::*;
 
 pub struct VaultAddJob {
     pub target: Target,
     pub source: std::path::PathBuf,
+    pub expected_sha256: Option<String>,
     pub name: Option<String>,
     pub options: FilterOptions,
     pub trace_io: Option<TraceIo>,
@@ -104,7 +105,7 @@ pub(super) fn read_back_error(error: FormatError, what: &str) -> JobError {
     }
 }
 
-pub(super) fn flushed(device: &mut dyn BlockDevice) -> Result<(), JobError> {
+fn flush(device: &mut dyn BlockDevice) -> Result<(), JobError> {
     device
         .flush()
         .map_err(|error| edit_error(FormatError::Device(error)))
@@ -206,15 +207,13 @@ pub fn vault_add(
     })?;
     let mut report = guarded(deps, progress);
     log::info!(target: "bonk::write", name = name.as_str(), bytes = size; "vault add starting");
-    let sha256 = add_and_verify(
-        &mut *device,
-        &plan,
-        &name,
+    let image = NewImage {
+        name: &name,
         size,
-        kind.family.location,
-        &mut file,
-        &mut report,
-    )?;
+        location: kind.family.location,
+        expected_sha256: job.expected_sha256.as_deref(),
+    };
+    let sha256 = add_and_verify(&mut *device, &plan, &image, &mut file, &mut report)?;
     log::info!(target: "bonk::write", name = name.as_str(); "vault add finished");
     Ok(VaultAddDone {
         schema_version: SCHEMA_VERSION,
@@ -251,15 +250,26 @@ fn refuse_unknown_family(
     ))
 }
 
+pub(super) struct NewImage<'a> {
+    pub(super) name: &'a str,
+    pub(super) size: u64,
+    pub(super) location: bool,
+    pub(super) expected_sha256: Option<&'a str>,
+}
+
 pub(super) fn add_and_verify(
     device: &mut dyn BlockDevice,
     plan: &VaultPlan,
-    name: &str,
-    size: u64,
-    location: bool,
+    image: &NewImage<'_>,
     file: &mut dyn std::io::Read,
     report: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<String, JobError> {
+    let &NewImage {
+        name,
+        size,
+        location,
+        expected_sha256,
+    } = image;
     let mut advance = Advance::start(Phase::Write, size, &mut *report);
     let added = vault::add_image(
         &mut PacedFlush::new(&mut *device),
@@ -270,9 +280,17 @@ pub(super) fn add_and_verify(
         file,
         &mut |n| advance.add(n),
     );
-    let flushed = flushed(device);
+    let flushed = flush(device);
     let added = added.map_err(edit_error)?;
     flushed?;
+    if expected_sha256.is_some_and(|expected| !added.sha256.eq_ignore_ascii_case(expected)) {
+        vault::remove_image(device, plan, name).map_err(edit_error)?;
+        flush(device)?;
+        return Err(changed_image(&format!(
+            "SHA-256 {} copied, then taken off the vault",
+            added.sha256
+        )));
+    }
     drop_cache_before_verify(device);
     let mut advance = Advance::start(Phase::Verify, size, &mut *report);
     vault::verify_image(device, plan, &added, location, &mut |n| advance.add(n))
@@ -285,7 +303,7 @@ pub fn vault_remove(job: &VaultRemoveJob, deps: &Deps<'_>) -> Result<VaultRemove
     let request = OpenRequest::read_write(job.options, job.elevation, job.trace_io, None);
     let (mut device, info, plan) = open_vault(&job.target, &request, job.force, deps)?;
     let freed = vault::remove_image(&mut *device, &plan, &job.name).map_err(edit_error)?;
-    flushed(&mut *device)?;
+    flush(&mut *device)?;
     log::info!(target: "bonk::write", name = job.name.as_str(); "vault remove finished");
     Ok(VaultRemoveDone {
         schema_version: SCHEMA_VERSION,

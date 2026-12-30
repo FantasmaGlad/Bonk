@@ -42,17 +42,7 @@ pub(in crate::serve) fn prepare_vault(
             elevation,
         }),
         VaultKind::Init => vault_init_task(target, trace_io, elevation, p, cfg)?,
-        VaultKind::Add => Task::VaultAdd(VaultAddJob {
-            target,
-            source: required(p.iso.clone(), "iso")?,
-            name: None,
-            options: p.write_options(),
-            trace_io,
-            yes: p.yes,
-            force: p.force,
-            elevation,
-            families: crate::catalog::saved_families(&cfg.catalog, p.cache_dir.as_deref()),
-        }),
+        VaultKind::Add => vault_add_task(target, trace_io, elevation, p, cfg)?,
         VaultKind::Remove => Task::VaultRemove(VaultRemoveJob {
             target,
             name: required(p.name.clone(), "name")?,
@@ -77,6 +67,27 @@ pub(in crate::serve) fn prepare_vault(
             }))
         }
     })
+}
+
+fn vault_add_task(
+    target: Target,
+    trace_io: Option<TraceIo>,
+    elevation: Elevation,
+    p: &TransferParams,
+    cfg: &Config,
+) -> Result<Task, Failure> {
+    Ok(Task::VaultAdd(VaultAddJob {
+        target,
+        source: required(p.iso.clone(), "iso")?,
+        expected_sha256: None,
+        name: None,
+        options: p.write_options(),
+        trace_io,
+        yes: p.yes,
+        force: p.force,
+        elevation,
+        families: crate::catalog::saved_families(&cfg.catalog, p.cache_dir.as_deref()),
+    }))
 }
 
 pub(in crate::serve) fn vault_init_task(

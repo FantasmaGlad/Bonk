@@ -44,7 +44,7 @@ pub(crate) struct DownloadArgs {
 pub(crate) struct Downloaded {
     id: String,
     pub(crate) path: String,
-    sha256: String,
+    pub(crate) sha256: String,
     bytes: u64,
     /// Kept by an earlier download: checked again, nothing fetched.
     already_kept: bool,

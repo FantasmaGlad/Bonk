@@ -66,7 +66,7 @@ pub(super) fn open_to_burn(
 pub(super) fn untouched() -> JobError {
     fail(
         Code::Cancelled,
-        "cancelled before the burn: nothing was burned or erased",
+        "cancelled before the burn: the disc was neither burned nor erased",
     )
 }
 

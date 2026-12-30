@@ -96,7 +96,7 @@ fn entry_named_for_a_plain_image_is_a_usage_error() {
     assert!(scenario.log().is_empty(), "{:?}", scenario.log());
 }
 
-fn vhd_fixed(image: &[u8]) -> Vec<u8> {
+pub(super) fn vhd_fixed(image: &[u8]) -> Vec<u8> {
     let mut footer = vec![0u8; 512];
     footer[..8].copy_from_slice(b"conectix");
     footer[16..24].fill(0xFF);
@@ -107,7 +107,7 @@ fn vhd_fixed(image: &[u8]) -> Vec<u8> {
     [image, &footer].concat()
 }
 
-fn qcow2_plain(image: &[u8]) -> Vec<u8> {
+pub(super) fn qcow2_plain(image: &[u8]) -> Vec<u8> {
     const CLUSTER: usize = 1 << 16;
     let mut out = vec![0u8; 3 * CLUSTER];
     out[..8].copy_from_slice(b"QFI\xFB\0\0\0\x02");
@@ -124,7 +124,7 @@ fn qcow2_plain(image: &[u8]) -> Vec<u8> {
     out
 }
 
-fn vmdk_sparse(image: &[u8]) -> Vec<u8> {
+pub(super) fn vmdk_sparse(image: &[u8]) -> Vec<u8> {
     const GRAIN: usize = 128 * 512;
     let mut out = vec![0u8; 7 * 512];
     out[..8].copy_from_slice(b"KDMV\x01\0\0\0");
@@ -162,7 +162,7 @@ fn vhdx_entry(table: &mut [u8], index: usize, id: &[u8; 16], fields: [u32; 4]) {
     entry[16..].copy_from_slice(&fields.map(u32::to_le_bytes).concat());
 }
 
-fn vhdx_dynamic(image: &[u8]) -> Vec<u8> {
+pub(super) fn vhdx_dynamic(image: &[u8]) -> Vec<u8> {
     const MIB: usize = 1 << 20;
     const BAT: &[u8; 16] = b"\x66\x77\xC2\x2D\x23\xF6\x00\x42\x9D\x64\x11\x5E\x9B\xFD\x4A\x08";
     const METADATA: &[u8; 16] = b"\x06\xA2\x7C\x8B\x90\x47\x9A\x4B\xB8\xFE\x57\x5F\x05\x0F\x88\x6E";

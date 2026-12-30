@@ -8,7 +8,7 @@ use bonk_core::codec::{Format, Source};
 use bonk_core::efi;
 use bonk_core::format::table::TableKind;
 use bonk_core::hybrid::{MBR_LEN, hybrid_mbr};
-use bonk_core::route::{self, Route};
+use bonk_core::route::{self, Route, Way};
 use bonk_core::write::{Control, Progress};
 use bonk_hal::{Access, Elevation, FilterOptions};
 
@@ -78,15 +78,34 @@ pub fn write(
     if let Some(expected) = &job.expected_sha256 {
         check_sha256(&file, &job.source, expected, deps, progress)?;
     }
+    let outcome = write_checked(job, &file, chosen, deps, progress)?;
+    let written = match &outcome {
+        WriteOutcome::Plan(_) => return Ok(outcome),
+        WriteOutcome::Done(done) => Some((done.source.format, done.write.sha256.as_str())),
+        WriteOutcome::Extracted(_) => None,
+    };
+    if let Some(expected) = &job.expected_sha256 {
+        recheck_sha256(&file, &job.source, expected, written, deps, progress)?;
+    }
+    Ok(outcome)
+}
+
+fn write_checked(
+    job: &WriteJob,
+    file: &ImageFile,
+    chosen: Chosen,
+    deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<WriteOutcome, JobError> {
     let (source, source_info) = file.decoded()?;
-    let (image, head) = analyze_source(&file, &job.source, source_info.size_bytes)?;
-    let planned = route_of(&file, &source_info, &image, &head, job.mode)?;
+    let (image, head) = analyze_source(file, &job.source, source_info.size_bytes)?;
+    let planned = route_of(file, &source_info, &image, &head, job.mode)?;
     let way = planned.way();
     let hybrid_mbr = match planned {
         Route::Extract(windows) => {
             return write_windows(
                 &windows,
-                &file,
+                file,
                 source_info,
                 image,
                 chosen,
@@ -99,51 +118,79 @@ pub fn write(
         Route::Raw => None,
     };
     let efi_loaders = if source_info.format == Format::Raw {
-        efi::loaders(&file, &head)
+        efi::loaders(file, &head)
     } else {
         efi::loaders(head.as_slice(), &head)
     };
+    let analyzed = Analyzed {
+        source,
+        source_info,
+        image,
+        efi_loaders,
+        way,
+        hybrid_mbr,
+    };
+    write_sectors(job, file, chosen, analyzed, deps, progress)
+}
+
+struct Analyzed {
+    source: Source,
+    source_info: SourceInfo,
+    image: ImageReport,
+    efi_loaders: Vec<efi::Loader>,
+    way: Way,
+    hybrid_mbr: Option<[u8; MBR_LEN]>,
+}
+
+fn write_sectors(
+    job: &WriteJob,
+    file: &ImageFile,
+    chosen: Chosen,
+    analyzed: Analyzed,
+    deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<WriteOutcome, JobError> {
+    let Analyzed {
+        source,
+        source_info,
+        image,
+        efi_loaders,
+        ..
+    } = analyzed;
     refuse_if_too_large(
         needed_bytes(&source_info, &image, job.mode),
         chosen.info.size_bytes,
     )?;
-
     let sha256_checked = job.expected_sha256.is_some();
-
     if job.dry_run {
         let steps = planned_steps(job, &chosen, &image);
+        let boot = Boot {
+            route: analyzed.way,
+            extraction: None,
+            efi_loaders,
+        };
         return Ok(plan(
             chosen,
             source_info,
             image,
             sha256_checked,
             steps,
-            Boot {
-                route: way,
-                extraction: None,
-                efi_loaders,
-            },
+            boot,
         ));
     }
     confirm(job, &chosen)?;
-    let content = Content {
-        bytes: source_info.size_bytes,
-        sha256: job
-            .expected_sha256
-            .as_deref()
-            .filter(|_| source_info.format == Format::Raw)
-            .map(normalize_sha256)
-            .transpose()?,
-    };
     let checked = Checked {
-        content,
+        content: Content {
+            bytes: source_info.size_bytes,
+            sha256: None,
+        },
         source_info,
         image,
         sha256_checked,
-        hybrid_mbr,
+        hybrid_mbr: analyzed.hybrid_mbr,
         efi_loaders,
     };
-    rehearse_then_write(job, chosen, &file, source, checked, deps, progress)
+    rehearse_then_write(job, chosen, file, source, checked, deps, progress)
 }
 
 fn rehearse_then_write(

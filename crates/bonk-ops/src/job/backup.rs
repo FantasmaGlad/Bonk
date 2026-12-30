@@ -15,6 +15,9 @@ use super::translate::guarded;
 use super::types::{Deps, JobError, SCHEMA_VERSION, Target, TargetInfo, TraceIo, fail};
 use crate::errors::Code;
 
+#[cfg(test)]
+mod tests;
+
 pub struct BackupJob {
     pub target: Target,
     pub destination: PathBuf,

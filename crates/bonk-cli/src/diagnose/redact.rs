@@ -8,6 +8,7 @@ use serde_json::Value;
 const DISTINCTIVE: usize = 4;
 const NAMED_BY_HARDWARE: [&str; 4] = ["wwn-", "nvme-eui.", "nvme-uuid.", "nvme-nvme."];
 const NAMED_BY_WINDOWS: &str = "disk-";
+const NAMED_BY_SCSI: &str = "scsi-";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Hidden(String);
@@ -64,13 +65,15 @@ fn mask_id(id: &str, serial: Option<&str>, location: Option<&str>) -> String {
     {
         return format!("{prefix}{SERIAL}");
     }
-    match serial {
-        Some(serial) => mask(id, &longest_first(Hidden::spellings(serial))),
-        None if location.is_none() && id.starts_with(NAMED_BY_WINDOWS) => {
-            format!("{NAMED_BY_WINDOWS}{SERIAL}")
-        }
-        None => id.to_owned(),
+    let hidden = longest_first(serial.into_iter().flat_map(Hidden::spellings));
+    let masked = mask(id, &hidden);
+    if masked == id && id.starts_with(NAMED_BY_SCSI) {
+        return format!("{NAMED_BY_SCSI}{SERIAL}");
     }
+    if serial.is_none() && location.is_none() && id.starts_with(NAMED_BY_WINDOWS) {
+        return format!("{NAMED_BY_WINDOWS}{SERIAL}");
+    }
+    masked
 }
 
 pub(super) fn masked(disk: &Disk) -> Disk {
@@ -112,18 +115,31 @@ const UDEV_SENSITIVE_KEYS: [&str; 9] = [
     "ID_FS_LABEL_ENC",
 ];
 
-fn udev_serials(text: &str) -> impl Iterator<Item = &str> {
-    text.lines()
-        .filter_map(|line| line.strip_prefix("E:ID_SERIAL_SHORT="))
+fn udev_property(line: &str) -> Option<(&str, &str)> {
+    line.strip_prefix("E:")?.split_once('=')
+}
+
+fn udev_serials(text: &str) -> Vec<&str> {
+    let known: Vec<&str> = text
+        .lines()
+        .filter_map(udev_property)
+        .filter(|(key, _)| key.contains("SERIAL"))
+        .map(|(_, value)| value)
+        .collect();
+    let holds_another = |value: &str| {
+        let shorter = known.iter().filter(|other| other.len() < value.len());
+        let shorter = longest_first(shorter.flat_map(|other| Hidden::spellings(other)));
+        mask(value, &shorter) != value
+    };
+    let alone = |value: &&str| !holds_another(value);
+    known.iter().copied().filter(alone).collect()
 }
 
 fn sanitize_udev(text: &str) -> String {
-    let hidden = longest_first(udev_serials(text).flat_map(Hidden::spellings));
+    let hidden = longest_first(udev_serials(text).into_iter().flat_map(Hidden::spellings));
     text.lines()
         .map(|line| {
-            if let Some(entry) = line.strip_prefix("E:")
-                && let Some((key, _)) = entry.split_once('=')
-            {
+            if let Some((key, _)) = udev_property(line) {
                 return if key.contains("SERIAL") {
                     format!("E:{key}={SERIAL}")
                 } else if UDEV_SENSITIVE_KEYS.contains(&key) {
@@ -160,7 +176,7 @@ fn serials_read(read: &SourceRead) -> Vec<&str> {
     if !read.path.contains(bonk_hal::UDEV_DATA) {
         return Vec::new();
     }
-    udev_serials(content).collect()
+    udev_serials(content)
 }
 
 pub(super) fn sanitize_reads(reads: &[SourceRead]) -> Vec<SourceRead> {

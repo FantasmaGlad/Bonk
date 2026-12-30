@@ -5,13 +5,17 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use bonk_core::write::Phase;
 use bonk_hal::{Disk, EnumerateError};
 use bonk_optical::BLOCK;
 use bonk_optical::sim::Sim;
+use bonk_optical::{Data, Mmc, Scsi, ScsiError};
 
-use super::bench::{Bench, CD_R, CD_R_BLOCKS, CD_RW, DRIVE_ID, code, drive, image};
+use super::bench::{Bench, CD_R, CD_R_BLOCKS, CD_RW, DRIVE_ID, Shared, code, drive, image};
 use super::*;
 use crate::job::types::Io;
 
@@ -156,7 +160,7 @@ fn a_cancel_before_the_burn_leaves_the_disc_as_it_was() {
         let error = result.err().unwrap();
         assert_eq!(error.code, Code::Cancelled, "{}", error.message);
         assert!(
-            error.message.contains("nothing was burned"),
+            error.message.contains("neither burned nor erased"),
             "{}",
             error.message
         );
@@ -165,4 +169,84 @@ fn a_cancel_before_the_burn_leaves_the_disc_as_it_was() {
         assert_eq!(bench.opened.borrow().len(), opened);
     }
     assert_eq!(code(bench.run(&bench.job()).0), Some(Code::DiscRefused));
+}
+
+#[test]
+fn a_burner_exchanged_during_the_unmount_is_not_opened_for_writing() {
+    let bench = blank("guard-unmount");
+    let mounted = |serial| Drive {
+        mount_points: vec!["/media/u/DISC".to_owned()],
+        ..placed("/dev/sr9", Some(serial), None)
+    };
+    let chosen = vec![mounted("0001")];
+    let other = vec![placed("/dev/sr9", Some("0002"), None)];
+    let (optical, opened) = listing(&bench, vec![chosen.clone(), chosen, other]);
+    let io = Io {
+        unmount: Box::new(|disk, _| Ok(bonk_hal::mount_points(disk))),
+        ..bench.io()
+    };
+    let enumerate = || -> Result<Vec<Disk>, EnumerateError> { Ok(Vec::new()) };
+    let deps = Deps {
+        enumerate: &enumerate,
+        io: &io,
+    };
+    let result = burn(&bench.job(), &optical, &deps, &mut |_| Control::Continue);
+    assert_eq!(code(result), Some(Code::IdentityChanged));
+    let only_checked = [("/dev/sr9".to_owned(), Access::ReadOnly)];
+    assert_eq!(*opened.borrow(), only_checked);
+}
+
+struct Counted {
+    disc: Shared,
+    commands: Arc<AtomicUsize>,
+}
+
+impl Scsi for Counted {
+    fn execute(
+        &mut self,
+        cdb: &[u8],
+        data: Data<'_>,
+        timeout: Duration,
+    ) -> Result<usize, ScsiError> {
+        self.commands.fetch_add(1, Ordering::SeqCst);
+        self.disc.execute(cdb, data, timeout)
+    }
+}
+
+#[test]
+fn a_cancel_while_the_disc_is_checked_again_burns_nothing() {
+    let bench = blank("guard-check");
+    let commands = Arc::new(AtomicUsize::new(0));
+    let (sim, seen) = (Arc::clone(&bench.sim), Arc::clone(&commands));
+    let optical = Optical {
+        open: Box::new(move |_, access| {
+            let disc = Shared(Arc::clone(&sim));
+            let transport: Box<dyn Scsi + Send> = match access {
+                Access::ReadOnly => Box::new(disc),
+                Access::ReadWrite => Box::new(Counted {
+                    disc,
+                    commands: Arc::clone(&seen),
+                }),
+            };
+            Ok(Mmc::new(transport))
+        }),
+        ..bench.optical()
+    };
+    let io = Io {
+        cancelled: Box::new(move || commands.load(Ordering::SeqCst) > 0),
+        ..bench.io()
+    };
+    let enumerate = || -> Result<Vec<Disk>, EnumerateError> { Ok(Vec::new()) };
+    let deps = Deps {
+        enumerate: &enumerate,
+        io: &io,
+    };
+    let mut phases = Vec::new();
+    let result = burn(&bench.job(), &optical, &deps, &mut |p| {
+        phases.push(p.phase);
+        Control::Continue
+    });
+    assert_eq!(code(result), Some(Code::Cancelled));
+    assert!(!phases.contains(&Phase::Write), "{phases:?}");
+    assert!(bench.run(&bench.job()).0.is_ok(), "the disc is still blank");
 }

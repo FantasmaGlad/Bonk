@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use bonk_core::analysis::{self, ImageReport};
+use bonk_core::codec::Format;
 use bonk_core::route::Refusal;
 use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Progress, VerifyError};
 use bonk_hal::{FilterOptions, evaluate};
@@ -82,13 +83,19 @@ pub(in crate::job) fn refuse_changed_image(
     if same {
         return Ok(());
     }
-    Err(fail(
+    Err(changed_image(&format!(
+        "{} bytes written, SHA-256 {}",
+        write.bytes, write.sha256
+    )))
+}
+
+pub(in crate::job) fn changed_image(found: &str) -> JobError {
+    fail(
         Code::VerifyMismatch,
         format!(
-            "the image changed between its check and the write: {} bytes written, SHA-256 {}; write the drive again",
-            write.bytes, write.sha256
+            "the image changed between its check and the write: {found}; start again once nothing else writes to it"
         ),
-    ))
+    )
 }
 
 pub(in crate::job) fn check_sha256(
@@ -99,17 +106,7 @@ pub(in crate::job) fn check_sha256(
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<(), JobError> {
     let expected = normalize_sha256(expected)?;
-    let mut report = guarded(deps, progress);
-    let actual = engine::hash_stream(
-        &mut image.raw(),
-        Some(image.size()),
-        DEFAULT_CHUNK,
-        &mut report,
-    )
-    .map_err(|e| match e {
-        VerifyError::Cancelled => fail(Code::Cancelled, e),
-        _ => fail(Code::SourceUnreadable, format!("{}: {e}", path.display())),
-    })?;
+    let actual = file_sha256(image, path, deps, progress)?;
     if actual == expected {
         Ok(())
     } else {
@@ -118,6 +115,53 @@ pub(in crate::job) fn check_sha256(
             format!("{}: expected {expected}, computed {actual}", path.display()),
         ))
     }
+}
+
+pub(in crate::job) fn recheck_sha256(
+    image: &ImageFile,
+    path: &Path,
+    expected: &str,
+    written: Option<(Format, &str)>,
+    deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<(), JobError> {
+    let expected = normalize_sha256(expected)?;
+    let actual = match written {
+        Some((Format::Raw, sha256)) => sha256.to_owned(),
+        _ => file_sha256(image, path, deps, progress).map_err(|error| match error.code {
+            Code::Cancelled => fail(
+                Code::Cancelled,
+                "cancelled while the image was read again: written, not confirmed to match the given SHA-256",
+            ),
+            _ => error,
+        })?,
+    };
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(changed_image(&format!(
+            "SHA-256 {actual}, {expected} expected"
+        )))
+    }
+}
+
+fn file_sha256(
+    image: &ImageFile,
+    path: &Path,
+    deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<String, JobError> {
+    let mut report = guarded(deps, progress);
+    engine::hash_stream(
+        &mut image.raw(),
+        Some(image.size()),
+        DEFAULT_CHUNK,
+        &mut report,
+    )
+    .map_err(|e| match e {
+        VerifyError::Cancelled => fail(Code::Cancelled, e),
+        _ => fail(Code::SourceUnreadable, format!("{}: {e}", path.display())),
+    })
 }
 
 pub(in crate::job) fn analyze_source(

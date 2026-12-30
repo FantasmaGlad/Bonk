@@ -93,46 +93,6 @@ fn hash_covers_the_written_file_even_if_replaced_meanwhile() {
     assert!(scenario.written(1 << 20).iter().all(|b| *b == 0));
 }
 
-type Change = fn(&std::path::Path);
-
-fn changed_during_the_unmount(source: &TempSource, change: Change) -> Scenario {
-    let mut scenario = Scenario::new();
-    let path = source.0.clone();
-    scenario.on_unmount = Some(Rc::new(move || change(&path)));
-    scenario
-}
-
-fn overwrite(path: &std::path::Path) {
-    use std::io::{Seek, SeekFrom, Write};
-    let mut file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
-    file.seek(SeekFrom::Start(512 << 10)).unwrap();
-    file.write_all(b"changed").unwrap();
-}
-
-fn cut(path: &std::path::Path) {
-    let file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
-    file.set_len(512 << 10).unwrap();
-}
-
-#[test]
-fn an_image_changed_between_its_check_and_the_write_is_not_a_success() {
-    let sha256 = |source: &TempSource| sha256_of(&source.bytes());
-    let cases: [(Change, bool); 3] = [(overwrite, true), (cut, true), (cut, false)];
-    for (change, hashed) in cases {
-        let source = TempSource::new("changing", 1 << 20);
-        let (path, hash) = (source.arg(), sha256(&source));
-        let mut args = vec!["write", "usb-a", &path, "--yes", "--mode", "raw"];
-        if hashed {
-            args.extend(["--sha256", &hash]);
-        }
-        let scenario = changed_during_the_unmount(&source, change);
-        let (code, out, err) = scenario.run(&args);
-        assert_eq!(code, EXIT_VERIFY_FAILED, "{out}{err}");
-        assert!(err.contains("the image changed"), "{err}");
-        assert!(err.trim_end().ends_with("[E4002]"), "{err}");
-    }
-}
-
 #[test]
 fn refused_flush_fails_the_write() {
     let source = TempSource::new("flush", 1 << 20);

@@ -594,7 +594,9 @@ mod tests {
         let mut elsewhere = unread.clone();
         elsewhere.system_partition = Some(device("esp"));
         elsewhere.volumes[0].extents = vec![RawExtent { disk: 9, offset: 0 }];
-        for mut facts in [unread, unmatched, elsewhere] {
+        let mut unplaced = elsewhere.clone();
+        unplaced.volumes[0].extents = vec![RawExtent { disk: 0, offset: 7 }];
+        for mut facts in [unread, unmatched, elsewhere, unplaced] {
             facts.disks[1].partitions[0].gpt_type = Some(GPT_ESP.to_owned());
             let disks = normalize(&facts)?;
             assert!(matches!(
@@ -606,6 +608,12 @@ mod tests {
                 matches!(verdict(&disks[1]), Eligibility::Offered { .. }),
                 "a key keeps its EFI partition"
             );
+            facts.disks[2].bus_type = 15;
+            assert!(
+                !normalize(&facts)?[2].partitions[0].is_active_esp,
+                "a virtual disk does not start this host"
+            );
+            facts.disks[2].bus_type = 17;
             facts.disks[2].partitions[0].gpt_type = None;
             assert!(with_internal(&normalize(&facts)?[2]).is_internal());
         }
