@@ -4,9 +4,9 @@
 use bonk_core::write::Phase;
 use bonk_hal::{Lang, format_size};
 use bonk_ui::model::Model;
+use bonk_ui::outcome;
 use bonk_ui::text;
 use bonk_ui::vault::{VaultAction, VaultState, VaultWords};
-use bonk_ui::{disk, outcome, recap};
 use serde_json::{Value, json};
 
 fn vault_button(label: &str, action: &str, primary: bool) -> Value {
@@ -35,7 +35,7 @@ pub(in crate::screen) fn vault_state(model: &Model) -> Value {
             phase.map(|phase| (phase, *done, *total, *rate)),
         ),
         VaultState::NotVault { .. } => vault_not_vault(&words, model.offline, close),
-        VaultState::Confirming { disk_id } => vault_confirming(model, &words, disk_id),
+        VaultState::Confirming { .. } => vault_confirming(model),
         VaultState::Ready { images: found, .. } => {
             images = image_rows(found, lang);
             vault_ready(&words, found.is_empty(), model.network_closed(), close)
@@ -107,19 +107,14 @@ fn vault_ready(words: &VaultWords, empty: bool, offline: bool, close: Value) -> 
     (lines, None, buttons)
 }
 
-fn vault_confirming(model: &Model, words: &VaultWords, disk_id: &str) -> VaultBody {
-    let lang = model.lang;
-    let lines = model
-        .disks
-        .iter()
-        .find(|disk| disk.id == disk_id)
-        .map(|disk| disk::summary(lang, disk))
-        .into_iter()
-        .chain([recap::warning(lang).to_owned()])
-        .collect();
-    let buttons = vec![
-        vault_button(words.erase, "confirm", true),
-        vault_button(lang.pick("Cancel", "Annuler"), "open", false),
-    ];
+fn vault_confirming(model: &Model) -> VaultBody {
+    let asked = model.vault_confirmation();
+    let mut buttons = Vec::new();
+    if let Some(asked) = &asked {
+        buttons.push(vault_button(asked.button, "confirm", true));
+    }
+    let cancel = model.lang.pick("Cancel", "Annuler");
+    buttons.push(vault_button(cancel, "open", false));
+    let lines = asked.map(|asked| asked.lines).unwrap_or_default();
     (lines, None, buttons)
 }

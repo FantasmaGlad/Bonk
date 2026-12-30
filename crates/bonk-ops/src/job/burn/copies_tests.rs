@@ -116,6 +116,45 @@ fn a_failure_on_a_later_copy_names_that_copy() {
 }
 
 #[test]
+fn a_cancel_before_a_later_copy_says_only_that_its_disc_is_untouched() {
+    let cancelled_at = |call: usize| {
+        let sim = Sim::blank(CD_R, CD_R_BLOCKS).inserting(&[true]);
+        let bench = Bench::new(sim, "copies-cancel", &image(BLOCK));
+        let asked = std::rc::Rc::new(std::cell::Cell::new(0));
+        let calls = std::rc::Rc::clone(&asked);
+        let io = crate::job::types::Io {
+            cancelled: Box::new(move || {
+                calls.set(calls.get() + 1);
+                calls.get() == call
+            }),
+            ..bench.io()
+        };
+        let enumerate = || -> Result<Vec<Disk>, EnumerateError> { Ok(Vec::new()) };
+        let deps = Deps {
+            enumerate: &enumerate,
+            io: &io,
+        };
+        let mut before_the_second = None;
+        let second = |p: &Progress| p.copy.is_some_and(|copy| copy.number == 2);
+        let result = burn(&copies(&bench, 2), &bench.optical(), &deps, &mut |p| {
+            if p.phase == Phase::Write && second(p) && before_the_second.is_none() {
+                before_the_second = Some(asked.get());
+            }
+            Control::Continue
+        });
+        (result, before_the_second)
+    };
+    let (done, last_call) = cancelled_at(0);
+    assert_eq!(done.unwrap().copies.burned, 2);
+    let refusal = cancelled_at(last_call.unwrap()).0.err().unwrap();
+    assert_eq!(refusal.code, Code::Cancelled);
+    assert_eq!(
+        refusal.message,
+        "copy 2 of 2: cancelled before the burn: the disc was neither burned nor erased"
+    );
+}
+
+#[test]
 fn a_drive_without_eject_awaits_the_disc_swapped_by_hand() {
     let sim = Sim::blank(CD_R, CD_R_BLOCKS).loading(TRAY, false);
     let bench = Bench::new(sim, "copies-by-hand", &image(BLOCK));

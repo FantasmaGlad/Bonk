@@ -80,20 +80,29 @@ impl<T: BulkTransport> MassStorage<T> {
     }
 
     fn write_cache(&mut self) -> Result<WriteCache, MscError> {
+        let (cache, whole) = self.caching_page(ALL_PAGES)?;
+        if whole || cache != WriteCache::Unreported {
+            return Ok(cache);
+        }
+        self.caching_page(CACHING_PAGE).map(|(cache, _)| cache)
+    }
+
+    fn caching_page(&mut self, pages: u8) -> Result<(WriteCache, bool), MscError> {
         let mut reply = [0u8; MODE_REPLY_LEN as usize];
-        let cdb = [0x1A, 0, ALL_PAGES, 0, MODE_REPLY_LEN, 0];
+        let cdb = [0x1A, 0, pages, 0, MODE_REPLY_LEN, 0];
         match self.command(&cdb, Data::In(&mut reply)) {
             Ok(done) => {
-                let announced = reply.len().min(usize::from(reply[0]) + 1);
-                if done < announced {
-                    return Err(MscError::Short {
-                        expected: announced,
-                        done,
-                    });
+                let announced = usize::from(reply[0]) + 1;
+                let expected = reply.len().min(announced);
+                if done < expected {
+                    return Err(MscError::Short { expected, done });
                 }
-                Ok(WriteCache::from_mode_reply(&reply[..done]))
+                Ok((
+                    WriteCache::from_mode_reply(&reply[..done]),
+                    announced <= reply.len(),
+                ))
             }
-            Err(error) if command_refused(&error) => Ok(WriteCache::Unreported),
+            Err(error) if command_refused(&error) => Ok((WriteCache::Unreported, true)),
             Err(error) => Err(error),
         }
     }

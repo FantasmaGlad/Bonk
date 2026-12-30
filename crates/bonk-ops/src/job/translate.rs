@@ -26,7 +26,7 @@ pub(super) fn support_lost(err: &BlockError) -> Option<JobError> {
         {
             Some(fail(
                 Code::WriteFailed,
-                "the drive disappeared during the write (unplugged, or a faulty USB port)",
+                "the drive disappeared (unplugged, or a faulty USB port)",
             ))
         }
         _ => None,

@@ -3,10 +3,11 @@
 
 use bonk_core::BlockDevice;
 use bonk_core::vault::{self, VaultPlan};
-use bonk_hal::{Access, Elevation, FilterOptions};
+use bonk_hal::Access;
 
 use super::target::{OpenRequest, choose, open_target};
-use super::types::{Deps, JobError, Target, TargetInfo, TraceIo, fail};
+use super::types::{Deps, JobError, Target, TargetInfo, fail};
+use super::write::confirm_internal;
 use crate::errors::Code;
 
 mod edit;
@@ -23,24 +24,20 @@ pub use update::*;
 
 fn open_vault(
     target: &Target,
-    access: Access,
-    options: FilterOptions,
-    elevation: Elevation,
-    trace_io: Option<TraceIo>,
+    request: &OpenRequest,
+    force: bool,
     deps: &Deps<'_>,
 ) -> Result<(Box<dyn BlockDevice>, TargetInfo, VaultPlan), JobError> {
-    let chosen = choose(target, options, access, deps)?;
-    let (device, info, _) = open_target(
-        chosen,
-        &OpenRequest {
-            options,
-            access,
-            elevation,
-            size_hint: None,
-            trace_io,
-        },
-        deps,
-    )?;
+    let chosen = choose(target, request.options, request.access, deps)?;
+    if request.access == Access::ReadWrite {
+        confirm_internal(
+            &chosen,
+            request.options,
+            force,
+            "its vault would be changed",
+        )?;
+    }
+    let (device, info, _) = open_target(chosen, request, deps)?;
     let plan = detected(&*device)?;
     Ok((device, info, plan))
 }

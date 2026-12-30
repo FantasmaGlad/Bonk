@@ -173,14 +173,15 @@ pub(super) fn set_dirty(
     dev: &mut dyn BlockDevice,
     start: u64,
     dirty: bool,
-) -> Result<(), FormatError> {
-    let flags = read_range(dev, start + VOLUME_FLAGS, 1)?[0];
+) -> Result<bool, FormatError> {
+    let before = read_range(dev, start + VOLUME_FLAGS, 1)?[0];
     let flags = if dirty {
-        flags | VOLUME_DIRTY
+        before | VOLUME_DIRTY
     } else {
-        flags & !VOLUME_DIRTY
+        before & !VOLUME_DIRTY
     };
-    patch(dev, &[(start + VOLUME_FLAGS, vec![flags])])
+    patch(dev, &[(start + VOLUME_FLAGS, vec![flags])])?;
+    Ok(before & VOLUME_DIRTY != 0)
 }
 
 pub(super) fn upcased(units: &[u16], upcase: &[u16]) -> Vec<u16> {

@@ -14,6 +14,8 @@ pub use menu::*;
 pub struct Choice {
     pub id: String,
     pub name: String,
+    pub version: String,
+    pub channel: Channel,
     pub edition: Option<String>,
     pub label: String,
     pub end_of_life: bool,
@@ -63,6 +65,8 @@ impl Choice {
     pub fn facts(&self) -> ImageFacts<'_> {
         ImageFacts {
             name: &self.name,
+            version: &self.version,
+            channel: self.channel,
             edition: self.edition.as_deref(),
             desktop: self.desktop.as_deref(),
             media: &self.media,
@@ -313,6 +317,8 @@ fn choice(image: &Image) -> Choice {
     Choice {
         id: image.id.clone(),
         name: image.name.clone(),
+        version: image.version.clone(),
+        channel: image.channel,
         edition: image.edition.clone(),
         label: label_of(image),
         end_of_life: matches!(image.channel, Channel::EndOfLife | Channel::Archive),
@@ -582,6 +588,9 @@ mod tests {
         assert_eq!(names(&filter("KUBUNTU")), ["Kubuntu"]);
         assert_eq!(names(&filter("ubuntu")).len(), 3);
         assert_eq!(names(&filter("WINDOWS")), ["windows"]);
+        assert_eq!(names(&filter("windows 11")), ["windows"]);
+        assert_eq!(names(&filter("ubuntu 26.04.1 desktop lts")).len(), 1);
+        assert_eq!(names(&filter("kubuntu aarch64")), ["Kubuntu"]);
         assert!(filter("nothing").apply(&systems).is_empty());
     }
 

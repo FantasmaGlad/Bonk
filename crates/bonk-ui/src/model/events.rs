@@ -62,7 +62,7 @@ pub(super) fn vault_event(message: &crate::vault::VaultMessage) -> Option<(&'sta
         VaultMessage::Open => ("click_vault", String::new()),
         VaultMessage::Close => ("click_close_vault", String::new()),
         VaultMessage::Prepare => ("click_prepare_vault", String::new()),
-        VaultMessage::ConfirmPrepare => ("click_confirm_vault", String::new()),
+        VaultMessage::Confirm => ("click_confirm_vault", String::new()),
         VaultMessage::Browse => ("click_add_iso", String::new()),
         VaultMessage::Picked(path) => ("iso_picked", path.is_some().to_string()),
         VaultMessage::Update => ("click_update_vault", String::new()),

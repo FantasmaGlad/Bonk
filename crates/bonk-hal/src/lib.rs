@@ -25,6 +25,7 @@ pub mod redact;
 pub mod safety;
 pub mod target;
 mod twins;
+pub mod uncached;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub mod usbfs;
 pub mod windows_facts;

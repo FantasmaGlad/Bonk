@@ -388,6 +388,23 @@ mod tests {
     }
 
     #[test]
+    fn a_disk_of_another_nature_is_no_twin() {
+        for kind in [DiskKind::Loop, DiskKind::Zram, DiskKind::HostVirtual] {
+            let disks = [
+                key("usb-a", "/dev/sdb", None, Some("left")),
+                Disk {
+                    kind,
+                    ..key("dev-loop0", "/dev/loop0", None, None)
+                },
+            ];
+            assert!(
+                checked(&disks[..], Access::ReadWrite)[0].is_ok(),
+                "{kind:?}"
+            );
+        }
+    }
+
+    #[test]
     fn an_identifier_carried_by_two_disks_names_neither() {
         let mut disks = [
             key("usb-a", "/dev/sdb", Some("S1"), Some("left")),

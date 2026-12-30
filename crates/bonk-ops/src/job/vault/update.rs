@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use bonk_core::format::Ids;
+use bonk_core::format::{FormatError, Ids};
 use bonk_core::vault::{self, GrubInfo, VaultBoot};
 use bonk_hal::{Access, Elevation, FilterOptions};
 use schemars::JsonSchema;
@@ -22,6 +22,7 @@ pub struct VaultUpdateJob {
     pub trace_io: Option<TraceIo>,
     pub dry_run: bool,
     pub yes: bool,
+    pub force: bool,
     pub elevation: Elevation,
 }
 
@@ -44,20 +45,16 @@ pub struct VaultUpdateDone {
 }
 
 pub fn vault_update(job: &VaultUpdateJob, deps: &Deps<'_>) -> Result<VaultUpdateDone, JobError> {
-    let dry_run = job.dry_run || !job.yes;
-    let access = if dry_run {
-        Access::ReadOnly
-    } else {
-        Access::ReadWrite
+    let dry_run = !vault_writes(job.dry_run, job.yes, job.force);
+    let request = OpenRequest {
+        access: if dry_run {
+            Access::ReadOnly
+        } else {
+            Access::ReadWrite
+        },
+        ..OpenRequest::read_write(job.options, job.elevation, job.trace_io, None)
     };
-    let (mut device, info, plan) = open_vault(
-        &job.target,
-        access,
-        job.options,
-        job.elevation,
-        job.trace_io,
-        deps,
-    )?;
+    let (mut device, info, plan) = open_vault(&job.target, &request, job.force, deps)?;
     let up_to_date = vault::boot_matches(&*device, &plan, &job.boot).map_err(read_error)?;
     let block_size = device.block_size();
     let done = |event, updated, verified, target| VaultUpdateDone {
@@ -85,10 +82,12 @@ pub fn vault_update(job: &VaultUpdateJob, deps: &Deps<'_>) -> Result<VaultUpdate
     let ids = Ids::from_seed(&fresh_seed(&info.path));
     log::info!(target: "bonk::write", target_path = info.path.as_str(); "vault update starting");
     vault::write_boot(&mut *device, &plan, &ids, &job.boot).map_err(init_error)?;
-    device.flush().map_err(|e| fail(Code::FormatFailed, e))?;
+    device
+        .flush()
+        .map_err(|e| init_error(FormatError::Device(e)))?;
     drop_cache_before_verify(&mut *device);
     vault::verify_boot(&*device, &plan, &ids, &job.boot)
-        .map_err(|e| fail(Code::VerifyMismatch, e))?;
+        .map_err(|e| read_back_error(e, "the boot partition"))?;
     log::info!(target: "bonk::write", "vault update finished");
     Ok(done("result", true, true, info))
 }

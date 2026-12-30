@@ -21,6 +21,7 @@ pub(super) fn run_remove(
         options: args.common.write_options(),
         trace_io: args.common.trace_io.map(TraceIo::from),
         yes: args.yes,
+        force: args.internal.force,
         elevation: args.common.elevate.into(),
     };
     finish(

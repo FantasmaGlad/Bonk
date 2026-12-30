@@ -329,6 +329,41 @@ pub fn current() -> &'static dyn Platform {
 mod tests {
     use super::*;
 
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "freebsd",
+        windows
+    ))]
+    #[test]
+    fn an_opened_disk_comes_with_the_other_connected_disks() -> Result<(), BlockError> {
+        let disk = |path: &str| Disk {
+            id: path.to_owned(),
+            path: path.to_owned(),
+            model: "Key".to_owned(),
+            serial: None,
+            size_bytes: 512,
+            bus: crate::disk::Bus::Usb,
+            kind: crate::disk::DiskKind::Physical,
+            removable_flag: true,
+            logical_block_size: None,
+            location: None,
+            fs_type: None,
+            holders: Vec::new(),
+            partitions: Vec::new(),
+        };
+        let listed = ["/absent/a", "/absent/b", "/absent/c"].map(disk);
+        let device = || bonk_core::MemoryDevice::new(512, 512).map(Box::new);
+        let opened = described_while_held(device()?, Path::new("/absent/b"), Ok(listed.to_vec()))?;
+        assert_eq!(opened.disk, listed[1]);
+        assert_eq!(opened.others, [listed[0].clone(), listed[2].clone()]);
+        let gone = described_while_held(device()?, Path::new("/absent/d"), Ok(listed.to_vec()));
+        assert!(
+            matches!(gone, Err(BlockError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound)
+        );
+        Ok(())
+    }
+
     #[test]
     fn device_is_recognized_by_its_shape() {
         assert!(is_device_path("/dev/sdb"));

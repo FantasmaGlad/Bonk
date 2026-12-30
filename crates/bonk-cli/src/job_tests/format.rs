@@ -149,6 +149,24 @@ fn ntfs_never_formats_the_old_still_visible_partition() {
 }
 
 #[test]
+fn only_a_file_system_bonk_reads_back_is_said_verified() {
+    for (fs, verified) in [("ntfs", false), ("fat32", true), ("exfat", true)] {
+        let mut scenario = Scenario::new();
+        scenario.capabilities = vec![ntfs_capability(true)];
+        scenario.enumerations = vec![
+            vec![usb("S1")],
+            vec![usb("S1")],
+            vec![usb("S1")],
+            vec![usb_with_new_partition("ntfs")],
+        ];
+        let (code, out, err) = scenario.run(&["format", "usb-a", "--fs", fs, "--yes", "--json"]);
+        assert_eq!(code, 0, "{fs}: {err}");
+        let done: serde_json::Value = serde_json::from_str(&out).expect("JSON");
+        assert_eq!(done["verified"], verified, "{fs}");
+    }
+}
+
+#[test]
 fn ntfs_does_not_format_another_key_that_arrived_meanwhile() {
     let mut scenario = Scenario::new();
     scenario.capabilities = vec![ntfs_capability(true)];

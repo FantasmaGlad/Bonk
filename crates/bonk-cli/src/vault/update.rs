@@ -31,6 +31,7 @@ pub(super) fn run_update(
         trace_io: args.common.trace_io.map(TraceIo::from),
         dry_run: args.dry_run,
         yes: args.yes,
+        force: args.internal.force,
         elevation: args.common.elevate.into(),
     };
     finish(

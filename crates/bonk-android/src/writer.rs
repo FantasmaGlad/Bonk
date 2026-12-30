@@ -175,7 +175,7 @@ pub(crate) fn write(
 
 #[cfg(test)]
 mod tests {
-    use bonk_hal::{Bus, DiskKind};
+    use bonk_hal::{Access, Bus, DiskKind};
 
     use super::*;
 
@@ -195,6 +195,26 @@ mod tests {
             holders: Vec::new(),
             partitions: Vec::new(),
         }
+    }
+
+    #[test]
+    fn the_opened_key_comes_with_the_other_connected_ones() -> Result<(), BlockError> {
+        let keys = [
+            disk("/dev/bus/usb/001/002", Some("S1")),
+            disk("/dev/bus/usb/001/003", Some("S1")),
+        ];
+        let listed = keys.to_vec();
+        let io = android_io(
+            move || listed.clone(),
+            || Ok(Box::new(bonk_core::MemoryDevice::new(512, 512)?)),
+        );
+        let open =
+            |path: &str| (io.open_node)(Path::new(path), Access::ReadWrite, Elevation::Never);
+        let opened = open(&keys[1].path)?;
+        assert_eq!(opened.disk, keys[1]);
+        assert_eq!(opened.others, keys[..1]);
+        assert!(open("/dev/bus/usb/001/009").is_err());
+        Ok(())
     }
 
     #[test]

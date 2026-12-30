@@ -68,13 +68,19 @@ pub(crate) struct InitArgs {
     #[arg(long)]
     dry_run: bool,
 
+    #[command(flatten)]
+    internal: InternalArg,
+
+    #[command(flatten)]
+    grub: GrubSource,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct InternalArg {
     /// Confirm like --yes, and allow an internal disk admitted by --show-internal, without a question.
     /// Never a system disk: the safety filter stays in charge
     #[arg(long)]
     force: bool,
-
-    #[command(flatten)]
-    grub: GrubSource,
 }
 
 /// Where GRUB comes from, for `init` and `update`.
@@ -106,13 +112,16 @@ pub(crate) struct UpdateArgs {
     #[command(flatten)]
     common: CommonArgs,
 
-    /// Confirm: without --yes, Bonk only says whether an update is needed
+    /// Confirm: without --yes or --force, Bonk only says whether an update is needed
     #[arg(long)]
     yes: bool,
 
     /// Say whether an update is needed without writing anything
     #[arg(long)]
     dry_run: bool,
+
+    #[command(flatten)]
+    internal: InternalArg,
 
     #[command(flatten)]
     grub: GrubSource,
@@ -158,9 +167,12 @@ pub(crate) struct AddArgs {
     #[arg(long)]
     notify: bool,
 
-    /// Confirm: without --yes, Bonk does nothing
+    /// Confirm: without --yes or --force, Bonk does nothing
     #[arg(long)]
     yes: bool,
+
+    #[command(flatten)]
+    internal: InternalArg,
 }
 
 #[derive(Debug, Args)]
@@ -172,9 +184,12 @@ pub(crate) struct RemoveArgs {
     /// Name of the ISO at the root of the vault, as `bonk vault list` shows it
     name: String,
 
-    /// Confirm: without --yes, Bonk does nothing
+    /// Confirm: without --yes or --force, Bonk does nothing
     #[arg(long)]
     yes: bool,
+
+    #[command(flatten)]
+    internal: InternalArg,
 }
 
 impl VaultAction {

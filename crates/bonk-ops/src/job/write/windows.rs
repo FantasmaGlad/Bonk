@@ -26,9 +26,6 @@ pub(in crate::job) fn write_windows(
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<WriteOutcome, JobError> {
     windows.check_fits(chosen.info.size_bytes, chosen.block_size(), job.table)?;
-    if let Some(expected) = &job.expected_sha256 {
-        check_sha256(file, &job.source, expected, deps, progress)?;
-    }
     let sha256_checked = job.expected_sha256.is_some();
     if job.dry_run {
         let block = chosen.block_size();

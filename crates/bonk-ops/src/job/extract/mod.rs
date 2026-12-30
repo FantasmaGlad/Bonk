@@ -169,7 +169,19 @@ pub(super) fn run(
         elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
         bytes_per_second: total as f64 / elapsed.as_secs_f64().max(0.001),
     };
-    let verify = verify_all(&mut *device, &layout, &volume, &sums, total, &mut report)?;
+    let written = WrittenTable {
+        kind: job.table,
+        ids: &ids,
+    };
+    let verify = verify_all(
+        &mut *device,
+        &written,
+        &layout,
+        &volume,
+        &sums,
+        total,
+        &mut report,
+    )?;
     drop(device);
     if matches!(job.target, Target::Disk(_)) {
         reread_table(Path::new(&info.path), job.elevation, deps);

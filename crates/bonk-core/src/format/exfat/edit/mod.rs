@@ -56,13 +56,12 @@ pub fn add_file(
         FormatError::TooLarge(format!("{name}: the volume's root directory is full"))
     })?;
     let set = file_entry_set(&units, &upcase, placed, size, hidden);
-    set_dirty(dev, volume.start, true)?;
     let offset = if clusters == 0 {
         0
     } else {
         volume.cluster_offset(first_cluster)
     };
-    let sha256 = write_contiguous(dev, offset, size, reader, advance)?;
+    let sha256 = copied(dev, volume.start, offset, size, reader, advance)?;
     patch(
         dev,
         &bytes(volume.bitmap_writes(first_cluster.max(FIRST_CLUSTER), clusters, true)),
@@ -86,6 +85,22 @@ pub fn add_file(
             offset - volume.start
         },
     })
+}
+
+fn copied(
+    dev: &mut dyn BlockDevice,
+    start: u64,
+    offset: u64,
+    size: u64,
+    reader: &mut dyn Read,
+    advance: &mut dyn FnMut(u64) -> bool,
+) -> Result<String, FormatError> {
+    let was_dirty = set_dirty(dev, start, true)?;
+    let written = write_contiguous(dev, offset, size, reader, advance);
+    if matches!(written, Err(FormatError::Source(_))) {
+        set_dirty(dev, start, was_dirty)?;
+    }
+    written
 }
 
 fn refuse_taken(

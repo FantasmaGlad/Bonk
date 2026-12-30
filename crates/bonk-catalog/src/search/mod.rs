@@ -6,7 +6,7 @@ mod routes;
 pub(crate) use routes::is_disc_image;
 pub use routes::{Routes, Support, disc_image_of_size};
 
-use crate::manifest::{Family, Image};
+use crate::manifest::{Channel, Family, Image};
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Query {
@@ -30,6 +30,8 @@ pub struct FamilyFacts<'a> {
 #[derive(Debug, Clone, Copy)]
 pub struct ImageFacts<'a> {
     pub name: &'a str,
+    pub version: &'a str,
+    pub channel: Channel,
     pub edition: Option<&'a str>,
     pub desktop: Option<&'a str>,
     pub media: &'a str,
@@ -54,6 +56,8 @@ impl<'a> ImageFacts<'a> {
     pub fn of(image: &'a Image) -> Self {
         Self {
             name: &image.name,
+            version: &image.version,
+            channel: image.channel,
             edition: image.edition.as_deref(),
             desktop: image.desktop.as_deref(),
             media: media_of(image.media.as_deref(), image.usb_boot),
@@ -96,13 +100,22 @@ impl Query {
                 family.id,
                 family.name,
                 image.name,
+                image.version,
                 image.edition.unwrap_or(""),
+                mark(image.channel),
             ]
             .join(" "),
         );
         fold(&self.text)
             .split_whitespace()
-            .all(|word| haystack.contains(word))
+            .all(|word| haystack.contains(word) || image.arch.starts_with(word))
+    }
+}
+
+fn mark(channel: Channel) -> &'static str {
+    match channel {
+        Channel::Lts => "lts",
+        Channel::Stable | Channel::EndOfLife | Channel::Archive => "",
     }
 }
 
