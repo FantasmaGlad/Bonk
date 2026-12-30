@@ -18,7 +18,7 @@ use std::time::Instant;
 
 use crate::disk::{Bus, Disk, DiskKind, Partition};
 use crate::enumerate::EnumerateError;
-use crate::twins::{device_name, tell_apart};
+use crate::twins::{system_id, tell_apart};
 
 use mounts::{MountIndex, active_swaps, parse_mountinfo};
 use sources::{
@@ -75,9 +75,7 @@ pub fn enumerate(roots: &LinuxRoots) -> Result<Vec<Disk>, EnumerateError> {
         "enumerating block devices"
     );
     let mut disks = read_disks(&ctx, &sys_block, names)?;
-    tell_apart(&mut disks, |disk| {
-        disk.location.clone().unwrap_or_else(|| device_name(disk))
-    });
+    tell_apart(&mut disks);
     log::debug!(
         target: "bonk_hal::linux",
         disks = disks.len(), millis = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -166,7 +164,10 @@ fn read_disk(ctx: &Context<'_>, dir: &Path, name: &str) -> Result<Option<Disk>, 
         removable_flag: read_optional(&dir.join("removable")).as_deref() == Some("1"),
         logical_block_size: read_optional(&dir.join("queue/logical_block_size"))
             .and_then(|text| text.parse().ok()),
-        location: udev.prop("ID_PATH").map(str::to_owned),
+        location: udev
+            .prop("ID_PATH_WITH_USB_REVISION")
+            .or_else(|| udev.prop("ID_PATH"))
+            .map(str::to_owned),
         fs_type,
         holders: list_dir_optional(&dir.join("holders"))?,
         partitions,
@@ -293,7 +294,7 @@ fn stable_id(udev: &UdevRecord, name: &str) -> String {
     candidates.sort_by_key(|s| (!readable(s), s.len(), s.to_owned()));
     candidates
         .first()
-        .map_or_else(|| format!("dev-{name}"), |s| (*s).to_owned())
+        .map_or_else(|| system_id(name), |s| (*s).to_owned())
 }
 
 fn signature(udev: &UdevRecord, swapped: bool) -> Option<String> {

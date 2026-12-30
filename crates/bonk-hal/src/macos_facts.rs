@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::disk::{Bus, Disk, DiskKind, Partition};
 use crate::enumerate::{EnumerateError, SourceRead};
 use crate::redact;
-use crate::twins::{device_name, tell_apart};
+use crate::twins::tell_apart;
 
 pub const SOURCE: &str = "macos:facts";
 
@@ -136,7 +136,7 @@ pub fn normalize(media: &[RawMedia]) -> Result<Vec<Disk>, EnumerateError> {
         });
     }
     mark_active_esp(media, &mut disks);
-    tell_apart(&mut disks, device_name);
+    tell_apart(&mut disks);
     Ok(disks)
 }
 
@@ -289,7 +289,9 @@ pub fn sanitize(content: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::image::Access;
     use crate::safety::{Eligibility, Exclusion, FilterOptions, evaluate};
+    use crate::target::{TargetIdentity, reverify};
 
     fn whole(device: &str, bus: &str) -> RawMedia {
         RawMedia {
@@ -448,6 +450,40 @@ mod tests {
         assert_eq!(media.size_bytes, 1024);
         assert_eq!(media.physical_stores, ["disk0s2"]);
         assert!(media_from_info(&serde_json::json!({})).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn twins_carry_their_usb_port_and_two_cards_of_one_reader_are_not_written()
+    -> Result<(), EnumerateError> {
+        let twin = |device: &str, location: &str| RawMedia {
+            serial: Some("S1".to_owned()),
+            location: Some(location.to_owned()),
+            ..whole(device, "USB")
+        };
+        let written = |disks: &[Disk]| {
+            disks[1..].iter().all(|disk| {
+                reverify(
+                    &TargetIdentity::from(disk),
+                    disks,
+                    FilterOptions::default(),
+                    Access::ReadWrite,
+                )
+                .is_ok()
+            })
+        };
+        let mut media = mac()[..5].to_vec();
+        media.extend([twin("disk5", "17825792"), twin("disk6", "18874368")]);
+        let disks = normalize(&media)?;
+        assert_eq!(disks[1].id, "usb-S1-17825792");
+        assert_eq!(disks[2].id, "usb-S1-18874368");
+        assert!(written(&disks));
+
+        media.truncate(5);
+        media.extend([twin("disk5", "17825792"), twin("disk6", "17825792")]);
+        let disks = normalize(&media)?;
+        assert_eq!(disks[1].id, "usb-S1-17825792-disk5");
+        assert!(!written(&disks));
         Ok(())
     }
 

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use super::{RawFacts, RawGeom, RawProvider, SOURCE};
 use crate::disk::{Bus, Disk, DiskKind, Partition};
 use crate::enumerate::EnumerateError;
-use crate::twins::{device_name, tell_apart};
+use crate::twins::tell_apart;
 
 const NOT_HOLDERS: [&str; 8] = [
     "DISK",
@@ -185,27 +185,26 @@ fn partition_of(usage: &Usage, provider: &RawProvider) -> Partition {
     }
 }
 
-fn placement(facts: &RawFacts, geom: &RawGeom, name: &str) -> (Bus, DiskKind, Option<String>) {
+fn placement(facts: &RawFacts, geom: &RawGeom, name: &str) -> (Bus, DiskKind) {
     if geom.class == "MD" {
-        return (Bus::Virtual, DiskKind::Loop, None);
+        return (Bus::Virtual, DiskKind::Loop);
     }
     match driver(name) {
-        "vtbd" | "xbd" => return (Bus::Virtual, DiskKind::HostVirtual, None),
-        "nvd" => return (Bus::Nvme, DiskKind::Physical, None),
+        "vtbd" | "xbd" => return (Bus::Virtual, DiskKind::HostVirtual),
+        "nvd" => return (Bus::Nvme, DiskKind::Physical),
         _ => {}
     }
     let Some(attachment) = facts.attachments.iter().find(|a| a.device == name) else {
-        return (Bus::Unknown, DiskKind::Physical, None);
+        return (Bus::Unknown, DiskKind::Physical);
     };
-    let location = Some(attachment.controller.clone());
     match driver(&attachment.controller) {
-        "vtscsi" => (Bus::Virtual, DiskKind::HostVirtual, location),
+        "vtscsi" => (Bus::Virtual, DiskKind::HostVirtual),
         controller => {
             let bus = CONTROLLERS
                 .iter()
                 .find(|(known, _)| *known == controller)
                 .map_or(Bus::Unknown, |(_, bus)| *bus);
-            (bus, DiskKind::Physical, location)
+            (bus, DiskKind::Physical)
         }
     }
 }
@@ -229,7 +228,7 @@ fn stable_id(provider: &RawProvider, bus: Bus) -> String {
 }
 
 fn disk_of(index: &Index<'_>, usage: &Usage, geom: &RawGeom, provider: &RawProvider) -> Disk {
-    let (bus, kind, location) = placement(index.facts, geom, &provider.name);
+    let (bus, kind) = placement(index.facts, geom, &provider.name);
     let raw = index.partitions_of(&provider.name);
     let mut partitions: Vec<Partition> = raw.iter().map(|p| partition_of(usage, p)).collect();
     if partitions.is_empty() && usage.mounts.contains_key(&provider.name) {
@@ -250,7 +249,7 @@ fn disk_of(index: &Index<'_>, usage: &Usage, geom: &RawGeom, provider: &RawProvi
         kind,
         removable_flag: false,
         logical_block_size: Some(provider.sector_size),
-        location,
+        location: None,
         fs_type: signature(usage, provider),
         holders: usage
             .holders
@@ -277,6 +276,6 @@ pub fn normalize(facts: &RawFacts) -> Result<Vec<Disk>, EnumerateError> {
         .filter(|(geom, provider)| is_listed(geom, provider))
         .map(|(geom, provider)| disk_of(&index, &usage, geom, provider))
         .collect();
-    tell_apart(&mut disks, device_name);
+    tell_apart(&mut disks);
     Ok(disks)
 }

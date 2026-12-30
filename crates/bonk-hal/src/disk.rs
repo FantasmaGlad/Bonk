@@ -71,7 +71,7 @@ pub struct Partition {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Disk {
-    /// Stable identifier between two connections: serial number or `by-id` path. Never `/dev/sdX` alone, which changes between connections.
+    /// Identifier to give to a command, from the serial number or the `by-id` path, the same at each connection; from the system name of a disk that has neither. When two connected disks share it, each one also carries its port, else its size if they differ, else its system name. A system name can change at the next connection.
     pub id: String,
     /// Current system path, for display and opening.
     pub path: String,

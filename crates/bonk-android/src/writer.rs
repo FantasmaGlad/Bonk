@@ -32,13 +32,16 @@ pub(crate) fn android_io(
         prepare: Box::new(|_, _, _| Ok(())),
         unmount: Box::new(|_, _| Ok(Vec::new())),
         open_node: Box::new(move |path, _, _| {
-            let disk = disks()
-                .into_iter()
-                .find(|disk| Path::new(&disk.path) == path)
+            let mut others = disks();
+            let at = others
+                .iter()
+                .position(|disk| Path::new(&disk.path) == path)
                 .ok_or_else(|| unavailable("this drive"))?;
+            let disk = others.remove(at);
             Ok(OpenedDisk {
                 device: open()?,
                 disk,
+                others,
             })
         }),
         cancelled: Box::new(|| CANCEL.load(Ordering::SeqCst)),

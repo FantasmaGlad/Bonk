@@ -41,9 +41,11 @@ pub use lang::{Lang, either, format_size};
 pub use node::BlockNode;
 pub use platform::{Elevation, OpenedDisk, Platform};
 #[cfg(any(target_os = "linux", target_os = "android"))]
-pub use platform::{HandedOver, handed_over, usb_id, usb_port};
+pub use platform::{HandedOver, handed_over, usb_id};
 pub use safety::{
     Eligibility, Exclusion, FilterOptions, HiddenReason, RuleTrace, Warning, evaluate,
     evaluate_traced, is_user_mount,
 };
-pub use target::{OpenTargetError, TargetIdentity, mount_points, reverify};
+pub use target::{
+    OpenTargetError, TargetIdentity, identify, mount_points, pick, reverify, reverify_held,
+};

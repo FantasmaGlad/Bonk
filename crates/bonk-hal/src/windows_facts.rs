@@ -130,6 +130,21 @@ fn instance_id(instance: &str) -> String {
         .collect()
 }
 
+fn follows_the_port(instance: &str) -> bool {
+    let is_hex = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_hexdigit());
+    let mut parts = instance
+        .trim_start_matches(r"\\?\")
+        .split('#')
+        .nth(2)
+        .unwrap_or_default()
+        .split('&');
+    parts
+        .next()
+        .is_some_and(|level| level.len() == 1 && is_hex(level))
+        && parts.next().is_some_and(is_hex)
+        && parts.next().is_some_and(is_hex)
+}
+
 fn stable_id(disk: &RawDisk, bus: Bus) -> String {
     let base = match (&disk.serial, &disk.instance) {
         (Some(serial), _) => format!(
@@ -161,7 +176,7 @@ pub fn normalize(facts: &WindowsFacts) -> Result<Vec<Disk>, EnumerateError> {
         return Err(malformed("no enumerated disk holds the system volume"));
     }
     let mut disks: Vec<Disk> = facts.disks.iter().map(|raw| host.disk(raw)).collect();
-    tell_apart(&mut disks, number_of);
+    tell_apart(&mut disks);
     Ok(disks)
 }
 
@@ -206,7 +221,11 @@ impl Host<'_> {
             kind,
             removable_flag: raw.removable,
             logical_block_size: raw.block_size,
-            location: raw.instance.clone(),
+            location: raw
+                .instance
+                .as_deref()
+                .filter(|instance| kind == DiskKind::Physical && follows_the_port(instance))
+                .map(instance_id),
             fs_type: None,
             holders: self.holders(raw),
             partitions,
@@ -253,10 +272,6 @@ impl Host<'_> {
             is_active_esp: hosts_system && is_esp(partition),
         }
     }
-}
-
-fn number_of(disk: &Disk) -> String {
-    disk_number(&disk.path).map_or_else(String::new, |number| number.to_string())
 }
 
 #[must_use]
@@ -545,6 +560,51 @@ mod tests {
             (disks[1].id.as_str(), disks[2].id.as_str()),
             ("usb-X-1", "usb-X-2")
         );
+        Ok(())
+    }
+
+    #[test]
+    fn only_an_instance_made_by_windows_is_a_port() -> Result<(), EnumerateError> {
+        let key = |number: u32, serial: Option<&str>, instance: &str| RawDisk {
+            number,
+            bus_type: 7,
+            serial: serial.map(str::to_owned),
+            size_bytes: 32 << 30,
+            instance: Some(format!(
+                r"\\?\USBSTOR#Disk&Ven_General&Prod_UDisk&Rev_5.00#{instance}#{{53f56307-b6bf}}"
+            )),
+            ..RawDisk::default()
+        };
+        let with = |keys: [RawDisk; 2]| {
+            let mut facts = workstation();
+            facts.disks.truncate(1);
+            facts.disks.extend(keys);
+            normalize(&facts)
+        };
+        let disks = with([
+            key(1, Some("S1"), "S1&0"),
+            key(2, Some("S1"), "7&2e0b4c3c&0&S1&0"),
+        ])?;
+        assert_eq!(disks[1].location, None);
+        assert_eq!(disks[1].id, "usb-S1-1");
+
+        for serial in [Some("S1"), None] {
+            let disks = with([
+                key(1, serial, "7&2e0b4c3c&0&_&0"),
+                key(2, serial, "7&1a5c9d10&0&_&0"),
+            ])?;
+            assert_eq!(
+                disks[1].location.as_deref(),
+                Some("usbstor-disk-ven_general-prod_udisk-rev_5-00-7-2e0b4c3c-0-_-0")
+            );
+            assert!(disks[1].id.contains("2e0b4c3c"), "{}", disks[1].id);
+            assert!(disks[2].id.contains("1a5c9d10"), "{}", disks[2].id);
+        }
+
+        let mut virtual_disk = key(1, None, "2&1f4adffe&0&000001");
+        virtual_disk.bus_type = 15;
+        let disks = with([virtual_disk, key(2, Some("S2"), "S2&0")])?;
+        assert_eq!(disks[1].location, None);
         Ok(())
     }
 

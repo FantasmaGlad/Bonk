@@ -257,7 +257,7 @@ mod tests {
             kind: DiskKind::Physical,
             removable_flag: true,
             logical_block_size: None,
-            location: Some("001-002".to_owned()),
+            location: None,
             fs_type: None,
             holders: Vec::new(),
             partitions: Vec::new(),

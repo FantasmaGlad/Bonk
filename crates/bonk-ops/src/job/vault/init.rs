@@ -7,12 +7,12 @@ use bonk_core::BlockDevice;
 use bonk_core::format::table::TableKind;
 use bonk_core::format::{FormatError, Ids};
 use bonk_core::vault::{self, GrubInfo, VaultBoot, VaultPlan};
-use bonk_hal::{Elevation, FilterOptions};
+use bonk_hal::{Access, Elevation, FilterOptions};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::errors::Code;
-use crate::job::format::wait_for_partitions;
+use crate::job::format::partitions_appear;
 use crate::job::target::{Chosen, OpenRequest, choose, reread_table};
 use crate::job::target::{OpenedForWriting, open_for_writing};
 use crate::job::translate::support_lost;
@@ -115,7 +115,7 @@ pub fn vault_init_writes(dry_run: bool, yes: bool, force: bool) -> bool {
 }
 
 pub fn vault_init(job: &VaultInitJob, deps: &Deps<'_>) -> Result<VaultInitDone, JobError> {
-    let chosen = choose(&job.target, job.options, deps)?;
+    let chosen = choose(&job.target, job.options, Access::ReadWrite, deps)?;
     let size = chosen.known_size()?;
     let planned = vault::plan(size, chosen.block_size(), job.table).map_err(init_error)?;
     if job.dry_run {
@@ -159,7 +159,7 @@ pub(super) fn init_target(
     if let Some(identity) = &identity {
         reread_table(Path::new(&info.path), job.elevation, deps);
         let sizes = [plan.vault.sectors() * block, plan.efi.sectors() * block];
-        if wait_for_partitions(&identity.id, &sizes, deps)?.is_none() {
+        if !partitions_appear(identity, &sizes, deps)? {
             log::warn!(target: "bonk::write", "new partitions not visible yet: unplug and replug the disk");
         }
     }
