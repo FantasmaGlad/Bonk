@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use bonk_net::Leaving;
+
 use crate::catalog::CatalogState;
 use crate::model::{Effect, Effects, Focus, Message, Model};
 
@@ -43,12 +45,27 @@ impl Model {
     }
 
     fn leaves_outside_tor(&self) -> bool {
-        self.outside_tor || self.proxy.testing()
+        self.leaving == Leaving::OutsideTor || self.proxy.testing()
     }
 
     #[must_use]
     pub fn closing_outside_tor(&self) -> bool {
         self.use_tor && !self.offline && self.leaves_outside_tor()
+    }
+
+    #[must_use]
+    pub fn going_offline(&self) -> bool {
+        self.offline
+            && (self.leaving != Leaving::Nothing || self.proxy.testing() || self.transfer_running())
+    }
+
+    #[must_use]
+    pub fn to_stop(&self) -> Option<Leaving> {
+        if self.offline {
+            Some(Leaving::ThroughTor)
+        } else {
+            self.closing_outside_tor().then_some(Leaving::OutsideTor)
+        }
     }
 
     #[must_use]
@@ -171,9 +188,9 @@ impl Model {
     }
 
     #[must_use]
-    pub fn set_outside_tor(&mut self, outside: bool) -> Effects {
+    pub fn set_leaving(&mut self, leaving: Leaving) -> Effects {
         let announced = self.incognito();
-        self.outside_tor = outside;
+        self.leaving = leaving;
         self.once_incognito(announced)
     }
 
@@ -331,6 +348,24 @@ mod tests {
     }
 
     #[test]
+    fn offline_is_announced_once_nothing_leaves() {
+        let mut model = with_tor();
+        model.lang = bonk_hal::Lang::En;
+        for leaving in [Leaving::OutsideTor, Leaving::ThroughTor] {
+            let _ = set_offline(&mut model, false);
+            assert_eq!(model.to_stop(), None);
+            let _ = model.set_leaving(leaving);
+            let _ = set_offline(&mut model, true);
+            assert!(model.route_line().starts_with("Route: going offline"));
+            assert_eq!(model.to_stop(), Some(Leaving::ThroughTor));
+            let _ = model.set_leaving(Leaving::Nothing);
+            assert_eq!(model.route_line(), "Route: offline");
+        }
+        model.browse.download = Some(running_download());
+        assert!(model.going_offline(), "a transfer goes to its end");
+    }
+
+    #[test]
     fn incognito_at_start_outlives_a_start_offline() {
         let options = crate::command::ViewOptions {
             incognito: true,
@@ -387,7 +422,7 @@ mod tests {
             model.request_image("debian-13".to_owned()),
             vec![Effect::LoadCatalog { proxy: None }]
         );
-        let _ = model.set_outside_tor(true);
+        let _ = model.set_leaving(Leaving::OutsideTor);
         assert_eq!(model.incognito_lock(), None);
         assert!(model.update(Message::ToggleTor(true)).is_empty());
         assert!(model.closing_outside_tor() && model.network_closed());
@@ -402,18 +437,18 @@ mod tests {
         let through_tor = Effect::LoadCatalog {
             proxy: Some(LOCAL_TOR.to_owned()),
         };
-        assert_eq!(model.set_outside_tor(false), vec![through_tor]);
+        assert_eq!(model.set_leaving(Leaving::Nothing), vec![through_tor]);
         assert!(model.incognito());
     }
 
     #[test]
     fn incognito_asked_can_be_given_up_before_it_starts() {
         let mut model = with_tor();
-        let _ = model.set_outside_tor(true);
+        let _ = model.set_leaving(Leaving::OutsideTor);
         let _ = model.update(Message::ToggleTor(true));
         let _ = model.update(Message::ToggleTor(false));
         assert!(!model.closing_outside_tor() && !model.network_closed());
-        assert!(model.set_outside_tor(false).is_empty());
+        assert!(model.set_leaving(Leaving::Nothing).is_empty());
         assert!(!model.incognito());
     }
 
@@ -504,12 +539,12 @@ mod tests {
     #[test]
     fn a_copy_saved_by_a_direct_read_is_never_laid_on_tor() {
         let mut model = with_tor();
-        let _ = model.set_outside_tor(true);
+        let _ = model.set_leaving(Leaving::OutsideTor);
         catalog_read(&mut model, true);
         let _ = model.update(Message::ToggleTor(true));
         let on_tor = |model: &Model| model.catalog_notice().is_some_and(|n| n.contains("Tor"));
         assert!(!on_tor(&model));
-        assert!(!model.set_outside_tor(false).is_empty());
+        assert!(!model.set_leaving(Leaving::Nothing).is_empty());
         assert!(model.incognito() && !on_tor(&model));
     }
 

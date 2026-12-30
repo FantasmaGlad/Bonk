@@ -19,7 +19,7 @@ const KEY: &str = "proxy";
 pub(super) fn test(
     program: &Path,
     route: Option<&Secret>,
-    outside_tor: &Exit,
+    exit: &Exit,
 ) -> Result<Duration, String> {
     let mut command = Command::new(program);
     bonk_hal::console::hide_child_console(&mut command);
@@ -28,7 +28,7 @@ pub(super) fn test(
         command.env("BONK_PROXY", route.expose());
     }
     let started = Instant::now();
-    let output = outside_tor
+    let output = exit
         .output(&mut command)
         .map_err(|e| format!("{}: cannot start: {e}", program.display()))?;
     let elapsed = started.elapsed();

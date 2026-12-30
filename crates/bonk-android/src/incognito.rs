@@ -47,9 +47,9 @@ pub(crate) fn route(model: &Model) -> Route<'_> {
 
 pub(crate) fn follow_route(model: &mut Model) {
     install_route(model);
-    model.outside_tor = bonk_net::outside_tor();
-    if model.closing_outside_tor() {
-        bonk_net::stop_outside_tor();
+    model.leaving = bonk_net::leaving();
+    if let Some(from) = model.to_stop().filter(|_| !model.transfer_running()) {
+        bonk_net::stop(from);
     }
 }
 
@@ -169,7 +169,7 @@ mod tests {
         assert_eq!(state(&model)["note"], "Incognito : en attente de Tor");
         let _ = model.update(Message::TorDetected(Some(ORBOT.to_owned())));
         assert_eq!(state(&model)["note"], Value::Null);
-        let _ = model.set_outside_tor(true);
+        let _ = model.set_leaving(bonk_net::Leaving::OutsideTor);
         let shown = state(&model);
         assert_eq!(
             (&shown["on"], &shown["note"]),

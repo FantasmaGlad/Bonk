@@ -98,12 +98,13 @@ mod with_a_witness {
         }
     }
 
-    fn ends(app: &App) -> bool {
+    fn ends(app: &App, stopped: Leaving) -> bool {
         let deadline = Instant::now() + Duration::from_secs(30);
-        while app.session.outside_tor.any() && Instant::now() < deadline {
+        let leaving = || app.session.exits.leaving();
+        while leaving() >= stopped && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(5));
         }
-        !app.session.outside_tor.any()
+        leaving() < stopped
     }
 
     fn app(witness: &Witness) -> App {
@@ -117,6 +118,8 @@ mod with_a_witness {
     }
 
     const READ: &str = "catalog list --json";
+    const READ_THROUGH_TOR: &str =
+        "catalog list --json --proxy-is-tor --proxy socks5h://127.0.0.1:9050";
 
     #[test]
     fn incognito_stops_the_direct_read_then_reads_through_tor() -> std::io::Result<()> {
@@ -126,12 +129,30 @@ mod with_a_witness {
         assert!(witness.started_with(READ));
         let _ = app.update(Message::ToggleTor(true));
         assert!(app.closing_outside_tor() && !app.incognito());
-        assert!(ends(&app), "the read outlives the switch");
+        assert!(
+            ends(&app, Leaving::OutsideTor),
+            "the read outlives the switch"
+        );
         let _ = app.update(Message::CatalogLoaded(Err("signal: 9".to_owned())));
         assert!(app.incognito());
-        assert!(witness.started_with(&format!(
-            "{READ} --proxy-is-tor --proxy socks5h://127.0.0.1:9050"
-        )));
+        assert!(witness.started_with(READ_THROUGH_TOR));
+        app.session.stop_reads();
+        Ok(())
+    }
+
+    #[test]
+    fn offline_stops_the_read_through_tor_too() -> std::io::Result<()> {
+        let witness = Witness::new("offline")?;
+        let mut app = app(&witness);
+        let _ = app.update(Message::ToggleTor(true));
+        let _ = app.update(Message::RequestImage("debian-13".to_owned()));
+        assert!(witness.started_with(READ_THROUGH_TOR));
+        let offline = bonk_ui::settings::SettingsMessage::Offline(true);
+        let _ = app.update(Message::Settings(offline));
+        assert!(app.going_offline());
+        assert!(ends(&app, Leaving::ThroughTor));
+        let _ = app.update(Message::CatalogLoaded(Err("signal: 9".to_owned())));
+        assert!(app.offline && !app.going_offline());
         Ok(())
     }
 
@@ -144,7 +165,7 @@ mod with_a_witness {
         let _ = app.update(Message::Proxy(ProxyMessage::Test));
         assert!(witness.started_with("network check --json"));
         let _ = app.update(Message::ToggleTor(true));
-        assert!(!app.incognito() && ends(&app));
+        assert!(!app.incognito() && ends(&app, Leaving::OutsideTor));
         let stopped = ProxyMessage::Tested(Err("signal: 9".to_owned()));
         let _ = app.update(Message::Proxy(stopped));
         assert!(app.incognito());
@@ -158,7 +179,7 @@ mod with_a_witness {
         let _ = app.update(Message::RequestImage("debian-13".to_owned()));
         assert!(witness.started_with(READ));
         let _ = settings::relaunch_command(&witness.0, &app.session);
-        assert!(ends(&app));
+        assert!(ends(&app, Leaving::OutsideTor));
         Ok(())
     }
 }

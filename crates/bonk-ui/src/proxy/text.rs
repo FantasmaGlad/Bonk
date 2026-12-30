@@ -38,7 +38,7 @@ impl Model {
     pub fn route_line(&self) -> String {
         let lang = self.lang;
         if self.offline {
-            return lang.pick("Route: offline", "Route : hors ligne").to_owned();
+            return self.offline_line().to_owned();
         }
         if self.incognito() {
             return lang.pick("Route: Tor", "Route : Tor").to_owned();
@@ -80,6 +80,17 @@ impl Model {
                     "Route : réseau fermé, réglage du proxy à réparer",
                 )
                 .to_owned(),
+        }
+    }
+
+    fn offline_line(&self) -> &'static str {
+        if self.going_offline() {
+            self.lang.pick(
+                "Route: going offline, what was under way is ending, nothing new leaves",
+                "Route : passage hors ligne, ce qui était en cours se termine, rien de nouveau ne part",
+            )
+        } else {
+            self.lang.pick("Route: offline", "Route : hors ligne")
         }
     }
 

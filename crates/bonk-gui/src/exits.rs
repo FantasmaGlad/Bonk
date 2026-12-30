@@ -5,8 +5,12 @@ use std::io::{self, Read};
 use std::process::{Child, ChildStderr, ChildStdout, Command, Output, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
+use bonk_net::Leaving;
+
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Exits(Arc<Mutex<Vec<Weak<Exit>>>>);
+pub(crate) struct Exits(Arc<Mutex<Vec<Open>>>);
+
+type Open = (Leaving, Weak<Exit>);
 
 #[derive(Debug, Default)]
 pub(crate) struct Exit(Mutex<State>);
@@ -32,20 +36,29 @@ fn all_of(pipe: Option<impl Read>) -> io::Result<Vec<u8>> {
 }
 
 impl Exits {
-    pub(crate) fn open(&self) -> Arc<Exit> {
+    pub(crate) fn open(&self, how: Leaving) -> Arc<Exit> {
         let exit = Arc::new(Exit::default());
         let mut alive = lock(&self.0);
-        alive.retain(|other| other.strong_count() > 0);
-        alive.push(Arc::downgrade(&exit));
+        alive.retain(|(_, other)| other.strong_count() > 0);
+        alive.push((how, Arc::downgrade(&exit)));
         exit
     }
 
-    pub(crate) fn any(&self) -> bool {
-        lock(&self.0).iter().any(|exit| exit.strong_count() > 0)
+    pub(crate) fn leaving(&self) -> Leaving {
+        lock(&self.0)
+            .iter()
+            .filter(|(_, exit)| exit.strong_count() > 0)
+            .map(|(how, _)| *how)
+            .max()
+            .unwrap_or_default()
     }
 
-    pub(crate) fn stop(&self) {
-        let alive: Vec<Arc<Exit>> = lock(&self.0).iter().filter_map(Weak::upgrade).collect();
+    pub(crate) fn stop(&self, from: Leaving) {
+        let alive: Vec<Arc<Exit>> = lock(&self.0)
+            .iter()
+            .filter(|(how, _)| *how >= from)
+            .filter_map(|(_, exit)| exit.upgrade())
+            .collect();
         for exit in alive {
             exit.stop();
         }
@@ -88,7 +101,7 @@ impl Exit {
         match &mut *state {
             State::Running(child) => {
                 if let Err(error) = child.kill().and_then(|()| child.wait()) {
-                    log::warn!(target: "bonk::gui", error:% = error; "connection outside Tor not stopped");
+                    log::warn!(target: "bonk::gui", error:% = error; "network read not stopped");
                 }
             }
             state => *state = State::Stopped,
@@ -111,9 +124,13 @@ mod tests {
     #[test]
     fn an_exit_counts_from_its_request_to_the_end_of_its_process() -> io::Result<()> {
         let exits = Exits::default();
-        assert!(!exits.any());
-        let exit = exits.open();
-        assert!(exits.any(), "before the process starts");
+        assert_eq!(exits.leaving(), Leaving::Nothing);
+        let exit = exits.open(Leaving::ThroughTor);
+        assert_eq!(
+            exits.leaving(),
+            Leaving::ThroughTor,
+            "before the process starts"
+        );
         let output = exit.output(&mut shell("echo out; echo err >&2; exit 3"))?;
         assert_eq!(output.status.code(), Some(3));
         assert_eq!(
@@ -121,7 +138,7 @@ mod tests {
             (&b"out\n"[..], &b"err\n"[..])
         );
         drop(exit);
-        assert!(!exits.any());
+        assert_eq!(exits.leaving(), Leaving::Nothing);
         Ok(())
     }
 
@@ -132,14 +149,18 @@ mod tests {
     #[test]
     fn a_stop_ends_the_running_process_and_forbids_the_waiting_one() -> io::Result<()> {
         let exits = Exits::default();
-        let (running, waiting) = (exits.open(), exits.open());
+        let (running, waiting) = (
+            exits.open(Leaving::OutsideTor),
+            exits.open(Leaving::OutsideTor),
+        );
+        let through_tor = exits.open(Leaving::ThroughTor);
         let started = Instant::now();
         let ended = std::thread::scope(|scope| {
             let reading = scope.spawn(|| running.output(&mut shell("exec sleep 60")));
             while !runs(&running) {
                 std::thread::yield_now();
             }
-            exits.stop();
+            exits.stop(Leaving::OutsideTor);
             reading.join()
         });
         let ended = ended.map_err(|_| io::Error::other("the reader panicked"))??;
@@ -147,7 +168,9 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(50));
         assert!(waiting.output(&mut shell("exit 0")).is_err());
         drop((running, waiting));
-        assert!(!exits.any());
+        assert!(through_tor.output(&mut shell("exit 0")).is_ok());
+        drop(through_tor);
+        assert_eq!(exits.leaving(), Leaving::Nothing);
         Ok(())
     }
 }

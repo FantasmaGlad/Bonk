@@ -118,6 +118,26 @@ fn launched_write(app: &mut App) -> Vec<String> {
 }
 
 #[test]
+fn in_incognito_a_write_goes_through_tor() {
+    let tor = "socks5h://127.0.0.1:9050";
+    let mut app = app_with_menu();
+    let _ = app.update(Message::TorDetected(Some(tor.to_owned())));
+    app.use_tor = true;
+    while app.session.exits.leaving() != bonk_net::Leaving::Nothing {
+        std::thread::yield_now();
+    }
+    let _ = app.update(Message::MenuChose(Box::new(
+        catalog_versions()[0].choices[0].clone(),
+    )));
+    let args = launched_write(&mut app);
+    assert!(
+        args.windows(3)
+            .any(|given| given == ["--proxy-is-tor", "--proxy", tor]),
+        "{args:?}"
+    );
+}
+
+#[test]
 fn a_catalog_choice_is_written_by_its_id_to_stop_at_its_signed_size() {
     let mut app = app_with_menu();
     let _ = app.update(Message::MenuChose(Box::new(

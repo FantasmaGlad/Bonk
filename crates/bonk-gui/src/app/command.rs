@@ -16,12 +16,12 @@ pub(crate) fn run_json<S: AsRef<std::ffi::OsStr>>(
 pub(crate) fn run_json_through<S: AsRef<std::ffi::OsStr>>(
     program: &Path,
     args: &[S],
-    outside_tor: Option<&Exit>,
+    exit: Option<&Exit>,
 ) -> Result<Vec<u8>, String> {
     let mut command = Command::new(program);
     bonk_hal::console::hide_child_console(&mut command);
     command.args(args).stdin(Stdio::null());
-    let output = match outside_tor {
+    let output = match exit {
         Some(exit) => exit.output(&mut command),
         None => command.output(),
     }

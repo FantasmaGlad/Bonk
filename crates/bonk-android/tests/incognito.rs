@@ -26,7 +26,7 @@ fn reads_the_catalog(answer: &Value) -> bool {
 
 #[test]
 fn a_logo_on_its_way_directly_is_stopped_before_incognito_is_announced() -> Outcome {
-    local_tor::start()?;
+    let tor = local_tor::start()?;
     let server = TcpListener::bind("127.0.0.1:0")?;
     let logo = format!("http://{}/icons/debian.png", server.local_addr()?);
     assert_eq!(
@@ -58,5 +58,14 @@ fn a_logo_on_its_way_directly_is_stopped_before_incognito_is_announced() -> Outc
     server.set_nonblocking(true)?;
     assert!(bonk_catalog::fetch_bytes(&logo).is_err());
     assert!(server.accept().is_err(), "a logo left outside Tor");
+
+    if !tor.found() {
+        eprintln!("another Tor of this machine answered first: its proof is not tried");
+        return Ok(());
+    }
+    tor.replace_by_another_program();
+    let refused = bonk_catalog::fetch_bytes(&logo).err();
+    let refused = refused.map(|error| error.to_string()).unwrap_or_default();
+    assert!(refused.contains("Tor no longer answers"), "{refused}");
     Ok(())
 }

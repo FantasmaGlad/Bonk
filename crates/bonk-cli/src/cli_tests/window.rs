@@ -248,3 +248,9 @@ fn every_command_the_window_sends_through_tor_accepts_the_proof() {
         assert!(matches!(asked, Ok(true)), "{command}: {asked:?}");
     }
 }
+
+#[test]
+fn the_incognito_of_the_session_has_one_written_form() {
+    let (code, received, _) = requested_window(&["--session-incognito", "false"]);
+    assert_eq!((code, received), (EXIT_USAGE, None));
+}

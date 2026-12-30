@@ -18,6 +18,7 @@ use std::time::Duration;
 
 use bonk_hal::notify::Notifications;
 use bonk_hal::{Lang, enumerate_disks};
+use bonk_net::Leaving;
 #[cfg(test)]
 use iced::Size;
 use iced::keyboard;
@@ -87,7 +88,7 @@ impl App {
         let program = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("bonk"));
         let (mut app, effects) = Self::started(start, crate::locale::detect(), program);
         let task = app.run(effects);
-        app.close_outside_tor();
+        app.follow_exits();
         theme::set_incognito(app.incognito());
         (app, task)
     }
@@ -118,20 +119,20 @@ impl App {
         for id in crate::link_macos::take() {
             effects.extend(self.model.update(Message::RequestImage(id)));
         }
-        let outside_tor = self.session.outside_tor.any();
-        effects.extend(self.model.set_outside_tor(outside_tor));
+        let leaving = self.session.exits.leaving();
+        effects.extend(self.model.set_leaving(leaving));
         self.session.keep(self.use_tor);
         self.notify();
         let task = self.run(effects);
-        self.close_outside_tor();
+        self.follow_exits();
         theme::set_incognito(self.incognito());
         task
     }
 
-    fn close_outside_tor(&mut self) {
-        self.model.outside_tor = self.session.outside_tor.any();
-        if self.model.closing_outside_tor() {
-            self.session.outside_tor.stop();
+    fn follow_exits(&mut self) {
+        self.model.leaving = self.session.exits.leaving();
+        if let Some(from) = self.model.to_stop() {
+            self.session.exits.stop(from);
         }
     }
 
@@ -153,16 +154,7 @@ impl App {
     fn accomplish(&self, effect: Effect) -> Task<Message> {
         match effect {
             Effect::Enumerate => enumerate(),
-            Effect::LoadCatalog { proxy } => {
-                let program = self.program.clone();
-                let exit = proxy.is_none().then(|| self.session.outside_tor.open());
-                Task::perform(
-                    off_thread_result(move || {
-                        catalog::read(&program, proxy.as_deref(), exit.as_deref())
-                    }),
-                    Message::CatalogLoaded,
-                )
-            }
+            Effect::LoadCatalog { proxy } => self.read_catalog(proxy),
             Effect::DetectTor => {
                 let detected = off_thread(bonk_net::tor::detect);
                 Task::perform(async { detected.await.flatten() }, Message::TorDetected)
@@ -201,11 +193,23 @@ impl App {
         }
     }
 
+    fn read_catalog(&self, tor: Option<String>) -> Task<Message> {
+        let program = self.program.clone();
+        let exit = self.session.exits.open(match tor {
+            Some(_) => Leaving::ThroughTor,
+            None => Leaving::OutsideTor,
+        });
+        Task::perform(
+            off_thread_result(move || catalog::read(&program, tor.as_deref(), &exit)),
+            Message::CatalogLoaded,
+        )
+    }
+
     fn proxy_task(&self, effect: Effect) -> Task<Message> {
         let program = self.program.clone();
         match effect {
             Effect::TestProxy(route) => {
-                let exit = self.session.outside_tor.open();
+                let exit = self.session.exits.open(Leaving::OutsideTor);
                 Task::perform(
                     off_thread_result(move || proxy::test(&program, route.as_ref(), &exit)),
                     |tested| Message::Proxy(ProxyMessage::Tested(tested)),

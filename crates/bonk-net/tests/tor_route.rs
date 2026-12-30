@@ -5,7 +5,8 @@ use std::io::{self, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+
+use bonk_net::Leaving;
 
 type Outcome = Result<(), Box<dyn std::error::Error>>;
 
@@ -50,18 +51,12 @@ fn relay() -> io::Result<(Arc<Relay>, bonk_net::ProxyAddress)> {
     Ok((relay, address))
 }
 
-fn silent() -> io::Result<(TcpListener, String)> {
-    let listener = TcpListener::bind("127.0.0.1:0")?;
-    let url = format!("http://{}/", listener.local_addr()?);
-    Ok((listener, url))
-}
-
 #[test]
-fn each_connection_proves_tor_and_what_leaves_outside_it_stops_for_real() -> Outcome {
+fn each_connection_proves_tor_and_what_leaves_is_known_until_it_ends() -> Outcome {
     let (relay, address) = relay()?;
     bonk_net::route_through_tor(&address)?;
     let client = bonk_net::agent(false)?;
-    assert!(!bonk_net::outside_tor());
+    assert_eq!(bonk_net::leaving(), Leaving::ThroughTor);
     let read = || client.get("http://catalog.example/").call();
     relay.tor.store(true, Ordering::SeqCst);
     assert_eq!(read()?.status().as_u16(), 200);
@@ -76,30 +71,32 @@ fn each_connection_proves_tor_and_what_leaves_outside_it_stops_for_real() -> Out
     let elsewhere = bonk_net::ProxyAddress::parse("socks5h://192.0.2.1:9050")?;
     assert!(bonk_net::route_through_tor(&elsewhere).is_err());
 
+    drop(client);
+    assert_eq!(bonk_net::leaving(), Leaving::Nothing);
+
     bonk_net::route_direct();
-    let (server, url) = silent()?;
     let direct = bonk_net::agent(false)?;
     let copy = direct.clone();
-    let reading = std::thread::spawn(move || copy.get(url).call().is_ok());
-    let (mut stream, _) = server.accept()?;
-    assert!(stream.read(&mut [0; 16])? > 0);
     bonk_net::block("waiting for Tor");
-    assert!(
-        bonk_net::outside_tor(),
+    assert_eq!(
+        bonk_net::leaving(),
+        Leaving::OutsideTor,
         "a closed route ends nothing by itself"
     );
-    let asked = Instant::now();
-    bonk_net::stop_outside_tor();
-    assert_eq!(reading.join().ok(), Some(false));
-    assert!(asked.elapsed() < Duration::from_secs(20));
-    assert!(bonk_net::outside_tor(), "one owner is left");
+    drop(copy);
+    bonk_net::stop(Leaving::OutsideTor);
+    assert_eq!(
+        bonk_net::leaving(),
+        Leaving::OutsideTor,
+        "one owner is left"
+    );
     assert!(direct.get("http://127.0.0.1:1/").call().is_err());
     drop(direct);
-    assert!(!bonk_net::outside_tor());
+    assert_eq!(bonk_net::leaving(), Leaving::Nothing);
     let tried = bonk_net::through(&address, || {
         let client = bonk_net::agent(false);
-        (client.is_ok(), bonk_net::outside_tor())
+        (client.is_ok(), bonk_net::leaving())
     })?;
-    assert_eq!(tried, (true, true));
+    assert_eq!(tried, (true, Leaving::OutsideTor));
     Ok(())
 }

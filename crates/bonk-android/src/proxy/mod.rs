@@ -84,7 +84,7 @@ pub(crate) fn give_up_test(model: &mut Model) -> Vec<Effect> {
     if !reach::forget() {
         return Vec::new();
     }
-    let stopped = ProxyMessage::Tested(Err("stopped by incognito".to_owned()));
+    let stopped = ProxyMessage::Tested(Err("stopped before its end".to_owned()));
     model.update(Message::Proxy(stopped))
 }
 

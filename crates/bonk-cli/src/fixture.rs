@@ -27,7 +27,13 @@ pub(crate) struct GlobalArgs {
     #[arg(long, global = true, hide = true)]
     proxy_is_tor: bool,
 
-    #[arg(long, value_name = "BOOL", global = true, hide = true)]
+    #[arg(
+        long,
+        value_name = "BOOL",
+        global = true,
+        hide = true,
+        require_equals = true
+    )]
     session_incognito: Option<bool>,
 }
 

@@ -63,6 +63,17 @@ fn choices(model: &Model) -> (Vec<Value>, Vec<Value>) {
     (languages, themes)
 }
 
+fn offline_note(model: &Model) -> String {
+    if model.going_offline() {
+        return model.route_line();
+    }
+    let note = model.lang.pick(
+        "Never connect to the Internet: the catalog is hidden and only image files on this device can be written.",
+        "Ne jamais se connecter à Internet : le catalogue est masqué, seules les images présentes sur cet appareil s'écrivent.",
+    );
+    note.to_owned()
+}
+
 pub(crate) fn state(model: &Model) -> Value {
     if model.screen != Screen::Settings {
         return Value::Null;
@@ -84,10 +95,7 @@ pub(crate) fn state(model: &Model) -> Value {
         "network_title": lang.pick("Network", "Réseau"),
         "offline": model.offline,
         "offline_label": lang.pick("Offline mode", "Mode hors ligne"),
-        "offline_note": lang.pick(
-            "Never connect to the Internet: the catalog is hidden and only image files on this device can be written.",
-            "Ne jamais se connecter à Internet : le catalogue est masqué, seules les images présentes sur cet appareil s'écrivent.",
-        ),
+        "offline_note": offline_note(model),
         "incognito_at_start": model.incognito_at_start,
         "incognito_available": model.can_start_incognito(),
         "incognito_label": lang.pick("Start in incognito", "Démarrer en mode incognito"),

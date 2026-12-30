@@ -15,7 +15,15 @@ use crate::route::Exit;
 
 const SILENCE: Duration = Duration::from_secs(60);
 
-static OUTSIDE_TOR: Mutex<Vec<Weak<Agent>>> = Mutex::new(Vec::new());
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Leaving {
+    #[default]
+    Nothing,
+    ThroughTor,
+    OutsideTor,
+}
+
+static ALIVE: Mutex<Vec<(Leaving, Weak<Agent>)>> = Mutex::new(Vec::new());
 
 #[derive(Debug, Clone)]
 pub struct Client(Arc<Agent>);
@@ -29,30 +37,34 @@ impl Deref for Client {
 }
 
 impl Client {
-    fn outside_tor(agent: Agent) -> Self {
+    fn new(agent: Agent, how: Leaving) -> Self {
         let client = Self(Arc::new(agent));
-        let mut alive = OUTSIDE_TOR.lock().unwrap_or_else(PoisonError::into_inner);
-        alive.retain(|other| other.strong_count() > 0);
-        alive.push(Arc::downgrade(&client.0));
+        let mut alive = ALIVE.lock().unwrap_or_else(PoisonError::into_inner);
+        alive.retain(|(_, other)| other.strong_count() > 0);
+        alive.push((how, Arc::downgrade(&client.0)));
         client
     }
 }
 
 #[must_use]
-pub fn outside_tor() -> bool {
-    OUTSIDE_TOR
+pub fn leaving() -> Leaving {
+    ALIVE
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .iter()
-        .any(|client| client.strong_count() > 0)
+        .filter(|(_, client)| client.strong_count() > 0)
+        .map(|(how, _)| *how)
+        .max()
+        .unwrap_or_default()
 }
 
-pub fn stop_outside_tor() {
-    let alive: Vec<Arc<Agent>> = OUTSIDE_TOR
+pub fn stop(from: Leaving) {
+    let alive: Vec<Arc<Agent>> = ALIVE
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .iter()
-        .filter_map(Weak::upgrade)
+        .filter(|(how, _)| *how >= from)
+        .filter_map(|(_, client)| client.upgrade())
         .collect();
     for agent in alive {
         Agent::clone(&agent).shutdown();
@@ -82,13 +94,17 @@ fn build(https_only: bool, silence: Duration) -> Result<Client, Blocked> {
         .user_agent(concat!("bonk/", env!("CARGO_PKG_VERSION")));
     crate::route::leave(|exit| match exit {
         Exit::OutsideTor(proxy) => {
-            Client::outside_tor(config.proxy(proxy.cloned()).build().new_agent())
+            let agent = config.proxy(proxy.cloned()).build().new_agent();
+            Client::new(agent, Leaving::OutsideTor)
         }
-        Exit::Tor(proxy, proof) => Client(Arc::new(Agent::with_parts(
-            config.proxy(Some(proxy.clone())).build(),
-            proof.clone().chain(DefaultConnector::default()),
-            DefaultResolver::default(),
-        ))),
+        Exit::Tor(proxy, proof) => {
+            let agent = Agent::with_parts(
+                config.proxy(Some(proxy.clone())).build(),
+                proof.clone().chain(DefaultConnector::default()),
+                DefaultResolver::default(),
+            );
+            Client::new(agent, Leaving::ThroughTor)
+        }
     })
 }
 

@@ -7,6 +7,8 @@ use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use bonk_net::Leaving;
+
 use crate::exits::Exits;
 
 const INCOGNITO: &str = "--session-incognito=";
@@ -14,7 +16,7 @@ const INCOGNITO: &str = "--session-incognito=";
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Session {
     incognito: Arc<AtomicBool>,
-    pub(crate) outside_tor: Exits,
+    pub(crate) exits: Exits,
 }
 
 impl Session {
@@ -32,8 +34,12 @@ impl Session {
         self.incognito.store(incognito, Ordering::Relaxed);
     }
 
+    pub(crate) fn stop_reads(&self) {
+        self.exits.stop(Leaving::ThroughTor);
+    }
+
     pub(crate) fn restart(&self, program: &Path) -> Command {
-        self.outside_tor.stop();
+        self.stop_reads();
         let mut command = Command::new(program);
         command.args(self.arguments(std::env::args_os().skip(1)));
         command
