@@ -341,3 +341,47 @@ fn windows_pe_iso_is_written_by_extraction() {
         String::from_utf8_lossy(&refusal.stdout)
     );
 }
+
+#[test]
+fn a_windows_iso_is_hashed_once() {
+    let d = Scratch::dir("hashed-once").expect("test folder");
+    let (iso, key) = (d.file_arg("win.iso"), d.file_arg("key.img"));
+    fs::write(&iso, windows_iso(0x8664)).expect("ISO write");
+    let hashed = bonk(&["hash", &iso, "--json"]);
+    let sums: serde_json::Value = serde_json::from_slice(&hashed.stdout).expect("JSON");
+    let sha256 = sums["sha256"].as_str().expect("SHA-256").to_owned();
+    let run = |sha256: &str, last: &str| {
+        bonk(&[
+            "write",
+            "--simulate",
+            &key,
+            &iso,
+            "--size",
+            "134217728",
+            "--sha256",
+            sha256,
+            "--progress",
+            "json",
+            last,
+        ])
+    };
+    let done = run(&sha256, "--yes");
+    assert!(
+        done.status.success(),
+        "{}",
+        String::from_utf8_lossy(&done.stderr)
+    );
+    let ends = [&done.stdout[..], &done.stderr[..]]
+        .concat()
+        .split(|byte| *byte == b'\n')
+        .filter_map(|line| serde_json::from_slice::<serde_json::Value>(line).ok())
+        .filter(|line| line["phase"] == "source" && line["bytes_done"] == line["bytes_total"])
+        .count();
+    assert_eq!(ends, 1);
+    fs::remove_file(&key).expect("key removed");
+    for last in ["--yes", "--dry-run"] {
+        let refused = run(&"0".repeat(64), last);
+        assert_eq!(refused.status.code(), Some(6), "{last}");
+        assert!(!std::path::Path::new(&key).exists());
+    }
+}

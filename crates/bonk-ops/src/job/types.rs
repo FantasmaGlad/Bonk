@@ -253,7 +253,7 @@ pub struct FormatDone {
     pub cluster_bytes: Option<u32>,
     /// Mount points unmounted, or that would be.
     pub unmounted: Vec<String>,
-    /// Table and structures read back after writing.
+    /// Table and file system read back after writing. False when host tools wrote the file system: only the table was read back.
     pub verified: bool,
 }
 

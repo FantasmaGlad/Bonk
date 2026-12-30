@@ -4,7 +4,6 @@
 use bonk_core::BlockDevice;
 use bonk_core::format::table::{self, PartitionPlan, TableKind};
 use bonk_core::format::{Filesystem, FormatError, Ids, normalize_label};
-use bonk_core::partition::{Severity, inspect};
 use bonk_hal::platform::format_capability;
 use bonk_hal::{Access, Elevation, FilterOptions};
 
@@ -85,38 +84,6 @@ fn check_available(fs: Filesystem, chosen: &Chosen, deps: &Deps<'_>) -> Result<(
     }
 }
 
-fn check_table(dev: &dyn BlockDevice, part: PartitionPlan) -> Result<(), JobError> {
-    let layout = inspect(dev).map_err(|e| fail(Code::FormatFailed, e))?;
-    if let Some(finding) = layout
-        .findings
-        .iter()
-        .find(|finding| finding.severity == Severity::Error)
-    {
-        return Err(fail(
-            Code::FormatFailed,
-            format!("table read back incorrect: {}", finding.message),
-        ));
-    }
-    let in_gpt = layout.gpt.as_ref().is_some_and(|gpt| {
-        gpt.entries
-            .iter()
-            .any(|e| e.first_lba == part.first_lba && e.last_lba == part.last_lba)
-    });
-    let in_mbr = layout.mbr.as_ref().is_some_and(|mbr| {
-        mbr.entries
-            .iter()
-            .any(|e| u64::from(e.start_lba) == part.first_lba)
-    });
-    if in_gpt || in_mbr {
-        Ok(())
-    } else {
-        Err(fail(
-            Code::FormatFailed,
-            "table read back incorrect: partition missing",
-        ))
-    }
-}
-
 fn write_volume(
     device: &mut dyn BlockDevice,
     kind: TableKind,
@@ -140,7 +107,7 @@ fn write_volume(
     write_native(device, filesystem, partition, label, ids.volume_id).map_err(format_error)?;
     device.flush().map_err(|e| fail(Code::FormatFailed, e))?;
     drop_cache_before_verify(device);
-    check_table(device, partition)?;
+    table::verify_table(device, kind, filesystem, label, ids, false).map_err(format_error)?;
     verify_native(device, filesystem, partition, label, ids.volume_id).map_err(format_error)?;
     Ok((partition, cluster_bytes))
 }
@@ -195,7 +162,7 @@ fn done(job: &FormatJob, s: &Settled, target: TargetInfo, unmounted: Vec<String>
         },
         cluster_bytes: s.cluster_bytes,
         unmounted,
-        verified: !job.dry_run,
+        verified: !job.dry_run && s.filesystem.is_native(),
     }
 }
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use bonk_core::format::Ids;
+use bonk_core::format::{FormatError, Ids};
 use bonk_core::vault::{self, GrubInfo, VaultBoot};
 use bonk_hal::{Access, Elevation, FilterOptions};
 use schemars::JsonSchema;
@@ -82,10 +82,12 @@ pub fn vault_update(job: &VaultUpdateJob, deps: &Deps<'_>) -> Result<VaultUpdate
     let ids = Ids::from_seed(&fresh_seed(&info.path));
     log::info!(target: "bonk::write", target_path = info.path.as_str(); "vault update starting");
     vault::write_boot(&mut *device, &plan, &ids, &job.boot).map_err(init_error)?;
-    device.flush().map_err(|e| fail(Code::FormatFailed, e))?;
+    device
+        .flush()
+        .map_err(|e| init_error(FormatError::Device(e)))?;
     drop_cache_before_verify(&mut *device);
     vault::verify_boot(&*device, &plan, &ids, &job.boot)
-        .map_err(|e| fail(Code::VerifyMismatch, e))?;
+        .map_err(|e| read_back_error(e, "the boot partition"))?;
     log::info!(target: "bonk::write", "vault update finished");
     Ok(done("result", true, true, info))
 }

@@ -126,7 +126,17 @@ pub fn write(
         ));
     }
     confirm(job, &chosen)?;
+    let content = Content {
+        bytes: source_info.size_bytes,
+        sha256: job
+            .expected_sha256
+            .as_deref()
+            .filter(|_| source_info.format == Format::Raw)
+            .map(normalize_sha256)
+            .transpose()?,
+    };
     let checked = Checked {
+        content,
         source_info,
         image,
         sha256_checked,
@@ -141,13 +151,13 @@ fn rehearse_then_write(
     chosen: Chosen,
     file: &ImageFile,
     source: Source,
-    checked: Checked,
+    mut checked: Checked,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<WriteOutcome, JobError> {
     let _awake = keep_awake(&chosen.info, deps, "Writing an image to a drive");
     if !checked.sha256_checked && checked.source_info.format != Format::Raw {
-        rehearse(
+        checked.content = rehearse(
             file,
             &checked.image,
             chosen.info.size_bytes,
@@ -159,7 +169,13 @@ fn rehearse_then_write(
     write_raw(job, chosen, source, checked, deps, progress)
 }
 
+pub(in crate::job) struct Content {
+    pub(in crate::job) bytes: Option<u64>,
+    pub(in crate::job) sha256: Option<String>,
+}
+
 pub(in crate::job) struct Checked {
+    pub(in crate::job) content: Content,
     pub(in crate::job) source_info: SourceInfo,
     pub(in crate::job) image: ImageReport,
     pub(in crate::job) sha256_checked: bool,

@@ -330,6 +330,7 @@ pub const CATALOG: &[Entry] = &[
         causes: &[
             "the bytes read back do not match the image: faulty drive or partial write",
             "a card reader, hub or USB link that misplaces or alters data, sometimes only once",
+            "the image file changed while it was being written",
         ],
         remedy: "Write the image again; if the error returns, use another card reader or USB port, then another drive.",
     },
@@ -340,7 +341,7 @@ pub const CATALOG: &[Entry] = &[
         title: "Operation cancelled",
         title_fr: "Opération annulée",
         causes: &["cancellation requested (Ctrl+C or a cancel request)"],
-        remedy: "The drive is partially written and not bootable: run the full write again.",
+        remedy: "The message says what the drive holds. A write stopped midway leaves it not bootable: run the full write again.",
     },
     Entry {
         code: Code::DeviceOpenDenied,

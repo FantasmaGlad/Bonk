@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 
 use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Progress, SaveError, SaveReport};
-use bonk_hal::{Access, Elevation, FilterOptions};
+use bonk_hal::{Access, Elevation, FilterOptions, uncached};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -101,16 +101,12 @@ fn refuse_destination_on_the_drive(destination: &Path, mounts: &[String]) -> Res
 }
 
 pub(super) fn create(destination: &Path) -> Result<File, JobError> {
-    OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(destination)
-        .map_err(|error| {
-            fail(
-                Code::OutputFailed,
-                format!("{}: {error}", destination.display()),
-            )
-        })
+    uncached::create_new(destination).map_err(|error| {
+        fail(
+            Code::OutputFailed,
+            format!("{}: {error}", destination.display()),
+        )
+    })
 }
 
 pub(super) fn copy(
@@ -147,7 +143,7 @@ pub(super) fn read_back(
             format!("{}: read-back failed: {error}", destination.display()),
         )
     };
-    let mut file = File::open(destination).map_err(|e| unreadable(&e))?;
+    let mut file = uncached::open(destination).map_err(|e| unreadable(&e))?;
     let (bytes, sha256) =
         engine::hash_source_ignoring(&mut file, Some(read.bytes), DEFAULT_CHUNK, &[], progress)
             .map_err(|error| match error {

@@ -56,14 +56,39 @@ pub(in crate::job) fn rehearse(
     mode: WriteMode,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
-) -> Result<(), JobError> {
+) -> Result<Content, JobError> {
     let (mut source, info) = image_file.decoded()?;
     let mut report = guarded(deps, progress);
-    let (len, _) =
+    let (len, sha256) =
         engine::hash_source_ignoring(&mut source.reader, None, DEFAULT_CHUNK, &[], &mut report)
             .map_err(|e| map_verify_error(e, info.format))?;
     refuse_if_too_large(Some(len), available)?;
-    check_complete(image, len, mode)
+    check_complete(image, len, mode)?;
+    Ok(Content {
+        bytes: Some(len),
+        sha256: Some(sha256),
+    })
+}
+
+pub(in crate::job) fn refuse_changed_image(
+    write: &engine::WriteReport,
+    checked: &Content,
+) -> Result<(), JobError> {
+    let same = checked.bytes.is_none_or(|bytes| bytes == write.bytes)
+        && checked
+            .sha256
+            .as_ref()
+            .is_none_or(|sha256| *sha256 == write.sha256);
+    if same {
+        return Ok(());
+    }
+    Err(fail(
+        Code::VerifyMismatch,
+        format!(
+            "the image changed between its check and the write: {} bytes written, SHA-256 {}; write the drive again",
+            write.bytes, write.sha256
+        ),
+    ))
 }
 
 pub(in crate::job) fn check_sha256(

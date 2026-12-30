@@ -145,3 +145,34 @@ fn removed_file_frees_its_room() -> Result<(), FormatError> {
     ));
     Ok(())
 }
+
+#[test]
+fn a_copy_that_stops_leaves_the_volume_as_it_was() -> Result<(), FormatError> {
+    let mut dev = empty()?;
+    add(&mut dev, "kept.iso", b"kept")?;
+    let flags = |dev: &MemoryDevice| -> Result<u8, FormatError> {
+        Ok(read_range(dev, VOLUME.first_lba * 512 + VOLUME_FLAGS, 1)?[0])
+    };
+    for dirty in [false, true] {
+        set_dirty(&mut dev, VOLUME.first_lba * 512, dirty)?;
+        let (names, before) = (listed(&dev)?, flags(&dev)?);
+        let bitmap = Volume::read(&dev, VOLUME.first_lba, VOLUME.sectors)?.bitmap;
+        for (length, goes_on) in [(9 * MIB, false), (MIB, true)] {
+            let mut reader = std::io::Read::take(std::io::repeat(5), length);
+            let stopped = add_file(
+                &mut dev,
+                SPAN,
+                "stopped.iso",
+                9 * MIB,
+                false,
+                &mut reader,
+                &mut |_| goes_on,
+            );
+            assert!(matches!(stopped, Err(FormatError::Source(_))));
+            assert_eq!((listed(&dev)?, flags(&dev)?), (names.clone(), before));
+            let now = Volume::read(&dev, VOLUME.first_lba, VOLUME.sectors)?.bitmap;
+            assert!(now == bitmap);
+        }
+    }
+    Ok(())
+}

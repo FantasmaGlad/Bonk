@@ -80,7 +80,9 @@ pub(super) fn write_vault(
         ));
     }
     vault::write_volumes(device, &plan, ids, boot).map_err(init_error)?;
-    device.flush().map_err(|e| fail(Code::FormatFailed, e))?;
+    device
+        .flush()
+        .map_err(|e| init_error(FormatError::Device(e)))?;
     drop_cache_before_verify(device);
     vault::verify(device, &plan, ids, boot).map_err(init_error)?;
     Ok(plan)
