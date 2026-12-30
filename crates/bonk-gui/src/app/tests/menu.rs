@@ -8,6 +8,7 @@ fn choice(id: &str, label: &str, source: catalog::ChoiceSource) -> catalog::Choi
         id: id.to_owned(),
         name: "Ubuntu".to_owned(),
         version: "1".to_owned(),
+        channel: bonk_catalog::manifest::Channel::Stable,
         edition: None,
         label: label.to_owned(),
         end_of_life: false,
