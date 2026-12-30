@@ -101,7 +101,7 @@ fn read_entries(
     Ok((parse_entries(&raw, entry_size), crc32(&raw) == entries_crc))
 }
 
-pub(super) fn parse_entries(raw: &[u8], entry_size: u32) -> Vec<GptEntry> {
+pub(crate) fn parse_entries(raw: &[u8], entry_size: u32) -> Vec<GptEntry> {
     let size = usize::try_from(entry_size).unwrap_or(usize::MAX);
     raw.chunks_exact(size)
         .enumerate()
@@ -255,15 +255,32 @@ pub(super) fn check_gpt_entries(
     for entry in &gpt.entries {
         check_entry(entry, usable, block, note);
     }
-    for (i, a) in gpt.entries.iter().enumerate() {
-        for b in &gpt.entries[i + 1..] {
-            if a.first_lba <= b.last_lba && b.first_lba <= a.last_lba {
-                note(
-                    Severity::Error,
-                    "gpt_entries_overlap",
-                    format!("partitions {} and {} overlap", a.index + 1, b.index + 1),
-                );
-            }
+    check_overlaps(&gpt.entries, note);
+}
+
+fn check_overlaps(entries: &[GptEntry], note: &mut Note<'_>) {
+    let mut by_start: Vec<&GptEntry> = entries
+        .iter()
+        .filter(|entry| entry.first_lba <= entry.last_lba)
+        .collect();
+    by_start.sort_by_key(|entry| entry.first_lba);
+    let mut furthest: Option<&GptEntry> = None;
+    for entry in by_start {
+        if let Some(before) = furthest
+            && entry.first_lba <= before.last_lba
+        {
+            let (a, b) = (
+                before.index.min(entry.index) + 1,
+                before.index.max(entry.index) + 1,
+            );
+            note(
+                Severity::Error,
+                "gpt_entries_overlap",
+                format!("partitions {a} and {b} overlap"),
+            );
+        }
+        if furthest.is_none_or(|before| entry.last_lba > before.last_lba) {
+            furthest = Some(entry);
         }
     }
 }

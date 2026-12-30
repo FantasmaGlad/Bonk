@@ -12,6 +12,7 @@ use crate::analysis::{ImageKind, ImageReport};
 use crate::block::{BlockDevice, BlockError};
 use crate::partition::{
     Gpt, GptHeader, GptHeaderFields, Layout, MBR_PROTECTIVE, crc32, gpt_header_bytes, inspect,
+    parse_entries,
 };
 use crate::read_at::read_range;
 
@@ -181,6 +182,7 @@ fn plan(dev: &dyn BlockDevice, gpt: &Gpt, block: u64) -> Result<Rebuild, RepairE
     let table_len = u64::from(model.entry_count) * u64::from(model.entry_size);
     let mut table = read_range(dev, model.entries_lba * block, table_len)?;
     let table_crc = crc32(&table);
+    let entries = parse_entries(&table, model.entry_size);
     let table_sectors = table_len.div_ceil(block);
     let backup_table_lba = last
         .checked_sub(table_sectors)
@@ -192,11 +194,11 @@ fn plan(dev: &dyn BlockDevice, gpt: &Gpt, block: u64) -> Result<Rebuild, RepairE
     let first_usable = model
         .first_usable_lba
         .max(primary_entries_lba + table_sectors);
-    if last_usable < first_usable || gpt.entries.iter().any(|e| e.last_lba > last_usable) {
+    if last_usable < first_usable || entries.iter().any(|e| e.last_lba > last_usable) {
         return Err(RepairError::TooSmall);
     }
     let table_end = primary_entries_lba + table_sectors;
-    if !from_primary && gpt.entries.iter().any(|e| e.first_lba < table_end) {
+    if !from_primary && entries.iter().any(|e| e.first_lba < table_end) {
         return Err(RepairError::PartitionOverTable);
     }
     let padded = usize::try_from(table_sectors * block).unwrap_or(table.len());
@@ -307,7 +309,7 @@ mod tests {
     use super::*;
     use crate::block::MemoryDevice;
     use crate::bytes::put_u64;
-    use crate::partition::testing::{ESP, LINUX, gpt_image};
+    use crate::partition::testing::{ESP, LINUX, gpt_image, reseal};
 
     fn image() -> Vec<u8> {
         gpt_image(
@@ -467,6 +469,37 @@ mod tests {
         let mut after = vec![0u8; before.len()];
         dev.read_at(0, &mut after)?;
         assert_eq!(after, before);
+        Ok(())
+    }
+
+    fn with_differing_backup(first_lba: u64, last_lba: u64) -> Vec<u8> {
+        let mut bytes = image();
+        let table = (4096 - 33) * 512;
+        put_u64(&mut bytes, table + 128 + 32, first_lba);
+        put_u64(&mut bytes, table + 128 + 40, last_lba);
+        reseal(&mut bytes, 4095);
+        bytes[512 + 40] ^= 0xFF;
+        bytes
+    }
+
+    #[test]
+    fn partitions_of_the_restored_table_are_the_ones_guarded()
+    -> Result<(), Box<dyn std::error::Error>> {
+        for (range, refusal) in [
+            ((10, 2000), "a partition starts where"),
+            ((2560, 4090), "drive too small"),
+        ] {
+            let before = with_differing_backup(range.0, range.1);
+            let mut dev = MemoryDevice::from_bytes(before.clone(), 512)?;
+            let gpt = inspect(&dev)?.gpt.ok_or("GPT")?;
+            assert_eq!(gpt.entries[1].first_lba, 2560, "read from the primary");
+            let refused = repair_gpt(&mut dev).map_err(|error| error.to_string());
+            assert!(
+                matches!(&refused, Err(why) if why.contains(refusal)),
+                "{refused:?}"
+            );
+            assert_eq!(dev.as_bytes(), before.as_slice());
+        }
         Ok(())
     }
 

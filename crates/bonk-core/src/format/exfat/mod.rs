@@ -3,6 +3,8 @@
 
 pub mod edit;
 pub mod read;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 pub mod tree;
 
 use crate::bytes::{put_u16, put_u32, put_u64};

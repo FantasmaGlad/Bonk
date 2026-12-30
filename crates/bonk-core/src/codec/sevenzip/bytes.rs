@@ -14,6 +14,13 @@ pub(super) fn invalid(what: &str) -> CodecError {
     ))
 }
 
+pub(super) fn once<T>(slot: &mut Option<T>, value: T) -> Result<(), CodecError> {
+    match slot.replace(value) {
+        None => Ok(()),
+        Some(_) => Err(invalid("property given twice")),
+    }
+}
+
 pub(super) struct Bytes<'a> {
     data: &'a [u8],
     at: usize,

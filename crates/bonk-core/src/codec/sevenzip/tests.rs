@@ -99,22 +99,26 @@ fn unreadable_images_are_refused_with_their_reason() {
     }
 }
 
-fn with_lzma2_dictionary(byte: u8) -> Vec<u8> {
-    let mut bytes = LZMA2_ARCHIVE.to_vec();
-    let at = 32 + u64_at(&bytes, 12) as usize;
+fn with_coder(archive: &[u8], coder: &[u8], at: usize, properties: &[u8]) -> Vec<u8> {
+    let mut bytes = archive.to_vec();
+    let header = 32 + u64_at(&bytes, 12) as usize;
     let size = u64_at(&bytes, 20) as usize;
-    let coder = bytes[at..at + size]
-        .windows(3)
-        .position(|window| window == [0x21, 0x21, 0x01])
-        .map(|found| at + found + 3);
-    if let Some(property) = coder {
-        bytes[property] = byte;
+    let found = bytes[header..header + size]
+        .windows(coder.len())
+        .position(|window| window == coder)
+        .map(|found| header + found + coder.len() + at);
+    if let Some(start) = found {
+        bytes[start..start + properties.len()].copy_from_slice(properties);
     }
-    let crc = crc32(&bytes[at..at + size]);
+    let crc = crc32(&bytes[header..header + size]);
     bytes[28..32].copy_from_slice(&crc.to_le_bytes());
     let start = crc32(&bytes[12..32]);
     bytes[8..12].copy_from_slice(&start.to_le_bytes());
     bytes
+}
+
+fn with_lzma2_dictionary(byte: u8) -> Vec<u8> {
+    with_coder(LZMA2_ARCHIVE, &[0x21, 0x21, 0x01], 0, &[byte])
 }
 
 #[test]
@@ -127,6 +131,36 @@ fn dictionary_is_bounded_before_allocation() {
         read(&with_lzma2_dictionary(20), None),
         Ok(pattern(40_000, 0))
     );
+}
+
+#[test]
+fn property_given_twice_is_refused() {
+    let once = testing::empty_image(&testing::EMPTY_FILE);
+    assert_eq!(read(&once, None), Ok(Vec::new()));
+    let twice = testing::empty_image(&testing::EMPTY_FILE.repeat(2));
+    for bytes in [twice, testing::repeated_checksums(2, 2)] {
+        let error = refusal(&bytes, None);
+        assert!(error.contains("property given twice"), "{error}");
+    }
+}
+
+#[test]
+fn padding_given_twice_is_read() {
+    let padded = [&testing::DUMMY[..], &testing::EMPTY_FILE, &testing::DUMMY].concat();
+    assert_eq!(read(&testing::empty_image(&padded), None), Ok(Vec::new()));
+}
+
+fn with_lzma_dictionary(kib: u32) -> Vec<u8> {
+    let coder = [0x23, 0x03, 0x01, 0x01, 0x05];
+    with_coder(LZMA_ARCHIVE, &coder, 1, &(kib * 1024).to_le_bytes())
+}
+
+#[test]
+fn lzma_dictionary_is_bounded_before_allocation() {
+    let error = refusal(&with_lzma_dictionary(DICTIONARY_MEMORY_KIB), None);
+    assert!(error.contains("needs a dictionary larger than"), "{error}");
+    let below = with_lzma_dictionary(DICTIONARY_MEMORY_KIB / 2);
+    assert_eq!(read(&below, None), Ok(pattern(40_000, 0)));
 }
 
 #[test]

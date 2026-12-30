@@ -28,6 +28,7 @@ const END_OF_CHAIN: u32 = 0x0FFF_FFFF;
 const FIXED_DATE: u16 = 0x0021;
 const LONG_NAME_UNITS: usize = 13;
 const MAX_NAME_UNITS: usize = 255;
+const MAX_DIRECTORY_ENTRIES: usize = 65_536;
 pub const MAX_FILE_BYTES: u64 = u32::MAX as u64;
 
 type Row = (Vec<[u8; ENTRY]>, [u8; 11], usize);

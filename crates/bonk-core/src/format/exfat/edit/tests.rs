@@ -3,6 +3,7 @@
 
 use crate::block::MemoryDevice;
 use crate::format::exfat::edit::*;
+use crate::format::exfat::testing::{edit_root, place};
 use crate::format::exfat::{self, Volume as NewVolume};
 use crate::read_at::read_range;
 
@@ -173,6 +174,40 @@ fn a_copy_that_stops_leaves_the_volume_as_it_was() -> Result<(), FormatError> {
             let now = Volume::read(&dev, VOLUME.first_lba, VOLUME.sectors)?.bitmap;
             assert!(now == bitmap);
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn file_said_to_begin_outside_the_volume_is_refused() -> Result<(), FormatError> {
+    let mut dev = empty()?;
+    add(&mut dev, "a.iso", b"abc")?;
+    let clusters = Volume::read(&dev, SPAN.first_lba, SPAN.sectors)?.clusters;
+    let last = FIRST_CLUSTER + clusters - 1;
+    for (first, length) in [
+        (0, 3),
+        (1, 3),
+        (last + 1, 3),
+        (last, 1 << 20),
+        (2, u64::MAX),
+    ] {
+        edit_root(&mut dev, SPAN.first_lba, SPAN.sectors, |root| {
+            place(root, "a.iso", first, length);
+        })?;
+        let before = dev.as_bytes().to_vec();
+        let verified = verify_file(&dev, SPAN, "a.iso", &"0".repeat(64), &mut |_| true);
+        assert!(
+            matches!(verified, Err(FormatError::Invalid(_))),
+            "{first} {length}: {verified:?}"
+        );
+        if first != 0 {
+            let removed = remove_file(&mut dev, SPAN, "a.iso");
+            assert!(
+                matches!(removed, Err(FormatError::Invalid(_))),
+                "{first} {length}: {removed:?}"
+            );
+        }
+        assert_eq!(dev.as_bytes(), before.as_slice());
     }
     Ok(())
 }

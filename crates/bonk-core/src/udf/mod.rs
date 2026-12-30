@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 use std::fmt;
 use std::io;
+use std::slice::from_ref;
 
 mod raw;
 #[cfg(any(test, feature = "testing"))]
@@ -13,6 +14,7 @@ mod tests;
 
 use raw::*;
 
+use crate::budget::Budget;
 use crate::read_at::ReadAt;
 
 #[derive(Debug)]
@@ -52,6 +54,15 @@ pub enum Content {
     Inline(Vec<u8>),
 }
 
+impl Content {
+    fn memory(&self) -> u64 {
+        match self {
+            Self::Extents(extents) => size_of_val(extents.as_slice()) as u64,
+            Self::Inline(bytes) => bytes.len() as u64,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct File {
     pub path: Vec<String>,
@@ -77,6 +88,26 @@ impl Tree {
                     .all(|(a, b)| a.eq_ignore_ascii_case(b))
         })
     }
+}
+
+struct Walk {
+    tree: Tree,
+    pending: Vec<(LongAd, Vec<String>)>,
+    memory: Budget,
+}
+
+impl Walk {
+    fn hold(&mut self, bytes: u64) -> Result<(), UdfError> {
+        self.memory
+            .spend(bytes)
+            .ok_or(UdfError::Malformed("file list too large"))
+    }
+}
+
+fn path_memory(path: &[String]) -> u64 {
+    path.iter()
+        .map(|name| (size_of::<String>() + name.len()) as u64)
+        .sum()
 }
 
 struct Entry {
@@ -161,10 +192,9 @@ impl<'a, R: ReadAt + ?Sized> Udf<'a, R> {
         let size = u64_at(&sector, 56)?;
         let ea_len = u32_at(&sector, ea_at)? as usize;
         let ad_len = u32_at(&sector, ad_at)? as usize;
-        let start = base + ea_len;
-        let descriptors = start
-            .checked_add(ad_len)
-            .and_then(|end| sector.get(start..end))
+        let descriptors = ea_len
+            .checked_add(base)
+            .and_then(|start| sector.get(start..start.checked_add(ad_len)?))
             .ok_or(UdfError::Malformed("extents outside the entry"))?;
         let content = match flags & 7 {
             0 => Content::Extents(self.extents(descriptors, 8, |d| u32_at(d, 4))?),
@@ -218,11 +248,14 @@ impl<'a, R: ReadAt + ?Sized> Udf<'a, R> {
     }
 
     pub fn tree(&self) -> Result<Tree, UdfError> {
-        let mut tree = Tree::default();
-        let mut pending = vec![(self.root, Vec::new())];
+        let mut walk = Walk {
+            tree: Tree::default(),
+            pending: vec![(self.root, Vec::new())],
+            memory: Budget::new(MAX_LIST_MEMORY),
+        };
         let mut visited = HashSet::new();
-        let mut read = 0u64;
-        while let Some((at, path)) = pending.pop() {
+        let mut directories = Budget::new(MAX_TREE_BYTES);
+        while let Some((at, path)) = walk.pending.pop() {
             if !visited.insert(at.block) {
                 return Err(UdfError::Malformed("directory listed twice"));
             }
@@ -230,13 +263,13 @@ impl<'a, R: ReadAt + ?Sized> Udf<'a, R> {
             if !directory.directory {
                 return Err(UdfError::Malformed("directory expected"));
             }
-            read += directory.size;
-            if read > MAX_TREE_BYTES {
-                return Err(UdfError::Malformed("directories too large"));
-            }
+            directories
+                .spend(directory.size)
+                .ok_or(UdfError::Malformed("directories too large"))?;
             let bytes = self.directory_bytes(&directory)?;
-            self.collect_directory(&bytes, &path, &mut tree, &mut pending)?;
+            self.collect_directory(&bytes, &path, &mut walk)?;
         }
+        let mut tree = walk.tree;
         tree.files.sort_by(|a, b| a.path.cmp(&b.path));
         tree.directories.sort();
         Ok(tree)
@@ -246,9 +279,9 @@ impl<'a, R: ReadAt + ?Sized> Udf<'a, R> {
         &self,
         bytes: &[u8],
         path: &[String],
-        tree: &mut Tree,
-        pending: &mut Vec<(LongAd, Vec<String>)>,
+        walk: &mut Walk,
     ) -> Result<(), UdfError> {
+        let parents = path_memory(path);
         let mut position = 0;
         while position + 38 <= bytes.len() {
             let record = &bytes[position..];
@@ -266,21 +299,21 @@ impl<'a, R: ReadAt + ?Sized> Udf<'a, R> {
             if characteristics & (FID_PARENT | FID_DELETED) != 0 {
                 continue;
             }
-            if tree.files.len() + tree.directories.len() >= MAX_ENTRIES {
-                return Err(UdfError::Malformed("too many files"));
-            }
+            let name = decode_name(&record[38 + use_len..38 + use_len + name_len])?;
+            walk.hold(size_of::<File>() as u64 + parents + path_memory(from_ref(&name)))?;
             let mut child = path.to_vec();
-            child.push(decode_name(&record[38 + use_len..38 + use_len + name_len])?);
+            child.push(name);
             let icb = long_ad(record, 20)?;
             if characteristics & FID_DIRECTORY != 0 {
                 if child.len() > MAX_DEPTH {
                     return Err(UdfError::Malformed("directories too deep"));
                 }
-                tree.directories.push(child.clone());
-                pending.push((icb, child));
+                walk.tree.directories.push(child.clone());
+                walk.pending.push((icb, child));
             } else {
                 let entry = self.read_entry(icb)?;
-                tree.files.push(File {
+                walk.hold(entry.content.memory())?;
+                walk.tree.files.push(File {
                     path: child,
                     size: entry.size,
                     content: entry.content,

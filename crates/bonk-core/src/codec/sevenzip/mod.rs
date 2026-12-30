@@ -9,11 +9,13 @@ use super::window::{Positional, Window};
 use super::{CodecError, DICTIONARY_MEMORY_KIB, Format, Source};
 use bytes::{Bytes, invalid};
 use header::{Archive, ENCODED_HEADER, File, HEADER};
-use streams::{Item, Streams};
+use streams::{Item, Method, Streams};
 
 mod bytes;
 mod header;
 mod streams;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 #[cfg(test)]
 mod tests;
 
@@ -24,7 +26,6 @@ const MAX_ENCODED_LEVELS: usize = 4;
 const COPY: &[u8] = &[0x00];
 const LZMA: &[u8] = &[0x03, 0x01, 0x01];
 const LZMA2: &[u8] = &[0x21];
-const AES: &[u8] = &[0x06, 0xF1, 0x07, 0x01];
 const LZMA2_LARGEST: u8 = 40;
 
 fn u32_at(bytes: &[u8], at: usize) -> u32 {
@@ -143,21 +144,21 @@ fn folder(
         .folders
         .get(index)
         .ok_or_else(|| invalid("file without its folder"))?;
-    if folder.coders.iter().any(|coder| coder.id == AES) {
-        return Err(refused(name, "is encrypted"));
-    }
-    let [coder] = folder.coders.as_slice() else {
-        return Err(refused(
-            name,
-            "is packed by a chain of methods Bonk does not read",
-        ));
+    let coder = match &folder.method {
+        Method::One(coder) => coder,
+        Method::Encrypted => return Err(refused(name, "is encrypted")),
+        Method::Chain => {
+            return Err(refused(
+                name,
+                "is packed by a chain of methods Bonk does not read",
+            ));
+        }
     };
     let (start, end) = pack_range(streams, index, len)?;
     let packed = BufReader::with_capacity(64 * 1024, Window::new(Arc::clone(source), start, end));
-    let size = folder.size()?;
     match coder.id.as_slice() {
         COPY => Ok(Box::new(packed)),
-        LZMA => lzma(packed, &coder.properties, size, name),
+        LZMA => lzma(packed, &coder.properties, folder.size, name),
         LZMA2 => lzma2(packed, &coder.properties, name),
         _ => Err(refused(name, "is packed by a method Bonk does not read")),
     }

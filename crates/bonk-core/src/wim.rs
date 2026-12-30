@@ -18,7 +18,7 @@ const AT_XML: usize = 72;
 const AT_BOOT: usize = 96;
 const AT_INTEGRITY: usize = 124;
 const RESOURCE_LEN: usize = 24;
-const MAX_LOOKUP_BYTES: u64 = 256 << 20;
+const MAX_LOOKUP_BYTES: u64 = 64 << 20;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum WimError {

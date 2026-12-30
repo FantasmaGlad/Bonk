@@ -24,6 +24,15 @@ pub(crate) fn xz_stored(data: &[u8]) -> Vec<u8> {
 }
 
 pub(crate) fn xz_stored_with_dictionary(data: &[u8], dictionary: u8) -> Vec<u8> {
+    xz(data, dictionary, 0x00, &[])
+}
+
+pub(crate) fn xz_checked(data: &[u8]) -> Vec<u8> {
+    let check = crate::partition::crc32(data).to_le_bytes();
+    xz(data, 0x16, 0x01, &check)
+}
+
+fn xz(data: &[u8], dictionary: u8, check_type: u8, check: &[u8]) -> Vec<u8> {
     fn crc32(bytes: &[u8]) -> u32 {
         crate::partition::crc32(bytes)
     }
@@ -37,7 +46,7 @@ pub(crate) fn xz_stored_with_dictionary(data: &[u8], dictionary: u8) -> Vec<u8> 
         out
     }
     let mut out = vec![0xFD, b'7', b'z', b'X', b'Z', 0x00];
-    let flags = [0x00u8, 0x00]; // check type: none
+    let flags = [0x00, check_type];
     out.extend_from_slice(&flags);
     out.extend_from_slice(&crc32(&flags).to_le_bytes());
 
@@ -59,10 +68,11 @@ pub(crate) fn xz_stored_with_dictionary(data: &[u8], dictionary: u8) -> Vec<u8> 
     out.extend_from_slice(&header);
     out.extend_from_slice(&header_crc.to_le_bytes());
     out.extend_from_slice(&lzma2);
-    let unpadded = out.len() - block_start;
+    let unpadded = out.len() - block_start + check.len();
     while (out.len() - block_start) % 4 != 0 {
         out.push(0x00);
     }
+    out.extend_from_slice(check);
     let index_start = out.len();
     out.push(0x00);
     out.extend(varint(1));

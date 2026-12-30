@@ -8,7 +8,7 @@ use crate::analysis::HEAD_LEN;
 use crate::fat::Kind;
 use crate::fat::testing::small;
 use crate::hybrid::testing::{dvd_iso, dvd_iso_with_fat};
-use crate::partition::testing::{ESP, gpt_image};
+use crate::partition::testing::{ESP, crowded_gpt, gpt_image};
 use crate::pe::testing::{ARM64, X86_64, name, pe};
 
 const ESP_START: u64 = 2048;
@@ -71,6 +71,44 @@ fn loader_for_another_processor_than_its_name_is_ignored() {
     let wrong = pe(X86_64, &[]);
     let image = disk(&small(Kind::Fat16, &[("EFI/BOOT/BOOTAA64.EFI", &wrong)]).image);
     assert_eq!(loaders(image.as_slice(), head(&image)), []);
+}
+
+struct SameVolume {
+    head: Vec<u8>,
+    volume: Vec<u8>,
+    opened: std::cell::Cell<usize>,
+}
+
+impl ReadAt for SameVolume {
+    fn read_exact_at(&self, offset: u64, buf: &mut [u8]) -> std::io::Result<()> {
+        if offset < self.head.len() as u64 {
+            return self.head.as_slice().read_exact_at(offset, buf);
+        }
+        let within = offset % self.volume.len() as u64;
+        self.opened
+            .set(self.opened.get() + usize::from(within == 0 && buf.len() == 512));
+        self.volume.as_slice().read_exact_at(within, buf)
+    }
+}
+
+#[test]
+fn volumes_read_for_their_loaders_are_bounded() {
+    let misnamed = pe(ARM64, &[]);
+    let volume = small(Kind::Fat12, &[("EFI/BOOT/BOOTX64.EFI", &misnamed)]).image;
+    let sectors = volume.len() as u64 / 512;
+    let source = SameVolume {
+        head: crowded_gpt(1000, ESP, |index| {
+            ((index + 1) * sectors, (index + 2) * sectors - 1)
+        }),
+        volume,
+        opened: std::cell::Cell::new(0),
+    };
+    assert_eq!(loaders(&source, &source.head), []);
+    assert!(
+        (1..=32).contains(&source.opened.get()),
+        "{}",
+        source.opened.get()
+    );
 }
 
 #[test]

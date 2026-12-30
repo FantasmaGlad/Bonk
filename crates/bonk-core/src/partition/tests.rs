@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use super::testing::{ESP, LINUX, gpt_image};
+use super::testing::{ESP, LINUX, crowded_gpt, gpt_image};
 use super::*;
 use crate::block::MemoryDevice;
 use crate::bytes::{put_u32, put_u64};
@@ -132,6 +132,47 @@ fn partitions_overlapping_or_leaving_the_area() -> Result<(), Box<dyn std::error
     let found = codes(&layout);
     assert!(found.contains(&"gpt_entries_overlap"), "{found:?}");
     assert!(found.contains(&"gpt_entry_out_of_range"), "{found:?}");
+    Ok(())
+}
+
+#[test]
+fn each_partition_is_named_in_one_overlap_at_most() -> Result<(), Box<dyn std::error::Error>> {
+    let count = 1024;
+    let layout = inspect_bytes(crowded_gpt(count, LINUX, |_| (34, 2000)))?;
+    let overlaps = codes(&layout)
+        .iter()
+        .filter(|code| **code == "gpt_entries_overlap")
+        .count();
+    assert_eq!(overlaps as u64, count - 1);
+    Ok(())
+}
+
+#[test]
+fn every_overlapping_partition_is_named() -> Result<(), Box<dyn std::error::Error>> {
+    let overlaps = |parts: &[(u64, u64, [u8; 16], &str)]| -> Result<Vec<String>, BlockError> {
+        Ok(inspect_bytes(gpt_image(4096, parts))?
+            .findings
+            .into_iter()
+            .filter(|f| f.code == "gpt_entries_overlap")
+            .map(|f| f.message)
+            .collect())
+    };
+    let nested = [
+        (3000, 3100, LINUX, "in the first"),
+        (2048, 3500, LINUX, "holds the others"),
+        (3600, 3700, LINUX, "alone"),
+        (3200, 3300, LINUX, "in the first too"),
+    ];
+    assert_eq!(
+        overlaps(&nested)?,
+        ["partitions 1 and 2 overlap", "partitions 2 and 4 overlap"]
+    );
+    let apart = [
+        (2048, 2999, LINUX, "touches the next"),
+        (3000, 3100, LINUX, "touches the previous"),
+        (3050, 2000, LINUX, "ends before it starts"),
+    ];
+    assert!(overlaps(&apart)?.is_empty());
     Ok(())
 }
 

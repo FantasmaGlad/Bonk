@@ -16,6 +16,7 @@ use crate::block::{BlockDevice, BlockError};
 use crate::bytes::{u16_le, u32_le, u64_le};
 use crate::read_at::read_range;
 
+pub(crate) use gpt::parse_entries;
 use gpt::{HeaderAndEntries, check_gpt, read_header};
 pub(crate) use gpt_header::{GptHeaderFields, gpt_header_bytes};
 #[cfg(test)]
