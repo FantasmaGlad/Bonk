@@ -179,7 +179,7 @@ gh attestation verify FICHIER --repo FantasmaGlad/Bonk
 
 ## Licence
 
-MIT : [LICENSE](../LICENSE). Licences des fichiers et des logiciels tiers : [LICENSING.md](LICENSING.md).
+MIT, fichiers du logo compris : [LICENSE](../LICENSE). L'usage du nom et du logo de Bonk comme marque est réservé : [TRADEMARK.md](TRADEMARK.md). Licences des fichiers et des logiciels tiers : [LICENSING.md](LICENSING.md).
 
 Signaler une faille comme indiqué dans [SECURITY.fr.md](SECURITY.fr.md). Contributions : [CONTRIBUTING.md](CONTRIBUTING.md). Conduite : [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 

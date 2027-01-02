@@ -1,6 +1,6 @@
 # Licensing
 
-Bonk is under the [MIT license](../LICENSE). This page says how the project declares it, and how it treats the software of others.
+Bonk is under the [MIT license](../LICENSE), the files of its logo included; the use of its name and its logo as a mark is reserved, as [TRADEMARK.md](TRADEMARK.md) says. This page says how the project declares it, and how it treats the software of others.
 
 ## Source files
 
