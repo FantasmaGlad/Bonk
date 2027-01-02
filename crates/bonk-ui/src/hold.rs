@@ -131,7 +131,9 @@ impl Model {
     #[must_use]
     pub fn download_hold(&self) -> Option<Hold> {
         let writing = matches!(self.write, WriteState::Running { .. }) || self.vault.is_busy();
-        if self.one_task && self.vault.reads() {
+        if self.closes() {
+            Some(Hold::Hidden)
+        } else if self.one_task && self.vault.reads() {
             Some(Hold::Reading)
         } else if self.one_task && writing {
             Some(Hold::Writing)

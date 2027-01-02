@@ -18,7 +18,7 @@ use crate::job::translate::guarded;
 use crate::job::translate::support_lost;
 use crate::job::types::{Deps, JobError, SCHEMA_VERSION, Target, TargetInfo, TraceIo, fail};
 use crate::job::verify::drop_cache_before_verify;
-use crate::job::write::{changed_image, require_confirmation};
+use crate::job::write::{announce, changed_image, require_confirmation};
 
 use super::*;
 
@@ -196,7 +196,7 @@ pub fn vault_add(
     let (name, size, kind) = vault_source(&job.source, job.name.as_deref(), &job.families)?;
     require_confirmation("vault add", job.yes || job.force)?;
     let request = OpenRequest::read_write(job.options, job.elevation, job.trace_io, None);
-    let (mut device, info, plan) = open_vault(&job.target, &request, job.force, deps)?;
+    let (mut device, info, plan) = open_vault(&job.target, &request, job.force, deps, progress)?;
     refuse_unknown_family(&*device, &plan, &name, &kind)?;
     let _awake = keep_awake(&info, deps, "Adding a file to a vault");
     let mut file = std::fs::File::open(&job.source).map_err(|e| {
@@ -205,6 +205,7 @@ pub fn vault_add(
             format!("{}: {e}", job.source.display()),
         )
     })?;
+    announce(Phase::Write, Some(size), deps, progress)?;
     let mut report = guarded(deps, progress);
     log::info!(target: "bonk::write", name = name.as_str(), bytes = size; "vault add starting");
     let image = NewImage {
@@ -301,7 +302,9 @@ pub(super) fn add_and_verify(
 pub fn vault_remove(job: &VaultRemoveJob, deps: &Deps<'_>) -> Result<VaultRemoveDone, JobError> {
     require_confirmation("vault remove", job.yes || job.force)?;
     let request = OpenRequest::read_write(job.options, job.elevation, job.trace_io, None);
-    let (mut device, info, plan) = open_vault(&job.target, &request, job.force, deps)?;
+    let (mut device, info, plan) = open_vault(&job.target, &request, job.force, deps, &mut |_| {
+        Control::Continue
+    })?;
     let freed = vault::remove_image(&mut *device, &plan, &job.name).map_err(edit_error)?;
     flush(&mut *device)?;
     log::info!(target: "bonk::write", name = job.name.as_str(); "vault remove finished");

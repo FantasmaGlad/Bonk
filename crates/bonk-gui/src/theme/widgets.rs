@@ -33,6 +33,23 @@ pub(crate) fn primary_button(_theme: &Theme, status: button::Status) -> button::
     }
 }
 
+pub(crate) fn warn_button(_theme: &Theme, status: button::Status) -> button::Style {
+    let c = colors();
+    button::Style {
+        background: Some(
+            if pressed(status) {
+                c.warn_soft
+            } else {
+                c.surface
+            }
+            .into(),
+        ),
+        text_color: c.warn,
+        border: border(c.warn, 1.0),
+        ..button::Style::default()
+    }
+}
+
 pub(crate) fn card_button(selected: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     card(selected, false)
 }

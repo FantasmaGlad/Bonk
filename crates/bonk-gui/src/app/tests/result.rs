@@ -36,10 +36,14 @@ fn result_stays_until_closed() {
         message: "drive unplugged".into(),
     })));
     let _ = app.update(Message::Loaded(Ok(Vec::new())));
-    assert!(shows(
-        &app,
-        "ÉCHEC : Échec de l'écriture [E4001]. Drive unplugged. Voir « bonk explain E4001 »."
-    ));
+    for line in [
+        "ÉCHEC : Échec de l'écriture.",
+        "Le disque est incomplet et ne démarrera pas. Réécrivez-le en entier avant de l'utiliser.",
+        "Drive unplugged [E4001]",
+        "Voir « bonk explain E4001 ».",
+    ] {
+        assert!(shows(&app, line), "{line}");
+    }
     assert!(matches!(app.write, WriteState::Finished { .. }));
     let _ = app.update(Message::Select("sata-free".to_owned()));
     assert!(matches!(app.write, WriteState::Finished { .. }));
@@ -69,6 +73,7 @@ fn closing_the_result_does_not_reopen_the_panel() {
         gpt_repaired: false,
         secure_boot: None,
         bios_boot: false,
+        boots: false,
     })));
     let _ = app.update(Message::DismissWrite);
     assert!(matches!(app.write, WriteState::Idle), "{:?}", app.write);

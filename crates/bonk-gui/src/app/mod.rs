@@ -88,6 +88,8 @@ fn snap(id: &'static str, y: f32) -> Task<Message> {
 }
 
 impl App {
+    pub(crate) const ASKS_BEFORE_CLOSING: bool = true;
+
     pub(crate) fn new(start: Start) -> (Self, Task<Message>) {
         let program = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("bonk"));
         let (mut app, effects) = Self::started(start, crate::locale::detect(), program);
@@ -181,9 +183,12 @@ impl App {
                 Task::run(transfer::spawn(&self.program, &args), Message::Write)
             }
             Effect::CancelWrite(pid) => {
-                transfer::cancel(pid);
-                Task::none()
+                Task::perform(off_thread(move || transfer::cancel(pid)), move |sent| {
+                    (sent == Some(true)).then_some(Message::StopSent(pid))
+                })
+                .and_then(Task::done)
             }
+            Effect::Exit => iced::exit(),
             Effect::ScrollList(y) => snap(LIST, y),
             Effect::ScrollMenu(y) => snap(view::menu::MENU, y),
             Effect::RunVault(args) => Task::run(transfer::spawn(&self.program, &args), |event| {
@@ -325,6 +330,9 @@ impl App {
                 _ => None,
             }),
         ];
+        if Self::ASKS_BEFORE_CLOSING {
+            subscriptions.push(iced::window::close_requests().map(|_| Message::CloseRequested));
+        }
         if self.counts_down() {
             subscriptions
                 .push(iced::time::every(Duration::from_millis(500)).map(|_| Message::Clock));

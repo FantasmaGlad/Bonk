@@ -6,7 +6,7 @@ use bonk_hal::{Disk, Lang, format_size};
 use iced::Element;
 use iced::widget::{button, column, progress_bar, row, text};
 
-use bonk_ui::outcome;
+use bonk_ui::stop::Job;
 use bonk_ui::text as phrases;
 use bonk_ui::vault::{VaultAction, VaultConfirmation, VaultWords};
 
@@ -14,7 +14,7 @@ use crate::theme;
 
 use super::super::{App, Message, VaultMessage, VaultState};
 use super::steady::{Place, steady};
-use super::{boxed, reason, warning};
+use super::{boxed, reason, report, warning};
 
 fn action_button<'a>(
     label: impl text::IntoFragment<'a>,
@@ -51,18 +51,14 @@ impl App {
                 total,
                 rate,
                 ..
-            } => busy(
-                lang,
-                *action,
-                phase.map(|phase| (phase, *done, *total, *rate)),
-            ),
+            } => self.busy(*action, phase.map(|phase| (phase, *done, *total, *rate))),
             VaultState::NotVault { .. } => self.not_a_vault(&words),
             VaultState::Confirming { .. } => {
                 confirming(lang, self.vault_confirmation()?, &self.erase_vault)
             }
             VaultState::Ready { images, .. } => self.ready(&words, images),
             VaultState::Finished { outcome, .. } => column![
-                text(outcome::message_with_explain(lang, outcome)).size(13),
+                report(self.vault_report()?.explained(lang, outcome)),
                 action_button("OK", Some(VaultMessage::Back), true),
             ]
             .spacing(8)
@@ -88,6 +84,33 @@ impl App {
     ) -> Element<'a, Message> {
         let allowed = self.vault_allows(action);
         action_button(label, allowed.then_some(message), primary)
+    }
+
+    fn busy<'a>(
+        &self,
+        action: VaultAction,
+        progress: Option<(Phase, u64, Option<u64>, f64)>,
+    ) -> Element<'a, Message> {
+        let lang = self.lang;
+        let mut panel = column![text(VaultWords::busy(lang, action)).size(13)].spacing(8);
+        if let Some((phase, done, total, rate)) = progress {
+            let (line, fraction) = phrases::progress(lang, phase, done, total, rate);
+            panel = panel
+                .push(text(line).size(13))
+                .push(progress_bar(0.0..=1.0, fraction).girth(14));
+        }
+        if action == VaultAction::List {
+            return panel.into();
+        }
+        let free = !self.stopping(Job::Vault);
+        panel
+            .push(text(self.plugged_note(Job::Vault)).size(13))
+            .push(action_button(
+                self.cancel_label(Job::Vault),
+                free.then_some(VaultMessage::Cancel),
+                true,
+            ))
+            .into()
     }
 
     fn not_a_vault<'a>(&self, words: &VaultWords) -> Element<'a, Message> {
@@ -148,28 +171,6 @@ fn close<'a>(lang: Lang) -> Element<'a, Message> {
         Some(VaultMessage::Close),
         false,
     )
-}
-
-fn busy<'a>(
-    lang: Lang,
-    action: VaultAction,
-    progress: Option<(Phase, u64, Option<u64>, f64)>,
-) -> Element<'a, Message> {
-    let mut panel = column![text(VaultWords::busy(lang, action)).size(13)].spacing(8);
-    if let Some((phase, done, total, rate)) = progress {
-        let (line, fraction) = phrases::progress(lang, phase, done, total, rate);
-        panel = panel
-            .push(text(line).size(13))
-            .push(progress_bar(0.0..=1.0, fraction).girth(14));
-    }
-    if action != VaultAction::List {
-        panel = panel.push(action_button(
-            lang.pick("Cancel", "Annuler"),
-            Some(VaultMessage::Cancel),
-            true,
-        ));
-    }
-    panel.into()
 }
 
 fn confirming<'a>(lang: Lang, asked: VaultConfirmation, place: &'a Place) -> Element<'a, Message> {

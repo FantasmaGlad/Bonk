@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use bonk_hal::Lang;
 use bonk_ui::model::{Message, Model};
 use bonk_ui::settings::{LangChoice, Screen, SettingsMessage, ThemeChoice};
+use bonk_ui::stop::Job;
 use serde_json::{Value, json};
 
 use crate::screen::{MODEL, lock};
@@ -158,9 +159,17 @@ fn set_language(model: &mut Model, lang: &str, system_french: bool) {
 }
 
 #[must_use]
-pub fn notice() -> String {
-    let model = lock(&MODEL);
-    model.notice().map_or_else(
+pub fn notice(job: &str) -> String {
+    notice_in(&lock(&MODEL), job)
+}
+
+pub(crate) fn notice_in(model: &Model, job: &str) -> String {
+    let job = match job {
+        "vault" => Job::Vault,
+        "download" => Job::Download,
+        _ => Job::Write,
+    };
+    model.notice_of(job).map_or_else(
         || "null".to_owned(),
         |notice| {
             json!({

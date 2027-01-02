@@ -3,7 +3,7 @@
 
 use bonk_hal::{Lang, format_size};
 
-use crate::errors::failure_text;
+use crate::errors::technical;
 use crate::event::{Outcome, VaultDone};
 
 #[must_use]
@@ -13,11 +13,10 @@ pub fn message(lang: Lang, outcome: &Outcome) -> String {
             bytes,
             verified,
             cache_kept,
-            gpt_repaired,
-            secure_boot,
             bios_boot,
+            ..
         } => format!(
-            "{} {} {}{}{}{}.{}",
+            "{} {} {}{}{}.",
             lang.pick("WRITE FINISHED:", "ÉCRITURE TERMINÉE :"),
             format_size(*bytes, lang),
             lang.pick("written", "écrits"),
@@ -29,21 +28,13 @@ pub fn message(lang: Lang, outcome: &Outcome) -> String {
                     ", relus et vérifiés (avertissement : cache du système non vidé, la relecture a pu lire la mémoire et non le disque)",
                 ),
             },
-            if *gpt_repaired {
-                lang.pick(", backup GPT repaired", ", GPT de secours réparé")
-            } else {
-                ""
-            },
             if *bios_boot {
                 lang.pick(", boots in BIOS and UEFI", ", démarre en BIOS et en UEFI")
             } else {
                 ""
             },
-            secure_boot
-                .as_ref()
-                .map_or_else(String::new, |signer| secure_boot_text(lang, signer)),
         ),
-        Outcome::Failed { code, message } => failure_text(lang, code.as_deref(), message),
+        Outcome::Failed { message, .. } => technical(message),
         Outcome::Vault(done) => vault_message(lang, done),
         Outcome::Burned(done) => crate::burn::message(lang, done),
         Outcome::Downloaded { bytes, .. } => format!(
@@ -92,22 +83,23 @@ pub fn vault_message(lang: Lang, done: &VaultDone) -> String {
     }
 }
 
-#[must_use]
-pub fn message_with_explain(lang: Lang, outcome: &Outcome) -> String {
-    let text = message(lang, outcome);
-    match outcome {
-        Outcome::Failed {
-            code: Some(code), ..
-        } => match lang {
-            Lang::En => format!("{text}: see \"bonk explain {code}\""),
-            Lang::Fr => format!("{text}. Voir « bonk explain {code} »."),
-        },
-        _ => text,
-    }
-}
-
-fn secure_boot_text(lang: Lang, signer: &bonk_core::pe::Signer) -> String {
-    format!(" {}", secure_boot_sentence(lang, signer))
+pub(crate) fn done_details(lang: Lang, outcome: &Outcome) -> Vec<String> {
+    let Outcome::Done {
+        gpt_repaired,
+        secure_boot,
+        ..
+    } = outcome
+    else {
+        return Vec::new();
+    };
+    let gpt = gpt_repaired.then(|| {
+        lang.pick("Backup GPT repaired.", "GPT de secours réparé.")
+            .to_owned()
+    });
+    let signer = secure_boot
+        .as_ref()
+        .map(|signer| secure_boot_sentence(lang, signer));
+    gpt.into_iter().chain(signer).collect()
 }
 
 pub(crate) fn secure_boot_sentence(lang: Lang, signer: &bonk_core::pe::Signer) -> String {
@@ -131,7 +123,7 @@ pub(crate) fn secure_boot_sentence(lang: Lang, signer: &bonk_core::pe::Signer) -
         ),
         (Lang::Fr, Signer::Other(name)) => format!(
             "{} : avec Secure Boot, dépend de ce que le PC accepte",
-            named(name)
+            named(&Signer::shown(name))
         ),
         (Lang::Fr, Signer::Unsigned) => {
             "chargeur non signé : refusé quand Secure Boot est actif".to_owned()
@@ -149,6 +141,11 @@ mod tests {
 
     use super::*;
 
+    fn shown(lang: Lang, outcome: &Outcome) -> String {
+        let details = done_details(lang, outcome).join(" ");
+        format!("{} {details}", message(lang, outcome))
+    }
+
     fn windows(signer: Signer) -> Outcome {
         Outcome::Done {
             bytes: 7 << 30,
@@ -157,17 +154,18 @@ mod tests {
             gpt_repaired: false,
             secure_boot: Some(signer),
             bios_boot: false,
+            boots: false,
         }
     }
 
     #[test]
     fn secure_boot_sentence_follows_the_language() {
-        let fr = message(Lang::Fr, &windows(Signer::WindowsProductionPca2011));
+        let fr = shown(Lang::Fr, &windows(Signer::WindowsProductionPca2011));
         assert!(
             fr.contains("Secure Boot : chargeur dont le certificat nomme Microsoft Windows Production PCA 2011, signature non contrôlée"),
             "{fr}"
         );
-        let en = message(Lang::En, &windows(Signer::WindowsProductionPca2011));
+        let en = shown(Lang::En, &windows(Signer::WindowsProductionPca2011));
         assert!(
             en.contains(
                 "Secure Boot: loader whose certificate names Microsoft Windows Production PCA 2011, signature not checked"
@@ -175,7 +173,7 @@ mod tests {
             "{en}"
         );
         assert!(!en.contains(" :"), "{en}");
-        let unsigned = message(Lang::Fr, &windows(Signer::Unsigned));
+        let unsigned = shown(Lang::Fr, &windows(Signer::Unsigned));
         assert!(unsigned.contains("chargeur non signé"), "{unsigned}");
     }
 
@@ -230,29 +228,6 @@ mod tests {
     }
 
     #[test]
-    fn bonk_explain_pointer_is_for_desktop_only() {
-        let failure = crate::event::parse_failure("", "signal 9");
-        for lang in [Lang::En, Lang::Fr] {
-            let phone = message(lang, &failure);
-            assert!(
-                phone.contains("[E4001]") && !phone.contains("bonk explain"),
-                "{phone}"
-            );
-            assert!(message_with_explain(lang, &failure).contains("bonk explain E4001"));
-        }
-    }
-
-    #[test]
-    fn stop_without_a_message_follows_the_language() {
-        let failure = crate::event::parse_failure("", "signal 9");
-        let en = message(Lang::En, &failure);
-        assert!(!en.contains("processus"), "{en}");
-        assert!(en.contains("[E4001]"), "{en}");
-        let fr = message(Lang::Fr, &failure);
-        assert!(fr.contains("[E4001]"), "{fr}");
-    }
-
-    #[test]
     fn signer_reads_from_the_bonk_write_result() {
         for signer in [
             Signer::WindowsUefiCa2023,
@@ -289,7 +264,16 @@ mod tests {
         let Some(crate::event::Event::Finished(done)) = crate::event::parse_line(&line) else {
             panic!("{line}");
         };
-        assert!(message(Lang::En, &done).contains("CA 2011 and CA 2023, Microsoft's third-party"));
-        assert!(message(Lang::Fr, &done).contains("CA 2011 et CA 2023, l'autorité tierce"));
+        assert!(shown(Lang::En, &done).contains("CA 2011 and CA 2023, Microsoft's third-party"));
+        assert!(shown(Lang::Fr, &done).contains("CA 2011 et CA 2023, l'autorité tierce"));
+    }
+
+    #[test]
+    fn a_name_of_the_certificate_cannot_drive_the_screen() {
+        let signer = Signer::Other("Evil\u{1b}[2J\u{202e}CA".to_owned());
+        for lang in [Lang::En, Lang::Fr] {
+            let sentence = secure_boot_sentence(lang, &signer);
+            assert!(sentence.contains(" Evil[2JCA"), "{sentence:?}");
+        }
     }
 }

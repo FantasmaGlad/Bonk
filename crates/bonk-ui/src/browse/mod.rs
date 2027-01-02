@@ -112,7 +112,7 @@ impl Model {
             BrowseMessage::Write(id) => return self.write_from_catalog(id, false),
             BrowseMessage::WriteAnyway(id) => return self.write_from_catalog(id, true),
             BrowseMessage::Download(id) => return self.start_download(id),
-            BrowseMessage::CancelDownload => return self.cancel_download(),
+            BrowseMessage::CancelDownload => return self.stop(crate::stop::Job::Download),
             BrowseMessage::DownloadEvent(event) => return self.download_event(event),
             BrowseMessage::DismissDownload => {
                 if !self
@@ -209,4 +209,4 @@ impl Model {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

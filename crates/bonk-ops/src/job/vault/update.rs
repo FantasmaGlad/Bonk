@@ -3,6 +3,7 @@
 
 use bonk_core::format::{FormatError, Ids};
 use bonk_core::vault::{self, GrubInfo, VaultBoot};
+use bonk_core::write::{Control, Phase, Progress};
 use bonk_hal::{Access, Elevation, FilterOptions};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -44,7 +45,11 @@ pub struct VaultUpdateDone {
     pub verified: bool,
 }
 
-pub fn vault_update(job: &VaultUpdateJob, deps: &Deps<'_>) -> Result<VaultUpdateDone, JobError> {
+pub fn vault_update(
+    job: &VaultUpdateJob,
+    deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<VaultUpdateDone, JobError> {
     let dry_run = !vault_writes(job.dry_run, job.yes, job.force);
     let request = OpenRequest {
         access: if dry_run {
@@ -54,7 +59,7 @@ pub fn vault_update(job: &VaultUpdateJob, deps: &Deps<'_>) -> Result<VaultUpdate
         },
         ..OpenRequest::read_write(job.options, job.elevation, job.trace_io, None)
     };
-    let (mut device, info, plan) = open_vault(&job.target, &request, job.force, deps)?;
+    let (mut device, info, plan) = open_vault(&job.target, &request, job.force, deps, progress)?;
     let up_to_date = vault::boot_matches(&*device, &plan, &job.boot).map_err(read_error)?;
     let block_size = device.block_size();
     let done = |event, updated, verified, target| VaultUpdateDone {
@@ -79,15 +84,25 @@ pub fn vault_update(job: &VaultUpdateJob, deps: &Deps<'_>) -> Result<VaultUpdate
     if (deps.io.cancelled)() {
         return Err(fail(Code::Cancelled, "cancelled before updating the vault"));
     }
-    let ids = Ids::from_seed(&fresh_seed(&info.path));
+    let _ = progress(&Progress::begun(Phase::Write, None));
     log::info!(target: "bonk::write", target_path = info.path.as_str(); "vault update starting");
-    vault::write_boot(&mut *device, &plan, &ids, &job.boot).map_err(init_error)?;
+    write_and_read_back(&mut *device, &plan, &job.boot, &info.path)?;
+    log::info!(target: "bonk::write", "vault update finished");
+    Ok(done("result", true, true, info))
+}
+
+fn write_and_read_back(
+    device: &mut dyn BlockDevice,
+    plan: &VaultPlan,
+    boot: &VaultBoot,
+    path: &str,
+) -> Result<(), JobError> {
+    let ids = Ids::from_seed(&fresh_seed(path));
+    vault::write_boot(device, plan, &ids, boot).map_err(init_error)?;
     device
         .flush()
         .map_err(|e| init_error(FormatError::Device(e)))?;
-    drop_cache_before_verify(&mut *device);
-    vault::verify_boot(&*device, &plan, &ids, &job.boot)
-        .map_err(|e| read_back_error(e, "the boot partition"))?;
-    log::info!(target: "bonk::write", "vault update finished");
-    Ok(done("result", true, true, info))
+    drop_cache_before_verify(device);
+    vault::verify_boot(device, plan, &ids, boot)
+        .map_err(|e| read_back_error(e, "the boot partition"))
 }

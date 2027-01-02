@@ -69,7 +69,7 @@ fn add(
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<VaultAddDone, JobError> {
-    let (source, expected_sha256) = source(args, deps, progress)?;
+    let (source, expected_sha256) = source(args, access, deps, progress)?;
     let job = VaultAddJob {
         target: args.common.target(),
         source,
@@ -97,6 +97,7 @@ fn families(
 
 fn source(
     args: &AddArgs,
+    access: &catalog::Access,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<(PathBuf, Option<String>), JobError> {
@@ -115,6 +116,6 @@ fn source(
         cache_dir: args.cache_dir.as_deref(),
         destination: Destination::Vault,
     };
-    let kept = download::fetch_checked(&request, deps, progress)?;
+    let kept = download::fetch_checked(&request, access, deps, progress)?;
     Ok((PathBuf::from(kept.path), Some(kept.sha256)))
 }

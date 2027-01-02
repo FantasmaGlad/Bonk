@@ -42,6 +42,9 @@ pub fn ui_event(message: &Message) -> Option<(&'static str, String)> {
         Message::ToggleAdvanced => ("click_advanced", String::new()),
         Message::StartWrite => ("click_write", String::new()),
         Message::CancelWrite => ("click_cancel_write", String::new()),
+        Message::CloseRequested => ("close_window", String::new()),
+        Message::KeepGoing => ("click_keep_going", String::new()),
+        Message::CancelAndClose => ("click_cancel_and_close", String::new()),
         Message::DismissWrite => ("click_close_write", String::new()),
         Message::ConfirmInternal => ("click_confirm_internal", String::new()),
         Message::CloseInternal => ("click_close_internal", String::new()),
@@ -56,6 +59,7 @@ pub fn ui_event(message: &Message) -> Option<(&'static str, String)> {
         | Message::Inspected(..)
         | Message::Loaded(_)
         | Message::Write(_)
+        | Message::StopSent(_)
         | Message::CatalogLoaded(_)
         | Message::CatalogStopped => return None,
     })

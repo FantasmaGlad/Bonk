@@ -35,4 +35,4 @@ pub use vault::{
     vault_list, vault_remove, vault_update, vault_writes,
 };
 pub use verify::{VerifyJob, verify};
-pub use write::{WriteJob, normalize_sha256, precheck, write};
+pub use write::{WriteJob, announce, normalize_sha256, precheck, write};

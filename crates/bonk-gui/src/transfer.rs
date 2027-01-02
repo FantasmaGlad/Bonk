@@ -4,6 +4,7 @@
 use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 #[cfg(test)]
 use bonk_ui::event::write_args;
@@ -74,10 +75,20 @@ fn relay(stdout: impl Read, sender: &UnboundedSender<Event>) -> Option<Outcome> 
     result
 }
 
-pub(crate) fn cancel(pid: u32) {
-    if let Err(error) = bonk_hal::interrupt::stop_process(pid) {
-        log::warn!(target: "bonk::gui", pid = pid, error = error.to_string().as_str(); "write process not stopped");
+const STOP_TRIES: u32 = if cfg!(windows) { 100 } else { 1 };
+const STOP_PAUSE: Duration = Duration::from_millis(100);
+
+pub(crate) fn cancel(pid: u32) -> bool {
+    for attempt in 1..=STOP_TRIES {
+        match bonk_hal::interrupt::stop_process(pid) {
+            Ok(()) => return true,
+            Err(error) if attempt == STOP_TRIES => {
+                log::warn!(target: "bonk::gui", pid = pid, error = error.to_string().as_str(); "write process not stopped");
+            }
+            Err(_) => std::thread::sleep(STOP_PAUSE),
+        }
     }
+    false
 }
 
 #[cfg(test)]
@@ -167,6 +178,7 @@ mod tests {
                 gpt_repaired: false,
                 secure_boot: None,
                 bios_boot: false,
+                boots: false,
             }))
         );
         assert_eq!(parse_line("not json"), None);
@@ -243,6 +255,7 @@ mod tests {
                 gpt_repaired: true,
                 secure_boot: None,
                 bios_boot: false,
+                boots: false,
             }))
         );
         assert_eq!(
@@ -298,7 +311,7 @@ mod tests {
             }
         })
         .expect("the process starts");
-        cancel(pid);
+        assert!(cancel(pid));
         let end = iced::futures::executor::block_on(stream.collect::<Vec<_>>());
         assert!(matches!(
             end.last(),

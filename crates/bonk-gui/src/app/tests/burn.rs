@@ -6,9 +6,9 @@ use bonk_ui::burn::Burned;
 
 use super::*;
 
-const BURNER: &str = "usb-HL-DT-ST_DVDRAM_GP57";
+pub(super) const BURNER: &str = "usb-HL-DT-ST_DVDRAM_GP57";
 
-fn burner() -> DriveInfo {
+pub(super) fn burner() -> DriveInfo {
     DriveInfo {
         id: BURNER.to_owned(),
         path: "/dev/sr0".to_owned(),

@@ -80,11 +80,21 @@ internal fun Warning(text: String) {
 @Composable
 internal fun Running(panel: RunningPanel, send: (ToRust) -> Unit) {
     Boxed {
+        listOf(panel.image, panel.target).filter { it.isNotEmpty() }.forEach { Body(it) }
+        Small(panel.note, LocalPalette.current.ink)
         Step(panel)
-        Small(stringResource(R.string.do_not_unplug))
+        Small(stringResource(R.string.can_leave))
         ProgressBar(panel.fraction)
-        Primary(panel.cancel) { send(Cancel) }
+        Primary(panel.cancel, enabled = panel.cancelEnabled) { send(Cancel) }
     }
+}
+
+@Composable
+internal fun Report(report: ReportView) {
+    Body(report.title)
+    report.state?.let { Body(it) }
+    report.next?.let { Body(it) }
+    report.details.forEach { Small(it) }
 }
 
 @Composable

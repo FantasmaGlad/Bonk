@@ -10,17 +10,18 @@ use bonk_core::format::FormatError;
 use bonk_core::format::fat32::tree::MAX_FILE_BYTES;
 use bonk_core::format::table::{self, PartitionPlan, TableKind};
 use bonk_core::pe::{Machine, Signer};
-use bonk_core::write::{Control, Progress};
+use bonk_core::write::{Control, Phase, Progress};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::Target;
+use super::advance::reading_back;
 use super::source::ImageFile;
 use super::target::{Chosen, OpenRequest, reread_table};
 use super::target::{OpenedForWriting, open_for_writing};
 use super::translate::{guarded, support_lost};
 use super::types::{Deps, JobError, TargetInfo, fail};
-use super::write::WriteJob;
+use super::write::{WriteJob, announce};
 use crate::errors::Code;
 
 mod copy;
@@ -123,6 +124,16 @@ fn format_failure(code: Code, error: FormatError) -> JobError {
     }
 }
 
+fn read_back_failure(error: FormatError) -> JobError {
+    match error {
+        FormatError::Source(err) if err.kind() == io::ErrorKind::Interrupted => fail(
+            Code::Cancelled,
+            "cancelled while reading back: the drive is written, not checked",
+        ),
+        other => format_failure(Code::VerifyMismatch, other),
+    }
+}
+
 fn partition_plan(size: u64, block: u32, kind: TableKind) -> Result<PartitionPlan, JobError> {
     table::plan(size, block, kind).map_err(|error| match error {
         FormatError::TooLarge(what) => fail(Code::FormatFailed, what),
@@ -139,13 +150,13 @@ pub(super) fn run(
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<ExtractDone, JobError> {
-    let size_hint = prepared
-        .describe(job.table, DEFAULT_BLOCK_SIZE)
-        .bytes
-        .saturating_mul(2)
-        .max(MIN_SIMULATED);
+    let bytes = prepared.describe(job.table, DEFAULT_BLOCK_SIZE).bytes;
+    let size_hint = bytes.saturating_mul(2).max(MIN_SIMULATED);
     let request =
         OpenRequest::read_write(job.options, job.elevation, job.trace_io, Some(size_hint));
+    if chosen.disk().is_some() {
+        announce(Phase::Authorize, Some(bytes), deps, progress)?;
+    }
     let OpenedForWriting {
         mut device,
         info,
@@ -153,12 +164,19 @@ pub(super) fn run(
         ids,
         ..
     } = open_for_writing(chosen, &request, deps, "extracting")?;
+    announce(Phase::Write, Some(bytes), deps, progress)?;
     let (layout, volume, extraction) = write_volume(&mut *device, prepared, job.table, &ids)?;
     let write_failure = |e| format_failure(Code::WriteFailed, e);
     let total = layout.data_bytes();
-    let mut report = guarded(deps, progress);
     let started = Instant::now();
-    let sums = write_files(&mut *device, &layout, prepared, file, started, &mut report)?;
+    let sums = write_files(
+        &mut *device,
+        &layout,
+        prepared,
+        file,
+        started,
+        &mut guarded(deps, progress),
+    )?;
     layout
         .finish(&mut *device, &volume)
         .map_err(write_failure)?;
@@ -173,6 +191,7 @@ pub(super) fn run(
         kind: job.table,
         ids: &ids,
     };
+    reading_back(total, progress);
     let verify = verify_all(
         &mut *device,
         &written,
@@ -180,7 +199,7 @@ pub(super) fn run(
         &volume,
         &sums,
         total,
-        &mut report,
+        &mut guarded(deps, progress),
     )?;
     drop(device);
     if matches!(job.target, Target::Disk(_)) {

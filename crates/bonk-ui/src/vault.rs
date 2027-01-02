@@ -7,14 +7,17 @@ use std::time::Instant;
 use bonk_core::write::Phase;
 
 use crate::command::tor_args;
-use crate::event::{Event, Outcome, VaultDone};
+use crate::event::{Event, Outcome};
 use crate::model::{Effect, Effects, Model};
+use crate::stop::Job;
 
 mod confirm;
+mod left;
 mod target;
 mod words;
 
 pub use confirm::VaultConfirmation;
+pub use left::Left;
 pub use words::VaultWords;
 
 const NOT_A_VAULT: &str = "E7003";
@@ -180,6 +183,9 @@ impl Model {
         args.extend(tor_args(self.proxy()));
         log::info!(target: "bonk::gui", action = action.name(); "vault command");
         self.remember_vault_disk(&disk_id);
+        if action != VaultAction::List {
+            self.last_job = Some(Job::Vault);
+        }
         self.vault = VaultState::Busy {
             disk_id,
             action,
@@ -234,10 +240,7 @@ impl Model {
             }
             VaultMessage::Picked(path) => self.on_vault_image(path),
             VaultMessage::Update => self.on_ready_vault(VaultAction::Update, None),
-            VaultMessage::Cancel => match &self.vault {
-                VaultState::Busy { pid: Some(pid), .. } => vec![Effect::CancelWrite(*pid)],
-                _ => Vec::new(),
-            },
+            VaultMessage::Cancel => self.stop(Job::Vault),
             VaultMessage::Event(event) => self.on_vault_event(event),
             VaultMessage::Close | VaultMessage::Prepare | VaultMessage::Browse => Vec::new(),
         }
@@ -291,19 +294,21 @@ impl Model {
 
     fn on_vault_event(&mut self, event: Event) -> Effects {
         let VaultState::Busy {
-            disk_id,
-            action,
             pid,
             phase,
             done,
             total,
             rate,
+            ..
         } = &mut self.vault
         else {
             return Vec::new();
         };
         match event {
-            Event::Started(new) => *pid = Some(new),
+            Event::Started(new) => {
+                *pid = Some(new);
+                return self.process_known(Job::Vault);
+            }
             Event::Progress {
                 phase: p,
                 done: d,
@@ -311,26 +316,7 @@ impl Model {
                 rate: r,
                 ..
             } => (*phase, *done, *total, *rate) = (Some(p), d, t, r),
-            Event::Finished(outcome) => {
-                let repartitioned = *action == VaultAction::Prepare;
-                let disk_id = disk_id.clone();
-                log::info!(target: "bonk::gui", outcome = format!("{outcome:?}").as_str(); "vault command finished");
-                self.vault = match (*action, outcome) {
-                    (VaultAction::List, Outcome::Vault(VaultDone::Listed(images))) => {
-                        VaultState::Ready { disk_id, images }
-                    }
-                    (VaultAction::List, Outcome::Failed { code, .. })
-                        if code.as_deref() == Some(NOT_A_VAULT) =>
-                    {
-                        VaultState::NotVault { disk_id }
-                    }
-                    (_, outcome) => VaultState::Finished { disk_id, outcome },
-                };
-                self.follow_selection();
-                if repartitioned {
-                    return self.reload();
-                }
-            }
+            Event::Finished(outcome) => return self.vault_ended(outcome),
         }
         Vec::new()
     }
@@ -367,5 +353,7 @@ impl Model {
     }
 }
 
+#[cfg(test)]
+mod left_tests;
 #[cfg(test)]
 mod tests;

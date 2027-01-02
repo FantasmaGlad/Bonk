@@ -6,7 +6,7 @@ use crate::catalog::{Choice, ChoiceSource};
 use crate::event::{Event, Outcome};
 use crate::model::{Effect, Message};
 
-fn debian() -> System {
+pub(crate) fn debian() -> System {
     let download = |id: &str| Choice {
         id: id.to_owned(),
         name: "Debian".to_owned(),
@@ -228,4 +228,31 @@ fn in_incognito_a_download_goes_through_tor() {
         )),
         "{effects:?}"
     );
+}
+
+#[test]
+fn a_download_asked_to_stop_ends_as_stopped_however_its_process_ends() {
+    let mut model = Model {
+        catalog: CatalogState::Ready(vec![debian()]),
+        ..Model::default()
+    };
+    let _ = browse(BrowseMessage::OpenSystem("Debian".to_owned()), &mut model);
+    let _ = browse(
+        BrowseMessage::Download("debian-live".to_owned()),
+        &mut model,
+    );
+    assert!(browse(BrowseMessage::CancelDownload, &mut model).is_empty());
+    assert_eq!(
+        browse(BrowseMessage::DownloadEvent(Event::Started(9)), &mut model),
+        [Effect::CancelWrite(9)]
+    );
+    let killed = crate::event::parse_failure("", "signal: 15 (SIGTERM)");
+    let _ = browse(
+        BrowseMessage::DownloadEvent(Event::Finished(killed)),
+        &mut model,
+    );
+    assert!(matches!(
+        &model.browse.download,
+        Some(DownloadState::Finished { outcome: Outcome::Failed { code: Some(code), .. }, .. }) if code == "E4003"
+    ));
 }

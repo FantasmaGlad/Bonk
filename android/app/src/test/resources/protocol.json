@@ -755,10 +755,14 @@
       "panel": {
         "awaits_disc": false,
         "cancel": "Annuler",
+        "cancel_enabled": true,
         "disc": null,
         "fraction": 0.25,
+        "image": "Image : x.iso",
         "kind": "running",
-        "line": "Écriture : 1,0 Mo sur 4,1 Mo  (1,0 Mo/s)"
+        "line": "Écriture : 1,0 Mo sur 4,1 Mo  (1,0 Mo/s)",
+        "note": "Ne le débranchez pas avant le résultat.",
+        "target": "Disque : UDisk, 32,0 Go"
       },
       "running": true,
       "settings": null,
@@ -796,7 +800,14 @@
       "panel": {
         "close": "Fermer",
         "kind": "finished",
-        "message": "ÉCHEC : L'identité du disque a changé avant l'écriture [E2002]. The drive changed"
+        "report": {
+          "details": [
+            "The drive changed [E2002]"
+          ],
+          "next": null,
+          "state": "Le disque est incomplet et ne démarrera pas. Réécrivez-le en entier avant de l'utiliser.",
+          "title": "ÉCHEC : L'identité du disque a changé avant l'écriture."
+        }
       },
       "running": false,
       "settings": null,
@@ -1430,10 +1441,14 @@
       "panel": {
         "awaits_disc": true,
         "cancel": "Annuler",
+        "cancel_enabled": true,
         "disc": "Disque 2 sur 3",
         "fraction": 0.0,
+        "image": "Image : x.iso",
         "kind": "running",
-        "line": "Insérez le disque vierge suivant..."
+        "line": "Insérez le disque vierge suivant...",
+        "note": "Ne le débranchez pas avant le résultat.",
+        "target": "Graveur : HL-DT-ST DVDRAM GP65NB60"
       },
       "running": true,
       "settings": null,

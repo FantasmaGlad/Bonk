@@ -18,6 +18,8 @@ mod guard_tests;
 mod refusal;
 mod report;
 #[cfg(test)]
+mod stop_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod trial_tests;
@@ -28,7 +30,7 @@ mod verify_tests;
 
 use std::path::{Path, PathBuf};
 
-use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Progress};
+use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Phase, Progress};
 use bonk_hal::{Access, Elevation};
 pub use bonk_optical::{BurnOptions, OptionRefusal, test_discs};
 use bonk_optical::{Burner, Drive, OpticalError};
@@ -139,6 +141,9 @@ pub fn burn(
         let read_back = done
             .verified
             .then_some((done.source.format, done.sha256.as_str()));
+        if read_back.is_none() {
+            let _ = progress(&Progress::begun(Phase::Source, Some(image.size())));
+        }
         recheck_sha256(&image, &job.source, expected, read_back, deps, progress)?;
     }
     if !job.test {

@@ -11,6 +11,7 @@ use super::disc::{refused, shown};
 use super::report::{BurnDone, BurnedTrack};
 use super::verify::{Read, compare};
 use crate::errors::Code;
+use crate::job::advance::reading_back;
 use crate::job::source::ImageFile;
 use crate::job::translate::guarded;
 use crate::job::types::{Deps, JobError, fail};
@@ -75,10 +76,11 @@ impl Copies<'_> {
                 &mut source.reader,
                 done.image_bytes,
                 options,
-                &mut shown(done.image_bytes, erase, progress),
+                &mut shown(done.image_bytes, progress),
             )
             .map_err(|e| refused(e, Code::WriteFailed))?;
         if self.verify && !self.options.test {
+            reading_back(done.image_bytes, progress);
             let read = Read {
                 start: burned.start,
                 bytes: done.image_bytes,
@@ -96,15 +98,16 @@ impl Copies<'_> {
         progress: &mut dyn FnMut(&Progress) -> Control,
     ) -> Result<Fit, JobError> {
         let started = Instant::now();
-        let mut report = guarded(self.deps, progress);
-        let mut insert = || report(&awaited(copy, started)) == Control::Continue;
+        let stops = progress(&awaited(copy, started)) == Control::Cancel;
         let ejected = self.burner.eject().map_err(|e| drive_failed(e, copy))?;
         if !ejected {
             log::info!("the drive cannot eject: swap the disc by hand");
         }
-        if !insert() {
+        if stops || (self.deps.io.cancelled)() {
             return Err(stopped(copy));
         }
+        let mut report = guarded(self.deps, progress);
+        let mut insert = || report(&awaited(copy, started)) == Control::Continue;
         let mut reason = String::new();
         let mut waiting = |error: &OpticalError| {
             let now = error.to_string();

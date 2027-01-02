@@ -101,6 +101,24 @@ fn cd_r_is_burned_track_at_once_then_closed() {
 }
 
 #[test]
+fn a_disc_refused_before_the_burn_is_not_announced_as_burning() {
+    let mut mmc = drive(Sim::blank(0x09, CD_R_BLOCKS).closed());
+    let (result, phases) = burn(&mut mmc, &image(BLOCK));
+    assert!(matches!(result, Err(OpticalError::NotBlank)), "{result:?}");
+    assert!(phases.is_empty(), "{phases:?}");
+    assert!(mmc.scsi.data.is_empty());
+}
+
+#[test]
+fn a_disc_touched_by_a_refused_reservation_is_announced_as_burning() {
+    const RESERVE_TRACK: u8 = 0x53;
+    let sim = Sim::blank(0x11, 2_298_496).refusing(RESERVE_TRACK);
+    let (result, phases) = burn(&mut drive(sim), &image(BLOCK));
+    assert!(result.is_err(), "{result:?}");
+    assert_eq!(phases, [Phase::Preparing]);
+}
+
+#[test]
 fn closing_reports_the_progress_the_drive_gives() {
     let sim = Sim::blank(0x09, CD_R_BLOCKS).closing_through(vec![Some(0x4000), None, Some(0xC000)]);
     let mut mmc = drive(sim);
@@ -353,7 +371,6 @@ fn a_written_cd_rw_is_erased_under_lock_then_burned() {
     assert_eq!(
         phases[..5],
         [
-            Phase::Preparing,
             Phase::Erasing { progress: None },
             Phase::Erasing {
                 progress: Some(0x2000)
@@ -361,6 +378,7 @@ fn a_written_cd_rw_is_erased_under_lock_then_burned() {
             Phase::Erasing {
                 progress: Some(0xE000)
             },
+            Phase::Preparing,
             Phase::Writing {
                 done: 5000,
                 total: 5000

@@ -15,6 +15,8 @@ use bonk_ui::model::ui_event;
 use super::*;
 
 mod burn;
+mod burning;
+mod closing;
 mod commands;
 mod fields;
 mod keys;

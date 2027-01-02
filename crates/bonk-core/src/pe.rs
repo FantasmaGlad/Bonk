@@ -62,6 +62,15 @@ pub enum Signer {
 
 impl Signer {
     #[must_use]
+    pub fn shown(name: &str) -> String {
+        let steers = |c: char| {
+            c.is_control()
+                || matches!(c, '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        };
+        name.chars().filter(|c| !steers(*c)).collect()
+    }
+
+    #[must_use]
     pub fn meaning(&self) -> String {
         match self {
             Self::WindowsProductionPca2011 => format!(
@@ -75,7 +84,8 @@ impl Signer {
                 names.join(" and ")
             ),
             Self::Other(name) => format!(
-                "loader whose certificate names {name}, signature not checked: with Secure Boot, depends on what the PC accepts"
+                "loader whose certificate names {}, signature not checked: with Secure Boot, depends on what the PC accepts",
+                Self::shown(name)
             ),
             Self::Unsigned => "unsigned loader: refused with Secure Boot active".to_owned(),
         }
@@ -236,6 +246,16 @@ mod tests {
         assert_eq!(machine(&pe(0x5064, &[])), Some(Machine::Riscv64));
         assert_eq!(machine(&pe(0x1C4, &[])), None);
         assert_eq!(machine(&[]), None);
+    }
+
+    #[test]
+    fn a_name_of_the_certificate_cannot_drive_the_terminal() {
+        let signer = signer(&pe(MACHINE_X86_64, &name("Evil\u{1b}[2J\r\n\u{202e}CA")));
+        let shown = signer.unwrap().meaning();
+        assert!(
+            shown.starts_with("loader whose certificate names Evil[2JCA, signature not checked:"),
+            "{shown:?}"
+        );
     }
 
     #[test]

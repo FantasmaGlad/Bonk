@@ -53,13 +53,13 @@ fn a_dry_run_reads_the_disc_and_burns_nothing() {
     assert!(bench.run(&bench.job()).0.is_ok());
 }
 
-fn shown_as(erase: bool, phases: &[bonk_optical::Phase]) -> Vec<(Phase, u64, Option<u64>)> {
+fn shown_as(phases: &[bonk_optical::Phase]) -> Vec<(Phase, u64, Option<u64>)> {
     let mut seen = Vec::new();
     let mut record = |p: &Progress| {
         seen.push((p.phase, p.bytes_done, p.bytes_total));
         Control::Continue
     };
-    let mut report = disc::shown(1000, erase, &mut record);
+    let mut report = disc::shown(1000, &mut record);
     for phase in phases {
         report(*phase);
     }
@@ -72,14 +72,11 @@ fn a_wait_shows_the_share_the_drive_gives_and_no_total_without_one() {
     use bonk_optical::Phase::{Closing, Erasing, Preparing};
     let half = Some(0x8000);
     assert_eq!(
-        shown_as(
-            false,
-            &[
-                Preparing,
-                Closing { progress: None },
-                Closing { progress: half }
-            ]
-        ),
+        shown_as(&[
+            Preparing,
+            Closing { progress: None },
+            Closing { progress: half }
+        ]),
         [
             (Phase::Write, 0, Some(1000)),
             (Phase::Close, 0, None),
@@ -87,18 +84,15 @@ fn a_wait_shows_the_share_the_drive_gives_and_no_total_without_one() {
         ]
     );
     assert_eq!(
-        shown_as(
-            true,
-            &[
-                Preparing,
-                Erasing { progress: None },
-                Erasing { progress: half }
-            ]
-        ),
+        shown_as(&[
+            Erasing { progress: None },
+            Erasing { progress: half },
+            Preparing
+        ]),
         [
             (Phase::Erase, 0, None),
-            (Phase::Erase, 0, None),
-            (Phase::Erase, 500, Some(1000))
+            (Phase::Erase, 500, Some(1000)),
+            (Phase::Write, 0, Some(1000))
         ]
     );
 }

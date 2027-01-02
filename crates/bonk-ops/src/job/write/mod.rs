@@ -8,8 +8,10 @@ use bonk_core::codec::{Format, Source};
 use bonk_core::efi;
 use bonk_core::format::table::TableKind;
 use bonk_core::hybrid::{MBR_LEN, hybrid_mbr};
+use bonk_core::repair::{ranges_rewritten_by_repair, repairs};
 use bonk_core::route::{self, Route, Way};
 use bonk_core::write::{Control, Progress};
+use bonk_hal::awake::Awake;
 use bonk_hal::{Access, Elevation, FilterOptions};
 
 use super::extract;
@@ -18,6 +20,7 @@ use super::target::{Chosen, choose, keep_awake};
 use super::types::{Deps, JobError, SourceInfo, Target, TraceIo, WriteMode, WriteOutcome, fail};
 use crate::errors::Code;
 
+mod amended;
 mod checks;
 mod plan;
 mod raw;
@@ -27,6 +30,7 @@ mod windows;
 
 pub(in crate::job) use checks::*;
 pub(in crate::job) use plan::*;
+pub use raw::announce;
 pub(in crate::job) use raw::*;
 pub(in crate::job) use windows::*;
 
@@ -78,7 +82,7 @@ pub fn write(
     if let Some(expected) = &job.expected_sha256 {
         check_sha256(&file, &job.source, expected, deps, progress)?;
     }
-    let outcome = write_checked(job, &file, chosen, deps, progress)?;
+    let (outcome, _awake) = write_checked(job, &file, chosen, deps, progress)?;
     let written = match &outcome {
         WriteOutcome::Plan(_) => return Ok(outcome),
         WriteOutcome::Done(done) => Some((done.source.format, done.write.sha256.as_str())),
@@ -90,13 +94,15 @@ pub fn write(
     Ok(outcome)
 }
 
+pub(in crate::job) type Written = (WriteOutcome, Option<Awake>);
+
 fn write_checked(
     job: &WriteJob,
     file: &ImageFile,
     chosen: Chosen,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
-) -> Result<WriteOutcome, JobError> {
+) -> Result<Written, JobError> {
     let (source, source_info) = file.decoded()?;
     let (image, head) = analyze_source(file, &job.source, source_info.size_bytes)?;
     let planned = route_of(file, &source_info, &image, &head, job.mode)?;
@@ -122,7 +128,9 @@ fn write_checked(
     } else {
         efi::loaders(head.as_slice(), &head)
     };
+    let repairable = repairs(&image) && !ranges_rewritten_by_repair(&head).is_empty();
     let analyzed = Analyzed {
+        repairable,
         source,
         source_info,
         image,
@@ -134,6 +142,7 @@ fn write_checked(
 }
 
 struct Analyzed {
+    repairable: bool,
     source: Source,
     source_info: SourceInfo,
     image: ImageReport,
@@ -149,12 +158,13 @@ fn write_sectors(
     analyzed: Analyzed,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
-) -> Result<WriteOutcome, JobError> {
+) -> Result<Written, JobError> {
     let Analyzed {
         source,
         source_info,
         image,
         efi_loaders,
+        repairable,
         ..
     } = analyzed;
     refuse_if_too_large(
@@ -169,14 +179,8 @@ fn write_sectors(
             extraction: None,
             efi_loaders,
         };
-        return Ok(plan(
-            chosen,
-            source_info,
-            image,
-            sha256_checked,
-            steps,
-            boot,
-        ));
+        let planned = plan(chosen, source_info, image, sha256_checked, steps, boot);
+        return Ok((planned, None));
     }
     confirm(job, &chosen)?;
     let checked = Checked {
@@ -187,6 +191,7 @@ fn write_sectors(
         source_info,
         image,
         sha256_checked,
+        repairable,
         hybrid_mbr: analyzed.hybrid_mbr,
         efi_loaders,
     };
@@ -201,8 +206,8 @@ fn rehearse_then_write(
     mut checked: Checked,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
-) -> Result<WriteOutcome, JobError> {
-    let _awake = keep_awake(&chosen.info, deps, "Writing an image to a drive");
+) -> Result<Written, JobError> {
+    let awake = keep_awake(&chosen.info, deps, "Writing an image to a drive");
     if !checked.sha256_checked && checked.source_info.format != Format::Raw {
         checked.content = rehearse(
             file,
@@ -213,7 +218,8 @@ fn rehearse_then_write(
             progress,
         )?;
     }
-    write_raw(job, chosen, source, checked, deps, progress)
+    let outcome = write_raw(job, chosen, source, checked, deps, progress)?;
+    Ok((outcome, Some(awake)))
 }
 
 pub(in crate::job) struct Content {
@@ -226,6 +232,7 @@ pub(in crate::job) struct Checked {
     pub(in crate::job) source_info: SourceInfo,
     pub(in crate::job) image: ImageReport,
     pub(in crate::job) sha256_checked: bool,
+    pub(in crate::job) repairable: bool,
     pub(in crate::job) hybrid_mbr: Option<[u8; MBR_LEN]>,
     pub(in crate::job) efi_loaders: Vec<efi::Loader>,
 }

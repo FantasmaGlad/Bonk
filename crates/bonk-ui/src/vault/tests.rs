@@ -4,6 +4,7 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
 use super::*;
+use crate::event::VaultDone;
 use crate::event::parse_line;
 use crate::model::{WRITE_DELAY, WriteState};
 

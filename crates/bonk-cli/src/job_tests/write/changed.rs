@@ -143,14 +143,10 @@ fn a_compressed_image_rewritten_after_its_rehearsal_is_not_a_success() {
     assert!(err.trim_end().ends_with("[E4002]"), "{err}");
 }
 
-fn failure_of_a_write(
-    source: &TempSource,
-    report: &mut dyn FnMut(&Progress) -> Control,
-) -> JobError {
-    let target = TempSource::path("changing-target");
-    let job = WriteJob {
+fn raw_job(source: &TempSource) -> WriteJob {
+    WriteJob {
         target: Target::Image {
-            path: target.0.clone(),
+            path: TempSource::path("changing-target").0.clone(),
             size: Some(DISK_SIZE as u64),
         },
         source: source.0.clone(),
@@ -166,6 +162,20 @@ fn failure_of_a_write(
         table: TableKind::Gpt,
         elevation: Elevation::Never,
         force: false,
+    }
+}
+
+fn failure_of_a_write(
+    source: &TempSource,
+    report: &mut dyn FnMut(&Progress) -> Control,
+) -> JobError {
+    let target = TempSource::path("changing-target");
+    let job = WriteJob {
+        target: Target::Image {
+            path: target.0.clone(),
+            size: Some(DISK_SIZE as u64),
+        },
+        ..raw_job(source)
     };
     let enumerate = || -> Result<Vec<Disk>, EnumerateError> { Ok(Vec::new()) };
     let deps = Deps {
@@ -207,4 +217,39 @@ fn an_image_put_back_after_other_bytes_were_written_is_not_a_success() {
         Control::Continue
     });
     assert_eq!(error.code, Code::VerifyMismatch, "{}", error.message);
+}
+
+#[test]
+fn the_system_stays_awake_until_the_image_is_read_again() {
+    let source = TempSource::from_bytes("awake-reading-again", &vhd_fixed(&image(0)));
+    let scenario = Scenario::new();
+    let held = std::sync::Arc::new(());
+    let witness = std::sync::Arc::clone(&held);
+    let io = Io {
+        awake: Box::new(move |_| {
+            bonk_hal::awake::Awake::held(Box::new(std::sync::Arc::clone(&held)))
+        }),
+        ..scenario.io()
+    };
+    let enumerate = scenario.enumerate();
+    let deps = Deps {
+        enumerate: &enumerate,
+        io: &io,
+    };
+    let job = WriteJob {
+        target: Target::Disk("usb-a".to_owned()),
+        ..raw_job(&source)
+    };
+    let mut seen = Vec::new();
+    let result = bonk_ops::job::write(&job, &deps, &mut |progress| {
+        seen.push((progress.phase, std::sync::Arc::strong_count(&witness) > 2));
+        Control::Continue
+    });
+    assert!(result.is_ok(), "{:?}", result.err().map(|e| e.message));
+    assert_eq!(seen.last(), Some(&(Phase::Source, true)));
+    assert_eq!(
+        std::sync::Arc::strong_count(&witness),
+        2,
+        "released at the end"
+    );
 }

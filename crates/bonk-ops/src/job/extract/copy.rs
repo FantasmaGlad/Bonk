@@ -11,7 +11,9 @@ use bonk_core::format::{Filesystem, Ids};
 use bonk_core::write::{Control, PacedFlush, Phase, Progress};
 
 use super::image::{ItemReader, WindowsImage};
-use super::{ExtractVerify, Extraction, Firmware, LABEL, format_failure, partition_plan};
+use super::{
+    ExtractVerify, Extraction, Firmware, LABEL, format_failure, partition_plan, read_back_failure,
+};
 use crate::errors::Code;
 use crate::job::advance::Advance;
 use crate::job::source::ImageFile;
@@ -93,14 +95,13 @@ pub(super) fn verify_all(
     if !cache_dropped {
         log::warn!(target: "bonk::write", "cache not dropped: the verification may have read cached data");
     }
-    let verify_failure = |e| format_failure(Code::VerifyMismatch, e);
     let (kind, ids) = (written.kind, written.ids);
     let fs = Filesystem::Fat32;
     table::verify_table(device, kind, fs, Some(LABEL), ids, volume.bios_boot)
-        .map_err(verify_failure)?;
+        .map_err(read_back_failure)?;
     layout
         .verify_structures(device, volume)
-        .map_err(verify_failure)?;
+        .map_err(read_back_failure)?;
     let mut advance = Advance {
         phase: Phase::Verify,
         done: 0,
@@ -111,7 +112,7 @@ pub(super) fn verify_all(
     for (index, sum) in sums.iter().enumerate() {
         layout
             .verify_file(device, index, sum, &mut |n| advance.add(n))
-            .map_err(verify_failure)?;
+            .map_err(read_back_failure)?;
     }
     Ok(ExtractVerify {
         bytes: total,

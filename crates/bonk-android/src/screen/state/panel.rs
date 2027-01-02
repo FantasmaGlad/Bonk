@@ -4,7 +4,8 @@
 use bonk_core::write::Phase;
 use bonk_ui::burn::text::copy_line;
 use bonk_ui::model::{Model, WriteState};
-use bonk_ui::outcome;
+use bonk_ui::report::Report;
+use bonk_ui::stop::Job;
 use bonk_ui::text;
 use bonk_ui::vault::VaultWords;
 use serde_json::{Value, json};
@@ -32,19 +33,32 @@ pub(in crate::screen) fn panel_state(model: &Model) -> Value {
             let (line, fraction) = text::progress(lang, *phase, *done, *total, *rate);
             json!({
                 "kind": "running",
+                "image": model.writing.image,
+                "target": model.writing.target,
+                "note": model.plugged_note(Job::Write),
                 "disc": copy.map(|copy| copy_line(lang, copy)),
                 "awaits_disc": *phase == Phase::Insert,
                 "line": line,
                 "fraction": fraction,
-                "cancel": lang.pick("Cancel", "Annuler"),
+                "cancel": model.cancel_label(Job::Write),
+                "cancel_enabled": model.may_stop(Job::Write),
             })
         }
         WriteState::Finished { outcome, .. } => json!({
             "kind": "finished",
-            "message": outcome::message(lang, outcome),
+            "report": report_state(&Report::of_write(lang, outcome, &model.writing)),
             "close": lang.pick("Close", "Fermer"),
         }),
     }
+}
+
+fn report_state(report: &Report) -> Value {
+    json!({
+        "title": report.title,
+        "state": report.state,
+        "next": report.next,
+        "details": report.details,
+    })
 }
 
 pub(super) fn pick_label(lang: bonk_hal::Lang) -> &'static str {

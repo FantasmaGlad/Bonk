@@ -92,7 +92,7 @@ fn each_disc_of_a_burn_in_copies_is_numbered_while_it_runs() {
     assert!(matches!(parse_line(line), Some(Event::Progress { copy: c, .. }) if c == copy));
     let mut model = chosen("/tmp/x.iso", "");
     let _ = launched(&mut model);
-    model.on_write_event(parse_line(line).expect("a progress line"));
+    let _ = model.on_write_event(parse_line(line).expect("a progress line"));
     assert!(matches!(model.write, WriteState::Running { copy: c, .. } if c == copy));
     assert_eq!(
         text::copy_line(Lang::En, CopyNumber { number: 2, of: 3 }),

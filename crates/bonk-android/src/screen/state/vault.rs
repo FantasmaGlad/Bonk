@@ -4,7 +4,7 @@
 use bonk_core::write::Phase;
 use bonk_hal::{Lang, format_size};
 use bonk_ui::model::Model;
-use bonk_ui::outcome;
+use bonk_ui::stop::Job;
 use bonk_ui::text;
 use bonk_ui::vault::{VaultAction, VaultState, VaultWords};
 use serde_json::{Value, json};
@@ -36,7 +36,7 @@ pub(in crate::screen) fn vault_state(model: &Model) -> Value {
             rate,
             ..
         } => vault_busy(
-            lang,
+            model,
             *action,
             phase.map(|phase| (phase, *done, *total, *rate)),
         ),
@@ -46,8 +46,11 @@ pub(in crate::screen) fn vault_state(model: &Model) -> Value {
             images = image_rows(found, lang);
             vault_ready(model, &words, found.is_empty(), close)
         }
-        VaultState::Finished { outcome, .. } => (
-            vec![outcome::message(lang, outcome)],
+        VaultState::Finished { .. } => (
+            model
+                .vault_report()
+                .map(|report| report.lines())
+                .unwrap_or_default(),
             None,
             vec![vault_button("OK", "back", true)],
         ),
@@ -69,10 +72,11 @@ pub(in crate::screen) fn vault_state(model: &Model) -> Value {
 }
 
 fn vault_busy(
-    lang: Lang,
+    model: &Model,
     action: VaultAction,
     progress: Option<(Phase, u64, Option<u64>, f64)>,
 ) -> VaultBody {
+    let lang = model.lang;
     let mut lines = vec![VaultWords::busy(lang, action).to_owned()];
     let mut fraction = None;
     if let Some((phase, done, total, rate)) = progress {
@@ -80,8 +84,13 @@ fn vault_busy(
         lines.push(line);
         fraction = Some(part);
     }
-    let cancel = (action != VaultAction::List)
-        .then(|| vault_button(lang.pick("Cancel", "Annuler"), "cancel", true));
+    let cancel = (action != VaultAction::List).then(|| {
+        let label = model.cancel_label(Job::Vault);
+        held_button(label, "cancel", true, !model.stopping(Job::Vault))
+    });
+    if model.stopping(Job::Vault) {
+        lines.push(model.plugged_note(Job::Vault).to_owned());
+    }
     (lines, fraction, cancel.into_iter().collect())
 }
 

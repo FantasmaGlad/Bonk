@@ -52,7 +52,7 @@ fn progress(
                 format_size(total, lang)
             )
         }
-        _ if !counts_bytes(phase, total) => String::new(),
+        _ if !counts_bytes(phase, done, total) => String::new(),
         _ => format_size(done, lang),
     };
     (step_label(lang, phase).to_owned(), body, percent)
@@ -108,8 +108,8 @@ fn success(step: &Step, lang: Lang) -> (&'static str, String) {
 }
 
 #[must_use]
-pub const fn counts_bytes(phase: Phase, total: Option<u64>) -> bool {
-    total.is_some() || !matches!(phase, Phase::Erase | Phase::Insert)
+pub const fn counts_bytes(phase: Phase, done: u64, total: Option<u64>) -> bool {
+    total.is_some() || (done > 0 && !matches!(phase, Phase::Erase | Phase::Insert))
 }
 
 #[must_use]
@@ -172,8 +172,8 @@ mod tests {
     }
 
     #[test]
-    fn a_disc_awaited_shows_the_prompt_without_a_byte_count() {
-        for phase in [Phase::Insert, Phase::Erase] {
+    fn a_step_that_counts_nothing_yet_shows_no_byte_count() {
+        for phase in [Phase::Insert, Phase::Erase, Phase::Write, Phase::Download] {
             let step = Step::Progress {
                 phase,
                 done: 0,

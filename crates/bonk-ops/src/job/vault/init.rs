@@ -7,6 +7,7 @@ use bonk_core::BlockDevice;
 use bonk_core::format::table::TableKind;
 use bonk_core::format::{FormatError, Ids};
 use bonk_core::vault::{self, GrubInfo, VaultBoot, VaultPlan};
+use bonk_core::write::{Control, Phase, Progress};
 use bonk_hal::{Access, Elevation, FilterOptions};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -18,7 +19,7 @@ use crate::job::target::{OpenedForWriting, open_for_writing};
 use crate::job::translate::support_lost;
 use crate::job::types::{Deps, JobError, SCHEMA_VERSION, Target, TargetInfo, TraceIo, fail};
 use crate::job::verify::drop_cache_before_verify;
-use crate::job::write::{ERASED, confirm_internal, require_confirmation};
+use crate::job::write::{ERASED, announce, confirm_internal, require_confirmation};
 
 pub struct VaultInitJob {
     pub target: Target,
@@ -116,7 +117,11 @@ pub fn vault_writes(dry_run: bool, yes: bool, force: bool) -> bool {
     !dry_run && (yes || force)
 }
 
-pub fn vault_init(job: &VaultInitJob, deps: &Deps<'_>) -> Result<VaultInitDone, JobError> {
+pub fn vault_init(
+    job: &VaultInitJob,
+    deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<VaultInitDone, JobError> {
     let chosen = choose(&job.target, job.options, Access::ReadWrite, deps)?;
     let size = chosen.known_size()?;
     let planned = vault::plan(size, chosen.block_size(), job.table).map_err(init_error)?;
@@ -126,7 +131,7 @@ pub fn vault_init(job: &VaultInitJob, deps: &Deps<'_>) -> Result<VaultInitDone, 
     }
     require_confirmation("vault init", job.yes || job.force)?;
     confirm_internal(&chosen, job.options, job.force, ERASED)?;
-    init_target(job, chosen, size, deps)
+    init_target(job, chosen, size, deps, progress)
 }
 
 pub(super) fn init_target(
@@ -134,7 +139,11 @@ pub(super) fn init_target(
     chosen: Chosen,
     size: u64,
     deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<VaultInitDone, JobError> {
+    if chosen.disk().is_some() {
+        announce(Phase::Authorize, None, deps, progress)?;
+    }
     let request = OpenRequest::read_write(job.options, job.elevation, job.trace_io, Some(size));
     let OpenedForWriting {
         mut device,
@@ -143,6 +152,7 @@ pub(super) fn init_target(
         ids,
         identity,
     } = open_for_writing(chosen, &request, deps, "writing the vault")?;
+    announce(Phase::Write, None, deps, progress)?;
     log::info!(
         target: "bonk::write",
         target_path = info.path.as_str(), table = job.table.name();

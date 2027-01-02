@@ -8,6 +8,7 @@ use std::sync::Mutex;
 use bonk_catalog::manifest::{self, FetchSized, Grub, GrubFile};
 use bonk_core::format::table::TableKind;
 use bonk_core::vault::{self as core_vault, GrubInfo, VaultBoot};
+use bonk_core::write::Phase;
 use bonk_core::{BlockDevice, BlockError, partition};
 use bonk_hal::{Disk, Elevation, FilterOptions};
 use bonk_ops::errors::Code;
@@ -139,7 +140,11 @@ fn outcome(
         enumerate: &enumerate,
         io: &io,
     };
-    act(request, || boot(offered, fetch), &deps)
+    let with_boot = || {
+        job::announce(Phase::Download, None, &deps, &mut report)?;
+        boot(offered, fetch)
+    };
+    act(request, with_boot, &deps)
 }
 
 fn act(
@@ -175,13 +180,13 @@ fn act(
                     elevation,
                 },
                 deps,
+                &mut report,
             )
         })),
         "add" => finished(job::vault_add(&add_job(target, request), deps, &mut report)),
-        "update" => finished(
-            with_boot()
-                .and_then(|(boot, grub)| job::vault_update(&update_job(target, boot, grub), deps)),
-        ),
+        "update" => finished(with_boot().and_then(|(boot, grub)| {
+            job::vault_update(&update_job(target, boot, grub), deps, &mut report)
+        })),
         other => Event::Finished(Outcome::Failed {
             code: Some(Code::InvalidArgument.id().to_owned()),
             message: format!("unknown vault action: {other}"),

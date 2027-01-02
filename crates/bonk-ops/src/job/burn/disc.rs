@@ -38,7 +38,6 @@ pub(super) fn refused(error: OpticalError, fallback: Code) -> JobError {
 
 pub(super) fn shown<'a>(
     total: u64,
-    erase: bool,
     progress: &'a mut dyn FnMut(&Progress) -> Control,
 ) -> impl FnMut(Phase) + 'a {
     let started = Instant::now();
@@ -49,7 +48,6 @@ pub(super) fn shown<'a>(
             None => (0, None),
         };
         let (phase, (done, of), rate) = match phase {
-            Phase::Preparing if erase => (engine::Phase::Erase, share(None), 0.0),
             Phase::Preparing => (engine::Phase::Write, (0, Some(total)), 0.0),
             Phase::Erasing { progress } => (engine::Phase::Erase, share(progress), 0.0),
             Phase::Writing { done, .. } => (

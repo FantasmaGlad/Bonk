@@ -193,9 +193,14 @@ class ProtocolTest {
         assertEquals(null, checkNotNull(draft.incognito).note)
         val locked = checkNotNull(running.incognito)
         assertTrue(!locked.available && !locked.note.isNullOrEmpty())
-        assertEquals(0.25f, assertIs<RunningPanel>(running.panel).fraction)
+        val writing = assertIs<RunningPanel>(running.panel)
+        assertEquals(0.25f, writing.fraction)
+        assertTrue(writing.cancelEnabled)
+        assertEquals(listOf("Image : x.iso", "Disque : UDisk, 32,0 Go"), listOf(writing.image, writing.target))
 
-        assertTrue("E2002" in assertIs<FinishedPanel>(finished.panel).message)
+        val report = assertIs<FinishedPanel>(finished.panel).report
+        assertEquals("Le disque est incomplet et ne démarrera pas. Réécrivez-le en entier avant de l'utiliser.", report.state)
+        assertTrue("E2002" in report.details.single())
         assertTrue(panel.vaultButton.isNotEmpty())
 
         val ready = checkNotNull(vaultReady.vault)

@@ -24,7 +24,7 @@ pub(in crate::job) fn write_windows(
     job: &WriteJob,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
-) -> Result<WriteOutcome, JobError> {
+) -> Result<Written, JobError> {
     windows.check_fits(chosen.info.size_bytes, chosen.block_size(), job.table)?;
     let sha256_checked = job.expected_sha256.is_some();
     if job.dry_run {
@@ -37,7 +37,7 @@ pub(in crate::job) fn write_windows(
         if chosen.disk().is_some() {
             steps.push("reread_table");
         }
-        return Ok(plan(
+        let planned = plan(
             chosen,
             source,
             image,
@@ -48,10 +48,11 @@ pub(in crate::job) fn write_windows(
                 extraction: Some(windows.describe(job.table, block)),
                 efi_loaders: Vec::new(),
             },
-        ));
+        );
+        return Ok((planned, None));
     }
     confirm(job, &chosen)?;
-    let _awake = keep_awake(&chosen.info, deps, "Writing an image to a drive");
-    extract::run(windows, file, chosen, job, sha256_checked, deps, progress)
-        .map(|done| WriteOutcome::Extracted(Box::new(done)))
+    let awake = keep_awake(&chosen.info, deps, "Writing an image to a drive");
+    let done = extract::run(windows, file, chosen, job, sha256_checked, deps, progress)?;
+    Ok((WriteOutcome::Extracted(Box::new(done)), Some(awake)))
 }

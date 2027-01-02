@@ -15,6 +15,7 @@ use super::{App, Focus, Message};
 mod active;
 mod browse;
 mod burn;
+mod closing;
 mod command_bar;
 mod disk;
 mod field;
@@ -26,6 +27,7 @@ mod list;
 pub(super) mod menu;
 mod panel;
 mod proxy;
+mod report;
 mod settings;
 mod steady;
 pub(crate) use steady::Place;
@@ -36,6 +38,8 @@ pub(super) use bonk_ui::text::seconds_left;
 
 pub(super) const WIDE: f32 = 900.0;
 const DISKS_WIDTH: f32 = 360.0;
+
+use report::report;
 
 pub(super) fn ring<'a>(
     content: impl Into<Element<'a, Message>>,
@@ -76,10 +80,12 @@ impl App {
             Screen::Catalog => self.catalog_page(),
         };
         let window = container(page).padding(20).width(Fill).height(Fill);
-        match self.internal_to_confirm() {
-            Some(disk) => stack![window, opaque(center(self.internal_dialog(disk)))].into(),
-            None => window.into(),
-        }
+        let dialog = match (self.close_dialog(), self.internal_to_confirm()) {
+            (Some(dialog), _) => self.closing_dialog(dialog),
+            (None, Some(disk)) => self.internal_dialog(disk),
+            (None, None) => return window.into(),
+        };
+        stack![window, opaque(center(dialog))].into()
     }
 
     fn main_page(&self) -> Element<'_, Message> {
