@@ -43,6 +43,8 @@ use blocking::{off_thread, off_thread_result};
 use bonk_ui::command::ViewOptions;
 use bonk_ui::settings::{LangChoice, ThemeChoice};
 
+use view::Place;
+
 use navigation::{LIST, NO_FIELD, leaves_the_field, map_key};
 
 #[derive(Debug, Default, Clone)]
@@ -63,6 +65,8 @@ pub(crate) struct App {
     program: PathBuf,
     notifications: Option<Notifications>,
     session: Session,
+    erase: Place,
+    erase_vault: Place,
 }
 
 impl Deref for App {
@@ -110,6 +114,8 @@ impl App {
             program,
             notifications: None,
             session: start.session,
+            erase: Place::default(),
+            erase_vault: Place::default(),
         };
         (app, effects)
     }

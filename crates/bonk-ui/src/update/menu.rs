@@ -62,13 +62,14 @@ impl Model {
         }
         self.catalog = match result {
             Ok(shelf) => {
+                self.catalog_retry.succeeded();
                 self.terms = shelf.terms;
                 self.catalog_saved = shelf.saved_copy;
                 CatalogState::Ready(shelf.systems)
             }
             Err(error) => {
                 log::warn!(target: "bonk::gui", reason = error.as_str(); "catalog unavailable");
-                self.advanced = true;
+                self.advanced |= self.catalog_retry.failed();
                 CatalogState::Failed(error)
             }
         };
@@ -129,7 +130,8 @@ impl Model {
             self.catalog,
             CatalogState::NotLoaded | CatalogState::Failed(_)
         );
-        if self.offline || !needed || !matches!(self.write, WriteState::Draft { .. }) {
+        let waits = !self.catalog_retry.is_due();
+        if self.offline || !needed || waits || !matches!(self.write, WriteState::Draft { .. }) {
             return Vec::new();
         }
         self.read_catalog()

@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
+private const val CONFIRM = "confirm"
+
 @Composable
 internal fun Vault(vault: VaultView, send: (ToRust) -> Unit) {
     Boxed {
@@ -26,7 +28,9 @@ internal fun Vault(vault: VaultView, send: (ToRust) -> Unit) {
             }
         }
         vault.buttons.forEach { button ->
-            if (button.primary) {
+            if (button.action == CONFIRM) {
+                Steady(button.label, button.enabled, Page::vault) { send(VaultButton(button.action)) }
+            } else if (button.primary) {
                 Primary(button.label, enabled = button.enabled) { send(VaultButton(button.action)) }
             } else {
                 Secondary(button.label, enabled = button.enabled) { send(VaultButton(button.action)) }

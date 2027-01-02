@@ -4,6 +4,7 @@
 package app.bonkos.bonk
 
 import android.hardware.usb.UsbManager
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -12,6 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -34,10 +37,24 @@ internal fun Screen(
         CatalogPage(browse, send)
         return
     }
+    val scroll = rememberScrollState()
+    val page = remember { Page(scroll) }
+    CompositionLocalProvider(LocalPage provides page) { Main(state, usb, revision, errors, scroll, send) }
+}
+
+@Composable
+private fun Main(
+    state: ScreenState,
+    usb: UsbManager,
+    revision: Int,
+    errors: Map<String, String>,
+    scroll: ScrollState,
+    send: (ToRust) -> Unit,
+) {
     Column(
         Modifier.safeDrawingPadding()
             .padding(Tokens.SPACE_PAGE.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(Tokens.SPACE_LARGE.dp),
     ) {
         Header(state, send)

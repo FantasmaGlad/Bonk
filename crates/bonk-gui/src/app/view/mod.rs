@@ -27,6 +27,8 @@ pub(super) mod menu;
 mod panel;
 mod proxy;
 mod settings;
+mod steady;
+pub(crate) use steady::Place;
 mod vault;
 
 #[cfg(test)]

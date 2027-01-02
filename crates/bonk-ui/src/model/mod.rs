@@ -229,6 +229,7 @@ pub struct Model {
     pub device_image: Option<crate::source::DeviceImage>,
     pub confirming_internal: bool,
     pub catalog: crate::catalog::CatalogState,
+    pub catalog_retry: crate::catalog::Retry,
     pub catalog_saved: Option<bonk_catalog::manifest::SavedReason>,
     pub leaving: bonk_net::Leaving,
     pub offline: bool,
