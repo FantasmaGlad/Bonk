@@ -1,0 +1,3 @@
+Two drives with the same serial number and size are no longer taken for each other: the write is refused until one is unplugged.
+Closing Bonk during a write, a download or a vault action asks first, and a stop says what is left on the drive.
+The Android application writes to a drive that has no cache, and loads on devices with memory pages of 16 KiB.

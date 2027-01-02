@@ -1,0 +1,3 @@
+Deux supports de même numéro de série et de même taille ne sont plus pris l'un pour l'autre : l'écriture est refusée tant que l'un des deux n'est pas débranché.
+Fermer Bonk pendant une écriture, un téléchargement ou une action sur un coffre demande d'abord confirmation, et un arrêt dit ce qui reste sur le support.
+L'application Android écrit sur un support sans cache et se charge sur les appareils aux pages mémoire de 16 Kio.
