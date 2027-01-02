@@ -15,6 +15,11 @@ pub(crate) struct Layout {
     active_vault: bool,
     details: bool,
     menu: bool,
+    disks: Vec<(String, usize)>,
+    drives: Vec<String>,
+    undetected: bool,
+    notice: Option<String>,
+    route: String,
 }
 
 impl Model {
@@ -25,6 +30,15 @@ impl Model {
             active_vault: self.vault.stands(),
             details: self.details,
             menu: self.menu_open,
+            disks: self
+                .entries()
+                .into_iter()
+                .map(|(disk, _)| (disk.id.clone(), disk.partitions.len()))
+                .collect(),
+            drives: self.drives().iter().map(|drive| drive.id.clone()).collect(),
+            undetected: self.error.is_some(),
+            notice: self.chosen_image_line(),
+            route: self.route_line(),
         }
     }
 

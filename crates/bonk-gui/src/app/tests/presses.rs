@@ -244,3 +244,37 @@ fn no_second_click_at_the_same_point_erases_removes_or_burns() {
     }
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
+
+#[test]
+fn a_drive_plugged_in_just_before_a_click_writes_no_other() {
+    let key = |id: &str| disk(id, &format!("/dev/{id}"), "Test key", Bus::Usb, Vec::new());
+    let listed = |ids: &[&str]| Message::Loaded(Ok(ids.iter().map(|id| key(id)).collect()));
+    for (lang, width) in LANGS
+        .into_iter()
+        .flat_map(|l| [500.0, 700.0].map(|w| (l, w)))
+    {
+        let opened = || {
+            let mut app = with_an_old_choice(lang);
+            let _ = app.update(listed(&["b", "c"]));
+            let _ = app.update(Message::Select("b".to_owned()));
+            let _ = app.update(Message::ImageInput("/cache/a.iso".to_owned()));
+            age_the_choice(&mut app);
+            app
+        };
+        let arrived = || {
+            let mut app = opened();
+            let _ = app.update(listed(&["a", "b", "c"]));
+            app
+        };
+        for point in texts(&arrived(), width) {
+            let mut app = arrived();
+            let effects = click_at(&mut app, width, point).unwrap_or_default();
+            assert!(!effects.iter().any(destroys), "{lang:?} {width} {point:?}");
+        }
+        let written = texts(&opened(), width).into_iter().any(|point| {
+            let effects = click_at(&mut opened(), width, point);
+            effects.unwrap_or_default().iter().any(destroys)
+        });
+        assert!(written, "the button answers once the list is still");
+    }
+}
