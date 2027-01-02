@@ -133,7 +133,7 @@ mod with_a_witness {
             ends(&app, Leaving::OutsideTor),
             "the read outlives the switch"
         );
-        let _ = app.update(Message::CatalogLoaded(Err("signal: 9".to_owned())));
+        let _ = app.update(Message::CatalogStopped);
         assert!(app.incognito());
         assert!(witness.started_with(READ_THROUGH_TOR));
         app.session.stop_reads();
@@ -151,7 +151,7 @@ mod with_a_witness {
         let _ = app.update(Message::Settings(offline));
         assert!(app.going_offline());
         assert!(ends(&app, Leaving::ThroughTor));
-        let _ = app.update(Message::CatalogLoaded(Err("signal: 9".to_owned())));
+        let _ = app.update(Message::CatalogStopped);
         assert!(app.offline && !app.going_offline());
         Ok(())
     }
@@ -166,9 +166,38 @@ mod with_a_witness {
         assert!(witness.started_with("network check --json"));
         let _ = app.update(Message::ToggleTor(true));
         assert!(!app.incognito() && ends(&app, Leaving::OutsideTor));
-        let stopped = ProxyMessage::Tested(Err("signal: 9".to_owned()));
-        let _ = app.update(Message::Proxy(stopped));
+        let _ = app.update(Message::Proxy(ProxyMessage::Stopped));
         assert!(app.incognito());
+        Ok(())
+    }
+
+    fn stopped_while<T: Send>(
+        witness: &Witness,
+        arguments: &str,
+        run: impl Fn(&crate::exits::Exit) -> T + Sync,
+    ) -> std::io::Result<T> {
+        let exits = crate::exits::Exits::default();
+        let exit = exits.open(Leaving::OutsideTor);
+        let ended = std::thread::scope(|scope| {
+            let running = scope.spawn(|| run(&exit));
+            assert!(witness.started_with(arguments));
+            exits.stop(Leaving::OutsideTor);
+            running.join()
+        });
+        ended.map_err(|_| std::io::Error::other("the reader panicked"))
+    }
+
+    #[test]
+    fn what_bonk_stops_is_no_failure() -> std::io::Result<()> {
+        let witness = Witness::new("stopped")?;
+        let read = stopped_while(&witness, READ, |exit| {
+            catalog::read(&witness.0, None, exit).map(|shelf| shelf.is_none())
+        })?;
+        assert_eq!(read, Ok(true));
+        let tested = stopped_while(&witness, "network check --json", |exit| {
+            proxy::test(&witness.0, None, exit)
+        })?;
+        assert_eq!(tested, Ok(None));
         Ok(())
     }
 

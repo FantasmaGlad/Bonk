@@ -94,7 +94,7 @@ data class Mbr(val on: Boolean) : ToRust
 data object Browse : ToRust
 
 @Serializable @SerialName("picked")
-data class Picked(val value: String) : ToRust
+data class Picked(val value: String, val name: String? = null) : ToRust
 
 @Serializable @SerialName("start")
 data object Start : ToRust

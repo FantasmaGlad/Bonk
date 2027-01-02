@@ -11,6 +11,7 @@ impl Model {
         match message {
             Message::RequestImage(id) => return self.request_image(id),
             Message::CatalogLoaded(result) => return self.on_catalog_loaded(result),
+            Message::CatalogStopped => return self.on_catalog_stopped(),
             Message::MenuChose(choice) => return self.on_menu_chosen(*choice),
             Message::ToggleMenu => {
                 self.focus = Some(Focus::Menu);
@@ -64,6 +65,13 @@ impl Model {
         };
         self.fill_requested();
         Vec::new()
+    }
+
+    fn on_catalog_stopped(&mut self) -> Effects {
+        if self.offline || !self.network_closed() {
+            return Vec::new();
+        }
+        self.read_catalog()
     }
 
     pub fn request_image(&mut self, id: String) -> Effects {

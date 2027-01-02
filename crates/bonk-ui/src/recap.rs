@@ -4,9 +4,31 @@
 use bonk_hal::{Disk, Lang, format_size};
 
 use crate::catalog::{CatalogState, find_url};
+use crate::model::Model;
 
-#[must_use]
-pub fn image_line(lang: Lang, catalog: &CatalogState, image: &str) -> String {
+impl Model {
+    #[must_use]
+    pub fn image_line(&self, image: &str) -> String {
+        match self.chosen_on_device(image) {
+            Some(chosen) => device_line(self.lang, chosen.name.as_deref()),
+            None => image_line(self.lang, &self.catalog, image),
+        }
+    }
+}
+
+fn device_line(lang: Lang, name: Option<&str>) -> String {
+    let unnamed = lang.pick(
+        "file chosen on this device",
+        "fichier choisi sur cet appareil",
+    );
+    format!(
+        "{} {}",
+        lang.pick("Image:", "Image :"),
+        name.unwrap_or(unnamed)
+    )
+}
+
+fn image_line(lang: Lang, catalog: &CatalogState, image: &str) -> String {
     let image = image.trim();
     let name = if image.is_empty() {
         lang.pick("none chosen yet", "aucune choisie pour l'instant")
@@ -26,6 +48,16 @@ pub fn disk_line(lang: Lang, disk: &Disk) -> String {
     format!(
         "{} {}, {}",
         lang.pick("Erased disk:", "Disque effacé :"),
+        disk.model,
+        format_size(disk.size_bytes, lang)
+    )
+}
+
+#[must_use]
+pub fn target_line(lang: Lang, disk: &Disk) -> String {
+    format!(
+        "{} {}, {}",
+        lang.pick("Disk:", "Disque :"),
         disk.model,
         format_size(disk.size_bytes, lang)
     )

@@ -6,6 +6,8 @@ use crate::model::{Effect, Effects, Focus, Message, Model};
 mod disks;
 mod draft;
 mod menu;
+#[cfg(test)]
+mod tests;
 mod write;
 
 impl Model {
@@ -38,7 +40,9 @@ impl Model {
             | Message::ToggleRaw(_)
             | Message::ToggleMbr(_)
             | Message::BrowseImage
+            | Message::ImageSubmitted
             | Message::ImagePicked(_)
+            | Message::DeviceFile { .. }
             | Message::ToggleAdvanced) => self.apply_draft(message),
             message @ (Message::TorDetected(_)
             | Message::ToggleTor(_)
@@ -51,6 +55,7 @@ impl Model {
             | Message::MenuSearch(_)
             | Message::MenuArch(_)
             | Message::CatalogLoaded(_)
+            | Message::CatalogStopped
             | Message::MenuChose(_)) => self.apply_menu(message),
             message @ (Message::Clock
             | Message::Inspected(..)

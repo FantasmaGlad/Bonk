@@ -23,14 +23,23 @@ pub(crate) fn load(dir: &str, fetch: &Fetch) -> Result<(), String> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs());
-    let loaded = manifest::load(
+    let stops = crate::incognito::stops();
+    let read = manifest::load(
         manifest::DEFAULT_BASE,
         Path::new(dir),
         now,
         &TRUSTED_KEYS,
         fetch,
-    )
-    .map_err(|error| error.to_string())?;
+    );
+    let loaded = match read {
+        Ok(loaded) => loaded,
+        Err(_) if stops != crate::incognito::stops() => {
+            let mut model = screen::lock(&screen::MODEL);
+            let _ = model.update(bonk_ui::model::Message::CatalogStopped);
+            return Ok(());
+        }
+        Err(error) => return Err(error.to_string()),
+    };
     let mut catalog = loaded.catalog;
     vault::set_grub(
         manifest::DEFAULT_BASE,

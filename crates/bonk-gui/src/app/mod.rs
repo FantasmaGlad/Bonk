@@ -43,7 +43,7 @@ use blocking::{off_thread, off_thread_result};
 use bonk_ui::command::ViewOptions;
 use bonk_ui::settings::{LangChoice, ThemeChoice};
 
-use navigation::{LIST, map_key};
+use navigation::{LIST, NO_FIELD, leaves_the_field, map_key};
 
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Start {
@@ -115,6 +115,8 @@ impl App {
     }
 
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
+        let submitted = matches!(message, Message::ImageSubmitted);
+        let focused = self.focus.clone();
         let mut effects = self.model.update(message);
         for id in crate::link_macos::take() {
             effects.extend(self.model.update(Message::RequestImage(id)));
@@ -126,7 +128,11 @@ impl App {
         let task = self.run(effects);
         self.follow_exits();
         theme::set_incognito(self.incognito());
-        task
+        if submitted || leaves_the_field(focused.as_ref(), self.focus.as_ref()) {
+            Task::batch([task, iced::widget::operation::focus(NO_FIELD)])
+        } else {
+            task
+        }
     }
 
     fn follow_exits(&mut self) {
@@ -201,7 +207,10 @@ impl App {
         });
         Task::perform(
             off_thread_result(move || catalog::read(&program, tor.as_deref(), &exit)),
-            Message::CatalogLoaded,
+            |read| match read.transpose() {
+                Some(read) => Message::CatalogLoaded(read),
+                None => Message::CatalogStopped,
+            },
         )
     }
 
@@ -212,7 +221,10 @@ impl App {
                 let exit = self.session.exits.open(Leaving::OutsideTor);
                 Task::perform(
                     off_thread_result(move || proxy::test(&program, route.as_ref(), &exit)),
-                    |tested| Message::Proxy(ProxyMessage::Tested(tested)),
+                    |tested| {
+                        let tested = tested.transpose();
+                        Message::Proxy(tested.map_or(ProxyMessage::Stopped, ProxyMessage::Tested))
+                    },
                 )
             }
             Effect::SaveProxy(route) => Task::perform(

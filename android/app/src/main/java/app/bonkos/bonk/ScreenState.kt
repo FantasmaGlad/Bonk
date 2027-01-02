@@ -40,9 +40,13 @@ data class IncognitoView(
 
 @Serializable
 data class VaultView(
+    @SerialName("disk_id") val diskId: String,
+    val stands: Boolean,
     val title: String,
     val busy: Boolean,
     val lines: List<String>,
+    val warning: String? = null,
+    val note: String? = null,
     val fraction: Float? = null,
     val images: List<VaultImage>,
     val buttons: List<VaultAction>,
@@ -52,7 +56,7 @@ data class VaultView(
 data class VaultImage(val name: String, val size: String)
 
 @Serializable
-data class VaultAction(val label: String, val action: String, val primary: Boolean)
+data class VaultAction(val label: String, val action: String, val primary: Boolean, val enabled: Boolean)
 
 @Serializable
 data class SettingsView(
@@ -156,7 +160,9 @@ data class DraftPanel(
     @SerialName("mbr_label") val mbrLabel: String,
     val button: String,
     val enabled: Boolean,
+    val refusal: String? = null,
     @SerialName("vault_button") val vaultButton: String,
+    @SerialName("vault_enabled") val vaultEnabled: Boolean,
 ) : Panel
 
 @Serializable @SerialName("burn_draft")

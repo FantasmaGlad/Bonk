@@ -277,3 +277,26 @@ fn a_proxy_change_while_tor_is_awaited_reads_nothing_directly() {
     let effects = send(&mut model, ProxyMessage::Saved(Ok(())));
     assert!(effects.is_empty(), "{effects:?}");
 }
+
+#[test]
+fn a_test_stopped_by_bonk_says_nothing() {
+    let killed = || ProxyMessage::Tested(Err("signal: 9 (SIGKILL)".to_owned()));
+    let offline = |on| Message::Settings(crate::settings::SettingsMessage::Offline(on));
+    for (back_online, end) in [(false, killed()), (true, ProxyMessage::Stopped)] {
+        let mut model = model();
+        model.proxy.saved = saved("http://h:1");
+        let _ = send(&mut model, ProxyMessage::Test);
+        let _ = model.update(offline(true));
+        if back_online {
+            let _ = model.update(offline(false));
+        }
+        let _ = send(&mut model, end);
+        assert_eq!(model.proxy_status(), None);
+        let _ = send(&mut model, killed());
+        assert_eq!(
+            model.proxy_status(),
+            None,
+            "a second end counts for nothing"
+        );
+    }
+}

@@ -13,7 +13,14 @@ impl Model {
             Message::ToggleMbr(_) => Focus::Mbr,
             Message::BrowseImage => Focus::Browse,
             Message::ToggleAdvanced => Focus::Advanced,
-            Message::ImagePicked(path) => return self.on_image_picked(path.clone()),
+            Message::ImagePicked(path) => {
+                return self.on_file_chosen(path.clone().map(ImageSource::File));
+            }
+            Message::DeviceFile { path, name } => {
+                let (path, name) = (path.clone(), name.clone());
+                return self.on_file_chosen(Some(ImageSource::Device { path, name }));
+            }
+            Message::ImageSubmitted => Focus::Action,
             _ => return Vec::new(),
         };
         self.focus = Some(focus);
@@ -32,11 +39,11 @@ impl Model {
         Vec::new()
     }
 
-    pub(super) fn on_image_picked(&mut self, path: Option<std::path::PathBuf>) -> Effects {
-        if let Some(path) = path
+    fn on_file_chosen(&mut self, source: Option<ImageSource>) -> Effects {
+        if let Some(source) = source
             && matches!(self.write, WriteState::Draft { .. })
         {
-            self.fill_draft(&ImageSource::File(path));
+            self.fill_draft(&source);
             self.requested = None;
         }
         Vec::new()

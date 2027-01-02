@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use bonk_core::format::table::TableKind;
 use bonk_core::write::Phase;
 
 use crate::burn::burn_args;
 use crate::event::{Event, write_args};
-use crate::model::{Effect, Effects, Focus, Message, Model, WRITE_DELAY, WriteState};
+use crate::hold::is_web_address;
+use crate::model::{Effect, Effects, Focus, Message, Model, WriteState};
 
 impl Model {
     pub(super) fn apply_write(&mut self, message: Message) -> Effects {
         match message {
             Message::StartWrite => return self.start_write(false),
-            Message::ConfirmInternal => {
+            Message::ConfirmInternal if self.confirming_internal => {
                 self.confirming_internal = false;
                 return self.start_write(true);
             }
@@ -34,6 +35,7 @@ impl Model {
                 self.selected = None;
                 self.requested = None;
                 self.browse.anyway = None;
+                self.follow_selection();
                 self.fix_focus();
             }
             Message::Write(event) => self.on_write_event(event),
@@ -45,6 +47,7 @@ impl Model {
     }
 
     pub fn sync_write(&mut self) {
+        self.follow_selection();
         if matches!(
             self.write,
             WriteState::Running { .. } | WriteState::Finished { .. }
@@ -55,6 +58,7 @@ impl Model {
         match (&self.write, wanted) {
             (current, Some(id)) if current.disk_id() == Some(id.as_str()) => {}
             (_, Some(id)) => {
+                self.confirming_internal = false;
                 self.write = WriteState::Draft {
                     disk_id: id,
                     image: String::new(),
@@ -70,17 +74,16 @@ impl Model {
                     self.requested = None;
                 }
             }
-            (_, None) => self.write = WriteState::Idle,
+            (_, None) => {
+                self.confirming_internal = false;
+                self.write = WriteState::Idle;
+            }
         }
     }
 
     #[must_use]
     pub fn refuses_address(&self, image: &str) -> bool {
-        let image = image.trim().to_ascii_lowercase();
-        self.network_closed()
-            && ["http://", "https://", "ftp://"]
-                .iter()
-                .any(|scheme| image.starts_with(scheme))
+        self.network_closed() && is_web_address(image)
     }
 
     #[must_use]
@@ -109,14 +112,6 @@ impl Model {
         }
     }
 
-    #[must_use]
-    pub fn write_ready(&self, image: &str, elapsed: Duration) -> bool {
-        !image.trim().is_empty()
-            && elapsed >= WRITE_DELAY
-            && !self.refuses_draft()
-            && !self.vault.is_busy()
-    }
-
     pub fn start_write(&mut self, internal_confirmed: bool) -> Effects {
         self.focus = Some(Focus::Action);
         let WriteState::Draft {
@@ -125,17 +120,16 @@ impl Model {
             hash,
             raw,
             mbr,
-            chosen,
+            ..
         } = &self.write
         else {
             return Vec::new();
         };
-        if !self.write_ready(image, chosen.elapsed()) || !self.is_target(disk_id) {
+        if !self.write_ready() || !self.is_target(disk_id) {
             return Vec::new();
         }
         let args = if self.burns(disk_id) {
-            let view = self.burn_view(image, hash);
-            let Some(view) = view.filter(|_| self.burn_refusal(image, hash).is_none()) else {
+            let Some(view) = self.burn_view(image, hash) else {
                 return Vec::new();
             };
             burn_args(disk_id, view, self.proxy())
@@ -152,6 +146,7 @@ impl Model {
             )
         };
         log::info!(target: "bonk::gui", disk = disk_id.as_str(); "starting the write");
+        self.write_fetches = is_web_address(image) || is_web_address(hash);
         self.write = WriteState::Running {
             disk_id: disk_id.clone(),
             pid: None,
@@ -185,6 +180,7 @@ impl Model {
                 },
             ) => {
                 (*phase, *done, *total, *rate, *copy) = (p, d, t, r, c);
+                self.write_fetches &= p == Phase::Download;
             }
             (Event::Finished(outcome), WriteState::Running { disk_id, .. }) => {
                 log::info!(target: "bonk::gui", outcome = format!("{outcome:?}").as_str(); "write finished");

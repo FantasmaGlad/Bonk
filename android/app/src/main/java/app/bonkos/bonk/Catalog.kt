@@ -116,6 +116,7 @@ private fun SystemPage(system: SystemView, send: (ToRust) -> Unit) {
         }
         system.affiliation?.let { note -> item { Small(note) } }
         system.downloading?.let { panel -> item { Downloading(panel, send) } }
+        system.refusal?.let { reason -> item { Small(reason) } }
         items(system.variants) { variant -> Variant(variant, system, send) }
     }
 }

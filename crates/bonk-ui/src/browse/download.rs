@@ -68,7 +68,7 @@ impl Model {
                 .iter()
                 .any(|choice| choice.id == id && choice.downloads())
         });
-        if self.downloading() || !downloadable || self.network_closed() {
+        if !downloadable || self.download_hold().is_some() {
             return Vec::new();
         }
         let args = download_args(&id, self.proxy());

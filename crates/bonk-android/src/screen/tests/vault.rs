@@ -24,7 +24,7 @@ fn vault_goes_through_kotlin_and_its_replies_go_to_the_vault()
         VaultState::Finished { outcome: Outcome::Failed { code: Some(code), .. }, .. } if code == "E1003"
     ));
     assert!(matches!(model.write, WriteState::Draft { .. }));
-    assert_eq!(state(&model)["vault"]["buttons"][0]["action"], "open");
+    assert_eq!(state(&model)["vault"]["buttons"][0]["action"], "back");
     Ok(())
 }
 

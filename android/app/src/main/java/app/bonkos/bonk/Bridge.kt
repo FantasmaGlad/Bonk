@@ -17,9 +17,7 @@ object Bridge {
 
     val written: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    private var picked: ParcelFileDescriptor? = null
-
-    private var pickedName: String? = null
+    private val picked = PickedFiles<ParcelFileDescriptor> { "/proc/self/fd/${it.fd}" }
 
     fun send(message: ToRust) {
         val text = Protocol.encode(message)
@@ -30,14 +28,7 @@ object Bridge {
         }
     }
 
-    @Synchronized
-    fun pick(file: ParcelFileDescriptor?, name: String? = null): String? {
-        picked?.close()
-        picked = file
-        pickedName = name
-        return file?.let { "/proc/self/fd/${it.fd}" }
-    }
+    fun pick(slot: Slot, file: ParcelFileDescriptor, name: String?): String = picked.pick(slot, file, name)
 
-    @Synchronized
-    fun nameOf(path: String): String = pickedName.takeIf { picked?.let { "/proc/self/fd/${it.fd}" } == path }.orEmpty()
+    fun nameOf(path: String): String = picked.nameOf(path)
 }

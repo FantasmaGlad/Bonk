@@ -45,7 +45,8 @@ internal fun Draft(panel: DraftPanel, send: (ToRust) -> Unit) {
         panel.summary?.let { Body(it) }
         Warning(panel.warning)
         Primary(panel.button, enabled = panel.enabled) { send(Start) }
-        Secondary(panel.vaultButton) { send(VaultButton("open")) }
+        panel.refusal?.let { Small(it) }
+        Secondary(panel.vaultButton, enabled = panel.vaultEnabled) { send(VaultButton("open")) }
     }
 }
 

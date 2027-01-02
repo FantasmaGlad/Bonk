@@ -24,8 +24,8 @@ internal fun BurnDraft(panel: BurnDraftPanel, send: (ToRust) -> Unit) {
         Body(panel.driveLine)
         Body(panel.discLine)
         Warning(panel.warnings.joinToString("\n"))
-        panel.refusal?.let { Small(it) }
         Primary(panel.button, enabled = panel.enabled) { send(Start) }
+        panel.refusal?.let { Small(it) }
     }
 }
 

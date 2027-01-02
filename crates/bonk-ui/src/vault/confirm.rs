@@ -6,17 +6,19 @@ use crate::model::{Effects, Model};
 
 pub struct VaultConfirmation {
     pub lines: Vec<String>,
+    pub warning: Option<&'static str>,
     pub button: &'static str,
+    pub allowed: bool,
 }
 
 impl Model {
-    pub(super) fn confirmed_vault(&mut self, writing: bool) -> Effects {
+    pub(super) fn confirmed_vault(&mut self) -> Effects {
         match &self.vault {
             VaultState::Confirming {
                 disk_id,
                 action,
                 iso,
-            } if !writing => {
+            } if self.vault_allows(*action) && self.selected.as_ref() == Some(disk_id) => {
                 let (disk_id, action, iso) = (disk_id.clone(), *action, iso.clone());
                 self.run_vault(disk_id, action, iso.as_deref())
             }
@@ -38,10 +40,11 @@ impl Model {
         let lines = [
             Some(crate::disk::summary(self.lang, disk)),
             self.is_internal(disk_id).then(|| words.internal.to_owned()),
-            erases.then(|| crate::recap::warning(self.lang).to_owned()),
         ];
         Some(VaultConfirmation {
             lines: lines.into_iter().flatten().collect(),
+            warning: erases.then(|| crate::recap::warning(self.lang)),
+            allowed: self.vault_allows(*action),
             button: if erases {
                 words.erase
             } else {
@@ -136,7 +139,11 @@ mod tests {
             "{:?}",
             asked.lines
         );
-        assert!(asked.lines[2].contains("erased"), "{:?}", asked.lines);
+        assert!(
+            asked
+                .warning
+                .is_some_and(|warning| warning.contains("erased"))
+        );
         let effects = model.apply_vault(VaultMessage::Confirm);
         assert!(
             matches!(&effects[..], [Effect::RunVault(args)] if args.contains(&"--force".to_owned()))

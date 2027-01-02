@@ -20,7 +20,7 @@ pub(super) fn test(
     program: &Path,
     route: Option<&Secret>,
     exit: &Exit,
-) -> Result<Duration, String> {
+) -> Result<Option<Duration>, String> {
     let mut command = Command::new(program);
     bonk_hal::console::hide_child_console(&mut command);
     command.args(network_check_args()).stdin(Stdio::null());
@@ -28,14 +28,17 @@ pub(super) fn test(
         command.env("BONK_PROXY", route.expose());
     }
     let started = Instant::now();
-    let output = exit
+    let Some(output) = exit
         .output(&mut command)
-        .map_err(|e| format!("{}: cannot start: {e}", program.display()))?;
+        .map_err(|e| format!("{}: cannot start: {e}", program.display()))?
+    else {
+        return Ok(None);
+    };
     let elapsed = started.elapsed();
     let report: serde_json::Value =
         serde_json::from_slice(&output.stdout).map_err(|_| error_line(&output))?;
     if report["reached"].as_bool() == Some(true) {
-        return Ok(elapsed);
+        return Ok(Some(elapsed));
     }
     Err(report["error"]
         .as_str()

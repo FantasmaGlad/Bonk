@@ -26,6 +26,7 @@ mod panel;
 mod rendering;
 mod result;
 mod session;
+mod target;
 
 use keys::*;
 use library::*;

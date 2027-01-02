@@ -121,6 +121,7 @@ class ProtocolTest {
                 Raw(true),
                 Mbr(false),
                 Browse,
+                Picked("/proc/self/fd/42", "debian.iso"),
                 Picked("/proc/self/fd/42"),
                 Start,
                 Cancel,
@@ -130,6 +131,7 @@ class ProtocolTest {
                 CatalogFailed("404"),
                 Open("bonk://install/debian-13-netinst-x86_64"),
                 VaultButton("open"),
+                VaultButton("back"),
                 VaultButton("close"),
                 VaultButton("prepare"),
                 VaultButton("confirm"),
@@ -200,8 +202,11 @@ class ProtocolTest {
         assertEquals(listOf("debian-live.iso"), ready.images.map { it.name })
         assertEquals(listOf("browse", "update", "close"), ready.buttons.map { it.action })
         assertTrue(!ready.busy && !vaultReady.running)
+        assertEquals(vaultReady.disks.single().id, ready.diskId)
+        assertEquals(null, vaultReady.panel)
+        assertTrue(!ready.stands && ready.buttons.all { it.enabled })
         val busy = checkNotNull(vaultBusy.vault)
-        assertTrue(busy.busy && vaultBusy.running)
+        assertTrue(busy.busy && busy.stands && vaultBusy.running)
         assertEquals(0.25f, busy.fraction)
         assertEquals(listOf("cancel"), busy.buttons.map { it.action })
 

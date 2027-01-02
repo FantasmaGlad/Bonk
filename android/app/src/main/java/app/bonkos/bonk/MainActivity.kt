@@ -68,21 +68,19 @@ class MainActivity : ComponentActivity() {
 
     private val pickFile =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-            uri?.let {
-                Bridge.pick(contentResolver.openFileDescriptor(it, "r"))?.let { path ->
-                    send(Picked(path))
-                }
-            }
+            uri?.let { picked(it, Slot.WRITE) { path, name -> Picked(path, name) } }
         }
 
     private val pickVaultIso =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-            uri?.let {
-                Bridge.pick(contentResolver.openFileDescriptor(it, "r"), displayName(it))?.let { path ->
-                    send(VaultPicked(path))
-                }
-            }
+            uri?.let { picked(it, Slot.VAULT) { path, _ -> VaultPicked(path) } }
         }
+
+    private fun picked(uri: Uri, slot: Slot, message: (String, String?) -> ToRust) {
+        val name = displayName(uri)
+        val file = contentResolver.openFileDescriptor(uri, "r") ?: return
+        send(message(Bridge.pick(slot, file, name), name))
+    }
 
     private fun displayName(uri: Uri): String? =
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->

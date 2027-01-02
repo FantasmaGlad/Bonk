@@ -53,6 +53,7 @@ internal fun Screen(
             }
             is DraftPanel, is BurnDraftPanel, null -> {}
         }
+        state.vault?.takeIf { it.stands }?.let { Vault(it, send) }
         if (BuildConfig.BENCH_SERIAL.isNotEmpty()) {
             HorizontalDivider(color = Color(LocalPalette.current.ink))
             Tests(usb, revision)

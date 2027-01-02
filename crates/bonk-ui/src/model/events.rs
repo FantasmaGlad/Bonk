@@ -27,6 +27,8 @@ pub fn ui_event(message: &Message) -> Option<(&'static str, String)> {
             "image_picked",
             if path.is_some() { "chosen" } else { "none" }.to_owned(),
         ),
+        Message::ImageSubmitted => ("submit_image_path", String::new()),
+        Message::DeviceFile { .. } => ("image_picked", "chosen".to_owned()),
         Message::ToggleMenu => ("click_menu", String::new()),
         Message::RequestImage(id) => ("open_link", id.clone()),
         Message::MenuCategory(value)
@@ -52,7 +54,8 @@ pub fn ui_event(message: &Message) -> Option<(&'static str, String)> {
         | Message::Inspected(..)
         | Message::Loaded(_)
         | Message::Write(_)
-        | Message::CatalogLoaded(_) => return None,
+        | Message::CatalogLoaded(_)
+        | Message::CatalogStopped => return None,
     })
 }
 
@@ -60,6 +63,7 @@ pub(super) fn vault_event(message: &crate::vault::VaultMessage) -> Option<(&'sta
     use crate::vault::VaultMessage;
     Some(match message {
         VaultMessage::Open => ("click_vault", String::new()),
+        VaultMessage::Back => ("click_back_to_vault", String::new()),
         VaultMessage::Close => ("click_close_vault", String::new()),
         VaultMessage::Prepare => ("click_prepare_vault", String::new()),
         VaultMessage::Confirm => ("click_confirm_vault", String::new()),
@@ -108,6 +112,7 @@ pub(super) fn proxy_event(message: &crate::proxy::ProxyMessage) -> Option<(&'sta
         ProxyMessage::Password(_) => ("type_proxy_password", String::new()),
         ProxyMessage::Test => ("click_test_proxy", String::new()),
         ProxyMessage::Tested(result) => ("proxy_tested", result.is_ok().to_string()),
+        ProxyMessage::Stopped => ("proxy_test_stopped", String::new()),
         ProxyMessage::Save => ("click_save_proxy", String::new()),
         ProxyMessage::Saved(result) => ("proxy_saved", result.is_ok().to_string()),
         ProxyMessage::TogglePause => ("click_pause_proxy", String::new()),

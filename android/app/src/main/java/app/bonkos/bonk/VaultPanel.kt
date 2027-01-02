@@ -14,6 +14,7 @@ internal fun Vault(vault: VaultView, send: (ToRust) -> Unit) {
     Boxed {
         Body(vault.title)
         vault.lines.forEach { Small(it, LocalPalette.current.ink) }
+        vault.warning?.let { Warning(it) }
         if (vault.busy) {
             Small(stringResource(R.string.do_not_unplug))
             ProgressBar(vault.fraction)
@@ -26,10 +27,11 @@ internal fun Vault(vault: VaultView, send: (ToRust) -> Unit) {
         }
         vault.buttons.forEach { button ->
             if (button.primary) {
-                Primary(button.label) { send(VaultButton(button.action)) }
+                Primary(button.label, enabled = button.enabled) { send(VaultButton(button.action)) }
             } else {
-                Secondary(button.label) { send(VaultButton(button.action)) }
+                Secondary(button.label, enabled = button.enabled) { send(VaultButton(button.action)) }
             }
         }
+        vault.note?.let { Small(it) }
     }
 }

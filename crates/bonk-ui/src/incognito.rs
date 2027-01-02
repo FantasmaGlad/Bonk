@@ -4,7 +4,7 @@
 use bonk_net::Leaving;
 
 use crate::catalog::CatalogState;
-use crate::model::{Effect, Effects, Focus, Message, Model};
+use crate::model::{Effect, Effects, Focus, Message, Model, WriteState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TorSource {
@@ -56,7 +56,12 @@ impl Model {
     #[must_use]
     pub fn going_offline(&self) -> bool {
         self.offline
-            && (self.leaving != Leaving::Nothing || self.proxy.testing() || self.transfer_running())
+            && (self.leaving != Leaving::Nothing || self.proxy.testing() || self.transfer_leaves())
+    }
+
+    fn transfer_leaves(&self) -> bool {
+        let writing = matches!(self.write, WriteState::Running { .. }) && self.write_fetches;
+        writing || self.vault.leaves() || self.downloading()
     }
 
     #[must_use]
@@ -94,7 +99,7 @@ impl Model {
         ))
     }
 
-    fn closed_reason(&self) -> &'static str {
+    pub(crate) fn closed_reason(&self) -> &'static str {
         if self.closing_outside_tor() {
             self.lang.pick(
                 "Incognito is starting: what was opened outside Tor is closing, nothing new leaves.",
@@ -366,6 +371,17 @@ mod tests {
     }
 
     #[test]
+    fn the_end_of_a_stopped_read_leaves_the_next_one_alone() {
+        let mut model = with_tor();
+        let _ = model.request_image("debian-13".to_owned());
+        let _ = set_offline(&mut model, true);
+        let _ = set_offline(&mut model, false);
+        assert_eq!(model.request_image("debian-13".to_owned()).len(), 1);
+        assert!(model.update(Message::CatalogStopped).is_empty());
+        assert!(matches!(model.catalog, CatalogState::Loading));
+    }
+
+    #[test]
     fn incognito_at_start_outlives_a_start_offline() {
         let options = crate::command::ViewOptions {
             incognito: true,
@@ -589,13 +605,19 @@ mod tests {
         let _ = model.update(Message::TorDetected(None));
         model.write = draft();
         let _ = model.update(Message::ImageInput("/home/u/a.iso".to_owned()));
-        let ready = |model: &Model| model.write_ready("/home/u/a.iso", crate::model::WRITE_DELAY);
-        assert!(ready(&model));
+        model.selected = Some("usb-a".to_owned());
+        let ready = |model: &mut Model| {
+            if let WriteState::Draft { chosen, .. } = &mut model.write {
+                *chosen -= crate::model::WRITE_DELAY;
+            }
+            model.write_ready()
+        };
+        assert!(ready(&mut model));
         let sums = "https://example.org/SHA256SUMS";
         let _ = model.update(Message::HashInput(sums.to_owned()));
-        assert!(!ready(&model));
+        assert!(!ready(&mut model));
         let _ = model.update(Message::TorDetected(Some(LOCAL_TOR.to_owned())));
-        assert!(ready(&model));
+        assert!(ready(&mut model));
     }
 
     #[test]

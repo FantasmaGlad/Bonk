@@ -32,14 +32,9 @@ impl App {
                 if selected {
                     cards.push(self.details_toggle());
                 }
-                if !panels {
-                    continue;
-                }
-                if selected && let Some(panel) = self.write_panel(disk) {
-                    cards.push(panel);
-                }
-                if let Some(panel) = self.vault_panel(disk) {
-                    cards.push(panel);
+                if panels && selected {
+                    cards.extend(self.write_panel(disk));
+                    cards.extend(self.vault_choice(disk));
                 }
             }
             cards.extend(self.drive_cards(panels));

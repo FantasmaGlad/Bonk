@@ -8,6 +8,7 @@ pub mod command;
 pub mod disk;
 pub mod errors;
 pub mod event;
+pub mod hold;
 pub mod incognito;
 pub mod inspect;
 mod language_menu;

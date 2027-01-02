@@ -4,14 +4,14 @@
 use iced::widget::{Column, button, column, row, scrollable, text};
 use iced::{Element, Fill};
 
-use bonk_ui::browse::{BrowseMessage, DownloadState, anyway_button, variant_facts};
+use bonk_ui::browse::{BrowseMessage, anyway_button, variant_facts};
 use bonk_ui::catalog::{Choice, System, affiliation_note};
 
 use crate::app::view::menu::sized_logo;
 use crate::theme;
 
 use super::super::super::{App, Focus, Message};
-use super::super::ring;
+use super::super::{reason, ring};
 
 const PAGE_LOGO: f32 = 64.0;
 
@@ -49,6 +49,7 @@ impl App {
         if let Some(panel) = self.download_panel(system) {
             page = page.push(panel);
         }
+        page = page.extend(self.download_refusal().map(reason));
         page.push(list).into()
     }
 
@@ -103,15 +104,11 @@ impl App {
     }
 
     fn download_button<'a>(&self, id: &str) -> Element<'a, Message> {
-        let busy = self
-            .browse
-            .download
-            .as_ref()
-            .is_some_and(DownloadState::running);
+        let free = self.download_hold().is_none();
         ring(
             button(text(self.lang.pick("Download", "Télécharger")).size(13))
                 .on_press_maybe(
-                    (!busy).then(|| Message::Browse(BrowseMessage::Download(id.to_owned()))),
+                    free.then(|| Message::Browse(BrowseMessage::Download(id.to_owned()))),
                 )
                 .padding([6, 12])
                 .style(theme::card_button(false)),

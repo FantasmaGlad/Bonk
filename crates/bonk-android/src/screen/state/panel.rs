@@ -16,6 +16,7 @@ pub(in crate::screen) fn panel_state(model: &Model) -> Value {
     let lang = model.lang;
     match &model.write {
         WriteState::Idle => Value::Null,
+        WriteState::Draft { .. } if !model.draft_shown() => Value::Null,
         WriteState::Draft { disk_id, .. } => match model.drive(disk_id) {
             Some(drive) => burn_draft_state(model, drive),
             None => draft_state(model),
@@ -83,14 +84,14 @@ fn draft_state(model: &Model) -> Value {
         "kind": "draft",
         "title": lang.pick("WRITE AN IMAGE TO THIS DISK", "ÉCRIRE UNE IMAGE SUR CE DISQUE"),
         "summary": disk.map(|disk| bonk_ui::recap::disk_line(lang, disk)),
-        "image_line": bonk_ui::recap::image_line(lang, &model.catalog, image),
+        "image_line": model.image_line(image),
         "boot_line": model.boot_line(),
         "warning": bonk_ui::recap::warning(lang),
         "anyway": model.anyway_warning(),
         "menu": menu_state(model),
         "advanced": model.advanced,
         "advanced_button": advanced_button(model),
-        "image": image,
+        "image": if model.chosen_on_device(image).is_some() { "" } else { image.as_str() },
         "image_hint": lang.pick("https:// address of the image", "Adresse https:// de l'image"),
         "pick": pick_label(lang),
         "hash": hash,
@@ -106,7 +107,9 @@ fn draft_state(model: &Model) -> Value {
             "Clé Windows : table MBR, démarre en BIOS et en UEFI jusqu'à 2 Tio (décochée : GPT, UEFI seul)",
         ),
         "button": text::write_button(lang, elapsed, empty),
-        "enabled": model.write_ready(image, elapsed),
+        "enabled": model.write_ready(),
+        "refusal": model.write_refusal(),
         "vault_button": VaultWords::new(lang).open,
+        "vault_enabled": model.vault_hold().is_none(),
     })
 }

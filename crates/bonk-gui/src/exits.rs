@@ -66,25 +66,27 @@ impl Exits {
 }
 
 impl Exit {
-    pub(crate) fn output(&self, command: &mut Command) -> io::Result<Output> {
-        let (stdout, stderr) = self.start(command)?;
+    pub(crate) fn output(&self, command: &mut Command) -> io::Result<Option<Output>> {
+        let Some((stdout, stderr)) = self.start(command)? else {
+            return Ok(None);
+        };
         let errors = std::thread::spawn(move || all_of(stderr));
         let stdout = all_of(stdout);
         let stderr = errors.join().unwrap_or_else(|_| Ok(Vec::new()));
         let State::Running(child) = &mut *lock(&self.0) else {
-            return Err(io::ErrorKind::Interrupted.into());
+            return Ok(None);
         };
-        Ok(Output {
+        Ok(Some(Output {
             status: child.wait()?,
             stdout: stdout?,
             stderr: stderr?,
-        })
+        }))
     }
 
-    fn start(&self, command: &mut Command) -> io::Result<Pipes> {
+    fn start(&self, command: &mut Command) -> io::Result<Option<Pipes>> {
         let mut state = lock(&self.0);
         if matches!(*state, State::Stopped) {
-            return Err(io::ErrorKind::Interrupted.into());
+            return Ok(None);
         }
         let mut child = command
             .stdin(Stdio::null())
@@ -93,19 +95,17 @@ impl Exit {
             .spawn()?;
         let pipes = (child.stdout.take(), child.stderr.take());
         *state = State::Running(child);
-        Ok(pipes)
+        Ok(Some(pipes))
     }
 
     fn stop(&self) {
         let mut state = lock(&self.0);
-        match &mut *state {
-            State::Running(child) => {
-                if let Err(error) = child.kill().and_then(|()| child.wait()) {
-                    log::warn!(target: "bonk::gui", error:% = error; "network read not stopped");
-                }
-            }
-            state => *state = State::Stopped,
+        if let State::Running(child) = &mut *state
+            && let Err(error) = child.kill().and_then(|()| child.wait())
+        {
+            log::warn!(target: "bonk::gui", error:% = error; "network read not stopped");
         }
+        *state = State::Stopped;
     }
 }
 
@@ -131,7 +131,9 @@ mod tests {
             Leaving::ThroughTor,
             "before the process starts"
         );
-        let output = exit.output(&mut shell("echo out; echo err >&2; exit 3"))?;
+        let output = exit
+            .output(&mut shell("echo out; echo err >&2; exit 3"))?
+            .ok_or(io::ErrorKind::Interrupted)?;
         assert_eq!(output.status.code(), Some(3));
         assert_eq!(
             (&output.stdout[..], &output.stderr[..]),
@@ -164,11 +166,11 @@ mod tests {
             reading.join()
         });
         let ended = ended.map_err(|_| io::Error::other("the reader panicked"))??;
-        assert!(!ended.status.success());
+        assert!(ended.is_none(), "{ended:?}");
         assert!(started.elapsed() < Duration::from_secs(50));
-        assert!(waiting.output(&mut shell("exit 0")).is_err());
+        assert!(waiting.output(&mut shell("exit 0"))?.is_none());
         drop((running, waiting));
-        assert!(through_tor.output(&mut shell("exit 0")).is_ok());
+        assert!(through_tor.output(&mut shell("exit 0"))?.is_some());
         drop(through_tor);
         assert_eq!(exits.leaving(), Leaving::Nothing);
         Ok(())

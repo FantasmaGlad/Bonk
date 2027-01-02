@@ -82,7 +82,9 @@ pub enum Message {
     Browse(crate::browse::BrowseMessage),
     ToggleMbr(bool),
     BrowseImage,
+    ImageSubmitted,
     ImagePicked(Option<PathBuf>),
+    DeviceFile { path: PathBuf, name: Option<String> },
     Inspected(String, Option<serde_json::Value>),
     ToggleMenu,
     MenuCategory(Option<String>),
@@ -91,6 +93,7 @@ pub enum Message {
     MenuSearch(String),
     MenuArch(Option<String>),
     CatalogLoaded(Result<crate::catalog::Shelf, String>),
+    CatalogStopped,
     MenuChose(Box<crate::catalog::Choice>),
     ToggleAdvanced,
     Clock,
@@ -168,6 +171,16 @@ pub enum Focus {
     Copy,
 }
 
+impl Focus {
+    #[must_use]
+    pub fn is_field(&self) -> bool {
+        matches!(
+            self,
+            Self::CatalogSearch | Self::Image | Self::Hash | Self::Speed | Self::Copies
+        )
+    }
+}
+
 pub const WRITE_DELAY: Duration = Duration::from_secs(3);
 
 #[derive(Debug, Default)]
@@ -210,6 +223,8 @@ pub struct Model {
     pub details: bool,
     pub focus: Option<Focus>,
     pub write: WriteState,
+    pub write_fetches: bool,
+    pub device_image: Option<crate::source::DeviceImage>,
     pub confirming_internal: bool,
     pub catalog: crate::catalog::CatalogState,
     pub catalog_saved: bool,
@@ -219,6 +234,7 @@ pub struct Model {
     pub menu_filter: crate::catalog::MenuFilter,
     pub tor: Option<String>,
     pub tor_source: crate::incognito::TorSource,
+    pub one_task: bool,
     pub incognito_at_start: bool,
     pub proxy: crate::proxy::ProxyForm,
     pub notify: bool,
@@ -233,6 +249,7 @@ pub struct Model {
     pub requested: Option<String>,
     pub inspection: Option<crate::inspect::Inspection>,
     pub vault: crate::vault::VaultState,
+    pub vault_disk: Option<Disk>,
     pub burn: crate::burn::BurnState,
     pub library: crate::library::LibraryState,
     pub browse: crate::browse::BrowseState,

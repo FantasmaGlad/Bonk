@@ -19,11 +19,8 @@ internal fun Disks(state: ScreenState, send: (ToRust) -> Unit) {
     val vault = state.vault
     state.disks.forEach { disk ->
         DiskCard(disk, send)
-        if (disk.selected && vault != null) {
-            Vault(vault, send)
-        } else if (disk.selected && panel is DraftPanel) {
-            Draft(panel, send)
-        }
+        if (vault != null && !vault.stands && vault.diskId == disk.id) Vault(vault, send)
+        if (disk.selected && panel is DraftPanel) Draft(panel, send)
     }
     state.burners?.let { burners ->
         Small(burners.heading)
