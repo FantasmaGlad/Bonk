@@ -6,13 +6,14 @@ use iced::widget::{button, column, progress_bar, text};
 
 use bonk_ui::browse::{BrowseMessage, DownloadState, Step};
 use bonk_ui::catalog::System;
-use bonk_ui::outcome;
+use bonk_ui::report::Report;
+use bonk_ui::stop::Job;
 use bonk_ui::text as phrases;
 
 use crate::theme;
 
 use super::super::super::{App, Focus, Message};
-use super::super::{boxed, ring};
+use super::super::{boxed, report, ring};
 
 impl App {
     pub(super) fn download_panel<'a>(&'a self, system: &System) -> Option<Element<'a, Message>> {
@@ -23,20 +24,18 @@ impl App {
         let (lines, label, message): (Element<'a, Message>, _, _) = match download {
             DownloadState::Running { step, .. } => (
                 self.download_progress(*step),
-                lang.pick("Cancel", "Annuler"),
-                BrowseMessage::CancelDownload,
+                self.cancel_label(Job::Download),
+                (!self.stopping(Job::Download)).then_some(BrowseMessage::CancelDownload),
             ),
             DownloadState::Finished { outcome, .. } => (
-                text(outcome::message_with_explain(lang, outcome))
-                    .size(13)
-                    .into(),
+                report(Report::of_download(lang, outcome).explained(lang, outcome)),
                 lang.pick("Close", "Fermer"),
-                BrowseMessage::DismissDownload,
+                Some(BrowseMessage::DismissDownload),
             ),
         };
         let action = ring(
             button(text(label).size(13))
-                .on_press(Message::Browse(message))
+                .on_press_maybe(message.map(Message::Browse))
                 .padding([6, 12])
                 .style(theme::primary_button),
             self.has_focus(Focus::DownloadAction),

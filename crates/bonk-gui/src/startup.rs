@@ -46,6 +46,7 @@ pub(crate) fn launch(start: Start) -> Result<(), String> {
             ..iced::window::Settings::default()
         })
         .window_size(Size::new(960.0, 640.0))
+        .exit_on_close_request(false)
         .centered()
         .run()
         .map_err(|error| error.to_string())

@@ -175,9 +175,12 @@ impl App {
                 Task::run(transfer::spawn(&self.program, &args), Message::Write)
             }
             Effect::CancelWrite(pid) => {
-                transfer::cancel(pid);
-                Task::none()
+                Task::perform(off_thread(move || transfer::cancel(pid)), move |sent| {
+                    (sent == Some(true)).then_some(Message::StopSent(pid))
+                })
+                .and_then(Task::done)
             }
+            Effect::Exit => iced::exit(),
             Effect::ScrollList(y) => snap(LIST, y),
             Effect::ScrollMenu(y) => snap(view::menu::MENU, y),
             Effect::RunVault(args) => Task::run(transfer::spawn(&self.program, &args), |event| {
@@ -306,6 +309,7 @@ impl App {
     pub(crate) fn subscription(&self) -> Subscription<Message> {
         let mut subscriptions = vec![
             iced::time::every(REFRESH_EVERY).map(|_| Message::Tick),
+            iced::window::close_requests().map(|_| Message::CloseRequested),
             iced::event::listen_with(|event, status, _window| match event {
                 iced::Event::Keyboard(keyboard::Event::KeyPressed {
                     key,

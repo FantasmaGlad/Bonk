@@ -136,7 +136,7 @@ private fun Downloading(panel: DownloadPanel, send: (ToRust) -> Unit) {
         } else if (panel.action == "cancel") {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Color(LocalPalette.current.ink))
         }
-        Primary(panel.button) { send(CatalogDownload(panel.action)) }
+        Primary(panel.button, enabled = panel.enabled) { send(CatalogDownload(panel.action)) }
     }
 }
 

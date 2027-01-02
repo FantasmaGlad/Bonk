@@ -94,8 +94,13 @@ fn a_burn_in_copies_asks_for_each_disc_and_a_cancel_ends_the_wait() -> Result<()
     assert!(burning.join().is_ok());
     std::fs::remove_file(&image)?;
     assert_eq!(
-        ended["message"],
-        "FAILED: cancelled while waiting for a blank disc: 2 of 3 copies burned [E4003]"
+        ended["report"],
+        json!({
+            "title": "STOPPED at your request.",
+            "state": null,
+            "next": null,
+            "details": ["Cancelled while waiting for a blank disc: 2 of 3 copies burned [E4003]"],
+        })
     );
     assert!(sim.is_open());
     let closed = send(&json!({"type": "dismiss"}))?;

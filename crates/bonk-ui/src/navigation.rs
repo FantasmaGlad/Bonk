@@ -4,6 +4,7 @@
 use crate::browse::BrowseMessage;
 use crate::burn::BurnMessage;
 use crate::catalog::CatalogState;
+use crate::closing::Closing;
 use crate::library::LibraryMessage;
 use crate::model::{Effect, Effects, Focus, Message, Model, Nav, WriteState};
 use crate::proxy::ProxyMessage;
@@ -15,6 +16,11 @@ pub fn is_disk(order: &[Focus], i: usize) -> bool {
 
 impl Model {
     pub fn focus_order(&self) -> Vec<Focus> {
+        match self.closing {
+            Closing::No => {}
+            Closing::Asked { .. } => return vec![Focus::KeepGoing, Focus::CancelAndClose],
+            Closing::Stopping { .. } => return Vec::new(),
+        }
         match self.screen {
             Screen::Settings => return self.settings_focus_order(),
             Screen::Library => return self.library_focus_order(),
@@ -107,6 +113,9 @@ impl Model {
     }
 
     fn navigate_overlay(&mut self, nav: Nav) -> Option<Effects> {
+        if let Some(effects) = self.navigate_closing(nav) {
+            return Some(effects);
+        }
         if self.confirming_internal {
             return Some(if nav == Nav::Escape {
                 self.apply(Message::CloseInternal)

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use bonk_core::write::Control;
+use bonk_ops::errors::Code;
+use bonk_ops::job::Deps;
+
 use super::*;
 
 #[test]
@@ -139,4 +143,97 @@ fn iso_with_spaces_in_its_name_enters_with_underscores() {
         "{kept}"
     );
     let _ = std::fs::remove_file(&debian);
+}
+
+fn arch_catalog(image: &[u8]) -> ServedCatalog {
+    let sha256 = sha256(image);
+    signed_catalog(
+        &format!(
+            r#""families":[{{"id":"arch","name":"Arch Linux","icon":"icons/arch.svg","icon_sha256":"{sha256}"}}],"images":[{{"id":"arch-x86_64","family":"arch","name":"Arch Linux","version":"2026.11","channel":"stable","released":"2026-11-01","arch":"x86_64","homepage":"https://archlinux.org/","url":"https://e.org/arch.iso","sha256":"{sha256}","size_bytes":{}}}]"#,
+            image.len()
+        ),
+        HashMap::new(),
+    )
+}
+
+#[test]
+fn a_cancelled_catalog_download_says_so_and_keeps_the_file() {
+    let image = vec![7; 4096];
+    let (mut scenario, cache) = vault_scenario(None, "cache-cancelled");
+    let cache = cache.arg();
+    scenario.catalog = arch_catalog(&image);
+    let kept = std::path::Path::new(&cache)
+        .join("images")
+        .join(sha256(&image));
+    std::fs::create_dir_all(&kept).expect("cache");
+    std::fs::write(kept.join("arch.iso"), &image).expect("kept image");
+    let fetched = |scenario: &Scenario| {
+        let (enumerate, io) = (scenario.enumerate(), scenario.io());
+        let deps = Deps {
+            enumerate: &enumerate,
+            io: &io,
+        };
+        let request = crate::catalog::download::Request {
+            id: "arch-x86_64",
+            catalog_url: Some(BASE),
+            cache_dir: Some(std::path::Path::new(&cache)),
+            destination: crate::catalog::Destination::Cache,
+        };
+        let access = scenario.catalog.access();
+        crate::catalog::download::fetch_checked(&request, &access, &deps, &mut |_| {
+            Control::Continue
+        })
+        .map_err(|error| error.code)
+    };
+    assert!(fetched(&scenario).is_ok());
+    scenario.cancel = true;
+    assert_eq!(fetched(&scenario).err(), Some(Code::Cancelled));
+    assert!(kept.join("arch.iso").exists());
+}
+
+#[test]
+fn a_catalog_image_changed_before_its_copy_is_refused() {
+    let (mut scenario, cache) = vault_scenario(Some(GRUB), "cache-changed");
+    let cache = cache.arg();
+    let (code, _, err) = scenario.run(&init_args(&cache, &[]));
+    assert_eq!(code, 0, "{err}");
+    let arch = |size| {
+        bonk_core::iso9660::testing::image(
+            "ARCH_202611",
+            &[
+                ("arch/boot/x86_64/vmlinuz-linux", size),
+                ("arch/boot/x86_64/initramfs-linux.img", 1),
+            ],
+        )
+    };
+    let (listed, other) = (arch(1), arch(2));
+    let sha256 = sha256(&listed);
+    scenario.catalog = arch_catalog(&listed);
+    let kept = std::path::Path::new(&cache).join("images").join(&sha256);
+    std::fs::create_dir_all(&kept).expect("cache");
+    let kept = kept.join("arch.iso");
+    let args = [
+        "vault",
+        "add",
+        "usb-a",
+        "--image",
+        "arch-x86_64",
+        "--catalog-url",
+        BASE,
+        "--cache-dir",
+        &cache,
+        "--yes",
+    ];
+    std::fs::write(&kept, &listed).expect("kept image");
+    let path = kept.clone();
+    scenario.on_unmount = Some(Rc::new(move || {
+        std::fs::write(&path, &other).expect("kept image");
+    }));
+    let (code, out, err) = scenario.run(&args);
+    assert_ne!(code, 0, "{out}");
+    assert!(err.contains("SHA-256"), "{err}");
+    std::fs::write(&kept, &listed).expect("kept image");
+    scenario.on_unmount = None;
+    let (code, _, err) = scenario.run(&args);
+    assert_eq!(code, 0, "{err}");
 }

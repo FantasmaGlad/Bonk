@@ -23,7 +23,7 @@ object Native {
 
     external fun testProxy(): String
 
-    external fun notice(): String
+    external fun notice(job: String): String
 
     external fun syncCatalog(directory: String): String
 

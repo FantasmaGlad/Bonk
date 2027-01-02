@@ -57,12 +57,16 @@ impl Model {
             | Message::CatalogLoaded(_)
             | Message::CatalogStopped
             | Message::MenuChose(_)) => self.apply_menu(message),
+            message @ (Message::CloseRequested | Message::KeepGoing | Message::CancelAndClose) => {
+                self.apply_closing(message)
+            }
             message @ (Message::Clock
             | Message::Inspected(..)
             | Message::StartWrite
             | Message::ConfirmInternal
             | Message::CloseInternal
             | Message::CancelWrite
+            | Message::StopSent(_)
             | Message::DismissWrite
             | Message::Write(_)) => self.apply_write(message),
         }

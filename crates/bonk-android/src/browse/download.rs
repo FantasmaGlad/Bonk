@@ -6,7 +6,8 @@ use bonk_ui::browse::{BrowseMessage, DownloadState};
 use bonk_ui::catalog::{ChoiceSource, System};
 use bonk_ui::event::{Event, Outcome};
 use bonk_ui::model::{Message, Model};
-use bonk_ui::outcome;
+use bonk_ui::report::Report;
+use bonk_ui::stop::Job;
 use bonk_ui::text;
 use serde_json::{Value, json};
 
@@ -35,7 +36,8 @@ pub(super) fn panel(model: &Model, system: &System) -> Value {
                 "title": title,
                 "line": line,
                 "fraction": fraction,
-                "button": lang.pick("Cancel", "Annuler"),
+                "button": model.cancel_label(Job::Download),
+                "enabled": !model.stopping(Job::Download),
                 "action": "cancel",
             })
         }
@@ -43,6 +45,7 @@ pub(super) fn panel(model: &Model, system: &System) -> Value {
             "title": title,
             "line": outcome_line(lang, outcome),
             "button": lang.pick("Close", "Fermer"),
+            "enabled": true,
             "action": "dismiss",
         }),
     }
@@ -58,7 +61,7 @@ fn outcome_line(lang: Lang, outcome: &Outcome) -> String {
             ),
             format_size(*bytes, lang)
         ),
-        other => outcome::message(lang, other),
+        other => Report::of_download(lang, other).lines().join(" "),
     }
 }
 

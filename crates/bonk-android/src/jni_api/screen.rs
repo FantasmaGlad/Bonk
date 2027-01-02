@@ -59,9 +59,13 @@ pub extern "system" fn Java_app_bonkos_bonk_Native_start<'caller>(
 pub extern "system" fn Java_app_bonkos_bonk_Native_notice<'caller>(
     mut env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
+    job: JString<'caller>,
 ) -> JString<'caller> {
-    env.with_env(|env| -> Result<_, Error> { env.new_string(crate::settings::notice()) })
-        .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+    env.with_env(|env| -> Result<_, Error> {
+        let job = text_of(env, &job)?;
+        env.new_string(crate::settings::notice(&job))
+    })
+    .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
 #[unsafe(no_mangle)]

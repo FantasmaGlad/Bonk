@@ -29,6 +29,7 @@ pub enum Outcome {
         gpt_repaired: bool,
         secure_boot: Option<bonk_core::pe::Signer>,
         bios_boot: bool,
+        boots: bool,
     },
     Failed {
         code: Option<String>,
@@ -96,6 +97,13 @@ pub fn write_args(
     args
 }
 
+fn boots(value: &Value) -> bool {
+    let firmware = value["extraction"]["firmware"].as_array();
+    firmware.is_some_and(|firmware| !firmware.is_empty())
+        || value["image"]["bios"] == true
+        || value["image"]["uefi"] == true
+}
+
 pub fn parse_line(line: &str) -> Option<Event> {
     let value: Value = serde_json::from_str(line).ok()?;
     match value["event"].as_str()? {
@@ -125,6 +133,7 @@ pub fn parse_line(line: &str) -> Option<Event> {
             bios_boot: value["extraction"]["firmware"]
                 .as_array()
                 .is_some_and(|firmware| firmware.iter().any(|f| f == "bios")),
+            boots: boots(&value),
         })),
         "error" => Some(Event::Finished(Outcome::Failed {
             code: value["code"].as_str().map(str::to_owned),

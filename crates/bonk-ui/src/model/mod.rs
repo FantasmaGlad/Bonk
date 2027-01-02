@@ -36,6 +36,7 @@ pub enum Effect {
     },
     StartWrite(Vec<String>),
     CancelWrite(u32),
+    Exit,
     ScrollList(f32),
     ScrollMenu(f32),
     RunVault(Vec<String>),
@@ -99,6 +100,10 @@ pub enum Message {
     Clock,
     StartWrite,
     CancelWrite,
+    StopSent(u32),
+    CloseRequested,
+    KeepGoing,
+    CancelAndClose,
     DismissWrite,
     ConfirmInternal,
     CloseInternal,
@@ -169,6 +174,8 @@ pub enum Focus {
     Verify,
     Action,
     Copy,
+    KeepGoing,
+    CancelAndClose,
 }
 
 impl Focus {
@@ -224,6 +231,10 @@ pub struct Model {
     pub focus: Option<Focus>,
     pub write: WriteState,
     pub write_fetches: bool,
+    pub writing: crate::writing::Writing,
+    pub stops: Vec<crate::stop::Stop>,
+    pub last_job: Option<crate::stop::Job>,
+    pub closing: crate::closing::Closing,
     pub device_image: Option<crate::source::DeviceImage>,
     pub confirming_internal: bool,
     pub catalog: crate::catalog::CatalogState,
@@ -314,8 +325,9 @@ impl Model {
 
     pub fn update(&mut self, message: Message) -> Effects {
         let event = ui_event(&message);
-        let effects = self.apply(message);
+        let mut effects = self.apply(message);
         self.close_stale_languages();
+        effects.extend(self.settle_closing());
         if let Some((name, detail)) = event {
             let commands = self.logged_equivalents();
             let focus = format!("{:?}", self.focus);

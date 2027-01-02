@@ -41,7 +41,11 @@ abstract class OperationService : Service() {
 
     @RequiresApi(Build.VERSION_CODES.Q)
     protected abstract fun serviceType(): Int
-    protected abstract val cancel: ToRust
+    protected abstract fun cancelOf(request: Effect?): ToRust
+
+    protected abstract fun jobOf(request: Effect?): String
+
+    @Volatile private var current: Effect? = null
 
     protected abstract fun perform(request: Effect)
 
@@ -54,7 +58,7 @@ abstract class OperationService : Service() {
             startForeground(notificationId, build(null))
         }
         if (intent?.action == ACTION_CANCEL) {
-            Bridge.send(cancel)
+            Bridge.send(cancelOf(current))
             launchedNothing(startId)
             return START_NOT_STICKY
         }
@@ -63,6 +67,7 @@ abstract class OperationService : Service() {
             launchedNothing(startId)
             return START_NOT_STICKY
         }
+        current = request
         wakeLock = holdWakeLock()
         thread { follow() }
         thread { run(request, startId) }
@@ -110,7 +115,7 @@ abstract class OperationService : Service() {
         }
     }
 
-    private fun currentNotice(): Notice? = runCatching { Protocol.notice(Native.notice()) }.getOrNull()
+    private fun currentNotice(): Notice? = runCatching { Protocol.notice(Native.notice(jobOf(current))) }.getOrNull()
 
     private fun show(notice: Notice?) {
         getSystemService(NotificationManager::class.java).notify(notificationId, build(notice))
@@ -166,7 +171,7 @@ abstract class OperationService : Service() {
         startId: Int,
         fgsType: Int,
     ) {
-        Bridge.send(cancel)
+        Bridge.send(cancelOf(current))
     }
 
     override fun onDestroy() {

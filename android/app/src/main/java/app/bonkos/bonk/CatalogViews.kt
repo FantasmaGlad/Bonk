@@ -53,6 +53,7 @@ data class DownloadPanel(
     val fraction: Float? = null,
     val button: String,
     val action: String,
+    val enabled: Boolean,
 )
 
 @Serializable

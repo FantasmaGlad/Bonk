@@ -10,6 +10,7 @@ use bonk_core::format::table::TableKind;
 use bonk_core::hybrid::{MBR_LEN, hybrid_mbr};
 use bonk_core::route::{self, Route, Way};
 use bonk_core::write::{Control, Progress};
+use bonk_hal::awake::Awake;
 use bonk_hal::{Access, Elevation, FilterOptions};
 
 use super::extract;
@@ -78,7 +79,7 @@ pub fn write(
     if let Some(expected) = &job.expected_sha256 {
         check_sha256(&file, &job.source, expected, deps, progress)?;
     }
-    let outcome = write_checked(job, &file, chosen, deps, progress)?;
+    let (outcome, _awake) = write_checked(job, &file, chosen, deps, progress)?;
     let written = match &outcome {
         WriteOutcome::Plan(_) => return Ok(outcome),
         WriteOutcome::Done(done) => Some((done.source.format, done.write.sha256.as_str())),
@@ -90,13 +91,15 @@ pub fn write(
     Ok(outcome)
 }
 
+pub(in crate::job) type Written = (WriteOutcome, Option<Awake>);
+
 fn write_checked(
     job: &WriteJob,
     file: &ImageFile,
     chosen: Chosen,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
-) -> Result<WriteOutcome, JobError> {
+) -> Result<Written, JobError> {
     let (source, source_info) = file.decoded()?;
     let (image, head) = analyze_source(file, &job.source, source_info.size_bytes)?;
     let planned = route_of(file, &source_info, &image, &head, job.mode)?;
@@ -149,7 +152,7 @@ fn write_sectors(
     analyzed: Analyzed,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
-) -> Result<WriteOutcome, JobError> {
+) -> Result<Written, JobError> {
     let Analyzed {
         source,
         source_info,
@@ -169,14 +172,8 @@ fn write_sectors(
             extraction: None,
             efi_loaders,
         };
-        return Ok(plan(
-            chosen,
-            source_info,
-            image,
-            sha256_checked,
-            steps,
-            boot,
-        ));
+        let planned = plan(chosen, source_info, image, sha256_checked, steps, boot);
+        return Ok((planned, None));
     }
     confirm(job, &chosen)?;
     let checked = Checked {
@@ -201,8 +198,8 @@ fn rehearse_then_write(
     mut checked: Checked,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
-) -> Result<WriteOutcome, JobError> {
-    let _awake = keep_awake(&chosen.info, deps, "Writing an image to a drive");
+) -> Result<Written, JobError> {
+    let awake = keep_awake(&chosen.info, deps, "Writing an image to a drive");
     if !checked.sha256_checked && checked.source_info.format != Format::Raw {
         checked.content = rehearse(
             file,
@@ -213,7 +210,8 @@ fn rehearse_then_write(
             progress,
         )?;
     }
-    write_raw(job, chosen, source, checked, deps, progress)
+    let outcome = write_raw(job, chosen, source, checked, deps, progress)?;
+    Ok((outcome, Some(awake)))
 }
 
 pub(in crate::job) struct Content {

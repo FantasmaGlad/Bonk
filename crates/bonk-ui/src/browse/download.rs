@@ -6,6 +6,8 @@ use bonk_core::write::Phase;
 use crate::command::tor_args;
 use crate::event::{Event, Outcome};
 use crate::model::{Effect, Effects, Model};
+use crate::stop::Job;
+use crate::writing::CANCELLED;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum DownloadState {
@@ -73,6 +75,7 @@ impl Model {
         }
         let args = download_args(&id, self.proxy());
         log::info!(target: "bonk::gui", image = id.as_str(); "downloading without writing");
+        self.last_job = Some(Job::Download);
         self.browse.download = Some(DownloadState::Running {
             id,
             pid: None,
@@ -81,19 +84,16 @@ impl Model {
         vec![Effect::RunDownload(args)]
     }
 
-    pub(super) fn cancel_download(&self) -> Effects {
-        match &self.browse.download {
-            Some(DownloadState::Running { pid: Some(pid), .. }) => vec![Effect::CancelWrite(*pid)],
-            _ => Vec::new(),
-        }
-    }
-
     pub(super) fn download_event(&mut self, event: Event) -> Effects {
+        let stopped = self.stopping(Job::Download);
         let Some(DownloadState::Running { id, pid, step }) = &mut self.browse.download else {
             return Vec::new();
         };
         match event {
-            Event::Started(started) => *pid = Some(started),
+            Event::Started(started) => {
+                *pid = Some(started);
+                return self.process_known(Job::Download);
+            }
             Event::Progress {
                 phase,
                 done,
@@ -109,11 +109,19 @@ impl Model {
                 });
             }
             Event::Finished(outcome) => {
+                let outcome = match outcome {
+                    Outcome::Failed { message, .. } if stopped => Outcome::Failed {
+                        code: Some(CANCELLED.to_owned()),
+                        message,
+                    },
+                    outcome => outcome,
+                };
                 let kept = matches!(outcome, Outcome::Downloaded { .. });
                 self.browse.download = Some(DownloadState::Finished {
                     id: id.clone(),
                     outcome,
                 });
+                self.ended(Job::Download);
                 return if kept {
                     vec![Effect::ListKept]
                 } else {

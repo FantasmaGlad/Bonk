@@ -10,7 +10,7 @@ use bonk_core::format::FormatError;
 use bonk_core::format::fat32::tree::MAX_FILE_BYTES;
 use bonk_core::format::table::{self, PartitionPlan, TableKind};
 use bonk_core::pe::{Machine, Signer};
-use bonk_core::write::{Control, Progress};
+use bonk_core::write::{Control, Phase, Progress};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -20,7 +20,7 @@ use super::target::{Chosen, OpenRequest, reread_table};
 use super::target::{OpenedForWriting, open_for_writing};
 use super::translate::{guarded, support_lost};
 use super::types::{Deps, JobError, TargetInfo, fail};
-use super::write::WriteJob;
+use super::write::{WriteJob, announce};
 use crate::errors::Code;
 
 mod copy;
@@ -139,13 +139,13 @@ pub(super) fn run(
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<ExtractDone, JobError> {
-    let size_hint = prepared
-        .describe(job.table, DEFAULT_BLOCK_SIZE)
-        .bytes
-        .saturating_mul(2)
-        .max(MIN_SIMULATED);
+    let bytes = prepared.describe(job.table, DEFAULT_BLOCK_SIZE).bytes;
+    let size_hint = bytes.saturating_mul(2).max(MIN_SIMULATED);
     let request =
         OpenRequest::read_write(job.options, job.elevation, job.trace_io, Some(size_hint));
+    if chosen.disk().is_some() {
+        announce(Phase::Authorize, Some(bytes), deps, progress)?;
+    }
     let OpenedForWriting {
         mut device,
         info,
@@ -153,6 +153,7 @@ pub(super) fn run(
         ids,
         ..
     } = open_for_writing(chosen, &request, deps, "extracting")?;
+    announce(Phase::Write, Some(bytes), deps, progress)?;
     let (layout, volume, extraction) = write_volume(&mut *device, prepared, job.table, &ids)?;
     let write_failure = |e| format_failure(Code::WriteFailed, e);
     let total = layout.data_bytes();

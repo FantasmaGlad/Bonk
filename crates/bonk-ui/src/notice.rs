@@ -1,47 +1,70 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use bonk_core::write::Phase;
 use bonk_hal::notify::{Notice, Step};
 
 use crate::browse::DownloadState;
-use crate::event::Outcome;
+use crate::event::{Outcome, VaultDone};
 use crate::model::{Model, WriteState};
-
-const CANCELLED: &str = "E4003";
+use crate::stop::Job;
+use crate::vault::VaultState;
+use crate::writing::CANCELLED;
 
 impl Model {
     #[must_use]
     pub fn notice(&self) -> Option<Notice> {
+        self.notice_of(self.last_job?)
+    }
+
+    #[must_use]
+    pub fn notice_of(&self, job: Job) -> Option<Notice> {
         if !self.notify {
             return None;
         }
-        let step = match (&self.write, &self.browse.download) {
-            (
-                WriteState::Running {
-                    phase, done, total, ..
-                },
-                _,
-            ) => Some(Step::Progress {
-                phase: *phase,
-                done: *done,
-                total: *total,
-            }),
-            (
-                _,
-                Some(DownloadState::Running {
-                    step: Some(step), ..
-                }),
-            ) => Some(Step::Progress {
-                phase: step.phase,
-                done: step.done,
-                total: step.total,
-            }),
-            (WriteState::Finished { outcome, .. }, _)
-            | (_, Some(DownloadState::Finished { outcome, .. })) => ended(outcome),
-            _ => None,
+        let step = match job {
+            Job::Write => self.write_step(),
+            Job::Vault => self.vault_step_shown(),
+            Job::Download => self.download_step(),
         }?;
         Some(Notice::new(&step, self.lang))
     }
+
+    fn write_step(&self) -> Option<Step> {
+        match &self.write {
+            WriteState::Running {
+                phase, done, total, ..
+            } => Some(progress(*phase, *done, *total)),
+            WriteState::Finished { outcome, .. } => ended(outcome),
+            _ => None,
+        }
+    }
+
+    fn vault_step_shown(&self) -> Option<Step> {
+        match &self.vault {
+            VaultState::Busy {
+                phase: Some(phase),
+                done,
+                total,
+                ..
+            } => Some(progress(*phase, *done, *total)),
+            VaultState::Finished { outcome, .. } => ended(outcome),
+            _ => None,
+        }
+    }
+
+    fn download_step(&self) -> Option<Step> {
+        match self.browse.download.as_ref()? {
+            DownloadState::Running { step, .. } => {
+                step.map(|step| progress(step.phase, step.done, step.total))
+            }
+            DownloadState::Finished { outcome, .. } => ended(outcome),
+        }
+    }
+}
+
+fn progress(phase: Phase, done: u64, total: Option<u64>) -> Step {
+    Step::Progress { phase, done, total }
 }
 
 fn ended(outcome: &Outcome) -> Option<Step> {
@@ -60,17 +83,22 @@ fn ended(outcome: &Outcome) -> Option<Step> {
         Outcome::Failed { message, .. } => Step::Failed {
             message: message.clone(),
         },
+        Outcome::Vault(VaultDone::Prepared) => Step::VaultReady,
+        Outcome::Vault(VaultDone::Added { name, .. }) => Step::VaultAdded { name: name.clone() },
         Outcome::Vault(_) => return None,
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use bonk_core::write::Phase;
     use bonk_hal::Lang;
 
     use super::*;
+    use crate::browse::BrowseMessage;
+    use crate::catalog::CatalogState;
     use crate::command::ViewOptions;
+    use crate::event::Event;
+    use crate::model::Message;
 
     fn model(notify: bool) -> Model {
         let options = ViewOptions {
@@ -95,7 +123,7 @@ mod tests {
     #[test]
     fn each_write_step_gives_its_notification() {
         let mut model = model(true);
-        assert_eq!(model.notice(), None, "nothing runs");
+        assert_eq!(model.notice_of(Job::Write), None, "nothing runs");
         for (phase, title) in [
             (Phase::Download, "Téléchargement"),
             (Phase::Source, "Contrôle de l'image"),
@@ -103,7 +131,7 @@ mod tests {
             (Phase::Verify, "Vérification"),
         ] {
             model.write = running(phase, 40);
-            let notice = model.notice();
+            let notice = model.notice_of(Job::Write);
             assert_eq!(
                 notice.as_ref().map(|n| (n.title.as_str(), n.percent)),
                 Some((title, Some(40)))
@@ -125,24 +153,55 @@ mod tests {
             gpt_repaired: false,
             secure_boot: None,
             bios_boot: false,
+            boots: false,
         });
         assert_eq!(
-            model.notice().map(|n| n.title),
+            model.notice_of(Job::Write).map(|n| n.title),
             Some("Clé prête".to_owned())
         );
         model.write = finished(Outcome::Failed {
             code: Some(CANCELLED.to_owned()),
             message: "cancelled".to_owned(),
         });
-        assert_eq!(model.notice().map(|n| n.title), Some("Annulé".to_owned()));
+        assert_eq!(
+            model.notice_of(Job::Write).map(|n| n.title),
+            Some("Annulé".to_owned())
+        );
         model.write = finished(Outcome::Failed {
             code: Some("E4002".to_owned()),
             message: "mismatch".to_owned(),
         });
         assert_eq!(
-            model.notice().map(|n| (n.title, n.body)),
+            model.notice_of(Job::Write).map(|n| (n.title, n.body)),
             Some(("Échec".to_owned(), "mismatch".to_owned()))
         );
+    }
+
+    #[test]
+    fn an_old_result_never_announces_the_end_of_another_work() {
+        let mut model = model(true);
+        model.write = running(Phase::Write, 10);
+        let _ = model.update(Message::Write(Event::Finished(Outcome::Done {
+            bytes: 1,
+            verified: true,
+            cache_kept: false,
+            gpt_repaired: false,
+            secure_boot: None,
+            bios_boot: false,
+            boots: false,
+        })));
+        model.catalog = CatalogState::Ready(vec![crate::browse::tests::debian()]);
+        model.browse.opened = Some("Debian".to_owned());
+        let _ = model.update(Message::Browse(BrowseMessage::Download(
+            "debian-live".to_owned(),
+        )));
+        assert!(model.downloading());
+        let failed = Event::Finished(Outcome::Failed {
+            code: Some("E3009".to_owned()),
+            message: "cut".to_owned(),
+        });
+        let _ = model.update(Message::Browse(BrowseMessage::DownloadEvent(failed)));
+        assert_eq!(model.notice().map(|n| n.title), Some("Échec".to_owned()));
     }
 
     #[test]

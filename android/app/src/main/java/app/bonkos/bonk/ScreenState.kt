@@ -202,15 +202,27 @@ data class BurnOptionsView(
 
 @Serializable @SerialName("running")
 data class RunningPanel(
+    val image: String = "",
+    val target: String = "",
+    val note: String,
     val disc: String? = null,
     val line: String,
     @SerialName("awaits_disc") val awaitsDisc: Boolean = false,
     val fraction: Float? = null,
     val cancel: String,
+    @SerialName("cancel_enabled") val cancelEnabled: Boolean,
 ) : Panel
 
 @Serializable @SerialName("finished")
-data class FinishedPanel(val message: String, val close: String) : Panel
+data class FinishedPanel(val report: ReportView, val close: String) : Panel
+
+@Serializable
+data class ReportView(
+    val title: String,
+    val state: String? = null,
+    val next: String? = null,
+    val details: List<String>,
+)
 
 @Serializable
 data class MenuView(

@@ -18,21 +18,26 @@ use crate::job::verify::{drop_cache_before_verify, locate_mismatch, warn_if_cach
 
 use super::*;
 
-pub(in crate::job) fn announce_authorization(
+pub(in crate::job) fn announce(
+    phase: Phase,
     total: Option<u64>,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<(), JobError> {
-    let waiting = Progress {
-        phase: Phase::Authorize,
+    let started = Progress {
+        phase,
         bytes_done: 0,
         bytes_total: total,
         bytes_per_second: 0.0,
         elapsed_ms: 0,
         copy: None,
     };
-    if guarded(deps, progress)(&waiting) == Control::Cancel {
-        return Err(fail(Code::Cancelled, "cancelled before opening the disk"));
+    if guarded(deps, progress)(&started) == Control::Cancel {
+        let before = match phase {
+            Phase::Authorize => "opening the disk",
+            _ => "writing to the disk",
+        };
+        return Err(fail(Code::Cancelled, format!("cancelled before {before}")));
     }
     Ok(())
 }
@@ -60,7 +65,7 @@ pub(in crate::job) fn write_raw(
         "write starting"
     );
     if chosen.disk().is_some() {
-        announce_authorization(source_info.size_bytes, deps, progress)?;
+        announce(Phase::Authorize, source_info.size_bytes, deps, progress)?;
     }
     let request = OpenRequest::read_write(
         job.options,

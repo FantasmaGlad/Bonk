@@ -32,7 +32,9 @@ pub(crate) fn run(
 ) -> u8 {
     match action {
         CatalogAction::List(args) => run_list(args, optical, deps, out, err),
-        CatalogAction::Download(args) => download::run(args, notices, deps, quiet, out, err),
+        CatalogAction::Download(args) => {
+            download::run(args, &Access::default(), notices, deps, quiet, out, err)
+        }
         CatalogAction::Check(args) => check::run(args, out, err),
     }
 }

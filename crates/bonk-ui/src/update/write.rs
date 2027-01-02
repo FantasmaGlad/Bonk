@@ -10,6 +10,7 @@ use crate::burn::burn_args;
 use crate::event::{Event, write_args};
 use crate::hold::is_web_address;
 use crate::model::{Effect, Effects, Focus, Message, Model, WriteState};
+use crate::stop::Job;
 
 impl Model {
     pub(super) fn apply_write(&mut self, message: Message) -> Effects {
@@ -25,11 +26,9 @@ impl Model {
             }
             Message::CancelWrite => {
                 self.focus = Some(Focus::Action);
-                if let WriteState::Running { pid: Some(pid), .. } = &self.write {
-                    log::info!(target: "bonk::gui", pid = *pid; "cancelling the write");
-                    return vec![Effect::CancelWrite(*pid)];
-                }
+                return self.stop(Job::Write);
             }
+            Message::StopSent(process) => self.stop_sent(process),
             Message::DismissWrite => {
                 self.write = WriteState::Idle;
                 self.selected = None;
@@ -38,7 +37,7 @@ impl Model {
                 self.follow_selection();
                 self.fix_focus();
             }
-            Message::Write(event) => self.on_write_event(event),
+            Message::Write(event) => return self.on_write_event(event),
             Message::Clock => return self.inspect_draft(),
             Message::Inspected(image, report) => self.on_inspected(&image, report.as_ref()),
             _ => {}
@@ -146,6 +145,8 @@ impl Model {
             )
         };
         log::info!(target: "bonk::gui", disk = disk_id.as_str(); "starting the write");
+        self.writing = self.describe_write(disk_id, image);
+        self.last_job = Some(Job::Write);
         self.write_fetches = is_web_address(image) || is_web_address(hash);
         self.write = WriteState::Running {
             disk_id: disk_id.clone(),
@@ -159,9 +160,13 @@ impl Model {
         vec![Effect::StartWrite(args)]
     }
 
-    pub fn on_write_event(&mut self, event: Event) {
+    pub fn on_write_event(&mut self, event: Event) -> Effects {
         match (event, &mut self.write) {
-            (Event::Started(new), WriteState::Running { pid, .. }) => *pid = Some(new),
+            (Event::Started(new), WriteState::Running { pid, .. }) => {
+                *pid = Some(new);
+                self.writing.start();
+                return self.process_known(Job::Write);
+            }
             (
                 Event::Progress {
                     phase: p,
@@ -181,6 +186,7 @@ impl Model {
             ) => {
                 (*phase, *done, *total, *rate, *copy) = (p, d, t, r, c);
                 self.write_fetches &= p == Phase::Download;
+                self.writing.see(p);
             }
             (Event::Finished(outcome), WriteState::Running { disk_id, .. }) => {
                 log::info!(target: "bonk::gui", outcome = format!("{outcome:?}").as_str(); "write finished");
@@ -188,9 +194,11 @@ impl Model {
                     disk_id: disk_id.clone(),
                     outcome,
                 };
+                self.ended(Job::Write);
                 self.fix_focus();
             }
             _ => {}
         }
+        Vec::new()
     }
 }

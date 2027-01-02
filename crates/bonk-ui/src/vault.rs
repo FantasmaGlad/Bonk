@@ -8,6 +8,7 @@ use bonk_core::write::Phase;
 use crate::command::tor_args;
 use crate::event::{Event, Outcome, VaultDone};
 use crate::model::{Effect, Effects, Model};
+use crate::stop::Job;
 
 mod confirm;
 mod target;
@@ -167,6 +168,9 @@ impl Model {
         args.extend(tor_args(self.proxy()));
         log::info!(target: "bonk::gui", action = action.name(); "vault command");
         self.remember_vault_disk(&disk_id);
+        if action != VaultAction::List {
+            self.last_job = Some(Job::Vault);
+        }
         self.vault = VaultState::Busy {
             disk_id,
             action,
@@ -221,10 +225,7 @@ impl Model {
                 self.on_ready_vault(VaultAction::Add, Some(&path.display().to_string()))
             }
             VaultMessage::Update => self.on_ready_vault(VaultAction::Update, None),
-            VaultMessage::Cancel => match &self.vault {
-                VaultState::Busy { pid: Some(pid), .. } => vec![Effect::CancelWrite(*pid)],
-                _ => Vec::new(),
-            },
+            VaultMessage::Cancel => self.stop(Job::Vault),
             VaultMessage::Event(event) => self.on_vault_event(event),
             VaultMessage::Close
             | VaultMessage::Prepare
@@ -280,7 +281,10 @@ impl Model {
             return Vec::new();
         };
         match event {
-            Event::Started(new) => *pid = Some(new),
+            Event::Started(new) => {
+                *pid = Some(new);
+                return self.process_known(Job::Vault);
+            }
             Event::Progress {
                 phase: p,
                 done: d,
@@ -302,6 +306,7 @@ impl Model {
                     }
                     (_, outcome) => VaultState::Finished { disk_id, outcome },
                 };
+                self.ended(Job::Vault);
                 self.follow_selection();
             }
         }

@@ -190,7 +190,14 @@ fn progress_then_result() {
             ..
         }
     ));
-    assert!(shows(&app, "Écriture : 1,0 Mo sur 4,0 Mo  (2,0 Mo/s)"));
+    for line in [
+        "Image : x.img",
+        "Disque : Test key, 16,0 Go",
+        "Ne le débranchez pas avant le résultat.",
+        "Écriture : 1,0 Mo sur 4,0 Mo  (2,0 Mo/s)",
+    ] {
+        assert!(shows(&app, line), "{line}");
+    }
     assert!(shows(&app, "Annuler"));
     let _ = app.update(Message::Select("usb-key".to_owned()));
     assert!(app.selected.is_none());
@@ -203,12 +210,14 @@ fn progress_then_result() {
         gpt_repaired: true,
         secure_boot: None,
         bios_boot: false,
+        boots: false,
     })));
     assert!(matches!(&app.write, WriteState::Finished { .. }));
     assert!(shows(
         &app,
-        "ÉCRITURE TERMINÉE : 4,0 Mo écrits, relus et vérifiés, GPT de secours réparé."
+        "ÉCRITURE TERMINÉE : 4,0 Mo écrits, relus et vérifiés."
     ));
+    assert!(shows(&app, "GPT de secours réparé."));
     let _ = app.update(Message::DismissWrite);
     assert!(matches!(app.write, WriteState::Idle));
     let _ = app.update(Message::Select("usb-key".to_owned()));
@@ -231,10 +240,10 @@ fn failure_shows_with_its_code_and_its_help_command() {
         code: Some("E4004".into()),
         message: "open refused".into(),
     })));
-    assert!(shows(
-        &app,
-        "ÉCHEC : Ouverture du disque refusée [E4004]. Open refused. Voir « bonk explain E4004 »."
-    ));
+    assert!(shows(&app, "ÉCHEC : Ouverture du disque refusée."));
+    assert!(shows(&app, "Le disque n'a pas été modifié."));
+    assert!(shows(&app, "Open refused [E4004]"));
+    assert!(shows(&app, "Voir « bonk explain E4004 »."));
 }
 
 #[test]

@@ -49,7 +49,7 @@ fn a_test_burn_ends_on_the_screen_as_nothing_written() -> Result<(), Box<dyn std
         let _ = model.update(Message::Write(event));
     }
     assert_eq!(
-        state(&model)["panel"]["message"],
+        state(&model)["panel"]["report"]["title"],
         "TEST BURN FINISHED: the drive ran the burn of 5.0 KB with the laser off. Nothing was written to the disc."
     );
     assert_eq!(model.notice(), None);

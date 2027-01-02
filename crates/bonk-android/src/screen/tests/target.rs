@@ -129,3 +129,23 @@ fn during_a_download_nothing_starts_on_a_key_and_the_screen_says_why() {
     assert_eq!(vault["note"], REASON);
     assert!(press(&mut model, "confirm").is_empty());
 }
+
+#[test]
+fn a_vault_action_asked_to_stop_says_it_and_asks_once() {
+    let mut model = two_keys();
+    let _ = press(&mut model, "open");
+    refuse(&mut model, "E7003");
+    let _ = press(&mut model, "prepare");
+    let _ = press(&mut model, "confirm");
+    let cancel = Message::Vault(VaultMessage::Cancel);
+    assert_eq!(model.update(cancel.clone()), [Effect::CancelWrite(0)]);
+    assert_eq!(model.update(cancel), []);
+    let vault = state(&model)["vault"].clone();
+    assert_eq!(vault["buttons"][0]["label"], "Stopping...");
+    assert_eq!(vault["buttons"][0]["enabled"], false);
+    assert!(
+        vault["lines"]
+            .to_string()
+            .contains("Keep the drive plugged in until the result.")
+    );
+}

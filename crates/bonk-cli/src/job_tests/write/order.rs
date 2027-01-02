@@ -130,3 +130,41 @@ fn elevation_refusal_reaches_the_unmount() {
     assert_eq!(code, 0, "{err}");
     assert_eq!(scenario.seen_elevation.get(), Some(Elevation::Never));
 }
+
+#[test]
+fn a_windows_drive_announces_the_write_before_its_first_block() {
+    use bonk_core::pe::testing::{X86_64, pe};
+    let loader = pe(X86_64, &[]);
+    let iso = bonk_core::udf::testing::build(&[
+        ("efi/boot/bootx64.efi", &loader),
+        ("sources/install.wim", &[7u8; 4096]),
+    ]);
+    let source = TempSource::from_bytes("windows-announced", &iso);
+    let sha256 = sha256_of(&iso);
+    let phases = |scenario: &Scenario| -> Vec<String> {
+        let args = [
+            "write",
+            "usb-a",
+            &source.arg(),
+            "--yes",
+            "--sha256",
+            &sha256,
+            "--progress",
+            "json",
+        ];
+        let (_, out, _) = scenario.run(&args);
+        let mut phases: Vec<String> = out
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .filter_map(|event| event["phase"].as_str().map(str::to_owned))
+            .collect();
+        phases.dedup();
+        phases
+    };
+    let mut unplugged = Scenario::sized(128 << 20);
+    unplugged.faults.unplugged_after = Some(0);
+    assert_eq!(phases(&unplugged), ["source", "authorize", "write"]);
+    let mut refused = Scenario::sized(128 << 20);
+    refused.open = Err(io::ErrorKind::PermissionDenied);
+    assert_eq!(phases(&refused), ["source", "authorize"]);
+}

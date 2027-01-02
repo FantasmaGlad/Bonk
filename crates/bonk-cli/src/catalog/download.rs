@@ -5,7 +5,7 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use bonk_core::write::{Control, Progress, hash_stream};
+use bonk_core::write::{Control, Progress, VerifyError, hash_stream};
 use bonk_ops::errors::Code;
 use bonk_ops::job::{self, Deps, JobError};
 use clap::Args;
@@ -63,6 +63,7 @@ pub(crate) fn schema() -> serde_json::Value {
 
 pub(crate) fn run(
     args: &DownloadArgs,
+    access: &super::Access,
     notices: &Opener,
     deps: &Deps<'_>,
     quiet: bool,
@@ -74,7 +75,7 @@ pub(crate) fn run(
         let mut sink = transfer::sink(mode, &mut *out, &mut *err);
         notices.open(args.notify).watch(
             &mut sink,
-            |progress| download(args, deps, progress),
+            |progress| download(args, access, deps, progress),
             |kept| {
                 Some(Step::Downloaded {
                     path: kept.path.clone(),
@@ -95,6 +96,7 @@ pub(crate) fn run(
 
 fn download(
     args: &DownloadArgs,
+    access: &super::Access,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<Downloaded, JobError> {
@@ -104,7 +106,9 @@ fn download(
         cache_dir: args.cache_dir.as_deref(),
         destination: super::Destination::Cache,
     };
-    fetch_checked(&request, deps, progress)
+    let source = request.source(access)?;
+    bonk_hal::interrupt::install();
+    fetch_found(request.id, source, request.cache_dir, deps, progress)
 }
 
 pub(crate) struct Request<'a> {
@@ -114,17 +118,20 @@ pub(crate) struct Request<'a> {
     pub(crate) destination: super::Destination,
 }
 
+impl Request<'_> {
+    fn source(&self, access: &super::Access) -> Result<super::CatalogSource, JobError> {
+        let (loaded, _, _) = super::load_from(access, self.catalog_url, self.cache_dir)?;
+        super::resolve_image(&loaded.catalog, self.id, self.destination)
+    }
+}
+
 pub(crate) fn fetch_checked(
     request: &Request<'_>,
+    access: &super::Access,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<Downloaded, JobError> {
-    let source = super::image_source(
-        request.id,
-        request.catalog_url,
-        request.cache_dir,
-        request.destination,
-    )?;
+    let source = request.source(access)?;
     fetch_found(request.id, source, request.cache_dir, deps, progress)
 }
 
@@ -144,7 +151,14 @@ pub(crate) fn fetch_found(
     };
     let (dest, already_kept) =
         crate::fetch::kept_or_fetched(named, cache_dir, &sha256, deps, progress)?;
-    let bytes = check(&dest, &sha256, progress)?;
+    let mut heard = |update: &Progress| {
+        if progress(update) == Control::Cancel || (deps.io.cancelled)() {
+            Control::Cancel
+        } else {
+            Control::Continue
+        }
+    };
+    let bytes = check(&dest, &sha256, &mut heard)?;
     Ok(Downloaded {
         id: id.to_owned(),
         path: dest.display().to_string(),
@@ -167,7 +181,10 @@ fn check(
     let size = file.metadata().map_err(unreadable)?.len();
     let actual =
         hash_stream(&mut file, Some(size), HASH_CHUNK, progress).map_err(|failure| JobError {
-            code: Code::SourceUnreadable,
+            code: match failure {
+                VerifyError::Cancelled => Code::Cancelled,
+                _ => Code::SourceUnreadable,
+            },
             message: failure.to_string(),
         })?;
     if actual.eq_ignore_ascii_case(expected) {

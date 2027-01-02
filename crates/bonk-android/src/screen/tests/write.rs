@@ -89,11 +89,10 @@ fn app_failure_carries_its_code() -> Result<(), Box<dyn std::error::Error>> {
     let failed = json!({"type": "failed", "code": "E4003", "message": "cancelled"});
     let message = message_of(&failed, &model).ok_or("message refused")?;
     let _ = model.update(message);
-    let shown = state(&model)["panel"]["message"]
-        .as_str()
-        .unwrap_or_default()
-        .to_owned();
-    assert!(shown.contains("[E4003]"), "{shown}");
+    let report = state(&model)["panel"]["report"].clone();
+    assert_eq!(report["title"], "ARRÊTÉ à votre demande.");
+    assert_eq!(report["state"], "Le disque n'a pas été modifié.");
+    assert_eq!(report["details"], json!(["Cancelled [E4003]"]));
     Ok(())
 }
 

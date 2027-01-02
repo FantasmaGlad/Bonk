@@ -48,7 +48,7 @@ internal fun Screen(
         when (val panel = state.panel) {
             is RunningPanel -> Running(panel, send)
             is FinishedPanel -> Boxed {
-                Body(panel.message)
+                Report(panel.report)
                 Primary(panel.close) { send(Dismiss) }
             }
             is DraftPanel, is BurnDraftPanel, null -> {}

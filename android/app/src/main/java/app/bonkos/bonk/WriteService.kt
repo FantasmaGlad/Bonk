@@ -15,7 +15,10 @@ class WriteService : OperationService() {
     override val icon = android.R.drawable.stat_sys_upload
     @RequiresApi(Build.VERSION_CODES.Q)
     override fun serviceType() = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-    override val cancel: ToRust = Cancel
+
+    override fun cancelOf(request: Effect?): ToRust = if (request is VaultRun) VaultButton("cancel") else Cancel
+
+    override fun jobOf(request: Effect?) = if (request is VaultRun) "vault" else "write"
 
     override fun perform(request: Effect) {
         val operations = Operations(this, Bridge::send)

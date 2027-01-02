@@ -7,7 +7,7 @@ use bonk_core::write::Phase;
 use bonk_hal::{Bus, Disk, DiskKind, Partition};
 
 use crate::event::Event;
-use crate::model::{Effects, Message, Model, WRITE_DELAY, WriteState};
+use crate::model::{Effect, Effects, Message, Model, WRITE_DELAY, WriteState};
 use crate::settings::SettingsMessage;
 use crate::vault::{VaultMessage, VaultState};
 
@@ -152,4 +152,20 @@ fn a_swapped_disk_takes_back_the_confirmation_of_its_vault() {
     assert!(model.vault_confirmation().is_some(), "the same disk");
     let _ = model.update(Message::Loaded(Ok(vec![key("/dev/sdc")])));
     assert_eq!(model.update(Message::Vault(VaultMessage::Confirm)), []);
+}
+
+fn started(pid: u32) -> Event {
+    Event::Started(pid)
+}
+
+#[test]
+fn a_write_cancelled_before_its_process_is_known_is_stopped_once_it_is() {
+    let mut model = ready(vec![key("/dev/sdb")], "/x.iso");
+    let _ = start(&mut model);
+    assert_eq!(model.update(Message::CancelWrite), []);
+    assert_eq!(
+        model.update(Message::Write(started(7))),
+        [Effect::CancelWrite(7)]
+    );
+    assert_eq!(model.update(Message::CancelWrite), [], "asked once");
 }
