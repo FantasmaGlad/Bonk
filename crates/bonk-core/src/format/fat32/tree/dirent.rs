@@ -7,7 +7,7 @@ use crate::fat::{LONG_NAME_SLOTS, short_checksum};
 use crate::format::FormatError;
 use crate::format::fat32::tree::{
     ATTR_ARCHIVE, ATTR_DIRECTORY, ATTR_LABEL, ATTR_LONG_NAME, ENTRY, FIXED_DATE, LONG_NAME_UNITS,
-    MAX_NAME_UNITS, Row,
+    MAX_DIRECTORY_ENTRIES, MAX_NAME_UNITS, Row,
 };
 use crate::format::fat32::{self, ROOT_CLUSTER, narrow};
 use crate::format::tree::{ChildKind, Children, NewFile, Placed};
@@ -44,30 +44,48 @@ pub(super) fn pack_short(base: &str, ext: &str) -> [u8; 11] {
     field
 }
 
+const SUFFIX_DIGITS: u32 = 6;
+
+#[derive(Default)]
+pub(super) struct ShortNames {
+    plain: BTreeSet<[u8; 11]>,
+    numbered: BTreeMap<(u32, [u8; 11]), u32>,
+}
+
+impl ShortNames {
+    fn numbered(&mut self, base: &str, ext: &str) -> Option<[u8; 11]> {
+        (1..=SUFFIX_DIGITS).find_map(|digits| {
+            let stem = &base[..base.len().min(7 - digits as usize)];
+            let first = 10u32.pow(digits - 1);
+            let used = self
+                .numbered
+                .entry((digits, pack_short(stem, ext)))
+                .or_default();
+            let number = Some(first + *used).filter(|number| *number < first * 10)?;
+            *used += 1;
+            Some(pack_short(&format!("{stem}~{number}"), ext))
+        })
+    }
+}
+
 pub(super) fn short_name(
     name: &str,
-    taken: &mut BTreeSet<[u8; 11]>,
+    taken: &mut ShortNames,
 ) -> Result<([u8; 11], bool), FormatError> {
     let (base, ext) = name.rsplit_once('.').unwrap_or((name, ""));
     let upper = name.to_ascii_uppercase();
     if is_plain_short(&upper) {
         let (upper_base, upper_ext) = upper.rsplit_once('.').unwrap_or((&upper, ""));
         let field = pack_short(upper_base, upper_ext);
-        if taken.insert(field) {
+        if taken.plain.insert(field) {
             return Ok((field, upper != name));
         }
     }
     let (clean_base, clean_ext) = (short_chars(base, 8), short_chars(ext, 3));
-    for number in 1..1_000_000u32 {
-        let suffix = format!("~{number}");
-        let keep = 8 - suffix.len();
-        let stem: String = clean_base.chars().take(keep).collect();
-        let field = pack_short(&format!("{stem}{suffix}"), &clean_ext);
-        if taken.insert(field) {
-            return Ok((field, true));
-        }
-    }
-    Err(FormatError::Name(format!("{name}: no free short name")))
+    taken
+        .numbered(&clean_base, &clean_ext)
+        .map(|field| (field, true))
+        .ok_or_else(|| FormatError::Name(format!("{name}: no free short name")))
 }
 
 pub(super) fn long_entries(name: &str, short: &[u8; 11]) -> Result<Vec<[u8; ENTRY]>, FormatError> {
@@ -128,7 +146,8 @@ pub(super) type PlacedDirs = BTreeMap<Vec<String>, (u32, u32)>;
 pub(super) fn encode_names(children: &Children) -> Result<Encoded, FormatError> {
     let mut encoded = Encoded::new();
     for (path, list) in children {
-        let mut taken = BTreeSet::new();
+        let mut taken = ShortNames::default();
+        let mut entries = if path.is_empty() { 1 } else { 2 };
         let mut seen = BTreeSet::new();
         let mut rows = Vec::with_capacity(list.len());
         for (position, child) in list.iter().enumerate() {
@@ -144,6 +163,13 @@ pub(super) fn encode_names(children: &Children) -> Result<Encoded, FormatError> 
             } else {
                 Vec::new()
             };
+            entries += long.len() + 1;
+            if entries > MAX_DIRECTORY_ENTRIES {
+                return Err(FormatError::TooLarge(format!(
+                    "/{}: more names than a FAT32 directory holds",
+                    path.join("/")
+                )));
+            }
             rows.push((long, short, position));
         }
         encoded.insert(path.clone(), rows);

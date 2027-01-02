@@ -21,7 +21,7 @@ fn volume() -> Volume<'static> {
 
 #[test]
 fn valid_short_name_stays_as_is_others_get_a_unique_name() {
-    let mut taken = BTreeSet::new();
+    let mut taken = ShortNames::default();
     assert!(!short_name("BOOT.WIM", &mut taken).unwrap().1);
     let (a, long) = short_name("bootmgr-x.efi", &mut taken).unwrap();
     assert!(long);
@@ -31,8 +31,60 @@ fn valid_short_name_stays_as_is_others_get_a_unique_name() {
 }
 
 #[test]
+fn numbered_short_names_shorten_as_the_number_grows() {
+    let mut taken = ShortNames::default();
+    let names: Vec<[u8; 11]> = (0..100)
+        .map(|index| {
+            short_name(&format!("bootmgr-{index}.efi"), &mut taken)
+                .unwrap()
+                .0
+        })
+        .collect();
+    assert_eq!(&names[8], b"BOOTMG~9EFI");
+    assert_eq!(&names[9], b"BOOTM~10EFI");
+    assert_eq!(&names[98], b"BOOTM~99EFI");
+    assert_eq!(&names[99], b"BOOT~100EFI");
+    assert_eq!(
+        &short_name("a b.efi", &mut taken).unwrap().0,
+        b"AB~1    EFI"
+    );
+    assert_eq!(
+        &short_name("bootm+x.efi", &mut taken).unwrap().0,
+        b"BOOTMX~1EFI"
+    );
+}
+
+#[test]
+fn thousands_of_alike_names_each_get_their_own() {
+    let mut taken = ShortNames::default();
+    let names: BTreeSet<[u8; 11]> = (0..200_000)
+        .map(|index| {
+            short_name(&format!("same {index:07}.txt"), &mut taken)
+                .unwrap()
+                .0
+        })
+        .collect();
+    assert_eq!(names.len(), 200_000);
+}
+
+#[test]
+fn directory_longer_than_fat32_allows_is_refused() {
+    let files = |count: usize| -> Vec<NewFile> {
+        (0..count)
+            .map(|index| NewFile::new(&format!("DIR/{index}"), 0))
+            .collect()
+    };
+    let v = volume();
+    assert!(layout(&v, 512, &files(MAX_DIRECTORY_ENTRIES - 2), &[]).is_ok());
+    assert!(matches!(
+        layout(&v, 512, &files(MAX_DIRECTORY_ENTRIES - 1), &[]),
+        Err(FormatError::TooLarge(what)) if what.starts_with("/DIR: ")
+    ));
+}
+
+#[test]
 fn lowercase_short_name_keeps_its_uppercase_name() {
-    let mut taken = BTreeSet::new();
+    let mut taken = ShortNames::default();
     let (short, long) = short_name("bootmgr", &mut taken).unwrap();
     assert_eq!(&short, b"BOOTMGR    ");
     assert!(long);

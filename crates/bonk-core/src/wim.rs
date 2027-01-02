@@ -18,7 +18,7 @@ const AT_XML: usize = 72;
 const AT_BOOT: usize = 96;
 const AT_INTEGRITY: usize = 124;
 const RESOURCE_LEN: usize = 24;
-const MAX_LOOKUP_BYTES: u64 = 256 << 20;
+const MAX_LOOKUP_BYTES: u64 = 64 << 20;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum WimError {
@@ -513,11 +513,16 @@ mod tests {
     #[test]
     fn oversized_table_is_refused_before_reading() {
         let (mut header, _, _) = wim(1, 10, false);
-        let stored = MAX_LOOKUP_BYTES + 1;
-        header[AT_LOOKUP..AT_LOOKUP + 7].copy_from_slice(&stored.to_le_bytes()[..7]);
-        assert_eq!(
-            read_header(&header, u64::MAX),
-            Err(WimError::Malformed("resource table too large"))
-        );
+        for (stored, expected) in [
+            (MAX_LOOKUP_BYTES, Ok(MAX_LOOKUP_BYTES)),
+            (
+                MAX_LOOKUP_BYTES + 1,
+                Err(WimError::Malformed("resource table too large")),
+            ),
+        ] {
+            header[AT_LOOKUP..AT_LOOKUP + 7].copy_from_slice(&stored.to_le_bytes()[..7]);
+            let read = read_header(&header, u64::MAX).map(|header| header.lookup_len);
+            assert_eq!(read, expected);
+        }
     }
 }

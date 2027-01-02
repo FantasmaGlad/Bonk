@@ -5,6 +5,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::analysis::head_layout;
+use crate::budget::Budget;
 use crate::eltorito::{PLATFORM_EFI, boot_images};
 use crate::fat::Fat;
 use crate::partition::{ESP_GUID_TEXT, Layout, MBR_ESP};
@@ -12,12 +13,14 @@ use crate::pe::{self, Machine, Signer};
 use crate::read_at::ReadAt;
 
 pub const LOADER_LIMIT: u64 = 64 << 20;
+pub(crate) const MAX_EFI_VOLUMES: usize = 32;
 pub const LOADERS: [RemovableLoader; 4] = [
     RemovableLoader::new("x86_64", "BOOTX64.EFI", Machine::X86_64),
     RemovableLoader::new("aarch64", "BOOTAA64.EFI", Machine::Arm64),
     RemovableLoader::new("i686", "BOOTIA32.EFI", Machine::X86),
     RemovableLoader::new("riscv64", "BOOTRISCV64.EFI", Machine::Riscv64),
 ];
+const MAX_LOADER_BYTES: u64 = LOADERS.len() as u64 * LOADER_LIMIT;
 const MBR_FAT: [u8; 7] = [0x01, 0x04, 0x06, 0x0B, 0x0C, 0x0E, MBR_ESP];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,8 +57,9 @@ pub struct Loader {
 #[must_use]
 pub fn loaders(source: &(impl ReadAt + ?Sized), head: &[u8]) -> Vec<Loader> {
     let mut found: Vec<Loader> = Vec::new();
+    let mut bytes = loader_bytes();
     for start in volumes(source, head) {
-        for loader in volume_loaders(source, start) {
+        for loader in volume_loaders(source, start, &mut bytes) {
             if !found.iter().any(|known| known.machine == loader.machine) {
                 found.push(loader);
             }
@@ -64,15 +68,24 @@ pub fn loaders(source: &(impl ReadAt + ?Sized), head: &[u8]) -> Vec<Loader> {
     found
 }
 
-#[must_use]
-pub fn volume_loaders(source: &(impl ReadAt + ?Sized), start: u64) -> Vec<Loader> {
+pub(crate) fn loader_bytes() -> Budget {
+    Budget::new(MAX_LOADER_BYTES)
+}
+
+pub(crate) fn volume_loaders(
+    source: &(impl ReadAt + ?Sized),
+    start: u64,
+    left: &mut Budget,
+) -> Vec<Loader> {
     let Some(fat) = Fat::open(source, start) else {
         return Vec::new();
     };
     LOADERS
         .into_iter()
         .filter_map(|known| {
-            let bytes = fat.read(&format!("EFI/BOOT/{}", known.file), LOADER_LIMIT)?;
+            let limit = LOADER_LIMIT.min(left.left());
+            let bytes = fat.read(&format!("EFI/BOOT/{}", known.file), limit)?;
+            left.spend(bytes.len() as u64)?;
             (pe::machine(&bytes) == Some(known.machine)).then(|| Loader {
                 machine: known.machine,
                 signer: pe::signer(&bytes).unwrap_or(Signer::Unsigned),
@@ -94,6 +107,10 @@ fn volumes(source: &(impl ReadAt + ?Sized), head: &[u8]) -> Vec<u64> {
     );
     starts.sort_unstable();
     starts.dedup();
+    if starts.len() > MAX_EFI_VOLUMES {
+        log::warn!(target: "bonk::efi", volumes = starts.len(), read = MAX_EFI_VOLUMES; "more EFI volumes than any image has");
+        starts.truncate(MAX_EFI_VOLUMES);
+    }
     starts
 }
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use std::ops::Range;
+
 use crate::block::BlockDevice;
 use crate::format::FormatError;
 use crate::format::exfat::edit::{ATTR_HIDDEN, ENTRY_BITMAP, IN_USE, VOLUME_DIRTY, VOLUME_FLAGS};
@@ -37,7 +39,7 @@ fn offsets<'a>(
     })
 }
 
-fn bitmap_cluster(root_bytes: &[u8]) -> Result<u32, FormatError> {
+pub(super) fn bitmap_cluster(root_bytes: &[u8]) -> Result<u32, FormatError> {
     let entry = root_bytes
         .as_chunks::<ENTRY>()
         .0
@@ -58,25 +60,21 @@ impl Volume {
         let reader = Reader::open(dev, first_lba, sectors)?;
         let start = first_lba * u64::from(dev.block_size());
         let cluster_bytes = reader.cluster_bytes();
-        let root_slots: Vec<u64> = offsets(
-            &reader,
-            &reader.chain(reader.root())?,
-            cluster_bytes,
-            ENTRY as u64,
-        )
-        .collect();
         let root_bytes = reader.read(reader.root(), None, false)?;
+        let root_chain = reader.directory_chain(reader.root())?;
+        let root_slots: Vec<u64> =
+            offsets(&reader, &root_chain, cluster_bytes, ENTRY as u64).collect();
         let bitmap_first = bitmap_cluster(&root_bytes)?;
         let clusters = reader.clusters();
         let bitmap_len = u64::from(clusters).div_ceil(8);
-        let bitmap_offsets: Vec<u64> =
-            offsets(&reader, &reader.chain(bitmap_first)?, cluster_bytes, 1)
-                .take(usize::try_from(bitmap_len).map_err(|_| invalid("exFAT bitmap too large"))?)
-                .collect();
+        let bitmap = reader.read(bitmap_first, Some(bitmap_len), false)?;
+        let bitmap_chain = reader.directory_chain(bitmap_first)?;
+        let bitmap_offsets: Vec<u64> = offsets(&reader, &bitmap_chain, cluster_bytes, 1)
+            .take(bitmap.len())
+            .collect();
         if (bitmap_offsets.len() as u64) < bitmap_len {
             return Err(invalid("exFAT allocation bitmap shorter than the volume"));
         }
-        let bitmap = reader.read(bitmap_first, Some(bitmap_len), false)?;
         Ok(Self {
             start,
             cluster_bytes,
@@ -146,6 +144,15 @@ impl Volume {
             .into_iter()
             .map(|byte| (self.bitmap_offsets[byte], self.bitmap[byte]))
             .collect()
+    }
+
+    pub(super) fn run(&self, first: u32, length: u64) -> Result<Range<u32>, FormatError> {
+        let count = length.div_ceil(self.cluster_bytes);
+        first
+            .checked_sub(FIRST_CLUSTER)
+            .filter(|index| u64::from(*index).saturating_add(count) <= u64::from(self.clusters))
+            .map(|_| first..first + count as u32)
+            .ok_or_else(|| invalid("exFAT file beyond the volume"))
     }
 
     pub(super) fn cluster_offset(&self, cluster: u32) -> u64 {

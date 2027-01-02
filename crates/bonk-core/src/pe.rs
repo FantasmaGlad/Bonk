@@ -65,18 +65,18 @@ impl Signer {
     pub fn meaning(&self) -> String {
         match self {
             Self::WindowsProductionPca2011 => format!(
-                "loader signed by {PCA_2011}: with Secure Boot, refused by a PC that revoked this certificate"
+                "loader whose certificate names {PCA_2011}, signature not checked: with Secure Boot, refused by a PC that revoked this certificate"
             ),
             Self::WindowsUefiCa2023 => format!(
-                "loader signed by {UEFI_CA_2023}: with Secure Boot, refused by a PC whose firmware does not know this certificate"
+                "loader whose certificate names {UEFI_CA_2023}, signature not checked: with Secure Boot, refused by a PC whose firmware does not know this certificate"
             ),
             Self::MicrosoftUefiCa(names) => format!(
-                "loader signed by {}, Microsoft's third-party authority: with Secure Boot, accepted by a PC that trusts it, which some PCs turn off by default",
+                "loader whose certificate names {}, Microsoft's third-party authority, signature not checked: with Secure Boot, a valid one is accepted by a PC that trusts this authority, which some PCs turn off by default",
                 names.join(" and ")
             ),
-            Self::Other(name) => {
-                format!("loader signed by {name}: with Secure Boot, depends on what the PC accepts")
-            }
+            Self::Other(name) => format!(
+                "loader whose certificate names {name}, signature not checked: with Secure Boot, depends on what the PC accepts"
+            ),
             Self::Unsigned => "unsigned loader: refused with Secure Boot active".to_owned(),
         }
     }
@@ -101,26 +101,21 @@ pub fn machine(file: &[u8]) -> Option<Machine> {
     }
 }
 
-fn common_names(der: &[u8]) -> Vec<String> {
-    let mut names = Vec::new();
-    let mut at = 0;
-    while let Some(found) = der.get(at..).and_then(|rest| {
-        rest.windows(COMMON_NAME_OID.len())
-            .position(|w| w == COMMON_NAME_OID)
-    }) {
-        let value = at + found + COMMON_NAME_OID.len();
-        at = value;
-        let Some(&len) = der.get(value + 1) else {
-            break;
-        };
-        if len < 0x80
-            && let Some(bytes) = der.get(value + 2..value + 2 + usize::from(len))
-            && let Ok(name) = std::str::from_utf8(bytes)
-        {
-            names.push(name.to_owned());
-        }
-    }
-    names
+fn common_names(der: &[u8]) -> impl Iterator<Item = &str> {
+    let mut rest = der;
+    std::iter::from_fn(move || {
+        let found = rest
+            .windows(COMMON_NAME_OID.len())
+            .position(|window| window == COMMON_NAME_OID)?;
+        rest = &rest[found + COMMON_NAME_OID.len()..];
+        Some(common_name(rest))
+    })
+    .flatten()
+}
+
+fn common_name(value: &[u8]) -> Option<&str> {
+    let len = value.get(1).filter(|len| **len < 0x80)?;
+    std::str::from_utf8(value.get(2..2 + usize::from(*len))?).ok()
 }
 
 #[must_use]
@@ -139,24 +134,23 @@ pub fn signer(file: &[u8]) -> Option<Signer> {
         return Some(Signer::Unsigned);
     }
     let table = file.get(start..start.checked_add(len)?)?;
-    let names = common_names(table);
+    let named = |ca: &str| common_names(table).any(|name| name == ca);
     let third_party: Vec<String> = THIRD_PARTY_CAS
         .into_iter()
-        .filter(|ca| names.iter().any(|name| name == ca))
+        .filter(|ca| named(ca))
         .map(str::to_owned)
         .collect();
-    if names.iter().any(|name| name == UEFI_CA_2023) {
+    if named(UEFI_CA_2023) {
         Some(Signer::WindowsUefiCa2023)
-    } else if names.iter().any(|name| name == PCA_2011) {
+    } else if named(PCA_2011) {
         Some(Signer::WindowsProductionPca2011)
     } else if !third_party.is_empty() {
         Some(Signer::MicrosoftUefiCa(third_party))
     } else {
         Some(
-            names
-                .into_iter()
+            common_names(table)
                 .next()
-                .map_or(Signer::Unsigned, Signer::Other),
+                .map_or(Signer::Unsigned, |name| Signer::Other(name.to_owned())),
         )
     }
 }
@@ -211,6 +205,27 @@ mod tests {
             Some(Signer::MicrosoftUefiCa(vec![THIRD_PARTY_CAS[0].to_owned()]))
         );
         assert!(old.is_some_and(|s| s.meaning().contains("third-party")));
+    }
+
+    #[test]
+    fn authority_is_only_said_to_be_named() {
+        for named in [
+            PCA_2011,
+            UEFI_CA_2023,
+            THIRD_PARTY_CAS[0],
+            THIRD_PARTY_CAS[1],
+            "Other",
+        ] {
+            let forged = signer(&pe(MACHINE_X86_64, &name(named))).map(|s| s.meaning());
+            assert!(
+                forged
+                    .as_ref()
+                    .is_some_and(|text| !text.contains("signed by")
+                        && text.contains(&format!("certificate names {named}"))
+                        && text.contains("signature not checked")),
+                "{forged:?}"
+            );
+        }
     }
 
     #[test]

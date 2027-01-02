@@ -7,7 +7,7 @@ use crate::block::BlockDevice;
 use crate::format::FormatError;
 use crate::format::exfat::read::Reader;
 use crate::format::exfat::tree::{entries_for, name_units};
-use crate::format::exfat::{END_OF_CHAIN, ENTRY, FIRST_CLUSTER, upcase_map};
+use crate::format::exfat::{ENTRY, FIRST_CLUSTER, upcase_map};
 use crate::format::tree::Placed;
 use crate::format::tree::{verify_contiguous, write_contiguous};
 
@@ -155,9 +155,10 @@ pub fn verify_file(
     if !raw.contiguous {
         return Err(invalid(format!("{name}: not contiguous")));
     }
+    let run = volume.run(raw.first_cluster, raw.length)?;
     verify_contiguous(
         dev,
-        volume.cluster_offset(raw.first_cluster),
+        volume.cluster_offset(run.start),
         raw.length,
         sha256,
         name,
@@ -174,11 +175,7 @@ pub fn remove_file(dev: &mut dyn BlockDevice, span: Span, name: &str) -> Result<
     let freed: Vec<u32> = if found.first == 0 {
         Vec::new()
     } else if found.contiguous {
-        let clusters = found.length.div_ceil(volume.cluster_bytes);
-        if u64::from(found.first - FIRST_CLUSTER) + clusters > u64::from(volume.clusters) {
-            return Err(invalid("exFAT file beyond the volume"));
-        }
-        (found.first..found.first + clusters as u32).collect()
+        volume.run(found.first, found.length)?.collect()
     } else {
         Reader::open(dev, span.first_lba, span.sectors)?.chain(found.first)?
     };
@@ -192,7 +189,7 @@ pub fn remove_file(dev: &mut dyn BlockDevice, span: Span, name: &str) -> Result<
         .collect();
     patch(dev, &entries)?;
     let mut bitmap = Vec::new();
-    for cluster in freed.into_iter().filter(|c| *c != END_OF_CHAIN) {
+    for cluster in freed {
         bitmap.extend(volume.bitmap_writes(cluster, 1, false));
     }
     patch(dev, &bytes(bitmap))?;
