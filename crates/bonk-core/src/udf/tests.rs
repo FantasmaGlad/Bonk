@@ -52,10 +52,10 @@ fn directory_listed_twice_is_refused() {
 
 #[test]
 fn names_repeated_by_a_deep_tree_are_bounded() {
-    let image = testing::deep(31, 100);
-    let tree = Udf::open(image.as_slice()).unwrap().tree().unwrap();
-    assert_eq!((tree.files.len(), tree.directories.len()), (100, 31));
     let image = testing::deep(31, 4000);
+    let tree = Udf::open(image.as_slice()).unwrap().tree().unwrap();
+    assert_eq!((tree.files.len(), tree.directories.len()), (4000, 31));
+    let image = testing::deep(31, 8000);
     assert!(matches!(
         Udf::open(image.as_slice()).unwrap().tree(),
         Err(UdfError::Malformed("file list too large"))

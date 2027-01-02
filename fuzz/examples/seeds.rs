@@ -33,13 +33,26 @@ fn crowd_of_efi_partitions() -> Vec<u8> {
     disk
 }
 
+fn reused_disks(partitioned: &[u8]) -> [Vec<u8>; 2] {
+    let fat = small(Kind::Fat12, &[]).image;
+    let mut formatted = partitioned.to_vec();
+    formatted[..34 * 512].fill(0);
+    formatted[..512].copy_from_slice(&fat[..512]);
+    let mut hybrid = partitioned.to_vec();
+    hybrid[450] = 0x83;
+    hybrid[454..458].copy_from_slice(&201u32.to_le_bytes());
+    hybrid[458..462].copy_from_slice(&55u32.to_le_bytes());
+    [formatted, hybrid].map(|disk| [vec![3], disk].concat())
+}
+
 fn main() -> io::Result<()> {
     let corpus = env::args()
         .nth(1)
         .ok_or_else(|| io::Error::other("usage: seeds <corpus folder>"))?;
     let repair = gpt_image(256, &[(40, 100, ESP, "EFI"), (101, 200, LINUX, "root")]);
+    let [formatted, hybrid] = reused_disks(&repair);
     let shim = pe(X86_64, &name("Shim Signer"));
-    let seeds: [(&str, &str, Vec<u8>); 14] = [
+    let seeds: [(&str, &str, Vec<u8>); 16] = [
         (
             "partition_inspect",
             "overlaps",
@@ -62,11 +75,13 @@ fn main() -> io::Result<()> {
         ),
         ("udf_tree", "small", image()),
         ("udf_tree", "attributes", image_with_attributes(u32::MAX)),
-        ("udf_tree", "deep", deep(31, 4000)),
+        ("udf_tree", "deep", deep(31, 8000)),
         ("efi_loaders", "crowd", crowd_of_efi_partitions()),
         ("analysis", "crowd", overlapping_partitions(ESP)),
         ("pe_signer", "shim", shim),
         ("gpt_repair", "disk", [vec![3], repair].concat()),
+        ("gpt_repair", "formatted", formatted),
+        ("gpt_repair", "hybrid", hybrid),
         ("exfat_edit", "first-cluster", [2, 0x94, 0, 1].repeat(256)),
         ("vault_detect", "table", [0, 0x40, 4, 0].repeat(256)),
         (

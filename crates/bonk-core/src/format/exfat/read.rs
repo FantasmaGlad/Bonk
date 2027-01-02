@@ -166,7 +166,15 @@ impl<'a> Reader<'a> {
     }
 
     pub(super) fn chain(&self, first: u32) -> Result<Vec<u32>, FormatError> {
-        let longest = self.clusters as usize;
+        self.chain_within(first, self.clusters as usize)
+    }
+
+    pub(super) fn directory_chain(&self, first: u32) -> Result<Vec<u32>, FormatError> {
+        let longest = (MAX_DIRECTORY_BYTES / self.cluster_bytes).min(u64::from(self.clusters));
+        self.chain_within(first, longest as usize)
+    }
+
+    fn chain_within(&self, first: u32, longest: usize) -> Result<Vec<u32>, FormatError> {
         let chain: Vec<u32> = self
             .follow(first)
             .take(longest.saturating_add(1))
@@ -177,7 +185,7 @@ impl<'a> Reader<'a> {
         Ok(chain)
     }
 
-    pub(super) fn follow(&self, first: u32) -> impl Iterator<Item = Result<u32, FormatError>> {
+    fn follow(&self, first: u32) -> impl Iterator<Item = Result<u32, FormatError>> {
         let mut upcoming = Some(first);
         std::iter::from_fn(move || {
             let cluster = upcoming.take()?;

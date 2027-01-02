@@ -24,7 +24,7 @@ pub(crate) use mbr::chs;
 pub(crate) use mbr::{CHS_PAST_LIMIT, mbr_sector};
 use mbr::{check_mbr, parse_mbr};
 
-const GPT_SIGNATURE: &[u8; 8] = b"EFI PART";
+pub(crate) const GPT_SIGNATURE: &[u8; 8] = b"EFI PART";
 
 const GPT_HEADER_MIN: usize = 92;
 

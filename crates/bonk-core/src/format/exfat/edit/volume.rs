@@ -39,7 +39,7 @@ fn offsets<'a>(
     })
 }
 
-fn bitmap_cluster(root_bytes: &[u8]) -> Result<u32, FormatError> {
+pub(super) fn bitmap_cluster(root_bytes: &[u8]) -> Result<u32, FormatError> {
     let entry = root_bytes
         .as_chunks::<ENTRY>()
         .0
@@ -61,19 +61,14 @@ impl Volume {
         let start = first_lba * u64::from(dev.block_size());
         let cluster_bytes = reader.cluster_bytes();
         let root_bytes = reader.read(reader.root(), None, false)?;
-        let root_chain = reader
-            .follow(reader.root())
-            .collect::<Result<Vec<_>, _>>()?;
+        let root_chain = reader.directory_chain(reader.root())?;
         let root_slots: Vec<u64> =
             offsets(&reader, &root_chain, cluster_bytes, ENTRY as u64).collect();
         let bitmap_first = bitmap_cluster(&root_bytes)?;
         let clusters = reader.clusters();
         let bitmap_len = u64::from(clusters).div_ceil(8);
         let bitmap = reader.read(bitmap_first, Some(bitmap_len), false)?;
-        let bitmap_chain = reader
-            .follow(bitmap_first)
-            .take(bitmap.len().div_ceil(cluster_bytes as usize))
-            .collect::<Result<Vec<_>, _>>()?;
+        let bitmap_chain = reader.directory_chain(bitmap_first)?;
         let bitmap_offsets: Vec<u64> = offsets(&reader, &bitmap_chain, cluster_bytes, 1)
             .take(bitmap.len())
             .collect();

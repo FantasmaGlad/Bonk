@@ -173,6 +173,11 @@ fn every_overlapping_partition_is_named() -> Result<(), Box<dyn std::error::Erro
         (3050, 2000, LINUX, "ends before it starts"),
     ];
     assert!(overlaps(&apart)?.is_empty());
+    let one_sector_shared = [(2048, 3000, LINUX, "a"), (3000, 3100, LINUX, "b")];
+    assert_eq!(
+        overlaps(&one_sector_shared)?,
+        ["partitions 1 and 2 overlap"]
+    );
     Ok(())
 }
 

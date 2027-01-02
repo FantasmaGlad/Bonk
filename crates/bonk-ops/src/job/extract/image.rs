@@ -9,7 +9,7 @@ use bonk_core::format::fat32::Volume;
 use bonk_core::format::fat32::tree::{self, MAX_FILE_BYTES};
 use bonk_core::format::table::TableKind;
 use bonk_core::pe::{self, Machine, Signer};
-use bonk_core::udf::{self, Content, Tree, Udf};
+use bonk_core::udf::{self, Content, Tree, Udf, UdfError};
 use bonk_core::wim::{self, Segment};
 
 use super::{Extraction, Firmware, LABEL, PART_LIMIT, WIM_HEADER, format_failure, partition_plan};
@@ -99,12 +99,20 @@ pub(super) fn wim_error(error: impl std::fmt::Display) -> JobError {
 
 const WIMS: [&str; 3] = ["install.wim", "install.esd", "boot.wim"];
 
+fn file_tree(image: &ImageFile) -> Option<Tree> {
+    match Udf::open(image).and_then(|udf| udf.tree()) {
+        Ok(tree) => Some(tree),
+        Err(UdfError::NotUdf) => None,
+        Err(error) => {
+            log::warn!(target: "bonk::write", error = error.to_string().as_str(); "file tree not read: the image is not recognized as Windows");
+            None
+        }
+    }
+}
+
 pub(in crate::job) fn detect(image: &ImageFile) -> Result<Option<WindowsImage>, JobError> {
     let unreadable = |e: &dyn std::fmt::Display| fail(Code::SourceUnreadable, e);
-    let Ok(udf) = Udf::open(image) else {
-        return Ok(None);
-    };
-    let Ok(tree) = udf.tree() else {
+    let Some(tree) = file_tree(image) else {
         return Ok(None);
     };
     let Some(wim) = WIMS.iter().find_map(|name| tree.find(&["sources", name])) else {
