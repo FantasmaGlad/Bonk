@@ -50,6 +50,7 @@ path = [
     "docs/LICENSING.md",
     "docs/README.fr.md",
     "docs/SECURITY*.md",
+    "docs/TRADEMARK.md",
     "docs/icons/bonk-collaboration.png",
     "docs/security/*.asc",
     "fastlane/metadata/**",
