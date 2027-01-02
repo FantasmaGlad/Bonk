@@ -57,6 +57,21 @@ fn each_action_announces_its_step_before_the_drive_is_opened() {
 }
 
 #[test]
+fn a_new_grub_announces_its_write() {
+    let (mut scenario, cache) = vault_scenario(Some(GRUB), "cache-new-grub");
+    let cache = cache.arg();
+    let mut args = init_args(&cache, &[]);
+    assert_eq!(shown(&scenario, &args).0, 0);
+    scenario.catalog = served_catalog(Some(b"MZ test grub, next version"));
+    args[1] = "update";
+    let (code, phases) = shown(&scenario, &args);
+    assert_eq!(
+        (code, phases.join(" ").as_str()),
+        (0, "download authorize write")
+    );
+}
+
+#[test]
 fn a_stop_before_grub_is_downloaded_opens_no_drive() {
     for action in ["init", "update"] {
         let (mut scenario, cache) = vault_scenario(Some(GRUB), "cache-stopped");

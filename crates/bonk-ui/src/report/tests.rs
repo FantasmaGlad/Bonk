@@ -137,7 +137,6 @@ fn a_burn_that_ended_is_never_said_lost() {
     for (phases, code) in [
         (&[Write, Close, Verify][..], CANCELLED),
         (&[Write, Close, Source], CANCELLED),
-        (&[Write, Close, Verify], "E4001"),
     ] {
         let mut writing = after(phases);
         writing.burn = true;
@@ -150,6 +149,27 @@ fn a_burn_that_ended_is_never_said_lost() {
             ],
         );
     }
+}
+
+#[test]
+fn a_disc_the_drive_cannot_read_back_is_not_to_be_used() {
+    let mut writing = after(&[Phase::Write, Phase::Close, Phase::Verify]);
+    writing.burn = true;
+    shows(
+        &writing,
+        Some("E4001"),
+        [
+            "The disc is burned but the drive cannot read it back: do not use it. Burn another one.",
+            "Le disque est gravé, mais le graveur ne peut pas le relire : ne l'utilisez pas. Gravez-en un autre.",
+        ],
+    );
+    let killed = Outcome::Failed {
+        code: Some("E4001".to_owned()),
+        message: "the write process stopped (signal: 9)".to_owned(),
+    };
+    let report = Report::of_write(Lang::En, &killed, &writing);
+    let unchecked = "The image is burned but was not checked.";
+    assert_eq!(report.state.as_deref(), Some(unchecked));
 }
 
 #[test]

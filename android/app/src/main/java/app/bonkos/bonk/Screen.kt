@@ -43,8 +43,8 @@ internal fun Screen(
         Header(state, send)
         Small(state.status)
         state.notice?.let { Body(it) }
-        WaitingDrives(state, usb, revision, errors)
         Disks(state, send)
+        WaitingDrives(state, usb, revision, errors)
         when (val panel = state.panel) {
             is RunningPanel -> Running(panel, send)
             is FinishedPanel -> Boxed {

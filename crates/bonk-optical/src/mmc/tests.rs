@@ -110,6 +110,15 @@ fn a_disc_refused_before_the_burn_is_not_announced_as_burning() {
 }
 
 #[test]
+fn a_disc_touched_by_a_refused_reservation_is_announced_as_burning() {
+    const RESERVE_TRACK: u8 = 0x53;
+    let sim = Sim::blank(0x11, 2_298_496).refusing(RESERVE_TRACK);
+    let (result, phases) = burn(&mut drive(sim), &image(BLOCK));
+    assert!(result.is_err(), "{result:?}");
+    assert_eq!(phases, [Phase::Preparing]);
+}
+
+#[test]
 fn closing_reports_the_progress_the_drive_gives() {
     let sim = Sim::blank(0x09, CD_R_BLOCKS).closing_through(vec![Some(0x4000), None, Some(0xC000)]);
     let mut mmc = drive(sim);

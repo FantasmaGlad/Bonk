@@ -8,6 +8,8 @@ use bonk_core::write::{CopyNumber, Phase};
 use crate::command::{ViewOptions, WriteView, tor_args};
 use crate::writing::{CANCELLED, WRITE_FAILED};
 
+const PROCESS_STOPPED: &str = "the write process stopped";
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     Started(u32),
@@ -56,7 +58,7 @@ impl Outcome {
     }
 
     pub(crate) fn killed(&self) -> bool {
-        matches!(self, Self::Failed { code: Some(code), .. } if code == WRITE_FAILED)
+        matches!(self, Self::Failed { message, .. } if message.starts_with(PROCESS_STOPPED))
     }
 }
 
@@ -179,8 +181,8 @@ pub fn parse_failure(stderr: &str, status: &str) -> Outcome {
             }
         }
         None => Outcome::Failed {
-            code: Some("E4001".to_owned()),
-            message: format!("the write process stopped ({status})"),
+            code: Some(WRITE_FAILED.to_owned()),
+            message: format!("{PROCESS_STOPPED} ({status})"),
         },
     }
 }

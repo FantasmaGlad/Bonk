@@ -331,11 +331,11 @@ impl Model {
         let event = ui_event(&message);
         let layout = self.layout();
         let mut effects = self.apply(message);
+        effects.extend(self.settle_closing());
         if self.layout() != layout {
             self.restart_delay();
         }
         self.close_stale_languages();
-        effects.extend(self.settle_closing());
         if let Some((name, detail)) = event {
             let commands = self.logged_equivalents();
             let focus = format!("{:?}", self.focus);

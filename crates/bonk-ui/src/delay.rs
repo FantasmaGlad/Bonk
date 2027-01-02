@@ -3,6 +3,7 @@
 
 use std::time::{Duration, Instant};
 
+use crate::closing::Closing;
 use crate::model::{Model, WRITE_DELAY, WriteState};
 use crate::settings::Screen;
 use crate::text;
@@ -15,6 +16,12 @@ pub(crate) struct Layout {
     active_vault: bool,
     details: bool,
     menu: bool,
+    closing: bool,
+    disks: Vec<(String, usize)>,
+    drives: Vec<String>,
+    undetected: bool,
+    notice: Option<String>,
+    route: String,
 }
 
 impl Model {
@@ -25,6 +32,16 @@ impl Model {
             active_vault: self.vault.stands(),
             details: self.details,
             menu: self.menu_open,
+            closing: !matches!(self.closing, Closing::No),
+            disks: self
+                .entries()
+                .into_iter()
+                .map(|(disk, _)| (disk.id.clone(), disk.partitions.len()))
+                .collect(),
+            drives: self.drives().iter().map(|drive| drive.id.clone()).collect(),
+            undetected: self.error.is_some(),
+            notice: self.chosen_image_line(),
+            route: self.route_line(),
         }
     }
 

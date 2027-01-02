@@ -27,6 +27,7 @@ pub(crate) enum Support {
     Unchanged,
     Incomplete,
     Unchecked,
+    Unreadable,
     Different,
     Tested,
 }
@@ -68,7 +69,7 @@ impl Writing {
         self.touched && matches!(self.seen, Some(Phase::Verify | Phase::Source))
     }
 
-    pub(crate) fn support(&self, code: Option<&str>) -> Option<Support> {
+    pub(crate) fn support(&self, code: Option<&str>, killed: bool) -> Option<Support> {
         if self.test {
             return Some(Support::Tested);
         }
@@ -78,6 +79,9 @@ impl Writing {
         Some(match code {
             Some(MISMATCH) => Support::Different,
             Some(CANCELLED) if self.reads_back() => Support::Unchecked,
+            Some(WRITE_FAILED) if !killed && self.burn && self.seen == Some(Phase::Verify) => {
+                Support::Unreadable
+            }
             None | Some(WRITE_FAILED) if self.burn && self.reads_back() => Support::Unchecked,
             _ if self.proved_unchanged(code) => Support::Unchanged,
             _ => Support::Incomplete,
