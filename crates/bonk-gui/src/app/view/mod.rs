@@ -29,6 +29,8 @@ mod panel;
 mod proxy;
 mod report;
 mod settings;
+mod steady;
+pub(crate) use steady::Place;
 mod vault;
 
 #[cfg(test)]

@@ -338,3 +338,50 @@ fn the_question_of_a_closing_window_hides_no_erasure() {
         }
     }
 }
+
+#[test]
+fn a_button_that_just_moved_ignores_the_click_of_another() {
+    let listed = |ids: &[&str]| {
+        let key = |id: &&str| disk(id, &format!("/dev/{id}"), "Test key", Bus::Usb, Vec::new());
+        Message::Loaded(Ok(ids.iter().map(key).collect()))
+    };
+    for (lang, width) in LANGS
+        .into_iter()
+        .flat_map(|l| [500.0, 700.0].map(|w| (l, w)))
+    {
+        let still = || {
+            let mut app = with_an_old_choice(lang);
+            app.model.tor = Some("127.0.0.1:9050".to_owned());
+            let _ = app.update(listed(&["b", "c"]));
+            let _ = app.update(Message::Select("b".to_owned()));
+            let _ = app.update(Message::ImageInput("/cache/a.iso".to_owned()));
+            age_the_choice(&mut app);
+            app
+        };
+        let moved = || {
+            let mut app = still();
+            let _ = click_at(&mut app, width, Point::new(1.0, 1399.0));
+            app.model.tor = None;
+            app
+        };
+        let writes = |mut app: App, point| {
+            let effects = click_at(&mut app, width, point).unwrap_or_default();
+            effects.iter().any(destroys)
+        };
+        let points = texts(&moved(), width);
+        for point in &points {
+            let meant = writes(still(), *point);
+            assert!(
+                meant || !writes(moved(), *point),
+                "{lang:?} {width} {point:?}"
+            );
+        }
+        let written = points.into_iter().any(|point| {
+            let mut app = moved();
+            let _ = click_at(&mut app, width, Point::new(1.0, 1399.0));
+            app.erase.age();
+            writes(app, point)
+        });
+        assert!(written, "the button answers once it is still");
+    }
+}

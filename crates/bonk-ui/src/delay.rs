@@ -20,8 +20,6 @@ pub(crate) struct Layout {
     disks: Vec<(String, usize)>,
     drives: Vec<String>,
     undetected: bool,
-    notice: Option<String>,
-    route: String,
 }
 
 impl Model {
@@ -40,8 +38,6 @@ impl Model {
                 .collect(),
             drives: self.drives().iter().map(|drive| drive.id.clone()).collect(),
             undetected: self.error.is_some(),
-            notice: self.chosen_image_line(),
-            route: self.route_line(),
         }
     }
 

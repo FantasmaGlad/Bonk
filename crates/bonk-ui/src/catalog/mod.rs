@@ -8,7 +8,9 @@ use bonk_catalog::search::{self, FamilyFacts, ImageFacts, Routes, Support};
 use bonk_hal::Lang;
 
 mod menu;
+mod retry;
 pub use menu::*;
+pub use retry::Retry;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Choice {

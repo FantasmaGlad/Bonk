@@ -13,6 +13,7 @@ use bonk_ui::vault::{VaultAction, VaultConfirmation, VaultWords};
 use crate::theme;
 
 use super::super::{App, Message, VaultMessage, VaultState};
+use super::steady::{Place, steady};
 use super::{boxed, reason, report, warning};
 
 fn action_button<'a>(
@@ -52,7 +53,9 @@ impl App {
                 ..
             } => self.busy(*action, phase.map(|phase| (phase, *done, *total, *rate))),
             VaultState::NotVault { .. } => self.not_a_vault(&words),
-            VaultState::Confirming { .. } => confirming(lang, self.vault_confirmation()?),
+            VaultState::Confirming { .. } => {
+                confirming(lang, self.vault_confirmation()?, &self.erase_vault)
+            }
             VaultState::Ready { images, .. } => self.ready(&words, images),
             VaultState::Finished { outcome, .. } => column![
                 report(self.vault_report()?.explained(lang, outcome)),
@@ -170,7 +173,7 @@ fn close<'a>(lang: Lang) -> Element<'a, Message> {
     )
 }
 
-fn confirming<'a>(lang: Lang, asked: VaultConfirmation) -> Element<'a, Message> {
+fn confirming<'a>(lang: Lang, asked: VaultConfirmation, place: &'a Place) -> Element<'a, Message> {
     let mut panel = column![].spacing(8);
     for line in asked.lines {
         panel = panel.push(text(line).size(13));
@@ -180,10 +183,13 @@ fn confirming<'a>(lang: Lang, asked: VaultConfirmation) -> Element<'a, Message> 
         .extend(warning)
         .push(
             row![
-                action_button(
-                    asked.button,
-                    asked.allowed.then_some(VaultMessage::Confirm),
-                    true
+                steady(
+                    place,
+                    action_button(
+                        asked.button,
+                        asked.allowed.then_some(VaultMessage::Confirm),
+                        true
+                    )
                 ),
                 action_button(
                     lang.pick("Cancel", "Annuler"),
