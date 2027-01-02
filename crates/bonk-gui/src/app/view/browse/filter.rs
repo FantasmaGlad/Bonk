@@ -15,6 +15,7 @@ impl App {
         let lists = self.filter_lists(systems);
         Row::with_children(lists.into_iter().map(list))
             .spacing(8)
+            .wrap()
             .into()
     }
 }

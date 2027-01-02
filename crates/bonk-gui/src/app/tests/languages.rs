@@ -6,7 +6,7 @@ use bonk_ui::settings::{LangChoice, SettingsMessage};
 use super::*;
 
 const SYSTEM: &str = "Langue du système (Français)";
-const SMALLEST: Size = Size::new(480.0, 480.0);
+pub(super) const SMALLEST: Size = Size::new(480.0, 480.0);
 
 fn settings_page() -> App {
     let mut app = loaded(sample());
@@ -160,7 +160,7 @@ const SEVEN: [LangChoice; 7] = [
 ];
 
 fn page_of_seven(app: &App) -> iced::Element<'_, Message> {
-    iced::widget::container(app.settings_page(&SEVEN))
+    iced::widget::container(app.settings_page(&SEVEN, true))
         .padding(20)
         .into()
 }

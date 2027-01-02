@@ -12,10 +12,19 @@ use bonk_ui::text as phrases;
 use crate::theme;
 use crate::transfer::Outcome;
 
-use super::super::{App, Focus, Message, WriteState};
+use super::super::{App, Focus, Message, VaultState, WriteState};
 use super::{boxed, report, ring};
 
 impl App {
+    pub(in crate::app) fn standing(&self) -> [bool; 4] {
+        [
+            matches!(self.write, WriteState::Running { .. }),
+            matches!(self.write, WriteState::Finished { .. }),
+            self.vault.is_busy() && !self.vault.reads(),
+            matches!(self.vault, VaultState::Finished { .. }),
+        ]
+    }
+
     pub(super) fn active_panels(&self) -> Option<Element<'_, Message>> {
         let vault = self.vault.stands().then(|| self.vault_panel()).flatten();
         let panels: Vec<_> = self.write_progress().into_iter().chain(vault).collect();

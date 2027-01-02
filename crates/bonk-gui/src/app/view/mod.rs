@@ -4,12 +4,13 @@
 use iced::widget::{
     Column, center, column, container, opaque, responsive, row, scrollable, stack, text,
 };
-use iced::{Element, Fill};
+use iced::{Element, Fill, Padding};
 
 use crate::theme;
 
 use bonk_ui::settings::{LangChoice, Screen};
 
+use super::navigation::PAGE;
 use super::{App, Focus, Message};
 
 mod active;
@@ -35,7 +36,9 @@ mod vault;
 pub(super) use bonk_ui::text::seconds_left;
 
 pub(super) const WIDE: f32 = 900.0;
+const NARROW: f32 = 640.0;
 const DISKS_WIDTH: f32 = 360.0;
+const SCROLLBAR: f32 = 16.0;
 
 use report::report;
 
@@ -69,13 +72,26 @@ pub(super) fn warning<'a>(line: &'a str) -> Element<'a, Message> {
         .into()
 }
 
+pub(super) fn beside_the_scrollbar(narrow: bool, margin: f32) -> Padding {
+    let right = if narrow { SCROLLBAR } else { margin };
+    Padding::ZERO.left(margin).right(right)
+}
+
+fn scrolled(body: Column<'_, Message>) -> Element<'_, Message> {
+    scrollable(body).id(PAGE).height(Fill).into()
+}
+
 impl App {
     pub(crate) fn view(&self) -> Element<'_, Message> {
+        responsive(move |size| self.window(size.width < NARROW)).into()
+    }
+
+    fn window(&self, narrow: bool) -> Element<'_, Message> {
         let page = match self.screen {
-            Screen::Main => self.main_page(),
-            Screen::Settings => self.settings_page(&LangChoice::ALL),
-            Screen::Library => self.library_page(),
-            Screen::Catalog => self.catalog_page(),
+            Screen::Main => self.main_page(narrow),
+            Screen::Settings => self.settings_page(&LangChoice::ALL, narrow),
+            Screen::Library => self.library_page(narrow),
+            Screen::Catalog => self.catalog_page(narrow),
         };
         let window = container(page).padding(20).width(Fill).height(Fill);
         let dialog = match (self.close_dialog(), self.internal_to_confirm()) {
@@ -86,27 +102,31 @@ impl App {
         stack![window, opaque(center(dialog))].into()
     }
 
-    fn main_page(&self) -> Element<'_, Message> {
-        let mut content = column![self.header(self.entries().len())].spacing(14);
-        if let Some(notice) = self.requested_notice() {
-            content = content.push(notice);
+    fn main_page(&self, narrow: bool) -> Element<'_, Message> {
+        let content = column![self.header(self.entries().len(), narrow)]
+            .extend(self.requested_notice())
+            .spacing(14);
+        if narrow {
+            let body = self.narrow_body().push(self.command_bar());
+            let body = body.padding(beside_the_scrollbar(narrow, 0.0));
+            return content.push(scrolled(body)).into();
         }
         let body = responsive(move |size| {
             if size.width >= WIDE {
                 self.wide_body()
             } else {
-                self.narrow_body()
+                scrolled(self.narrow_body())
             }
         });
         content.push(body).push(self.command_bar()).into()
     }
 
-    fn narrow_body(&self) -> Element<'_, Message> {
-        let list = self.disk_list(self.entries(), true);
-        match self.active_panels() {
-            Some(panel) => column![panel, list].spacing(8).into(),
-            None => list,
-        }
+    fn narrow_body(&self) -> Column<'_, Message> {
+        Column::new()
+            .extend(self.active_panels())
+            .extend(self.disk_cards(true))
+            .spacing(8)
+            .width(Fill)
     }
 
     fn wide_body(&self) -> Element<'_, Message> {
@@ -116,7 +136,7 @@ impl App {
                 .into()
         });
         row![
-            container(self.disk_list(self.entries(), false)).width(DISKS_WIDTH),
+            container(self.disk_list()).width(DISKS_WIDTH),
             scrollable(container(side).padding([0, 4]))
                 .height(Fill)
                 .width(Fill),

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use bonk_hal::{Disk, Eligibility};
 use iced::widget::{Column, column, container, scrollable, text};
 use iced::{Element, Fill};
 
@@ -13,36 +12,37 @@ use super::super::navigation::LIST;
 use super::super::{App, Message};
 
 impl App {
-    pub(super) fn disk_list<'a>(
-        &'a self,
-        entries: Vec<(&'a Disk, Eligibility)>,
-        panels: bool,
-    ) -> Element<'a, Message> {
+    pub(super) fn disk_list(&self) -> Element<'_, Message> {
+        let cards = Column::with_children(self.disk_cards(false));
+        scrollable(cards.spacing(8).width(Fill))
+            .id(LIST)
+            .height(Fill)
+            .into()
+    }
+
+    pub(super) fn disk_cards(&self, panels: bool) -> Vec<Element<'_, Message>> {
+        let entries = self.entries();
         if let Some(error) = &self.error {
-            self.detection_error(error)
-        } else if entries.is_empty() && self.drives().is_empty() {
-            container(text(self.empty_line()).size(14).color(theme::muted()))
-                .padding(12)
-                .into()
-        } else {
-            let mut cards: Vec<Element<'_, Message>> = Vec::new();
-            for (disk, verdict) in entries {
-                cards.push(self.card(disk, verdict));
-                let selected = self.selected.as_deref() == Some(disk.id.as_str());
-                if selected {
-                    cards.push(self.details_toggle());
-                }
-                if panels && selected {
-                    cards.extend(self.write_panel(disk));
-                    cards.extend(self.vault_choice(disk));
-                }
-            }
-            cards.extend(self.drive_cards(panels));
-            scrollable(Column::with_children(cards).spacing(8).width(Fill))
-                .id(LIST)
-                .height(Fill)
-                .into()
+            return vec![self.detection_error(error)];
         }
+        if entries.is_empty() && self.drives().is_empty() {
+            let line = text(self.empty_line()).size(14).color(theme::muted());
+            return vec![container(line).padding(12).into()];
+        }
+        let mut cards = Vec::new();
+        for (disk, verdict) in entries {
+            cards.push(self.card(disk, verdict));
+            let selected = self.selected.as_deref() == Some(disk.id.as_str());
+            if selected {
+                cards.push(self.details_toggle());
+            }
+            if panels && selected {
+                cards.extend(self.write_panel(disk));
+                cards.extend(self.vault_choice(disk));
+            }
+        }
+        cards.extend(self.drive_cards(panels));
+        cards
     }
 
     fn detection_error<'a>(&'a self, error: &'a str) -> Element<'a, Message> {

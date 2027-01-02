@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use iced::widget::{Row, button, column, text};
+use iced::widget::{Row, button, column, row, text};
 use iced::{Element, Fill};
 
 use bonk_ui::browse::BrowseMessage;
@@ -14,7 +14,7 @@ use super::super::{App, Focus, Message};
 use super::ring;
 
 impl App {
-    pub(super) fn header(&self, shown: usize) -> Element<'_, Message> {
+    pub(super) fn header(&self, shown: usize, narrow: bool) -> Element<'_, Message> {
         let lang = self.lang;
         let title = column![
             text("BONK").size(28),
@@ -23,8 +23,7 @@ impl App {
         ]
         .spacing(2)
         .width(Fill);
-        Row::new()
-            .push(title)
+        let controls = Row::new()
             .extend(self.incognito_control())
             .extend(self.catalog_button())
             .push(ring(
@@ -41,6 +40,14 @@ impl App {
                     .style(theme::card_button(false)),
                 self.has_focus(Focus::Settings),
             ))
+            .spacing(8)
+            .align_y(iced::Center);
+        if narrow {
+            return column![title, controls.wrap().vertical_spacing(0)]
+                .spacing(4)
+                .into();
+        }
+        row![title, controls]
             .spacing(8)
             .align_y(iced::Center)
             .into()

@@ -11,10 +11,10 @@ use bonk_ui::library::{Kept, LibraryMessage, Listing, day};
 use crate::theme;
 
 use super::super::{App, Focus, Message};
-use super::{boxed, ring};
+use super::{beside_the_scrollbar, boxed, ring};
 
 impl App {
-    pub(super) fn library_page(&self) -> Element<'_, Message> {
+    pub(super) fn library_page(&self, narrow: bool) -> Element<'_, Message> {
         let lang = self.lang;
         let title = row![
             text(lang.pick("Library", "Bibliothèque"))
@@ -49,10 +49,10 @@ impl App {
                 .size(13),
             );
         }
-        content.push(self.kept_list()).into()
+        content.push(self.kept_list(narrow)).into()
     }
 
-    fn kept_list(&self) -> Element<'_, Message> {
+    fn kept_list(&self, narrow: bool) -> Element<'_, Message> {
         let lang = self.lang;
         let quiet = |line: String| text(line).size(14).color(theme::muted()).into();
         match &self.library.listing {
@@ -72,7 +72,7 @@ impl App {
             Listing::Ready(kept) => scrollable(
                 Column::with_children(kept.iter().map(|one| self.kept_row(one)))
                     .spacing(8)
-                    .padding([0, 4]),
+                    .padding(beside_the_scrollbar(narrow, 4.0)),
             )
             .height(Fill)
             .into(),

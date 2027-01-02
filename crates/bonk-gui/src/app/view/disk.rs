@@ -36,9 +36,10 @@ impl App {
                     button(text(self.internal_button()).size(14))
                         .on_press_maybe(self.write_ready().then_some(Message::ConfirmInternal))
                         .padding([6, 14])
-                        .style(theme::primary_button),
+                        .style(theme::warn_button),
                 ]
-                .spacing(12),
+                .spacing(12)
+                .wrap(),
             ]
             .spacing(12)
             .max_width(520),

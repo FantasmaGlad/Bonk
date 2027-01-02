@@ -43,7 +43,7 @@ use blocking::{off_thread, off_thread_result};
 use bonk_ui::command::ViewOptions;
 use bonk_ui::settings::{LangChoice, ThemeChoice};
 
-use navigation::{LIST, NO_FIELD, leaves_the_field, map_key};
+use navigation::{LIST, NO_FIELD, PAGE, leaves_the_field, map_key};
 
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Start {
@@ -119,6 +119,7 @@ impl App {
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
         let submitted = matches!(message, Message::ImageSubmitted);
         let focused = self.focus.clone();
+        let standing = self.standing();
         let mut effects = self.model.update(message);
         for id in crate::link_macos::take() {
             effects.extend(self.model.update(Message::RequestImage(id)));
@@ -127,7 +128,10 @@ impl App {
         effects.extend(self.model.set_leaving(leaving));
         self.session.keep(self.use_tor);
         self.notify();
-        let task = self.run(effects);
+        let mut task = self.run(effects);
+        if (standing.iter().zip(self.standing())).any(|(before, now)| now && !before) {
+            task = Task::batch([task, snap(PAGE, 0.0)]);
+        }
         self.follow_exits();
         theme::set_incognito(self.incognito());
         if submitted || leaves_the_field(focused.as_ref(), self.focus.as_ref()) {
@@ -183,7 +187,7 @@ impl App {
                 .and_then(Task::done)
             }
             Effect::Exit => iced::exit(),
-            Effect::ScrollList(y) => snap(LIST, y),
+            Effect::ScrollList(y) => Task::batch([snap(LIST, y), snap(PAGE, y)]),
             Effect::ScrollMenu(y) => snap(view::menu::MENU, y),
             Effect::RunVault(args) => Task::run(transfer::spawn(&self.program, &args), |event| {
                 Message::Vault(VaultMessage::Event(event))

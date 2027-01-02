@@ -6,6 +6,7 @@ use iced::keyboard::{self, Key, key::Named};
 use super::{Focus, Message, Nav};
 
 pub(super) const LIST: &str = "disks";
+pub(super) const PAGE: &str = "page";
 pub(super) const NO_FIELD: &str = "no-field";
 
 pub(super) fn leaves_the_field(before: Option<&Focus>, after: Option<&Focus>) -> bool {

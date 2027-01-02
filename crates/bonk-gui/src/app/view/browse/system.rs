@@ -11,12 +11,16 @@ use crate::app::view::menu::sized_logo;
 use crate::theme;
 
 use super::super::super::{App, Focus, Message};
-use super::super::{reason, ring};
+use super::super::{beside_the_scrollbar, reason, ring};
 
 const PAGE_LOGO: f32 = 64.0;
 
 impl App {
-    pub(super) fn system_page<'a>(&'a self, system: &'a System) -> Element<'a, Message> {
+    pub(super) fn system_page<'a>(
+        &'a self,
+        system: &'a System,
+        narrow: bool,
+    ) -> Element<'a, Message> {
         let lang = self.lang;
         let back = ring(
             button(text(lang.pick("All systems", "Tous les systèmes")).size(14))
@@ -36,8 +40,8 @@ impl App {
             .iter()
             .filter(|choice| self.keeps_choice(system, choice))
             .map(|choice| self.variant_row(choice));
-        let list =
-            scrollable(Column::with_children(variants).spacing(8).padding([0, 4])).height(Fill);
+        let list = Column::with_children(variants).spacing(8);
+        let list = scrollable(list.padding(beside_the_scrollbar(narrow, 4.0))).height(Fill);
         let mut page = column![back, head].spacing(12);
         if let Some(owner) = &system.not_affiliated_with {
             page = page.push(

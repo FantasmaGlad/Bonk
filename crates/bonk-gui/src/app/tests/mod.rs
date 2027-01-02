@@ -14,10 +14,12 @@ use bonk_ui::model::ui_event;
 
 use super::*;
 
+mod arrival;
 mod burn;
 mod burning;
 mod closing;
 mod commands;
+mod dialogs;
 mod fields;
 mod keys;
 mod languages;
@@ -25,6 +27,7 @@ mod layout;
 mod library;
 mod link;
 mod menu;
+mod narrow;
 mod panel;
 mod presses;
 mod rendering;
