@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use std::mem::{Discriminant, discriminant};
 use std::time::{Duration, Instant};
 
 use crate::closing::Closing;
@@ -13,7 +14,7 @@ use crate::vault::VaultState;
 pub(crate) struct Layout {
     screen: Screen,
     draft: bool,
-    active_vault: bool,
+    vault: Discriminant<VaultState>,
     details: bool,
     menu: bool,
     closing: bool,
@@ -27,7 +28,7 @@ impl Model {
         Layout {
             screen: self.screen,
             draft: self.draft_shown(),
-            active_vault: self.vault.stands(),
+            vault: discriminant(&self.vault),
             details: self.details,
             menu: self.menu_open,
             closing: !matches!(self.closing, Closing::No),

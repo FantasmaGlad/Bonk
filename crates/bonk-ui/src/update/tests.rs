@@ -399,6 +399,10 @@ fn a_catalog_out_of_reach_lets_a_local_image_be_written() {
         assert_eq!(model.write_hold(), None);
     }
     assert_eq!(reads, 0, "each failure is followed by a wait");
+    let _ = model.update(Message::Settings(SettingsMessage::Offline(true)));
+    let back = model.update(Message::Settings(SettingsMessage::Offline(false)));
+    let read = |effect: &Effect| matches!(effect, Effect::LoadCatalog { .. });
+    assert!(back.iter().any(read), "online again, it is read at once");
 }
 
 #[test]

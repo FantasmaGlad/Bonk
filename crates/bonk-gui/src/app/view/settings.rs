@@ -9,7 +9,7 @@ use bonk_ui::settings::{LangChoice, SettingsMessage, ThemeChoice, privacy_label}
 use crate::theme;
 
 use super::super::{App, Focus, Message};
-use super::ring;
+use super::{beside_the_scrollbar, ring};
 
 fn option<'a>(
     label: &'a str,
@@ -41,7 +41,11 @@ pub(super) fn section<'a>(
 }
 
 impl App {
-    pub(in crate::app) fn settings_page(&self, languages: &[LangChoice]) -> Element<'_, Message> {
+    pub(in crate::app) fn settings_page(
+        &self,
+        languages: &[LangChoice],
+        narrow: bool,
+    ) -> Element<'_, Message> {
         let lang = self.lang;
         let title = row![
             text(lang.pick("Settings", "Paramètres"))
@@ -66,7 +70,8 @@ impl App {
             self.notify_section(),
             self.about_section()
         ]
-        .spacing(28);
+        .spacing(28)
+        .padding(beside_the_scrollbar(narrow, 0.0));
         column![title, scrollable(sections).height(Fill)]
             .spacing(20)
             .into()

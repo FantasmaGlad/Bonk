@@ -14,30 +14,54 @@ fn border(color: Color, width: f32) -> Border {
     }
 }
 
-fn pressed(status: button::Status) -> bool {
+fn pointed(status: button::Status) -> bool {
     matches!(status, button::Status::Hovered | button::Status::Pressed)
+}
+
+fn outline(status: button::Status, plain: Border) -> Border {
+    if status == button::Status::Pressed {
+        plain.color(colors().ink).width(2.0)
+    } else {
+        plain
+    }
+}
+
+fn inactive(border: Border) -> button::Style {
+    let c = colors();
+    button::Style {
+        background: Some(c.sunk.into()),
+        text_color: c.muted,
+        border,
+        ..button::Style::default()
+    }
 }
 
 pub(crate) fn primary_button(_theme: &Theme, status: button::Status) -> button::Style {
     let c = colors();
-    let background = match status {
-        button::Status::Disabled => c.muted,
-        status if pressed(status) => c.accent_strong,
-        _ => c.accent,
+    if status == button::Status::Disabled {
+        return inactive(border(c.muted, 1.0));
+    }
+    let background = if pointed(status) {
+        c.accent_strong
+    } else {
+        c.accent
     };
     button::Style {
         background: Some(background.into()),
         text_color: c.on_accent,
-        border: border(background, 0.0),
+        border: outline(status, border(background, 0.0)),
         ..button::Style::default()
     }
 }
 
 pub(crate) fn warn_button(_theme: &Theme, status: button::Status) -> button::Style {
     let c = colors();
+    if status == button::Status::Disabled {
+        return inactive(border(c.muted, 1.0));
+    }
     button::Style {
         background: Some(
-            if pressed(status) {
+            if pointed(status) {
                 c.warn_soft
             } else {
                 c.surface
@@ -45,7 +69,7 @@ pub(crate) fn warn_button(_theme: &Theme, status: button::Status) -> button::Sty
             .into(),
         ),
         text_color: c.warn,
-        border: border(c.warn, 1.0),
+        border: outline(status, border(c.warn, 1.0)),
         ..button::Style::default()
     }
 }
@@ -60,23 +84,22 @@ pub(crate) fn card(
 ) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |_theme, status| {
         let c = colors();
-        let (outline, width) = if focused {
+        let (color, width) = if focused {
             (c.accent, 3.0)
         } else if selected {
             (c.accent, 2.0)
-        } else if pressed(status) {
+        } else if pointed(status) {
             (c.accent, 1.0)
         } else {
             (c.muted, 1.0)
         };
+        if status == button::Status::Disabled {
+            return inactive(border(color, width));
+        }
         button::Style {
             background: Some(if selected { c.accent_soft } else { c.surface }.into()),
-            text_color: if status == button::Status::Disabled {
-                c.muted
-            } else {
-                c.ink
-            },
-            border: border(outline, width),
+            text_color: c.ink,
+            border: outline(status, border(color, width)),
             ..button::Style::default()
         }
     }
@@ -105,7 +128,7 @@ pub(crate) fn menu_row(
     move |_theme, status| {
         let c = colors();
         let plain = if chosen { c.accent_soft } else { c.surface };
-        let background = if pressed(status) {
+        let background = if pointed(status) {
             mix(plain, c.ink, 0.1)
         } else {
             plain
@@ -113,11 +136,14 @@ pub(crate) fn menu_row(
         button::Style {
             background: Some(background.into()),
             text_color: c.ink,
-            border: Border {
-                color: c.accent,
-                width: if focused { 2.0 } else { 0.0 },
-                radius: (*RADIUS - 3.0).into(),
-            },
+            border: outline(
+                status,
+                Border {
+                    color: c.accent,
+                    width: if focused { 2.0 } else { 0.0 },
+                    radius: (*RADIUS - 3.0).into(),
+                },
+            ),
             ..button::Style::default()
         }
     }
@@ -186,12 +212,12 @@ pub(crate) fn link_button(_theme: &Theme, status: button::Status) -> button::Sty
     let c = colors();
     button::Style {
         background: None,
-        text_color: if pressed(status) {
+        text_color: if pointed(status) {
             c.accent_strong
         } else {
             c.accent
         },
-        border: border(Color::TRANSPARENT, 0.0),
+        border: outline(status, border(Color::TRANSPARENT, 0.0)),
         ..button::Style::default()
     }
 }
@@ -199,19 +225,22 @@ pub(crate) fn link_button(_theme: &Theme, status: button::Status) -> button::Sty
 pub(crate) fn round_button(on: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |_theme, status| {
         let c = colors();
-        let (background, outline) = match status {
+        let (background, color) = match status {
             button::Status::Disabled => (c.sunk, c.muted),
             _ if on => (c.accent, c.accent),
-            status if pressed(status) => (c.accent_soft, c.accent),
+            status if pointed(status) => (c.accent_soft, c.accent),
             _ => (c.surface, c.muted),
         };
         button::Style {
             background: Some(background.into()),
-            border: Border {
-                color: outline,
-                width: 1.0,
-                radius: f32::MAX.into(),
-            },
+            border: outline(
+                status,
+                Border {
+                    color,
+                    width: 1.0,
+                    radius: f32::MAX.into(),
+                },
+            ),
             ..button::Style::default()
         }
     }
@@ -234,18 +263,88 @@ mod tests {
     use super::*;
     use crate::theme::palette_tests::{contrast, draw_with};
 
+    const PALETTES: [&str; 4] = ["light", "dark", "incognito_light", "incognito_dark"];
+
+    fn fill(style: &button::Style) -> Color {
+        let Some(Background::Color(fill)) = style.background else {
+            unreachable!("filled with one color");
+        };
+        fill
+    }
+
     fn row(chosen: bool, focused: bool, status: button::Status) -> (Color, Border) {
         let style = menu_row(chosen, focused)(&Theme::Light, status);
-        let Some(Background::Color(fill)) = style.background else {
-            unreachable!("a menu row is filled with one color");
-        };
-        (fill, style.border)
+        (fill(&style), style.border)
+    }
+
+    fn buttons(status: button::Status) -> [(&'static str, button::Style); 3] {
+        let theme = &Theme::Light;
+        [
+            ("main", primary_button(theme, status)),
+            ("second", card_button(false)(theme, status)),
+            ("warning", warn_button(theme, status)),
+        ]
+    }
+
+    #[test]
+    fn an_inactive_button_is_sunk_and_still_read_in_every_palette() {
+        use button::Status::{Active, Disabled};
+        for palette in PALETTES {
+            draw_with(palette, || {
+                let c = colors();
+                for ((name, on), (_, off)) in buttons(Active).iter().zip(&buttons(Disabled)) {
+                    let at = format!("{palette} {name}");
+                    assert_eq!(fill(off), c.sunk, "{at}");
+                    assert_eq!(off.text_color, c.muted, "{at}");
+                    assert_eq!(off.border, border(c.muted, 1.0), "{at}");
+                    for style in [on, off] {
+                        assert!(contrast(style.text_color, fill(style)) >= 4.5, "{at}");
+                    }
+                    for around in [c.sunk, c.surface, c.paper] {
+                        assert!(contrast(off.border.color, around) >= 3.0, "{at}");
+                    }
+                    assert!(fill(on) != fill(off) && on.text_color != off.text_color);
+                }
+                assert!(contrast(c.accent, c.sunk) >= 3.0, "{palette}");
+            });
+        }
+    }
+
+    #[test]
+    fn a_chosen_button_stays_marked_when_inactive() {
+        for palette in PALETTES {
+            draw_with(palette, || {
+                let c = colors();
+                let style = card_button(true)(&Theme::Light, button::Status::Disabled);
+                assert_eq!(style.border, border(c.accent, 2.0), "{palette}");
+                assert_eq!((fill(&style), style.text_color), (c.sunk, c.muted));
+                assert!(contrast(c.accent, c.sunk) >= 3.0, "{palette}");
+            });
+        }
+    }
+
+    #[test]
+    fn a_pressed_button_differs_from_a_hovered_one() {
+        use button::Status::{Active, Hovered, Pressed};
+        for palette in PALETTES {
+            draw_with(palette, || {
+                let c = colors();
+                let main = |status| fill(&primary_button(&Theme::Light, status));
+                assert!(contrast(main(Hovered), main(Active)) >= 1.2, "{palette}");
+                for ((name, held), (_, over)) in buttons(Pressed).iter().zip(&buttons(Hovered)) {
+                    let at = format!("{palette} {name}");
+                    assert_eq!(held.border, border(c.ink, 2.0), "{at}");
+                    assert_ne!(held.border, over.border, "{at}");
+                    assert!(contrast(held.text_color, fill(held)) >= 4.5, "{at}");
+                }
+            });
+        }
     }
 
     #[test]
     fn a_menu_row_has_no_border_and_its_focus_stands_out() {
         use button::Status::{Active, Hovered};
-        for palette in ["light", "dark", "incognito_light", "incognito_dark"] {
+        for palette in PALETTES {
             draw_with(palette, || {
                 for (chosen, status) in [
                     (false, Active),

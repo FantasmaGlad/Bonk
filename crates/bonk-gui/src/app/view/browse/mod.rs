@@ -16,13 +16,13 @@ use crate::theme;
 
 use super::super::{App, Focus, Message};
 use super::field::field;
-use super::ring;
+use super::{beside_the_scrollbar, ring};
 
 const CARD_WIDTH: f32 = 168.0;
 const CARD_LOGO: f32 = 48.0;
 
 impl App {
-    pub(super) fn catalog_page(&self) -> Element<'_, Message> {
+    pub(super) fn catalog_page(&self, narrow: bool) -> Element<'_, Message> {
         let lang = self.lang;
         let title = row![
             text(lang.pick("Catalog", "Catalogue")).size(28).width(Fill),
@@ -36,8 +36,8 @@ impl App {
         ]
         .align_y(iced::Center);
         let body = match (&self.catalog, self.opened_system()) {
-            (CatalogState::Ready(_), Some(system)) => self.system_page(system),
-            (CatalogState::Ready(systems), None) => self.catalog_grid(systems),
+            (CatalogState::Ready(_), Some(system)) => self.system_page(system, narrow),
+            (CatalogState::Ready(systems), None) => self.catalog_grid(systems, narrow),
             (CatalogState::Failed(error), _) => quiet(error.clone()),
             _ => quiet(
                 lang.pick(
@@ -51,7 +51,7 @@ impl App {
         column![title].extend(notice).push(body).spacing(14).into()
     }
 
-    fn catalog_grid<'a>(&'a self, systems: &'a [System]) -> Element<'a, Message> {
+    fn catalog_grid<'a>(&'a self, systems: &'a [System], narrow: bool) -> Element<'a, Message> {
         let lang = self.lang;
         let search = ring(
             field(
@@ -75,6 +75,7 @@ impl App {
             scrollable(
                 Row::with_children(cards)
                     .spacing(12)
+                    .padding(beside_the_scrollbar(narrow, 0.0))
                     .wrap()
                     .vertical_spacing(12),
             )

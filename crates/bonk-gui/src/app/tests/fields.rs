@@ -15,7 +15,7 @@ use iced_test::simulator::{self, press_key};
 
 use super::*;
 
-type Window<'a> = UserInterface<'a, Message, Theme, iced::Renderer>;
+pub(super) type Window<'a> = UserInterface<'a, Message, Theme, iced::Renderer>;
 
 fn window(app: &App) -> Simulator<'_, Message> {
     let size = Size::new(1200.0, 1600.0);
@@ -148,6 +148,26 @@ fn enter_in_the_search_of_the_menu_chooses_the_marked_image() {
     );
 }
 
+pub(super) fn headless() -> iced::Renderer {
+    block_on(<iced::Renderer as Headless>::new(
+        iced::Font::with_name("Fira Sans"),
+        16.into(),
+        Some("tiny-skia"),
+    ))
+    .unwrap_or_else(|| panic!("no renderer"))
+}
+
+pub(super) fn carry_out(task: Task<Message>, ui: &mut Window<'_>, renderer: &iced::Renderer) {
+    let actions: Vec<_> = into_stream(task)
+        .map(|stream| block_on(stream.collect()))
+        .unwrap_or_default();
+    for action in actions {
+        if let Action::Widget(mut operation) = action {
+            ui.operate(renderer, operation.as_mut());
+        }
+    }
+}
+
 fn key(ui: &mut Window<'_>, renderer: &mut iced::Renderer, key: Event) -> Status {
     let mut messages = Vec::new();
     let (_, statuses) = ui.update(
@@ -167,12 +187,7 @@ fn tab_releases_the_field_of_the_window() {
     let mut app = writing();
     app.menu_open = false;
     app.focus = Some(Focus::Hash);
-    let mut renderer = block_on(<iced::Renderer as Headless>::new(
-        iced::Font::DEFAULT,
-        14.into(),
-        None,
-    ))
-    .unwrap_or_else(|| panic!("no renderer"));
+    let mut renderer = headless();
     let hash = fields(&app)[1];
     let mut ui = Window::build(app.view(), size, Cache::default(), &mut renderer);
     let _ = ui.update(
@@ -187,15 +202,8 @@ fn tab_releases_the_field_of_the_window() {
     assert_eq!(key(&mut ui, &mut renderer, tab), Status::Ignored);
     let cache = ui.into_cache();
     let task = app.update(Message::Nav(Nav::Next));
-    let actions: Vec<_> = into_stream(task)
-        .map(|stream| block_on(stream.collect()))
-        .unwrap_or_default();
     let mut ui = Window::build(app.view(), size, cache, &mut renderer);
-    for action in actions {
-        if let Action::Widget(mut operation) = action {
-            ui.operate(&renderer, operation.as_mut());
-        }
-    }
+    carry_out(task, &mut ui, &renderer);
     assert_eq!(key(&mut ui, &mut renderer, typed()), Status::Ignored);
 }
 
