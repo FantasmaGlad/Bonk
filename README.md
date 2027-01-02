@@ -125,7 +125,11 @@ Add Bonk's signed repository first, as shown on [bonk-os.app/install](https://bo
 scoop install https://packages.bonk-os.app/scoop/bonk.json
 ```
 
-<img src="docs/icons/winget.png" width="20" height="20" valign="middle" alt="winget">&nbsp;winget: [coming](https://github.com/microsoft/winget-pkgs/pull/483307).
+<img src="docs/icons/winget.png" width="20" height="20" valign="middle" alt="winget">&nbsp;[winget](https://bonk-os.app/install/#winget), window and command line in one package:
+
+```powershell
+winget install --id FantasmaGlad.Bonk -e
+```
 
 With APT, DNF (`--allowerasing`), Zypper, pacman and pkg, installing `bonk-cli` replaces `bonk` (Zypper and pacman ask first); with Portage, Homebrew and Scoop, remove `bonk` first. To go back, remove `bonk-cli`, then install `bonk`.
 

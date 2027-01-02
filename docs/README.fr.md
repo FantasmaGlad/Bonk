@@ -125,7 +125,11 @@ Ajouter d'abord le dépôt signé de Bonk, comme indiqué sur [bonk-os.app/insta
 scoop install https://packages.bonk-os.app/scoop/bonk.json
 ```
 
-<img src="icons/winget.png" width="20" height="20" valign="middle" alt="winget">&nbsp;winget : [à venir](https://github.com/microsoft/winget-pkgs/pull/483307).
+<img src="icons/winget.png" width="20" height="20" valign="middle" alt="winget">&nbsp;[winget](https://bonk-os.app/fr/install/#winget), fenêtre et ligne de commande dans un seul paquet :
+
+```powershell
+winget install --id FantasmaGlad.Bonk -e
+```
 
 Avec APT, DNF (`--allowerasing`), Zypper, pacman et pkg, installer `bonk-cli` remplace `bonk` (Zypper et pacman demandent d'abord) ; avec Portage, Homebrew et Scoop, retirer `bonk` d'abord. Pour revenir, retirer `bonk-cli`, puis installer `bonk`.
 
