@@ -5,6 +5,7 @@ use std::fmt;
 
 mod cache;
 mod check;
+mod copy;
 mod grub;
 mod keys;
 mod load;
@@ -18,14 +19,16 @@ pub(crate) use cache::hash_matches;
 pub(crate) use cache::hex;
 pub use cache::{FetchSized, asset_matches, asset_path, icon_path};
 pub use check::check_unsigned;
+pub(crate) use copy::replace;
 pub use grub::{GrubFile, GrubRead};
 pub use keys::TRUSTED_KEYS;
-pub(crate) use load::replace;
-pub use load::{Loaded, MANIFEST, SIGNATURE, load, saved};
+pub use load::{Fetch, Loaded, MANIFEST, SIGNATURE, load, saved};
 pub use types::*;
 pub use verify::verify;
 
 pub const SCHEMA_VERSION: u32 = 2;
+
+pub const MANIFEST_LIMIT: u64 = 4 << 20;
 
 pub const DEFAULT_BASE: &str = "https://catalog.bonk-os.app/v2/";
 
@@ -45,7 +48,9 @@ pub enum CatalogError {
 impl fmt::Display for CatalogError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::BadSignature => f.write_str("catalog signature does not match"),
+            Self::BadSignature => f.write_str(
+                "catalog signature does not match: files altered, or a publication under way (try again in ten minutes)",
+            ),
             Self::Unreadable(detail) => write!(f, "unreadable catalog: {detail}"),
             Self::UnsupportedVersion(version) => {
                 write!(f, "catalog format {version} needs a newer version of Bonk")

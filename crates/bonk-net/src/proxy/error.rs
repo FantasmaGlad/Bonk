@@ -19,6 +19,7 @@ pub enum ProxyError {
     Credentials,
     TwoLogins,
     Refused,
+    NotLocalTor,
 }
 
 impl fmt::Display for ProxyError {
@@ -42,6 +43,7 @@ impl fmt::Display for ProxyError {
             }
             Self::TwoLogins => "proxy user given both in the address and in the user field",
             Self::Refused => "proxy address refused by the HTTP client",
+            Self::NotLocalTor => "Tor runs on this machine: its address is 127.0.0.1 and its port",
         })
     }
 }

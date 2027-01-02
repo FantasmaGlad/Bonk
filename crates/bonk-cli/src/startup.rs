@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use bonk_ops::job;
 use clap::{CommandFactory, FromArgMatches};
 
-use crate::config::{self, ViewDefaults};
+use crate::config::{self, ViewDefaults, WindowRequest};
 use crate::errors::{Code, EXIT_USAGE, report};
 use crate::fixture_guard::fixture_reads;
 use crate::grammar::{Cli, Command};
@@ -89,7 +89,19 @@ pub(crate) struct Prepared {
     pub(crate) quiet: bool,
     pub(crate) view: ViewDefaults,
     pub(crate) route: network::Route,
+    pub(crate) session_incognito: Option<bool>,
     pub(crate) fixture_reads: Option<Vec<bonk_hal::SourceRead>>,
+}
+
+impl Prepared {
+    pub(crate) fn window(&self) -> WindowRequest {
+        WindowRequest {
+            view: self.view,
+            session_incognito: self.session_incognito,
+            image: None,
+            proxy: network::window_setting(&self.route),
+        }
+    }
 }
 
 pub(crate) fn opens_window(cli: &Cli, env: &Env) -> bool {
@@ -155,6 +167,7 @@ where
     let fixture_reads = fixture_reads(&cli, err)?;
     Ok(Prepared {
         quiet: cli.log.quiet(),
+        session_incognito: cli.global.session_incognito(),
         no_gui: cli.no_gui,
         command: cli.command,
         view,

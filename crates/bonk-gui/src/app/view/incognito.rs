@@ -19,7 +19,7 @@ impl App {
         }
         let control = tooltip(
             ring(self.incognito_button(), self.has_focus(Focus::Tor)),
-            text(self.incognito_label()).size(13),
+            text(self.incognito_lock().unwrap_or(self.incognito_label())).size(13),
             tooltip::Position::Bottom,
         )
         .style(theme::panel);
@@ -33,23 +33,24 @@ impl App {
 
     fn incognito_button(&self) -> Element<'_, Message> {
         let c = theme::colors();
-        let glyph = match (&self.tor, self.use_tor) {
-            (_, true) => c.on_accent,
-            (None, false) => c.muted,
-            (Some(_), false) => c.ink,
+        let usable = (self.tor.is_some() || self.use_tor) && self.incognito_lock().is_none();
+        let glyph = match (usable, self.use_tor) {
+            (false, _) => c.muted,
+            (true, true) => c.on_accent,
+            (true, false) => c.ink,
         };
         button(
             image(theme::glyph(Glyph::Incognito, glyph))
                 .width(GLYPH)
                 .height(GLYPH),
         )
-        .on_press_maybe(
-            (self.tor.is_some() || self.use_tor).then_some(Message::ToggleTor(!self.use_tor)),
-        )
+        .on_press_maybe(usable.then_some(Message::ToggleTor(!self.use_tor)))
         .width(Length::Fixed(SIDE))
         .height(Length::Fixed(SIDE))
         .padding((SIDE - GLYPH) / 2.0)
-        .style(theme::round_button(self.use_tor))
+        .style(theme::round_button(
+            self.use_tor && !self.closing_outside_tor(),
+        ))
         .into()
     }
 

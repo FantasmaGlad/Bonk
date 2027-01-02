@@ -5,7 +5,7 @@ use std::io::Write;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
-use ureq::Agent;
+use bonk_net::Client;
 
 use super::partial::{Partial, parse_content_range, unsatisfied_total};
 use super::stream::{Event, Head, connect};
@@ -20,7 +20,7 @@ enum Attempt {
 }
 
 pub(super) fn fill(
-    agent: &Agent,
+    agent: &Client,
     url: &str,
     partial: &mut Partial,
     hooks: &mut Hooks<'_>,
@@ -50,7 +50,7 @@ pub(super) fn fill(
 }
 
 fn attempt(
-    agent: &Agent,
+    agent: &Client,
     url: &str,
     partial: &mut Partial,
     hooks: &mut Hooks<'_>,

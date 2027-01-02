@@ -143,6 +143,7 @@ fn catalog_list(params: &Value, cfg: &Config) -> Result<Value, Failure> {
         .transpose()
         .map_err(|e| failure(e.code, e.message))?;
     crate::catalog::report_value(
+        &crate::catalog::Access::default(),
         p.catalog_url.as_deref(),
         p.cache_dir.as_deref(),
         &crate::catalog::Query {

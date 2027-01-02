@@ -7,12 +7,19 @@ use std::sync::{PoisonError, RwLock};
 
 use ureq::Proxy;
 
+use crate::tor::Proof;
 use crate::{ProxyAddress, ProxyError};
 
 enum Route {
     Direct,
     Proxy(Proxy, String),
+    Tor(Proxy, Proof, String),
     Blocked(String),
+}
+
+pub(crate) enum Exit<'a> {
+    OutsideTor(Option<&'a Proxy>),
+    Tor(&'a Proxy, &'a Proof),
 }
 
 static ROUTE: RwLock<Route> = RwLock::new(Route::Direct);
@@ -32,9 +39,18 @@ impl fmt::Display for Blocked {
 
 impl std::error::Error for Blocked {}
 
+fn proxy_at(address: &ProxyAddress) -> Result<Proxy, ProxyError> {
+    Proxy::new(address.secret_url().expose()).map_err(|_| ProxyError::Refused)
+}
+
 pub fn route_through(address: &ProxyAddress) -> Result<(), ProxyError> {
-    let proxy = Proxy::new(address.secret_url().expose()).map_err(|_| ProxyError::Refused)?;
-    set(Route::Proxy(proxy, address.to_string()));
+    set(Route::Proxy(proxy_at(address)?, address.to_string()));
+    Ok(())
+}
+
+pub fn route_through_tor(address: &ProxyAddress) -> Result<(), ProxyError> {
+    let proof = Proof::of(address)?;
+    set(Route::Tor(proxy_at(address)?, proof, address.to_string()));
     Ok(())
 }
 
@@ -45,7 +61,7 @@ pub fn through<T>(address: &ProxyAddress, run: impl FnOnce() -> T) -> Result<T, 
             TRIED.with_borrow_mut(|tried| *tried = None);
         }
     }
-    let proxy = Proxy::new(address.secret_url().expose()).map_err(|_| ProxyError::Refused)?;
+    let proxy = proxy_at(address)?;
     TRIED.with_borrow_mut(|tried| *tried = Some(proxy));
     let _restore = Restore;
     Ok(run())
@@ -67,18 +83,20 @@ fn set(route: Route) {
 pub fn shown() -> String {
     match &*ROUTE.read().unwrap_or_else(PoisonError::into_inner) {
         Route::Direct => "direct".to_owned(),
-        Route::Proxy(_, address) => format!("proxy {address}"),
+        Route::Proxy(_, address) | Route::Tor(_, _, address) => format!("proxy {address}"),
         Route::Blocked(_) => "network closed".to_owned(),
     }
 }
 
-pub(crate) fn proxy() -> Result<Option<Proxy>, Blocked> {
+pub(crate) fn leave<T>(open: impl FnOnce(Exit<'_>) -> T) -> Result<T, Blocked> {
     if let Some(proxy) = TRIED.with_borrow(Clone::clone) {
-        return Ok(Some(proxy));
+        return Ok(open(Exit::OutsideTor(Some(&proxy))));
     }
-    match &*ROUTE.read().unwrap_or_else(PoisonError::into_inner) {
-        Route::Direct => Ok(None),
-        Route::Proxy(proxy, _) => Ok(Some(proxy.clone())),
-        Route::Blocked(reason) => Err(Blocked(reason.clone())),
-    }
+    let route = ROUTE.read().unwrap_or_else(PoisonError::into_inner);
+    Ok(open(match &*route {
+        Route::Direct => Exit::OutsideTor(None),
+        Route::Proxy(proxy, _) => Exit::OutsideTor(Some(proxy)),
+        Route::Tor(proxy, proof, _) => Exit::Tor(proxy, proof),
+        Route::Blocked(reason) => return Err(Blocked(reason.clone())),
+    }))
 }

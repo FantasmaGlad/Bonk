@@ -129,6 +129,13 @@ impl Model {
         self.offered(id).then_some(Support::Drive)
     }
 
+    #[must_use]
+    pub fn transfer_running(&self) -> bool {
+        matches!(self.write, WriteState::Running { .. })
+            || self.vault.is_busy()
+            || self.downloading()
+    }
+
     pub fn is_target(&self, id: &str) -> bool {
         self.offered(id) || self.burns(id)
     }

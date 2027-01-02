@@ -116,17 +116,20 @@ pub(super) fn check_image(image: &Image) -> Result<(), &'static str> {
     Ok(())
 }
 
+pub(super) fn is_signed(manifest: &[u8], signature: &[u8], keys: &[[u8; 32]]) -> bool {
+    keys.iter().any(|key| {
+        UnparsedPublicKey::new(&ED25519, key)
+            .verify(manifest, signature)
+            .is_ok()
+    })
+}
+
 pub fn verify(
     manifest: &[u8],
     signature: &[u8],
     trust: &Trust<'_>,
 ) -> Result<Catalog, CatalogError> {
-    let signed = trust.keys.iter().any(|key| {
-        UnparsedPublicKey::new(&ED25519, key)
-            .verify(manifest, signature)
-            .is_ok()
-    });
-    if !signed {
+    if !is_signed(manifest, signature, trust.keys) {
         return Err(CatalogError::BadSignature);
     }
     let catalog = parse(manifest)?;

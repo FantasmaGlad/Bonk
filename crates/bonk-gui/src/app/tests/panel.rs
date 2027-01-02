@@ -111,6 +111,7 @@ pub(super) fn app_on_internal_disk() -> App {
         },
         program: PathBuf::from("/bonk-missing-program"),
         notifications: None,
+        session: Session::default(),
     };
     let _ = app.update(Message::Loaded(Ok(vec![disk(
         "sata-x",

@@ -99,11 +99,7 @@ pub(super) fn message_of(input: &Value, model: &Model) -> Option<BrowseMessage> 
 }
 
 pub(crate) fn running(model: &Model) -> bool {
-    model
-        .browse
-        .download
-        .as_ref()
-        .is_some_and(DownloadState::running)
+    model.downloading()
 }
 
 fn drive_busy(model: &Model) -> bool {

@@ -216,14 +216,31 @@ pub struct FamilyEntry {
     pub not_affiliated_with: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SavedReason {
+    #[schemars(
+        description = "The catalog or its signature was not received: no answer, an error, or more than the size limit."
+    )]
+    NotReceived,
+    #[schemars(
+        description = "Both were received and failed a check: signature, expiry, or an older sequence than one already seen."
+    )]
+    Refused,
+}
+
 /// Report of `bonk catalog list --json`: what interfaces read, one type for both sides.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct CatalogReport {
     pub schema_version: u32,
     pub sequence: u64,
     pub expires_unix: u64,
-    /// Saved copy, because the network was missing.
+    #[schemars(
+        description = "The catalog shown is the saved copy, for the reason given by `saved_reason`."
+    )]
     pub saved_copy: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved_reason: Option<SavedReason>,
     pub families: Vec<FamilyEntry>,
     pub images: Vec<Image>,
     /// Absent from older catalogs: interfaces fall back on their own copy.

@@ -26,23 +26,41 @@ pub(crate) enum Origin {
     File,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Asked<'a> {
+    pub(crate) address: Option<&'a str>,
+    pub(crate) is_tor: bool,
+}
+
 pub(crate) fn open_route(
-    option: Option<&str>,
+    asked: Asked<'_>,
     stored: &Result<Option<Stored>, String>,
     vars: &[(String, String)],
     install: bool,
     window: bool,
 ) -> Result<Route, (Code, String)> {
+    if asked.is_tor && asked.address.is_none() {
+        return Err((
+            Code::InvalidArgument,
+            "--proxy-is-tor needs --proxy".to_owned(),
+        ));
+    }
     let route = if window {
-        for_window(option, stored, vars)?
+        for_window(asked.address, stored, vars)?
     } else {
-        choose(option, stored, vars)?
+        choose(asked.address, stored, vars)?
     };
     if install {
         match &route {
             Route::Direct | Route::Paused(_) => {}
-            Route::Through(address, _) => bonk_net::route_through(address)
-                .map_err(|e| (Code::InvalidArgument, e.to_string()))?,
+            Route::Through(address, _) => {
+                let through = if asked.is_tor {
+                    bonk_net::route_through_tor
+                } else {
+                    bonk_net::route_through
+                };
+                through(address).map_err(|e| (Code::InvalidArgument, e.to_string()))?;
+            }
             Route::Blocked(reason) => bonk_net::block(reason),
         }
     }
@@ -241,6 +259,18 @@ mod tests {
             choose(None, &paused("http://h"), &[]),
             Err((Code::ConfigInvalid, _))
         ));
+    }
+
+    #[test]
+    fn tor_is_never_named_without_its_address() {
+        let asked = Asked {
+            address: None,
+            is_tor: true,
+        };
+        for window in [true, false] {
+            let refused = open_route(asked, &Ok(None), &[], false, window);
+            assert!(matches!(refused, Err((Code::InvalidArgument, _))));
+        }
     }
 
     #[test]

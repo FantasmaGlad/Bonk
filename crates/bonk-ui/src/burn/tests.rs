@@ -185,6 +185,7 @@ fn a_catalog_image_is_burned_by_its_identifier_through_the_route_in_use() {
             "--yes",
             "--progress",
             "json",
+            "--proxy-is-tor",
             "--proxy",
             "socks5h://127.0.0.1:9050"
         ]

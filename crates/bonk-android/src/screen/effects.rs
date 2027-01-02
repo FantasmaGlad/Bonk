@@ -31,7 +31,10 @@ pub(super) fn effects_out(
             Effect::Relaunch { key, value } => {
                 out.push(json!({"do": "relaunch", "key": key, "value": value}));
             }
-            Effect::DetectTor | Effect::InspectImage(_) => in_rust(model, effect),
+            Effect::DetectTor | Effect::InspectImage(_) => {
+                let more = in_rust(model, effect);
+                out.extend(effects_out(model, more, None));
+            }
             Effect::CancelWrite(_) => CANCEL.store(true, Ordering::SeqCst),
             Effect::StartWrite(_) => out.extend(write_out(model, draft.clone())),
             Effect::RunVault(args) => {
@@ -78,7 +81,7 @@ fn proxy_out(model: &mut Model, effect: Effect) -> Vec<Value> {
         .collect()
 }
 
-fn in_rust(model: &mut Model, effect: Effect) {
+fn in_rust(model: &mut Model, effect: Effect) -> Vec<Effect> {
     let message = match effect {
         Effect::DetectTor => Message::TorDetected(bonk_net::tor::detect()),
         Effect::InspectImage(image) => {
@@ -88,9 +91,9 @@ fn in_rust(model: &mut Model, effect: Effect) {
                     .and_then(|inspection| serde_json::to_value(inspection).ok());
             Message::Inspected(image, report)
         }
-        _ => return,
+        _ => return Vec::new(),
     };
-    let _ = model.update(message);
+    model.update(message)
 }
 
 fn vault_effect(model: &Model, args: &[String]) -> Option<Value> {

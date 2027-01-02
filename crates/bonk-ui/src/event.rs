@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use bonk_core::write::{CopyNumber, Phase};
 
-use crate::command::{ViewOptions, WriteView};
+use crate::command::{ViewOptions, WriteView, tor_args};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
@@ -81,14 +81,12 @@ pub fn write_args(
     disk_id: &str,
     write: WriteView<'_>,
     options: ViewOptions,
-    proxy: Option<&str>,
+    tor: Option<&str>,
 ) -> Vec<String> {
     let mut args = vec!["write".to_owned(), disk_id.to_owned()];
     args.extend(write.arguments());
     args.extend(["--yes", "--progress", "json"].map(str::to_owned));
-    if let Some(proxy) = proxy {
-        args.extend(["--proxy".to_owned(), proxy.to_owned()]);
-    }
+    args.extend(tor_args(tor));
     if options.show_internal {
         args.push("--show-internal".to_owned());
     }
