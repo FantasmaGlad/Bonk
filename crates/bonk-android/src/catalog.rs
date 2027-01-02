@@ -4,8 +4,8 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use bonk_catalog::icons;
-use bonk_catalog::manifest::{self, CatalogReport, Family, FamilyEntry, TRUSTED_KEYS};
+use bonk_catalog::manifest::{self, CatalogReport, Family, FamilyEntry, SavedReason, TRUSTED_KEYS};
+use bonk_catalog::{Caches, icons};
 use bonk_ui::catalog::CatalogState;
 use serde_json::{Value, json};
 
@@ -15,11 +15,15 @@ static FAMILIES: Mutex<Vec<Family>> = Mutex::new(Vec::new());
 
 pub(crate) type Fetch = dyn Fn(&str) -> Result<Vec<u8>, String>;
 
+pub(crate) fn signed(address: &str, limit: u64, caches: Caches) -> Result<Vec<u8>, String> {
+    bonk_catalog::fetch_through(address, limit, caches).map_err(|error| error.to_string())
+}
+
 pub(crate) fn network(address: &str) -> Result<Vec<u8>, String> {
     bonk_catalog::fetch_bytes(address).map_err(|error| error.to_string())
 }
 
-pub(crate) fn load(dir: &str, fetch: &Fetch) -> Result<(), String> {
+pub(crate) fn load(dir: &str, fetch: &manifest::Fetch<'_>) -> Result<(), String> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs());
@@ -48,14 +52,14 @@ pub(crate) fn load(dir: &str, fetch: &Fetch) -> Result<(), String> {
         std::mem::take(&mut catalog.vault_families),
     );
     *screen::lock(&FAMILIES) = catalog.families.clone();
-    let report = report(catalog, loaded.saved_copy, dir);
+    let report = report(catalog, loaded.saved, dir);
     let shelf = bonk_ui::catalog::shelf(&report);
     let mut model = screen::lock(&screen::MODEL);
     let _ = model.update(bonk_ui::model::Message::CatalogLoaded(Ok(shelf)));
     Ok(())
 }
 
-fn report(catalog: manifest::Catalog, saved_copy: bool, dir: &str) -> CatalogReport {
+fn report(catalog: manifest::Catalog, saved: Option<SavedReason>, dir: &str) -> CatalogReport {
     let mut images = catalog.images;
     images.sort_by(|a, b| {
         manifest::version_numbers(&b.version).cmp(&manifest::version_numbers(&a.version))
@@ -64,7 +68,8 @@ fn report(catalog: manifest::Catalog, saved_copy: bool, dir: &str) -> CatalogRep
         schema_version: catalog.schema_version,
         sequence: catalog.sequence,
         expires_unix: catalog.expires_unix,
-        saved_copy,
+        saved_copy: saved.is_some(),
+        saved_reason: saved,
         families: catalog
             .families
             .into_iter()
@@ -124,7 +129,7 @@ mod tests {
     #[test]
     fn without_a_verified_copy_the_error_gives_the_cause_not_the_network() {
         let dir = std::env::temp_dir().join(format!("bonk-android-cause-{}", std::process::id()));
-        let refused = |address: &str| Err(format!("HTTP 404: {address}"));
+        let refused = |address: &str, _: u64, _: Caches| Err(format!("HTTP 404: {address}"));
         let error = load(&dir.to_string_lossy(), &refused)
             .err()
             .unwrap_or_default();
@@ -133,6 +138,25 @@ mod tests {
             "{error}"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_app_learns_why_the_copy_is_shown() -> Result<(), serde_json::Error> {
+        for reason in [
+            None,
+            Some(SavedReason::NotReceived),
+            Some(SavedReason::Refused),
+        ] {
+            let catalog = serde_json::from_value(json!({
+                "schema_version": 2, "sequence": 1, "expires_unix": 2, "families": [], "images": [],
+            }))?;
+            let shelf = bonk_ui::catalog::shelf(&report(catalog, reason, "/nowhere"));
+            let mut model = bonk_ui::model::Model::default();
+            let _ = model.update(bonk_ui::model::Message::CatalogLoaded(Ok(shelf)));
+            assert_eq!(model.catalog_saved, reason);
+            assert_eq!(model.catalog_notice().is_some(), reason.is_some());
+        }
+        Ok(())
     }
 
     #[test]

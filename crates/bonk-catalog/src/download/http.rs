@@ -3,7 +3,7 @@
 
 use std::io::Read;
 
-use ureq::http::StatusCode;
+use ureq::http::{StatusCode, header};
 
 use super::{DownloadError, TEXT_LIMIT};
 
@@ -38,9 +38,22 @@ pub fn fetch_bytes(url: &str) -> Result<Vec<u8>, DownloadError> {
 }
 
 pub fn fetch_limited(url: &str, limit: u64) -> Result<Vec<u8>, DownloadError> {
+    fetch_through(url, limit, Caches::Allowed)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Caches {
+    Allowed,
+    Bypassed,
+}
+
+pub fn fetch_through(url: &str, limit: u64, caches: Caches) -> Result<Vec<u8>, DownloadError> {
     let agent = bonk_net::agent(https_required(url)?)?;
-    let mut response = agent
-        .get(url)
+    let mut request = agent.get(url);
+    if caches == Caches::Bypassed {
+        request = request.header(header::CACHE_CONTROL, "no-cache");
+    }
+    let mut response = request
         .call()
         .map_err(|e| DownloadError::Network(format!("{url}: {e}")))?;
     let status = response.status();

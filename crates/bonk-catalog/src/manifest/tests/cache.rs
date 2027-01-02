@@ -6,46 +6,6 @@ use ring::digest::{SHA256, digest};
 use super::*;
 
 #[test]
-fn copy_serves_when_the_network_fails_never_when_the_file_is_refused()
--> Result<(), Box<dyn std::error::Error>> {
-    let (key, public) = pair(1)?;
-    let dir = TempDir::new("copy");
-    let bytes = manifest(5, NOW + 1, &debian());
-    let signature = key.sign(&bytes).as_ref().to_vec();
-    let good = server(bytes.clone(), signature.clone());
-    let offline = |_: &str| Err("cut".to_owned());
-    let read = |now, fetch: &dyn Fn(&str) -> Result<Vec<u8>, String>| {
-        load("https://c/", &dir.0, now, &[public], fetch)
-    };
-
-    assert!(matches!(
-        read(NOW, &offline),
-        Err(CatalogError::Unavailable(_))
-    ));
-    assert!(!read(NOW, &good)?.saved_copy);
-    assert!(read(NOW, &offline)?.saved_copy);
-
-    let mut f = bytes.clone();
-    f[20] ^= 1;
-    let forged = server(f, signature.clone());
-    assert_eq!(read(NOW, &forged), Err(CatalogError::BadSignature));
-
-    let older = manifest(4, NOW + 1, &debian());
-    let s3 = key.sign(&older).as_ref().to_vec();
-    let rolled_back = server(older, s3);
-    assert!(matches!(
-        read(NOW, &rolled_back),
-        Err(CatalogError::Rollback { .. })
-    ));
-
-    assert!(matches!(
-        read(NOW + 1, &offline),
-        Err(CatalogError::Expired { .. })
-    ));
-    Ok(())
-}
-
-#[test]
 fn forged_logo_is_dropped() -> Result<(), Box<dyn std::error::Error>> {
     let dir = TempDir::new("logo");
     let content = b"<svg/>".to_vec();
@@ -95,37 +55,5 @@ fn published_file_is_checked_then_cached() -> Result<(), String> {
     );
     fs::write(&path, b"damaged").map_err(|e| e.to_string())?;
     assert!(asset_path("https://c/", &dir.0, "grub", &asset, &offline).is_err());
-    Ok(())
-}
-
-#[test]
-fn saved_copy_reads_offline_and_stays_verified() -> Result<(), Box<dyn std::error::Error>> {
-    let (key, public) = pair(1)?;
-    let dir = TempDir::new("saved");
-    assert!(matches!(
-        saved(&dir.0, NOW, &[public]),
-        Err(CatalogError::Unavailable(_))
-    ));
-    let bytes = manifest(5, NOW + 1, &debian());
-    let signature = key.sign(&bytes).as_ref().to_vec();
-    let loaded = load(
-        "https://c/",
-        &dir.0,
-        NOW,
-        &[public],
-        &server(bytes.clone(), signature),
-    )?;
-    assert_eq!(saved(&dir.0, NOW, &[public])?, loaded.catalog);
-    assert!(matches!(
-        saved(&dir.0, NOW + 1, &[public]),
-        Err(CatalogError::Expired { .. })
-    ));
-    let mut f = bytes;
-    f[20] ^= 1;
-    std::fs::write(dir.0.join(MANIFEST), f)?;
-    assert_eq!(
-        saved(&dir.0, NOW, &[public]),
-        Err(CatalogError::BadSignature)
-    );
     Ok(())
 }

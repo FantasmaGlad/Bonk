@@ -66,7 +66,7 @@ pub(super) fn shelf() -> catalog::Shelf {
     catalog::Shelf {
         systems: catalog_versions(),
         terms: bonk_ui::terms::Terms::default(),
-        saved_copy: false,
+        saved_copy: None,
     }
 }
 

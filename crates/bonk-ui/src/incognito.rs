@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use bonk_catalog::manifest::SavedReason;
 use bonk_net::Leaving;
 
 use crate::catalog::CatalogState;
@@ -142,18 +143,23 @@ impl Model {
 
     #[must_use]
     pub fn catalog_notice(&self) -> Option<&'static str> {
-        if !self.catalog_saved || !matches!(self.catalog, CatalogState::Ready(_)) {
+        if self.catalog_saved.is_none() || !matches!(self.catalog, CatalogState::Ready(_)) {
             return None;
         }
-        Some(if self.use_tor && !self.closing_outside_tor() {
+        Some(if self.catalog_saved == Some(SavedReason::Refused) {
             self.lang.pick(
-                "Tor does not answer: the saved catalog is shown, nothing went out directly.",
-                "Tor ne répond pas : le catalogue enregistré est affiché, rien n'est parti en direct.",
+                "The catalog received is refused, its signature, its expiry or its number is wrong: the saved catalog is shown.",
+                "Le catalogue reçu est refusé, sa signature, sa date limite ou son numéro ne convient pas : le catalogue enregistré est affiché.",
+            )
+        } else if self.use_tor && !self.closing_outside_tor() {
+            self.lang.pick(
+                "The catalog did not arrive through Tor: the saved catalog is shown, nothing went out directly.",
+                "Le catalogue n'est pas arrivé par Tor : le catalogue enregistré est affiché, rien n'est parti en direct.",
             )
         } else {
             self.lang.pick(
-                "The catalog server does not answer: the saved catalog is shown.",
-                "Le serveur du catalogue ne répond pas : le catalogue enregistré est affiché.",
+                "The catalog did not arrive: the saved catalog is shown.",
+                "Le catalogue n'est pas arrivé : le catalogue enregistré est affiché.",
             )
         })
     }
@@ -241,7 +247,7 @@ impl Model {
     }
 
     fn reload_by_the_new_route(&mut self) -> Effects {
-        self.catalog_saved = false;
+        self.catalog_saved = None;
         self.reload_catalog()
     }
 }
@@ -473,7 +479,7 @@ mod tests {
         let mut model = with_tor();
         let _ = model.update(Message::ToggleTor(true));
         assert!(model.update(Message::Tick).contains(&Effect::DetectTor));
-        catalog_read(&mut model, false);
+        catalog_read(&mut model, None);
         let moved = "socks5h://127.0.0.1:9051";
         assert!(
             model
@@ -483,7 +489,7 @@ mod tests {
         assert_eq!(model.proxy(), Some(moved));
     }
 
-    fn catalog_read(model: &mut Model, saved_copy: bool) {
+    fn catalog_read(model: &mut Model, saved_copy: Option<SavedReason>) {
         model.catalog = CatalogState::Loading;
         let shelf = crate::catalog::Shelf {
             systems: Vec::new(),
@@ -516,12 +522,12 @@ mod tests {
     fn toggling_incognito_reads_the_catalog_through_the_new_route() {
         let mut model = with_tor();
         assert!(model.update(Message::ToggleTor(true)).is_empty());
-        catalog_read(&mut model, false);
+        catalog_read(&mut model, None);
         assert_eq!(
             model.update(Message::ToggleTor(false)),
             vec![Effect::LoadCatalog { proxy: None }]
         );
-        catalog_read(&mut model, false);
+        catalog_read(&mut model, None);
         assert_eq!(
             model.update(Message::ToggleTor(true)),
             vec![Effect::LoadCatalog {
@@ -535,20 +541,26 @@ mod tests {
     fn saved_copy_says_why_it_is_shown() {
         let mut model = with_tor();
         model.lang = bonk_hal::Lang::En;
-        catalog_read(&mut model, false);
+        catalog_read(&mut model, None);
         assert_eq!(model.catalog_notice(), None);
-        catalog_read(&mut model, true);
+        catalog_read(&mut model, Some(SavedReason::NotReceived));
         assert!(
             model
                 .catalog_notice()
-                .is_some_and(|n| n.contains("catalog server"))
+                .is_some_and(|n| n.contains("did not arrive:"))
         );
         let _ = model.update(Message::ToggleTor(true));
-        catalog_read(&mut model, true);
+        catalog_read(&mut model, Some(SavedReason::NotReceived));
         assert!(
             model
                 .catalog_notice()
-                .is_some_and(|n| n.starts_with("Tor does not answer"))
+                .is_some_and(|n| n.contains("did not arrive through Tor"))
+        );
+        catalog_read(&mut model, Some(SavedReason::Refused));
+        assert!(
+            model
+                .catalog_notice()
+                .is_some_and(|n| n.contains("refused") && !n.contains("arrive"))
         );
     }
 
@@ -556,7 +568,7 @@ mod tests {
     fn a_copy_saved_by_a_direct_read_is_never_laid_on_tor() {
         let mut model = with_tor();
         let _ = model.set_leaving(Leaving::OutsideTor);
-        catalog_read(&mut model, true);
+        catalog_read(&mut model, Some(SavedReason::NotReceived));
         let _ = model.update(Message::ToggleTor(true));
         let on_tor = |model: &Model| model.catalog_notice().is_some_and(|n| n.contains("Tor"));
         assert!(!on_tor(&model));
