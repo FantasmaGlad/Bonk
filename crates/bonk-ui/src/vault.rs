@@ -11,10 +11,12 @@ use crate::model::{Effect, Effects, Model};
 use crate::stop::Job;
 
 mod confirm;
+mod left;
 mod target;
 mod words;
 
 pub use confirm::VaultConfirmation;
+pub use left::Left;
 pub use words::VaultWords;
 
 const NOT_A_VAULT: &str = "E7003";
@@ -269,13 +271,13 @@ impl Model {
 
     fn on_vault_event(&mut self, event: Event) -> Effects {
         let VaultState::Busy {
-            disk_id,
             action,
             pid,
             phase,
             done,
             total,
             rate,
+            ..
         } = &mut self.vault
         else {
             return Vec::new();
@@ -293,24 +295,45 @@ impl Model {
                 ..
             } => (*phase, *done, *total, *rate) = (Some(p), d, t, r),
             Event::Finished(outcome) => {
-                let disk_id = disk_id.clone();
-                log::info!(target: "bonk::gui", outcome = format!("{outcome:?}").as_str(); "vault command finished");
-                self.vault = match (*action, outcome) {
-                    (VaultAction::List, Outcome::Vault(VaultDone::Listed(images))) => {
-                        VaultState::Ready { disk_id, images }
-                    }
-                    (VaultAction::List, Outcome::Failed { code, .. })
-                        if code.as_deref() == Some(NOT_A_VAULT) =>
-                    {
-                        VaultState::NotVault { disk_id }
-                    }
-                    (_, outcome) => VaultState::Finished { disk_id, outcome },
-                };
-                self.ended(Job::Vault);
-                self.follow_selection();
+                let left = Left::by(*action, *pid, *phase, &outcome);
+                let unheard = phase.is_none() && outcome.killed();
+                self.vault_ended(outcome, left, unheard);
             }
         }
         Vec::new()
+    }
+
+    fn vault_ended(&mut self, outcome: Outcome, left: Option<Left>, unheard: bool) {
+        let VaultState::Busy {
+            disk_id, action, ..
+        } = &self.vault
+        else {
+            return;
+        };
+        let (disk_id, action) = (disk_id.clone(), *action);
+        log::info!(target: "bonk::gui", outcome = format!("{outcome:?}").as_str(); "vault command finished");
+        let (outcome, left) = if unheard && self.stopping(Job::Vault) {
+            (outcome.stopped(), Some(Left::Unchanged))
+        } else {
+            (outcome, left)
+        };
+        self.vault_left = left;
+        self.vault = match (action, outcome) {
+            (VaultAction::List, Outcome::Vault(VaultDone::Listed(images))) => {
+                VaultState::Ready { disk_id, images }
+            }
+            (VaultAction::List, Outcome::Failed { code, .. })
+                if code.as_deref() == Some(NOT_A_VAULT) =>
+            {
+                VaultState::NotVault { disk_id }
+            }
+            (_, outcome) => VaultState::Finished { disk_id, outcome },
+        };
+        self.ended(Job::Vault);
+        if action != VaultAction::List {
+            self.last_job = Some(Job::Vault);
+        }
+        self.follow_selection();
     }
 
     #[must_use]
@@ -344,5 +367,7 @@ impl Model {
     }
 }
 
+#[cfg(test)]
+mod left_tests;
 #[cfg(test)]
 mod tests;

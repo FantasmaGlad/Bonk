@@ -146,3 +146,18 @@ fn download_waits_for_a_write_to_finish() {
         "Une écriture est en cours : le téléchargement attend sa fin."
     );
 }
+
+#[test]
+fn a_stopped_download_holds_its_button() {
+    let mut model = on_debian_page();
+    let _ = start(&mut model);
+    let button = |model: &Model| {
+        let panel = crate::browse::state(model)["system"]["downloading"].clone();
+        (panel["button"].clone(), panel["enabled"].clone())
+    };
+    assert_eq!(button(&model), (json!("Annuler"), json!(true)));
+    let _ = model.update(Message::Browse(
+        bonk_ui::browse::BrowseMessage::CancelDownload,
+    ));
+    assert_eq!(button(&model), (json!("Arrêt en cours..."), json!(false)));
+}

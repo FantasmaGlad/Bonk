@@ -3,11 +3,16 @@
 
 use std::time::{Duration, Instant};
 
+use bonk_core::write::Phase;
+
 use crate::model::{Effect, Effects, Focus, Message, Model, Nav, WriteState};
 use crate::stop::Job;
 use crate::vault::{VaultAction, VaultState};
 
 pub const PATIENCE: Duration = Duration::from_secs(10);
+pub const SILENCE: Duration = Duration::from_secs(120);
+
+const JOBS: [Job; 3] = [Job::Write, Job::Vault, Job::Download];
 
 #[derive(Debug, Default)]
 pub enum Closing {
@@ -37,13 +42,19 @@ pub struct CloseChoices {
 impl Model {
     #[must_use]
     pub fn work_at_stake(&self) -> Option<Job> {
-        if matches!(self.write, WriteState::Running { .. }) {
-            Some(Job::Write)
-        } else if self.vault_at_stake().is_some() {
-            Some(Job::Vault)
-        } else {
-            self.downloading().then_some(Job::Download)
+        JOBS.into_iter().find(|job| self.at_stake(*job))
+    }
+
+    fn at_stake(&self, job: Job) -> bool {
+        match job {
+            Job::Write => matches!(self.write, WriteState::Running { .. }),
+            Job::Vault => self.vault_at_stake().is_some(),
+            Job::Download => self.downloading(),
         }
+    }
+
+    pub(crate) fn closes(&self) -> bool {
+        matches!(self.closing, Closing::Stopping { .. })
     }
 
     fn vault_at_stake(&self) -> Option<VaultAction> {
@@ -79,10 +90,7 @@ impl Model {
     }
 
     fn stop_everything(&mut self) -> Effects {
-        [Job::Write, Job::Vault, Job::Download]
-            .into_iter()
-            .flat_map(|job| self.stop(job))
-            .collect()
+        JOBS.into_iter().flat_map(|job| self.stop(job)).collect()
     }
 
     fn give_up_closing(&mut self) {
@@ -109,18 +117,40 @@ impl Model {
         }
     }
 
-    fn may_leave_behind(&self) -> bool {
-        let Closing::Stopping { since } = &self.closing else {
-            return false;
-        };
-        let told = [Job::Write, Job::Vault, Job::Download]
-            .into_iter()
-            .all(|job| !self.stopping(job) || self.stop_sent_to(job));
-        since.elapsed() >= PATIENCE && told && !self.never_interrupted()
+    fn closing_for(&self, patience: Duration) -> bool {
+        matches!(&self.closing, Closing::Stopping { since } if since.elapsed() >= patience)
     }
 
-    fn never_interrupted(&self) -> bool {
+    fn may_leave_behind(&self) -> bool {
+        self.stops_behind() || self.gives_up()
+    }
+
+    fn stops_behind(&self) -> bool {
+        let told = JOBS
+            .into_iter()
+            .all(|job| !self.at_stake(job) || self.stop_sent_to(job));
+        self.closing_for(PATIENCE) && told && !self.burning() && !self.updates_grub()
+    }
+
+    fn gives_up(&self) -> bool {
+        self.closing_for(SILENCE) && !self.burning()
+    }
+
+    fn updates_grub(&self) -> bool {
         self.vault_at_stake() == Some(VaultAction::Update)
+            && !matches!(
+                self.phase_of(Job::Vault),
+                Some(Phase::Download | Phase::Authorize)
+            )
+    }
+
+    fn phase_of(&self, job: Job) -> Option<Phase> {
+        match (job, &self.vault) {
+            (Job::Write, _) => self.writing.last_seen(),
+            (Job::Vault, VaultState::Busy { phase, .. }) => *phase,
+            (Job::Vault, _) => None,
+            (Job::Download, _) => Some(Phase::Download),
+        }
     }
 
     #[must_use]
@@ -166,12 +196,14 @@ impl Model {
     fn close_warning(&self, job: Job) -> String {
         let line = match job {
             Job::Write => return self.close_warning_of_a_write(),
+            Job::Vault if self.phase_of(job) == Some(Phase::Download) => self.not_yet_changed(),
             Job::Vault => match self.vault_at_stake() {
                 Some(VaultAction::Add) => self.lang.pick(
                     "Closing cancels the copy; the images already on the vault stay.",
                     "Fermer annule la copie ; les images déjà sur le coffre restent.",
                 ),
-                Some(VaultAction::Update) => self.uninterrupted(),
+                Some(VaultAction::Update) if self.updates_grub() => self.uninterrupted(),
+                Some(VaultAction::Update) => self.not_yet_changed(),
                 _ => {
                     let disk = self.vault_disk.as_ref().map(|disk| disk.model.as_str());
                     return self.left_unusable(disk.or(self.vault.disk_id()));
@@ -187,15 +219,9 @@ impl Model {
 
     fn close_warning_of_a_write(&self) -> String {
         let line = if self.writing.burn {
-            self.lang.pick(
-                "Closing cancels it: a write-once disc is then lost.",
-                "Fermer l'annule : un disque inscriptible une seule fois est alors perdu.",
-            )
+            self.close_warning_of_a_burn()
         } else if self.writing.before_the_disk() {
-            self.lang.pick(
-                "Closing cancels it. The drive has not been changed yet.",
-                "Fermer l'annule. Le disque n'a pas encore été modifié.",
-            )
+            self.not_yet_changed()
         } else if self.writing.reads_back() {
             self.lang.pick(
                 "The image is written; closing stops its check.",
@@ -206,6 +232,34 @@ impl Model {
             return self.left_unusable(name.or(self.write.disk_id()));
         };
         line.to_owned()
+    }
+
+    fn close_warning_of_a_burn(&self) -> &'static str {
+        if self.burning() {
+            self.burn_note()
+        } else if self.writing.last_seen() == Some(Phase::Insert) {
+            self.lang.pick(
+                "Closing cancels the copies left. The discs already burned stay as they are.",
+                "Fermer annule les copies restantes. Les disques déjà gravés restent tels quels.",
+            )
+        } else if self.writing.reads_back() {
+            self.lang.pick(
+                "The image is burned; closing stops its check.",
+                "L'image est gravée ; fermer arrête son contrôle.",
+            )
+        } else {
+            self.lang.pick(
+                "Closing cancels it. The disc has not been changed yet.",
+                "Fermer l'annule. Le disque n'a pas encore été modifié.",
+            )
+        }
+    }
+
+    fn not_yet_changed(&self) -> &'static str {
+        self.lang.pick(
+            "Closing cancels it. The drive has not been changed yet.",
+            "Fermer l'annule. Le disque n'a pas encore été modifié.",
+        )
     }
 
     fn left_unusable(&self, disk: Option<&str>) -> String {
@@ -228,13 +282,14 @@ impl Model {
     }
 
     fn close_progress(&self, job: Job) -> String {
-        let line = if job == Job::Vault && self.never_interrupted() {
+        let line = if self.burning() {
+            self.burn_note()
+        } else if self.stops_behind() {
+            self.without_an_answer(job)
+        } else if self.gives_up() {
+            self.given_up(job)
+        } else if job == Job::Vault && self.updates_grub() {
             self.uninterrupted()
-        } else if self.may_leave_behind() {
-            self.lang.pick(
-                "The drive does not answer. Close again to quit now; the stop goes on in the background.",
-                "Le disque ne répond pas. Fermez de nouveau pour quitter maintenant ; l'arrêt continue en arrière-plan.",
-            )
         } else {
             self.lang.pick(
                 "Stopping, then Bonk closes...",
@@ -242,6 +297,37 @@ impl Model {
             )
         };
         line.to_owned()
+    }
+
+    fn without_an_answer(&self, job: Job) -> &'static str {
+        match self.phase_of(job) {
+            Some(Phase::Authorize) => self.lang.pick(
+                "The authorization window of the system is waiting: answer it or close it. Close Bonk again to quit now; the stop goes on in the background.",
+                "La fenêtre d'autorisation du système attend : répondez-y ou fermez-la. Fermez de nouveau Bonk pour quitter maintenant ; l'arrêt continue en arrière-plan.",
+            ),
+            Some(Phase::Download) => self.lang.pick(
+                "The network does not answer. Close again to quit now; the stop goes on in the background.",
+                "Le réseau ne répond pas. Fermez de nouveau pour quitter maintenant ; l'arrêt continue en arrière-plan.",
+            ),
+            _ => self.lang.pick(
+                "The drive does not answer. Close again to quit now; the stop goes on in the background.",
+                "Le disque ne répond pas. Fermez de nouveau pour quitter maintenant ; l'arrêt continue en arrière-plan.",
+            ),
+        }
+    }
+
+    fn given_up(&self, job: Job) -> &'static str {
+        if job == Job::Download {
+            self.lang.pick(
+                "The stop has had no answer for two minutes. Close again to quit now.",
+                "L'arrêt est sans réponse depuis deux minutes. Fermez de nouveau pour quitter maintenant.",
+            )
+        } else {
+            self.lang.pick(
+                "The stop has had no answer for two minutes. Close again to quit now: this drive will then have to be done again in full.",
+                "L'arrêt est sans réponse depuis deux minutes. Fermez de nouveau pour quitter maintenant : ce support sera alors à refaire en entier.",
+            )
+        }
     }
 
     pub(crate) fn navigate_closing(&mut self, nav: Nav) -> Option<Effects> {
@@ -268,5 +354,9 @@ impl Model {
     }
 }
 
+#[cfg(test)]
+mod leaving_tests;
+#[cfg(test)]
+mod random_tests;
 #[cfg(test)]
 mod tests;

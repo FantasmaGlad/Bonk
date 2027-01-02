@@ -5,15 +5,19 @@ use std::io::Write;
 use std::path::PathBuf;
 
 use bonk_core::format::table::{PartitionPlan, TableKind};
+use bonk_core::vault::{GrubInfo, VaultBoot};
+use bonk_core::write::{Control, Phase, Progress};
 use bonk_hal::format_size;
 use clap::{Args, Subcommand};
 
+use crate::catalog;
 use crate::config::ViewDefaults;
 use crate::format::TableArg;
 use crate::startup::Env;
-use crate::transfer::CommonArgs;
+use crate::transfer::{CommonArgs, ProgressMode, sink};
 use bonk_ops::job::{
-    Deps, VaultAddDone, VaultInitDone, VaultListDone, VaultRemoveDone, VaultUpdateDone,
+    self, Deps, JobError, VaultAddDone, VaultInitDone, VaultListDone, VaultRemoveDone,
+    VaultUpdateDone,
 };
 
 mod add;
@@ -226,6 +230,28 @@ pub(crate) fn schema_remove() -> serde_json::Value {
 
 fn size(part: PartitionPlan, block_size: u32) -> String {
     format_size(part.sectors() * u64::from(block_size), bonk_hal::Lang::En)
+}
+
+fn steps<'a>(
+    common: &CommonArgs,
+    out: &'a mut dyn Write,
+    err: &'a mut dyn Write,
+) -> impl FnMut(&Progress) -> Control + use<'a> {
+    let mode = match common.progress {
+        ProgressMode::Json => ProgressMode::Json,
+        ProgressMode::Auto | ProgressMode::None => ProgressMode::None,
+    };
+    sink(mode, out, err)
+}
+
+fn downloaded(
+    source: &GrubSource,
+    access: &catalog::Access,
+    deps: &Deps<'_>,
+    progress: &mut dyn FnMut(&Progress) -> Control,
+) -> Result<(VaultBoot, GrubInfo), JobError> {
+    job::announce(Phase::Download, None, deps, progress)?;
+    grub(source, access)
 }
 
 pub(crate) fn run(

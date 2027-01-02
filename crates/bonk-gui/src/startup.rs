@@ -25,6 +25,20 @@ pub(crate) fn system_theme() -> Option<bool> {
 #[cfg(target_os = "linux")]
 const APPLICATION_ID: &str = "bonk";
 
+pub(crate) fn window_settings() -> iced::window::Settings {
+    iced::window::Settings {
+        icon: window_icon(),
+        min_size: Some(Size::new(480.0, 480.0)),
+        exit_on_close_request: !App::ASKS_BEFORE_CLOSING,
+        #[cfg(target_os = "linux")]
+        platform_specific: iced::window::settings::PlatformSpecific {
+            application_id: APPLICATION_ID.to_owned(),
+            ..Default::default()
+        },
+        ..iced::window::Settings::default()
+    }
+}
+
 pub(crate) fn launch(start: Start) -> Result<(), String> {
     theme::choose(start.dark);
     #[cfg(target_os = "macos")]
@@ -35,18 +49,8 @@ pub(crate) fn launch(start: Start) -> Result<(), String> {
         .default_font(iced::Font::with_name("Fira Sans"))
         .theme(App::theme)
         .subscription(App::subscription)
-        .window(iced::window::Settings {
-            icon: window_icon(),
-            min_size: Some(Size::new(480.0, 480.0)),
-            #[cfg(target_os = "linux")]
-            platform_specific: iced::window::settings::PlatformSpecific {
-                application_id: APPLICATION_ID.to_owned(),
-                ..Default::default()
-            },
-            ..iced::window::Settings::default()
-        })
+        .window(window_settings())
         .window_size(Size::new(960.0, 640.0))
-        .exit_on_close_request(false)
         .centered()
         .run()
         .map_err(|error| error.to_string())

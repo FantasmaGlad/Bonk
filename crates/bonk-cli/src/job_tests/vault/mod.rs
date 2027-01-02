@@ -10,6 +10,7 @@ use super::*;
 
 mod contents;
 mod init;
+mod steps;
 mod update;
 
 pub(super) const VAULT_DISK: u64 = 256 << 20;

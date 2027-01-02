@@ -261,6 +261,7 @@ pub struct Model {
     pub inspection: Option<crate::inspect::Inspection>,
     pub vault: crate::vault::VaultState,
     pub vault_disk: Option<Disk>,
+    pub vault_left: Option<crate::vault::Left>,
     pub burn: crate::burn::BurnState,
     pub library: crate::library::LibraryState,
     pub browse: crate::browse::BrowseState,

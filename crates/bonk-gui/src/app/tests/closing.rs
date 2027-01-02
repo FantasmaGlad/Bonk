@@ -34,3 +34,11 @@ fn closing_asks_over_the_window_and_then_only_waits() -> Result<(), Box<dyn std:
     assert!(!shows(&app, "Continuer") && !shows(&app, "Annuler et fermer"));
     Ok(())
 }
+
+#[test]
+fn the_window_never_closes_by_itself_and_hears_each_request() {
+    let window = crate::startup::window_settings();
+    assert!(!window.exit_on_close_request);
+    let heard = App::default().subscription().units();
+    assert_eq!(heard, 3, "the clock, the keyboard and the close requests");
+}

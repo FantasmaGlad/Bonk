@@ -9,6 +9,7 @@ use crate::library::LibraryMessage;
 use crate::model::{Effect, Effects, Focus, Message, Model, Nav, WriteState};
 use crate::proxy::ProxyMessage;
 use crate::settings::{Screen, SettingsMessage};
+use crate::stop::Job;
 
 pub fn is_disk(order: &[Focus], i: usize) -> bool {
     matches!(order.get(i), Some(Focus::Disk(_)))
@@ -212,9 +213,9 @@ impl Model {
             }
             Some(Focus::Action) => match self.write {
                 WriteState::Draft { .. } => Message::StartWrite,
-                WriteState::Running { .. } => Message::CancelWrite,
+                WriteState::Running { .. } if self.may_stop(Job::Write) => Message::CancelWrite,
                 WriteState::Finished { .. } => Message::DismissWrite,
-                WriteState::Idle => return Vec::new(),
+                WriteState::Running { .. } | WriteState::Idle => return Vec::new(),
             },
             Some(focus) => match self.settings_activation(focus) {
                 Some(message) => message,

@@ -73,6 +73,29 @@ impl Model {
         self.stops.retain(|stop| stop.job != job);
     }
 
+    pub(crate) fn burning(&self) -> bool {
+        matches!(self.write, WriteState::Running { .. }) && self.writing.burning()
+    }
+
+    #[must_use]
+    pub fn may_stop(&self, job: Job) -> bool {
+        !self.stopping(job) && !(job == Job::Write && self.burning())
+    }
+
+    pub(crate) fn burn_note(&self) -> &'static str {
+        if self.writing.test {
+            self.lang.pick(
+                "This is a test burn: nothing is burned on the disc. It is not interrupted: Bonk stops when it ends.",
+                "C'est une gravure d'essai : rien n'est gravé sur le disque. Elle ne s'interrompt pas : Bonk s'arrête à la fin.",
+            )
+        } else {
+            self.lang.pick(
+                "This disc is being burned: it is not interrupted. Bonk stops when it ends.",
+                "Ce disque est en cours de gravure : elle ne s'interrompt pas. Bonk s'arrête à la fin.",
+            )
+        }
+    }
+
     #[must_use]
     pub fn cancel_label(&self, job: Job) -> &'static str {
         if self.stopping(job) {
@@ -84,7 +107,9 @@ impl Model {
 
     #[must_use]
     pub fn plugged_note(&self, job: Job) -> &'static str {
-        if self.stopping(job) {
+        if job == Job::Write && self.burning() {
+            self.burn_note()
+        } else if self.stopping(job) {
             self.lang.pick(
                 "Keep the drive plugged in until the result.",
                 "Laissez le disque branché jusqu'au résultat.",

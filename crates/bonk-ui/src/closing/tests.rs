@@ -10,14 +10,14 @@ use crate::event::{Event, Outcome};
 use crate::vault::VaultMessage;
 use crate::writing::Writing;
 
-fn model(lang: Lang) -> Model {
+pub(super) fn model(lang: Lang) -> Model {
     Model {
         lang,
         ..Model::default()
     }
 }
 
-fn writing(model: &mut Model, pid: Option<u32>, phases: &[Phase], burn: bool) {
+pub(super) fn writing(model: &mut Model, pid: Option<u32>, phases: &[Phase], burn: bool) {
     model.write = WriteState::Running {
         disk_id: "usb-a".to_owned(),
         pid,
@@ -35,7 +35,7 @@ fn writing(model: &mut Model, pid: Option<u32>, phases: &[Phase], burn: bool) {
     }
 }
 
-fn vault(model: &mut Model, action: VaultAction) {
+pub(super) fn vault(model: &mut Model, action: VaultAction) {
     model.vault = VaultState::Busy {
         disk_id: "Test key".to_owned(),
         action,
@@ -47,7 +47,7 @@ fn vault(model: &mut Model, action: VaultAction) {
     };
 }
 
-fn download(model: &mut Model) {
+pub(super) fn download(model: &mut Model) {
     model.browse.download = Some(DownloadState::Running {
         id: "debian-13".to_owned(),
         pid: Some(9),
@@ -55,14 +55,14 @@ fn download(model: &mut Model) {
     });
 }
 
-fn ended() -> Event {
+pub(super) fn ended() -> Event {
     Event::Finished(Outcome::Failed {
         code: Some("E4003".to_owned()),
         message: "cancelled".to_owned(),
     })
 }
 
-fn asks(start: impl Fn(&mut Model), titles: [&str; 2], texts: [&str; 2]) {
+pub(super) fn asks(start: impl Fn(&mut Model), titles: [&str; 2], texts: [&str; 2]) {
     for (at, lang) in [Lang::En, Lang::Fr].into_iter().enumerate() {
         let mut model = model(lang);
         start(&mut model);
@@ -130,14 +130,6 @@ fn closing_during_a_write_says_what_becomes_of_the_drive() {
             ],
         );
     }
-    asks(
-        |model| writing(model, Some(7), &[Write], true),
-        ["A BURN IS RUNNING", "UNE GRAVURE EST EN COURS"],
-        [
-            "Closing cancels it: a write-once disc is then lost.",
-            "Fermer l'annule : un disque inscriptible une seule fois est alors perdu.",
-        ],
-    );
 }
 
 #[test]
@@ -169,7 +161,7 @@ fn closing_during_a_vault_action_or_a_download_says_what_is_lost() {
     );
 }
 
-fn asked(start: impl Fn(&mut Model)) -> Model {
+pub(super) fn asked(start: impl Fn(&mut Model)) -> Model {
     let mut model = model(Lang::En);
     start(&mut model);
     let _ = model.update(Message::CloseRequested);

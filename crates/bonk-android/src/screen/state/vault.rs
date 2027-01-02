@@ -4,7 +4,6 @@
 use bonk_core::write::Phase;
 use bonk_hal::{Lang, format_size};
 use bonk_ui::model::Model;
-use bonk_ui::report::Report;
 use bonk_ui::stop::Job;
 use bonk_ui::text;
 use bonk_ui::vault::{VaultAction, VaultState, VaultWords};
@@ -47,8 +46,11 @@ pub(in crate::screen) fn vault_state(model: &Model) -> Value {
             images = image_rows(found, lang);
             vault_ready(model, &words, found.is_empty(), close)
         }
-        VaultState::Finished { outcome, .. } => (
-            Report::of_vault(lang, outcome).lines(),
+        VaultState::Finished { .. } => (
+            model
+                .vault_report()
+                .map(|report| report.lines())
+                .unwrap_or_default(),
             None,
             vec![vault_button("OK", "back", true)],
         ),

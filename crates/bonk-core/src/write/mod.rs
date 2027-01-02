@@ -54,6 +54,20 @@ pub struct Progress {
     pub copy: Option<CopyNumber>,
 }
 
+impl Progress {
+    #[must_use]
+    pub fn begun(phase: Phase, bytes_total: Option<u64>) -> Self {
+        Self {
+            phase,
+            bytes_done: 0,
+            bytes_total,
+            bytes_per_second: 0.0,
+            elapsed_ms: 0,
+            copy: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Control {
     Continue,

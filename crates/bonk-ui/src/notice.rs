@@ -205,6 +205,81 @@ mod tests {
     }
 
     #[test]
+    fn the_end_of_a_write_is_announced_under_a_download() {
+        let mut model = model(true);
+        model.write = running(Phase::Write, 10);
+        model.browse.download = Some(DownloadState::Running {
+            id: "debian-live".to_owned(),
+            pid: None,
+            step: None,
+        });
+        model.last_job = Some(Job::Download);
+        let ended = |model: &mut Model, outcome| {
+            let _ = model.update(Message::Write(Event::Finished(outcome)));
+            model.notice().map(|notice| notice.title)
+        };
+        let failed = Outcome::Failed {
+            code: Some("E4001".to_owned()),
+            message: "unplugged".to_owned(),
+        };
+        assert_eq!(ended(&mut model, failed), Some("Échec".to_owned()));
+        let step = Event::Progress {
+            phase: Phase::Download,
+            done: 1,
+            total: Some(2),
+            rate: 1.0,
+            copy: None,
+        };
+        let _ = model.update(Message::Browse(BrowseMessage::DownloadEvent(step)));
+        assert_eq!(
+            model.notice().map(|notice| notice.title),
+            Some("Échec".to_owned()),
+            "not hidden by the download"
+        );
+        let saved = Event::Finished(Outcome::Downloaded {
+            path: "/x.iso".to_owned(),
+            bytes: 1,
+        });
+        let _ = model.update(Message::Browse(BrowseMessage::DownloadEvent(saved)));
+        assert!(model.notice().is_some_and(|notice| notice.last));
+        assert_ne!(
+            model.notice().map(|notice| notice.title),
+            Some("Échec".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_vault_announces_its_end_by_its_name() {
+        let mut model = model(true);
+        let _ = model.run_vault("usb-a".to_owned(), crate::vault::VaultAction::Add, None);
+        let added = Event::Finished(Outcome::Vault(VaultDone::Added {
+            name: "arch.iso".to_owned(),
+            bytes: 1,
+        }));
+        let _ = model.update(Message::Vault(crate::vault::VaultMessage::Event(added)));
+        let notice = model.notice().map(|notice| (notice.title, notice.body));
+        let expected = Notice::new(
+            &Step::VaultAdded {
+                name: "arch.iso".to_owned(),
+            },
+            Lang::Fr,
+        );
+        assert_eq!(notice, Some((expected.title, expected.body)));
+    }
+
+    #[test]
+    fn a_vault_only_listed_announces_nothing() {
+        let mut model = model(true);
+        let _ = model.run_vault("usb-a".to_owned(), crate::vault::VaultAction::List, None);
+        let failed = Event::Finished(Outcome::Failed {
+            code: Some("E1003".to_owned()),
+            message: "gone".to_owned(),
+        });
+        let _ = model.update(Message::Vault(crate::vault::VaultMessage::Event(failed)));
+        assert_eq!(model.notice(), None);
+    }
+
+    #[test]
     fn setting_off_nothing_is_notified() {
         let mut model = model(false);
         model.write = running(Phase::Write, 10);

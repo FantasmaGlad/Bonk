@@ -84,6 +84,8 @@ fn snap(id: &'static str, y: f32) -> Task<Message> {
 }
 
 impl App {
+    pub(crate) const ASKS_BEFORE_CLOSING: bool = true;
+
     pub(crate) fn new(start: Start) -> (Self, Task<Message>) {
         let program = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("bonk"));
         let (mut app, effects) = Self::started(start, crate::locale::detect(), program);
@@ -309,7 +311,6 @@ impl App {
     pub(crate) fn subscription(&self) -> Subscription<Message> {
         let mut subscriptions = vec![
             iced::time::every(REFRESH_EVERY).map(|_| Message::Tick),
-            iced::window::close_requests().map(|_| Message::CloseRequested),
             iced::event::listen_with(|event, status, _window| match event {
                 iced::Event::Keyboard(keyboard::Event::KeyPressed {
                     key,
@@ -323,6 +324,9 @@ impl App {
                 _ => None,
             }),
         ];
+        if Self::ASKS_BEFORE_CLOSING {
+            subscriptions.push(iced::window::close_requests().map(|_| Message::CloseRequested));
+        }
         if matches!(self.write, WriteState::Draft { .. }) {
             subscriptions
                 .push(iced::time::every(Duration::from_millis(500)).map(|_| Message::Clock));

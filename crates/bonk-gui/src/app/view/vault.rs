@@ -6,7 +6,6 @@ use bonk_hal::{Disk, Lang, format_size};
 use iced::Element;
 use iced::widget::{button, column, progress_bar, row, text};
 
-use bonk_ui::report::Report;
 use bonk_ui::stop::Job;
 use bonk_ui::text as phrases;
 use bonk_ui::vault::{VaultAction, VaultConfirmation, VaultWords};
@@ -56,7 +55,7 @@ impl App {
             VaultState::Confirming { .. } => confirming(lang, self.vault_confirmation()?),
             VaultState::Ready { images, .. } => self.ready(&words, images),
             VaultState::Finished { outcome, .. } => column![
-                report(Report::of_vault(lang, outcome).explained(lang, outcome)),
+                report(self.vault_report()?.explained(lang, outcome)),
                 action_button("OK", Some(VaultMessage::Back), true),
             ]
             .spacing(8)

@@ -179,10 +179,10 @@ impl Task {
             Self::Repair(j) => job::repair(&j, deps).and_then(to_json),
             Self::Format(j) => job::format(&j, deps).and_then(to_json),
             Self::VaultList(j) => job::vault_list(&j, deps).and_then(to_json),
-            Self::VaultInit(j) => job::vault_init(&j, deps).and_then(to_json),
+            Self::VaultInit(j) => job::vault_init(&j, deps, progress).and_then(to_json),
             Self::VaultAdd(j) => job::vault_add(&j, deps, progress).and_then(to_json),
             Self::VaultRemove(j) => job::vault_remove(&j, deps).and_then(to_json),
-            Self::VaultUpdate(j) => job::vault_update(&j, deps).and_then(to_json),
+            Self::VaultUpdate(j) => job::vault_update(&j, deps, progress).and_then(to_json),
             Self::Burn(j, optical) => job::burn(&j, &optical(), deps, progress).and_then(to_json),
             Self::DiscVerify(j, optical) => {
                 job::verify_disc(&j, &optical(), deps, progress).and_then(to_json)

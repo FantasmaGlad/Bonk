@@ -159,3 +159,64 @@ fn iso_with_a_used_first_sector_is_not_made_hybrid() {
         scenario.log()
     );
 }
+
+#[test]
+fn an_image_stopped_while_it_is_read_back_is_already_whole() {
+    use bonk_core::write::{Control, Phase};
+    use bonk_ops::errors::Code;
+    use bonk_ops::job::{Deps, WriteMode};
+
+    let iso = bonk_core::hybrid::testing::dvd_iso(128);
+    let mbr = bonk_core::hybrid::hybrid_mbr(iso.as_slice()).expect("MBR");
+    let gpt = gpt_image();
+    for (image, mode) in [(iso, WriteMode::Hybrid), (gpt, WriteMode::Auto)] {
+        let source = TempSource::from_bytes("stopped-reading-back", &image);
+        let scenario = Scenario::new();
+        let (enumerate, io) = (scenario.enumerate(), scenario.io());
+        let deps = Deps {
+            enumerate: &enumerate,
+            io: &io,
+        };
+        let job = super::stopped::disk_job(&source, mode);
+        let stopped = bonk_ops::job::write(&job, &deps, &mut |p| match p.phase {
+            Phase::Verify => Control::Cancel,
+            _ => Control::Continue,
+        });
+        assert_eq!(stopped.err().map(|e| e.code), Some(Code::Cancelled));
+        if mode == WriteMode::Hybrid {
+            assert_eq!(scenario.written(512), mbr, "the first sector");
+        } else {
+            let layout = bonk_core::partition::inspect(&scenario.device).expect("table");
+            assert!(!bonk_core::repair::needs_repair(&layout), "{layout:?}");
+        }
+    }
+}
+
+fn gpt_image() -> Vec<u8> {
+    use bonk_core::format::table::{TableKind, write_table};
+    use bonk_core::format::{Filesystem, Ids};
+    let mut image = MemoryDevice::new(8 << 20, 512).expect("geometry");
+    let ids = Ids::from_seed(b"stopped");
+    write_table(
+        &mut image,
+        TableKind::Gpt,
+        Filesystem::Fat32,
+        None,
+        &ids,
+        false,
+    )
+    .expect("table");
+    image.as_bytes().to_vec()
+}
+
+#[test]
+fn a_repaired_table_passes_the_read_back() {
+    let source = TempSource::from_bytes("repaired-read-back", &gpt_image());
+    let scenario = Scenario::new();
+    let (code, out, err) = scenario.run(&["write", "usb-a", &source.arg(), "--yes", "--json"]);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    let done: serde_json::Value = serde_json::from_str(&out).expect("JSON");
+    assert!(!done["gpt_repair"].is_null() && !done["verify"].is_null());
+    let layout = bonk_core::partition::inspect(&scenario.device).expect("table");
+    assert!(!bonk_core::repair::needs_repair(&layout), "{layout:?}");
+}

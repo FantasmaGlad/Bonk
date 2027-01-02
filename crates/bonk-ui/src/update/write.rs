@@ -161,6 +161,7 @@ impl Model {
     }
 
     pub fn on_write_event(&mut self, event: Event) -> Effects {
+        let unheard = self.stopping(Job::Write) && self.writing.last_seen().is_none();
         match (event, &mut self.write) {
             (Event::Started(new), WriteState::Running { pid, .. }) => {
                 *pid = Some(new);
@@ -190,11 +191,17 @@ impl Model {
             }
             (Event::Finished(outcome), WriteState::Running { disk_id, .. }) => {
                 log::info!(target: "bonk::gui", outcome = format!("{outcome:?}").as_str(); "write finished");
+                let outcome = if unheard && outcome.killed() {
+                    outcome.stopped()
+                } else {
+                    outcome
+                };
                 self.write = WriteState::Finished {
                     disk_id: disk_id.clone(),
                     outcome,
                 };
                 self.ended(Job::Write);
+                self.last_job = Some(Job::Write);
                 self.fix_focus();
             }
             _ => {}

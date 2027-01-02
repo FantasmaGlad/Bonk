@@ -6,6 +6,7 @@ use serde_json::Value;
 use bonk_core::write::{CopyNumber, Phase};
 
 use crate::command::{ViewOptions, WriteView, tor_args};
+use crate::writing::{CANCELLED, WRITE_FAILED};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
@@ -41,6 +42,22 @@ pub enum Outcome {
         path: String,
         bytes: u64,
     },
+}
+
+impl Outcome {
+    pub(crate) fn stopped(self) -> Self {
+        match self {
+            Self::Failed { message, .. } => Self::Failed {
+                code: Some(CANCELLED.to_owned()),
+                message,
+            },
+            other => other,
+        }
+    }
+
+    pub(crate) fn killed(&self) -> bool {
+        matches!(self, Self::Failed { code: Some(code), .. } if code == WRITE_FAILED)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -341,7 +341,9 @@ fn a_drive_lost_while_its_update_is_read_back_is_not_said_to_differ() {
         force: false,
         elevation: bonk_hal::Elevation::Never,
     };
-    let error = vault_update(&job, &deps).err().unwrap();
+    let error = vault_update(&job, &deps, &mut |_| Control::Continue)
+        .err()
+        .unwrap();
     assert_eq!(error.code, Code::WriteFailed, "{}", error.message);
     assert!(error.message.contains("unplugged"), "{}", error.message);
 }

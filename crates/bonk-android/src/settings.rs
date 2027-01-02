@@ -160,7 +160,10 @@ fn set_language(model: &mut Model, lang: &str, system_french: bool) {
 
 #[must_use]
 pub fn notice(job: &str) -> String {
-    let model = lock(&MODEL);
+    notice_in(&lock(&MODEL), job)
+}
+
+pub(crate) fn notice_in(model: &Model, job: &str) -> String {
     let job = match job {
         "vault" => Job::Vault,
         "download" => Job::Download,

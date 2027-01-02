@@ -141,7 +141,6 @@ impl<T: Scsi> Mmc<T> {
         options: BurnOptions,
         progress: &mut dyn FnMut(Phase),
     ) -> Result<Burned, OpticalError> {
-        progress(Phase::Preparing);
         let prepared = self.prepare(bytes, options)?;
         self.lock(true)?;
         let burned = self.burn_locked(prepared, image, bytes, progress);
@@ -178,6 +177,7 @@ impl<T: Scsi> Mmc<T> {
         if let Some(multiple) = options.speed {
             self.write_speed(fit.profile, multiple, fit.free_blocks)?;
         }
+        progress(Phase::Preparing);
         let opened = self.open_track(method, &disc, blocks, options.test)?;
         self.write_image(image, opened.start, bytes, progress)?;
         let mut closing = |fraction| progress(Phase::Closing { progress: fraction });

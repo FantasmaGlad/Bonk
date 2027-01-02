@@ -6,10 +6,9 @@ use std::io::{self, Write};
 use bonk_core::vault::VaultBoot;
 use bonk_ops::job::{self, Deps, TraceIo, VaultInitDone, VaultInitJob};
 
-use super::{InitArgs, size};
+use super::{InitArgs, downloaded, size, steps};
 use crate::startup::Env;
 use crate::transfer::{finish, target_line};
-use crate::vault::grub;
 use bonk_hal::notify::Step;
 
 pub(super) fn run_init(
@@ -20,7 +19,13 @@ pub(super) fn run_init(
     err: &mut dyn Write,
 ) -> u8 {
     let (boot, grub) = if job::vault_writes(args.dry_run, args.yes, args.internal.force) {
-        match grub(&args.grub, &env.catalog) {
+        let fetched = downloaded(
+            &args.grub,
+            &env.catalog,
+            deps,
+            &mut steps(&args.common, out, err),
+        );
+        match fetched {
             Ok((boot, info)) => (boot, Some(info)),
             Err(error) => {
                 return finish::<VaultInitDone>(Err(error), &args.common, out, err, |_, _| Ok(()));
@@ -41,7 +46,7 @@ pub(super) fn run_init(
         force: args.internal.force,
         elevation: args.common.elevate.into(),
     };
-    let result = job::vault_init(&job, deps);
+    let result = job::vault_init(&job, deps, &mut steps(&args.common, out, err));
     env.notices
         .open(args.notify)
         .end(&result, |done| (!done.dry_run).then_some(Step::VaultReady));

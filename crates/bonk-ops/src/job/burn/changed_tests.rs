@@ -24,7 +24,7 @@ fn vhd(image: &[u8]) -> Vec<u8> {
     [image, &footer].concat()
 }
 
-fn sha256(bytes: &[u8]) -> String {
+pub(super) fn sha256(bytes: &[u8]) -> String {
     let mut bytes = bytes;
     engine::hash_stream(&mut bytes, None, DEFAULT_CHUNK, &mut |_| Control::Continue).unwrap()
 }

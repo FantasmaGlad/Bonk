@@ -84,7 +84,7 @@ fn dry_run_describes_without_doing_anything() {
         "{out}"
     );
     assert!(
-        out.contains("unmount, write, flush, verify, repair_gpt_if_needed, reread_table"),
+        out.contains("unmount, write, flush, repair_gpt_if_needed, verify, reread_table"),
         "{out}"
     );
     assert!(scenario.log().is_empty());

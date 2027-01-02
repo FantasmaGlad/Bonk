@@ -114,7 +114,7 @@ fn unchanged_is_said_only_when_proved() {
 }
 
 #[test]
-fn a_burn_speaks_of_its_disc_and_a_trial_of_none() {
+fn a_burn_speaks_of_its_disc() {
     let mut writing = after(&[Phase::Write]);
     writing.burn = true;
     let state =
@@ -129,9 +129,90 @@ fn a_burn_speaks_of_its_disc_and_a_trial_of_none() {
         None,
         "the discs burned before stay good"
     );
-    let mut trial = after(&[Phase::Write]);
-    (trial.burn, trial.test) = (true, true);
-    assert_eq!(state(&trial, CANCELLED), None, "the laser was off");
+}
+
+#[test]
+fn a_burn_that_ended_is_never_said_lost() {
+    use Phase::{Close, Source, Verify, Write};
+    for (phases, code) in [
+        (&[Write, Close, Verify][..], CANCELLED),
+        (&[Write, Close, Source], CANCELLED),
+        (&[Write, Close, Verify], "E4001"),
+    ] {
+        let mut writing = after(phases);
+        writing.burn = true;
+        shows(
+            &writing,
+            Some(code),
+            [
+                "The image is burned but was not checked.",
+                "L'image est gravée, mais n'a pas été contrôlée.",
+            ],
+        );
+    }
+}
+
+#[test]
+fn a_burn_that_failed_before_the_laser_lost_nothing() {
+    for phases in [&[][..], &[Phase::Source]] {
+        let mut writing = after(phases);
+        writing.burn = true;
+        for code in [None, Some("E4001"), Some(CANCELLED)] {
+            shows(
+                &writing,
+                code,
+                [
+                    "The disc was not changed.",
+                    "Le disque n'a pas été modifié.",
+                ],
+            );
+        }
+    }
+}
+
+#[test]
+fn a_test_burn_says_that_nothing_was_burned() {
+    for phases in [&[][..], &[Phase::Source], &[Phase::Write]] {
+        let mut trial = after(phases);
+        (trial.burn, trial.test) = (true, true);
+        for code in [CANCELLED, "E4001"] {
+            shows(
+                &trial,
+                Some(code),
+                [
+                    "This was a test burn: nothing was burned on the disc.",
+                    "C'était une gravure d'essai : rien n'a été gravé sur le disque.",
+                ],
+            );
+        }
+    }
+}
+
+#[test]
+fn only_an_image_known_to_start_gives_the_way_to_start() {
+    let next = |fields: &str| {
+        let line = format!(
+            r#"{{"event":"result","write":{{"bytes":1}},"verify":{{"bytes":1}},"gpt_repair":null{fields}}}"#
+        );
+        let Some(crate::event::Event::Finished(done)) = crate::event::parse_line(&line) else {
+            panic!("{line}");
+        };
+        Report::of_write(Lang::En, &done, &after(&[])).next
+    };
+    for boots in [
+        r#","extraction":{"firmware":["uefi"],"signer":"unsigned"}"#,
+        r#","image":{"bios":true,"uefi":false}"#,
+        r#","image":{"bios":false,"uefi":true}"#,
+    ] {
+        assert!(next(boots).is_some(), "{boots}");
+    }
+    for unknown in [
+        "",
+        r#","extraction":{"firmware":[],"signer":"unsigned"}"#,
+        r#","image":{"bios":false,"uefi":false}"#,
+    ] {
+        assert!(next(unknown).is_none(), "{unknown}");
+    }
 }
 
 fn written(boots: bool) -> Outcome {

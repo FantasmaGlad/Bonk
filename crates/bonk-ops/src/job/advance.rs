@@ -5,6 +5,10 @@ use std::time::Instant;
 
 use bonk_core::write::{Control, Phase, Progress};
 
+pub(in crate::job) fn reading_back(total: u64, report: &mut dyn FnMut(&Progress) -> Control) {
+    let _ = report(&Progress::begun(Phase::Verify, Some(total)));
+}
+
 pub(in crate::job) struct Advance<'a, 'b> {
     pub(in crate::job) phase: Phase,
     pub(in crate::job) done: u64,

@@ -5,10 +5,11 @@ use std::path::Path;
 
 use bonk_core::BlockDevice;
 use bonk_core::codec::{Format, Source};
-use bonk_core::repair::{RepairReport, needs_repair_after_write, repair_gpt, repairs};
+use bonk_core::repair::{RepairReport, needs_repair_after_write, repair_gpt};
 use bonk_core::write::{self as engine, Control, DEFAULT_CHUNK, Phase, Progress};
 
 use crate::errors::Code;
+use crate::job::advance::reading_back;
 use crate::job::repair::{inspected, refuse_unkept_repair};
 use crate::job::source::ImageFile;
 use crate::job::target::{Chosen, OpenRequest, open_target, reread_table};
@@ -16,24 +17,18 @@ use crate::job::translate::{guarded, map_verify_error, map_write_error};
 use crate::job::types::{Deps, JobError, SCHEMA_VERSION, Target, WriteDone, WriteOutcome, fail};
 use crate::job::verify::{drop_cache_before_verify, locate_mismatch, warn_if_cache_kept};
 
+use super::amended::Amended;
 use super::*;
 
-pub(in crate::job) fn announce(
+pub fn announce(
     phase: Phase,
     total: Option<u64>,
     deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<(), JobError> {
-    let started = Progress {
-        phase,
-        bytes_done: 0,
-        bytes_total: total,
-        bytes_per_second: 0.0,
-        elapsed_ms: 0,
-        copy: None,
-    };
-    if guarded(deps, progress)(&started) == Control::Cancel {
+    if guarded(deps, progress)(&Progress::begun(phase, total)) == Control::Cancel {
         let before = match phase {
+            Phase::Download => "the download",
             Phase::Authorize => "opening the disk",
             _ => "writing to the disk",
         };
@@ -55,6 +50,7 @@ pub(in crate::job) fn write_raw(
         source_info,
         image,
         sha256_checked,
+        repairable,
         hybrid_mbr,
         efi_loaders,
     } = checked;
@@ -74,33 +70,31 @@ pub(in crate::job) fn write_raw(
         source_info.size_bytes,
     );
     let (mut device, info, unmounted) = open_target(chosen, &request, deps)?;
-    let mut report_progress = guarded(deps, progress);
     let write = engine::write_image(
         &mut source.reader,
         &mut *device,
         source_info.size_bytes,
         DEFAULT_CHUNK,
-        &mut report_progress,
+        &mut guarded(deps, progress),
     )
     .map_err(|e| map_write_error(e, source_info.format))?;
     log::info!(target: "bonk::write", bytes = write.bytes, millis = write.elapsed_ms; "write finished");
     refuse_changed_image(&write, &content)?;
     check_complete(&image, write.bytes, job.mode)?;
+    let mut amended = Amended::new(&mut *device);
+    if let Some(mbr) = &hybrid_mbr {
+        write_hybrid_mbr(&mut amended, mbr)?;
+    }
+    let gpt_repair = (job.repair_gpt && repairable).then(|| repair_if_needed(&mut amended));
     let verify = verify_written(
-        &mut *device,
+        amended.read_as_the_image(),
         &write,
         job,
         source_info.format,
-        &mut report_progress,
+        deps,
+        progress,
     )?;
-    if let Some(mbr) = &hybrid_mbr {
-        write_hybrid_mbr(&mut *device, mbr)?;
-    }
-    let gpt_repair = if job.repair_gpt && repairs(&image) {
-        repair_if_needed(&mut *device)?
-    } else {
-        None
-    };
+    let gpt_repair = gpt_repair.transpose()?.flatten();
     drop(device);
     if matches!(job.target, Target::Disk(_)) {
         reread_table(Path::new(&info.path), job.elevation, deps);
@@ -147,11 +141,14 @@ pub(in crate::job) fn verify_written(
     write: &engine::WriteReport,
     job: &WriteJob,
     format: Format,
+    deps: &Deps<'_>,
     progress: &mut dyn FnMut(&Progress) -> Control,
 ) -> Result<Option<engine::VerifyReport>, JobError> {
     if !job.verify {
         return Ok(None);
     }
+    reading_back(write.bytes, progress);
+    let progress = &mut guarded(deps, progress);
     let report = engine::verify(device, write.bytes, &write.sha256, DEFAULT_CHUNK, progress)
         .map_err(|e| match ImageFile::open(&job.source) {
             Ok(image) => locate_mismatch(

@@ -7,6 +7,7 @@ use bonk_ops::errors::lookup;
 use crate::errors::technical;
 use crate::event::Outcome;
 use crate::outcome::{done_details, message};
+use crate::vault::Left;
 use crate::writing::{CANCELLED, Support, Writing};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,6 +45,13 @@ impl Report {
             state: Some(technical(message)),
             next: None,
             details: code.map(|code| format!("[{code}]")).into_iter().collect(),
+        }
+    }
+
+    pub(crate) fn of_vault_left(lang: Lang, outcome: &Outcome, left: Left) -> Self {
+        Self {
+            state: Some(left.line(lang).to_owned()),
+            ..Self::failed(lang, outcome)
         }
     }
 
@@ -163,6 +171,10 @@ fn state(lang: Lang, support: Support, burn: bool) -> &'static str {
         (Support::Different, true) => lang.pick(
             "What was read back differs from the image: do not use this disc. Burn another one.",
             "La relecture diffère de l'image : n'utilisez pas ce disque. Gravez-en un autre.",
+        ),
+        (Support::Tested, _) => lang.pick(
+            "This was a test burn: nothing was burned on the disc.",
+            "C'était une gravure d'essai : rien n'a été gravé sur le disque.",
         ),
     }
 }

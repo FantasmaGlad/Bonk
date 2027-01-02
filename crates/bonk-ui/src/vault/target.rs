@@ -43,7 +43,9 @@ impl Model {
 
     #[must_use]
     pub fn vault_hold(&self) -> Option<Hold> {
-        if self.vault.is_busy() {
+        if self.closes() {
+            Some(Hold::Hidden)
+        } else if self.vault.is_busy() {
             Some(Hold::Vault)
         } else if matches!(self.write, WriteState::Running { .. }) {
             Some(Hold::Writing)

@@ -50,7 +50,7 @@ impl App {
         let lang = self.lang;
         let (line, fraction) = phrases::progress(lang, phase, done, total, rate);
         let disc = copy.map(|copy| text(bonk_ui::burn::text::copy_line(lang, copy)).size(14));
-        let free = !self.stopping(Job::Write);
+        let free = self.may_stop(Job::Write);
         let named = [&self.writing.image, &self.writing.target]
             .into_iter()
             .filter(|line| !line.is_empty())

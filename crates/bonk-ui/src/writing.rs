@@ -7,6 +7,7 @@ use crate::model::Model;
 use crate::recap;
 
 pub(crate) const CANCELLED: &str = "E4003";
+pub(crate) const WRITE_FAILED: &str = "E4001";
 const MISMATCH: &str = "E4002";
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -27,6 +28,7 @@ pub(crate) enum Support {
     Incomplete,
     Unchecked,
     Different,
+    Tested,
 }
 
 impl Writing {
@@ -46,6 +48,18 @@ impl Writing {
         self.touched |= !matches!(phase, Phase::Download | Phase::Source | Phase::Authorize);
     }
 
+    pub(crate) fn last_seen(&self) -> Option<Phase> {
+        self.seen
+    }
+
+    pub(crate) fn burning(&self) -> bool {
+        let at_work = matches!(
+            self.seen,
+            Some(Phase::Erase | Phase::Write | Phase::Flush | Phase::Close)
+        );
+        self.burn && at_work
+    }
+
     pub(crate) fn before_the_disk(&self) -> bool {
         !self.touched && matches!(self.seen, Some(Phase::Download | Phase::Source))
     }
@@ -55,12 +69,16 @@ impl Writing {
     }
 
     pub(crate) fn support(&self, code: Option<&str>) -> Option<Support> {
-        if self.test || self.seen == Some(Phase::Insert) {
+        if self.test {
+            return Some(Support::Tested);
+        }
+        if self.seen == Some(Phase::Insert) {
             return None;
         }
         Some(match code {
             Some(MISMATCH) => Support::Different,
             Some(CANCELLED) if self.reads_back() => Support::Unchecked,
+            None | Some(WRITE_FAILED) if self.burn && self.reads_back() => Support::Unchecked,
             _ if self.proved_unchanged(code) => Support::Unchanged,
             _ => Support::Incomplete,
         })
@@ -70,7 +88,10 @@ impl Writing {
         if self.touched {
             return false;
         }
-        self.waiting || self.before_the_disk() || code.is_some_and(refuses_before_writing)
+        self.waiting
+            || self.burn
+            || self.before_the_disk()
+            || code.is_some_and(refuses_before_writing)
     }
 }
 

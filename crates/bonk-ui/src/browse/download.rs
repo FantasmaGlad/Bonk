@@ -7,7 +7,6 @@ use crate::command::tor_args;
 use crate::event::{Event, Outcome};
 use crate::model::{Effect, Effects, Model};
 use crate::stop::Job;
-use crate::writing::CANCELLED;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum DownloadState {
@@ -109,19 +108,14 @@ impl Model {
                 });
             }
             Event::Finished(outcome) => {
-                let outcome = match outcome {
-                    Outcome::Failed { message, .. } if stopped => Outcome::Failed {
-                        code: Some(CANCELLED.to_owned()),
-                        message,
-                    },
-                    outcome => outcome,
-                };
+                let outcome = if stopped { outcome.stopped() } else { outcome };
                 let kept = matches!(outcome, Outcome::Downloaded { .. });
                 self.browse.download = Some(DownloadState::Finished {
                     id: id.clone(),
                     outcome,
                 });
                 self.ended(Job::Download);
+                self.last_job = Some(Job::Download);
                 return if kept {
                     vec![Effect::ListKept]
                 } else {

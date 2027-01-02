@@ -51,14 +51,14 @@ pub(in crate::job) fn planned_steps(
         steps.push("unmount");
     }
     steps.extend(["write", "flush"]);
-    if job.verify {
-        steps.push("verify");
-    }
     if job.mode == WriteMode::Hybrid {
         steps.push("write_hybrid_mbr");
     }
     if job.repair_gpt && bonk_core::repair::repairs(image) {
         steps.push("repair_gpt_if_needed");
+    }
+    if job.verify {
+        steps.push("verify");
     }
     if chosen.disk().is_some() {
         steps.push("reread_table");

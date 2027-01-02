@@ -41,7 +41,7 @@ pub(in crate::screen) fn panel_state(model: &Model) -> Value {
                 "line": line,
                 "fraction": fraction,
                 "cancel": model.cancel_label(Job::Write),
-                "cancel_enabled": !model.stopping(Job::Write),
+                "cancel_enabled": model.may_stop(Job::Write),
             })
         }
         WriteState::Finished { outcome, .. } => json!({
