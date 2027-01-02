@@ -98,6 +98,29 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.1.18" date="2027-01-02T12:07:00Z">
+      <url type="details">https://github.com/FantasmaGlad/Bonk/releases/tag/v0.1.18</url>
+      <description>
+        <p>Two drives with the same serial number and size are no longer taken for each other: the write is refused until one is unplugged.</p>
+        <p xml:lang="fr">Deux supports de même numéro de série et de même taille ne sont plus pris l'un pour l'autre : l'écriture est refusée tant que l'un des deux n'est pas débranché.</p>
+        <p>An erasure starts only from its own button, never from a text field or from a second click at the same place, and the button waits when it has just moved.</p>
+        <p xml:lang="fr">Un effacement ne part que de son propre bouton, jamais d'un champ de texte ni d'un second clic au même endroit, et le bouton attend lorsqu'il vient de bouger.</p>
+        <p>Closing Bonk during a write, a download or a vault action asks first, and a stop says what is left on the drive.</p>
+        <p xml:lang="fr">Fermer Bonk pendant une écriture, un téléchargement ou une action sur un coffre demande d'abord confirmation, et un arrêt dit ce qui reste sur le support.</p>
+        <p>A drive is said to be verified only for what was read back, and an image that changes during the write is refused.</p>
+        <p xml:lang="fr">Un support n'est dit vérifié que pour ce qui a été relu, et une image qui change pendant l'écriture est refusée.</p>
+        <p>Incognito lasts for the whole session, and nothing leaves when Tor stops.</p>
+        <p xml:lang="fr">Le mode incognito dure toute la session, et rien ne sort lorsque Tor s'arrête.</p>
+        <p>A search finds an image by its version: "debian 13", "windows 11".</p>
+        <p xml:lang="fr">Une recherche trouve une image par sa version : « debian 13 », « windows 11 ».</p>
+        <p>Every control stays in reach in a narrow window.</p>
+        <p xml:lang="fr">Chaque commande reste accessible dans une fenêtre étroite.</p>
+        <p>The Android application writes to a drive that has no cache, and loads on devices with memory pages of 16 KiB.</p>
+        <p xml:lang="fr">L'application Android écrit sur un support sans cache et se charge sur les appareils aux pages mémoire de 16 Kio.</p>
+        <p>The bonk licenses command and the settings show the licenses of the software that Bonk includes.</p>
+        <p xml:lang="fr">La commande bonk licenses et les paramètres montrent les licences des logiciels que Bonk inclut.</p>
+      </description>
+    </release>
     <release version="0.1.17" date="2026-12-26T08:45:00Z">
       <url type="details">https://github.com/FantasmaGlad/Bonk/releases/tag/v0.1.17</url>
       <description>
