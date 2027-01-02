@@ -94,6 +94,8 @@ jobs:
           seed iso9660_vault "$work/plain.iso"
           seed wim_split "$work/lzx.wim"
           seed wim_split "$work/stored.wim"
+      - name: Seed the corpus with files made to exhaust a reader
+        run: cargo +nightly run --locked --manifest-path fuzz/Cargo.toml --example seeds -- fuzz/corpus
       - name: Fuzz each target
         env:
           BUDGET: ${{ github.event_name == 'pull_request' && 900 || 2400 }}

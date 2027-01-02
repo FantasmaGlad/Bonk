@@ -33,6 +33,30 @@ fn windows_iso(machine: u16) -> Vec<u8> {
     windows_iso_with("efi/boot/bootx64.efi", machine)
 }
 
+#[test]
+fn unreadable_file_tree_is_named_in_the_log() {
+    const ROOT_ENTRY: usize = 301 * 2048;
+    let d = Scratch::dir("bad-tree").expect("test folder");
+    let (iso, key) = (d.file_arg("win.iso"), d.file_arg("key.img"));
+    let mut bytes = windows_iso(0x8664);
+    bytes[ROOT_ENTRY] ^= 0xFF;
+    fs::write(&iso, bytes).expect("ISO write");
+    let plan = bonk(&[
+        "write",
+        "--simulate",
+        &key,
+        &iso,
+        "--size",
+        "134217728",
+        "--dry-run",
+    ]);
+    let errors = String::from_utf8_lossy(&plan.stderr);
+    assert!(
+        errors.contains("UDF unreadable: file entry expected"),
+        "{errors}"
+    );
+}
+
 fn windows_iso_with(loader_path: &str, machine: u16) -> Vec<u8> {
     let content: Vec<u8> = (0..200_000u32).map(|i| i as u8).collect();
     build(&[

@@ -112,41 +112,28 @@ fn secure_boot_text(lang: Lang, signer: &bonk_core::pe::Signer) -> String {
 
 pub(crate) fn secure_boot_sentence(lang: Lang, signer: &bonk_core::pe::Signer) -> String {
     use bonk_core::pe::{PCA_2011, Signer, UEFI_CA_2023};
-    let sentence = match (signer, lang) {
-        (Signer::WindowsProductionPca2011, Lang::En) => format!(
-            "loader with a certificate of {PCA_2011}: with Secure Boot, refused by a PC that revoked this certificate"
+    let named = |authority: &str| {
+        format!("chargeur dont le certificat nomme {authority}, signature non contrôlée")
+    };
+    let sentence = match (lang, signer) {
+        (Lang::En, signer) => signer.meaning(),
+        (Lang::Fr, Signer::WindowsProductionPca2011) => format!(
+            "{} : avec Secure Boot, refusé par un PC qui a révoqué ce certificat",
+            named(PCA_2011)
         ),
-        (Signer::WindowsProductionPca2011, Lang::Fr) => format!(
-            "chargeur portant un certificat de {PCA_2011} : avec Secure Boot, refusé par un PC qui a révoqué ce certificat"
+        (Lang::Fr, Signer::WindowsUefiCa2023) => format!(
+            "{} : avec Secure Boot, refusé par un PC dont le micrologiciel ne connaît pas ce certificat",
+            named(UEFI_CA_2023)
         ),
-        (Signer::WindowsUefiCa2023, Lang::En) => format!(
-            "loader with a certificate of {UEFI_CA_2023}: with Secure Boot, refused by a PC whose firmware does not know this certificate"
-        ),
-        (Signer::WindowsUefiCa2023, Lang::Fr) => format!(
-            "chargeur portant un certificat de {UEFI_CA_2023} : avec Secure Boot, refusé par un PC dont le micrologiciel ne connaît pas ce certificat"
-        ),
-        (Signer::MicrosoftUefiCa(names), Lang::En) => format!(
-            "loader with a certificate of {}, Microsoft's third-party authority: with Secure Boot, accepted by a PC that trusts it, which some PCs turn off by default",
-            names.join(" and ")
-        ),
-        (Signer::MicrosoftUefiCa(names), Lang::Fr) => format!(
-            "chargeur portant un certificat de {}, l'autorité tierce de Microsoft : avec Secure Boot, accepté par un PC qui lui fait confiance, ce que certains PC désactivent par défaut",
+        (Lang::Fr, Signer::MicrosoftUefiCa(names)) => format!(
+            "chargeur dont le certificat nomme {}, l'autorité tierce de Microsoft, signature non contrôlée : avec Secure Boot, une signature valide est acceptée par un PC qui fait confiance à cette autorité, ce que certains PC désactivent par défaut",
             names.join(" et ")
         ),
-        (Signer::Other(name), Lang::En) => {
-            format!(
-                "loader with a certificate of {name}: with Secure Boot, depends on what the PC accepts"
-            )
-        }
-        (Signer::Other(name), Lang::Fr) => {
-            format!(
-                "chargeur portant un certificat de {name} : avec Secure Boot, dépend de ce que le PC accepte"
-            )
-        }
-        (Signer::Unsigned, Lang::En) => {
-            "unsigned loader: refused with Secure Boot active".to_owned()
-        }
-        (Signer::Unsigned, Lang::Fr) => {
+        (Lang::Fr, Signer::Other(name)) => format!(
+            "{} : avec Secure Boot, dépend de ce que le PC accepte",
+            named(name)
+        ),
+        (Lang::Fr, Signer::Unsigned) => {
             "chargeur non signé : refusé quand Secure Boot est actif".to_owned()
         }
     };
@@ -177,13 +164,13 @@ mod tests {
     fn secure_boot_sentence_follows_the_language() {
         let fr = message(Lang::Fr, &windows(Signer::WindowsProductionPca2011));
         assert!(
-            fr.contains("Secure Boot : chargeur portant un certificat de Microsoft Windows Production PCA 2011"),
+            fr.contains("Secure Boot : chargeur dont le certificat nomme Microsoft Windows Production PCA 2011, signature non contrôlée"),
             "{fr}"
         );
         let en = message(Lang::En, &windows(Signer::WindowsProductionPca2011));
         assert!(
             en.contains(
-                "Secure Boot: loader with a certificate of Microsoft Windows Production PCA 2011"
+                "Secure Boot: loader whose certificate names Microsoft Windows Production PCA 2011, signature not checked"
             ),
             "{en}"
         );

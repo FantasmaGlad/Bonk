@@ -7,6 +7,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::block::BlockDevice;
+use crate::budget::Budget;
 use crate::bytes::{u32_le, u64_le};
 use crate::format::FormatError;
 use crate::format::exfat::checksum16;
@@ -14,13 +15,14 @@ use crate::read_at::read_range;
 
 use crate::format::exfat::{
     ATTR_DIRECTORY, END_OF_CHAIN, ENTRY, ENTRY_FILE, ENTRY_LABEL, ENTRY_NAME, ENTRY_STREAM,
-    FIRST_CLUSTER, MAX_DIRECTORY_BYTES, NAME_UNITS, NO_FAT_CHAIN,
+    FIRST_CLUSTER, MAX_CLUSTERS, MAX_DIRECTORY_BYTES, NAME_UNITS, NO_FAT_CHAIN,
 };
 
 const ENTRY_END: u8 = 0x00;
 const LABEL_UNITS: usize = 11;
 const MAX_DEPTH: usize = 16;
 const MAX_ENTRIES: usize = 100_000;
+const MAX_LIST_MEMORY: u64 = 64 << 20;
 
 /// A file of the volume; `path` uses `/` from the root, without a leading one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
@@ -56,6 +58,10 @@ fn units(bytes: &[u8]) -> impl Iterator<Item = u16> + '_ {
         .0
         .iter()
         .map(|pair| u16::from_le_bytes(*pair))
+}
+
+fn broken_chain() -> FormatError {
+    invalid("exFAT cluster chain broken")
 }
 
 struct Fields {
@@ -105,7 +111,8 @@ fn fields(boot: &[u8], span: u64) -> Result<Fields, FormatError> {
     let clusters = u32_le(boot, 92);
     let heap_end = heap.saturating_add(u64::from(clusters).saturating_mul(cluster_bytes));
     let fat_end = fat.saturating_add((u64::from(clusters) + 2) * 4);
-    if !(1..=2).contains(&fats) || heap_end > volume || fat_end > volume {
+    let too_many = u64::from(clusters) > MAX_CLUSTERS;
+    if !(1..=2).contains(&fats) || heap_end > volume || fat_end > volume || too_many {
         return Err(invalid("exFAT fields point outside the volume"));
     }
     Ok(Fields {
@@ -159,19 +166,38 @@ impl<'a> Reader<'a> {
     }
 
     pub(super) fn chain(&self, first: u32) -> Result<Vec<u32>, FormatError> {
-        let mut chain = Vec::new();
-        let mut seen = HashSet::new();
-        let mut cluster = first;
-        loop {
-            if !self.valid(cluster) || !seen.insert(cluster) {
-                return Err(invalid("exFAT cluster chain broken"));
-            }
-            chain.push(cluster);
-            match self.next(cluster)? {
-                END_OF_CHAIN => return Ok(chain),
-                next => cluster = next,
-            }
+        self.chain_within(first, self.clusters as usize)
+    }
+
+    pub(super) fn directory_chain(&self, first: u32) -> Result<Vec<u32>, FormatError> {
+        let longest = (MAX_DIRECTORY_BYTES / self.cluster_bytes).min(u64::from(self.clusters));
+        self.chain_within(first, longest as usize)
+    }
+
+    fn chain_within(&self, first: u32, longest: usize) -> Result<Vec<u32>, FormatError> {
+        let chain: Vec<u32> = self
+            .follow(first)
+            .take(longest.saturating_add(1))
+            .collect::<Result<_, _>>()?;
+        if chain.len() > longest {
+            return Err(broken_chain());
         }
+        Ok(chain)
+    }
+
+    fn follow(&self, first: u32) -> impl Iterator<Item = Result<u32, FormatError>> {
+        let mut upcoming = Some(first);
+        std::iter::from_fn(move || {
+            let cluster = upcoming.take()?;
+            if !self.valid(cluster) {
+                return Some(Err(broken_chain()));
+            }
+            match self.next(cluster) {
+                Ok(next) => upcoming = Some(next).filter(|next| *next != END_OF_CHAIN),
+                Err(error) => return Some(Err(error)),
+            }
+            Some(Ok(cluster))
+        })
     }
 
     pub(super) fn valid(&self, cluster: u32) -> bool {
@@ -227,7 +253,7 @@ impl<'a> Reader<'a> {
             match self.next(cluster)? {
                 END_OF_CHAIN => break,
                 next if self.valid(next) => cluster = next,
-                _ => return Err(invalid("exFAT cluster chain broken")),
+                _ => return Err(broken_chain()),
             }
         }
         if let Some(n) = length {
@@ -306,15 +332,27 @@ impl<'a> Reader<'a> {
     pub fn files(&self) -> Result<Vec<FileEntry>, FormatError> {
         let mut files = Vec::new();
         let mut seen = 0usize;
+        let mut memory = Budget::new(MAX_LIST_MEMORY);
+        let mut volume = Budget::new(u64::from(self.clusters) * self.cluster_bytes);
+        let mut visited = HashSet::new();
         let mut pending = vec![(String::new(), self.root, None, false, 0usize)];
         while let Some((prefix, first, length, contiguous, depth)) = pending.pop() {
+            if first != 0 && !visited.insert(first) {
+                return Err(invalid("exFAT directory listed twice"));
+            }
             let directory = self.read(first, length, contiguous)?;
+            volume
+                .spend(directory.len() as u64)
+                .ok_or_else(|| invalid("exFAT directories larger than the volume"))?;
             for raw in Self::entries(&directory, &mut None) {
                 seen += 1;
                 if seen > MAX_ENTRIES {
                     return Err(invalid("too many exFAT entries"));
                 }
                 let path = format!("{prefix}{}", raw.name);
+                memory
+                    .spend((size_of::<FileEntry>() + path.len()) as u64)
+                    .ok_or_else(|| invalid("exFAT file list too large"))?;
                 if !raw.directory {
                     files.push(FileEntry {
                         path,
@@ -341,6 +379,7 @@ mod tests {
     use super::*;
     use crate::block::MemoryDevice;
     use crate::format::NewFile;
+    use crate::format::exfat::testing::{edit_root, place};
     use crate::format::exfat::tree;
     use crate::format::exfat::{self, Volume};
 
@@ -438,6 +477,70 @@ mod tests {
         dev.write_at(base, &sector)?;
         let reader = Reader::open(&dev, vol.first_lba, vol.sectors)?;
         assert!(matches!(reader.files(), Err(FormatError::Invalid(_))));
+        Ok(())
+    }
+
+    fn with_directories(
+        names: &[&str],
+    ) -> Result<(MemoryDevice, Volume<'static>), Box<dyn std::error::Error>> {
+        let mut dev = MemoryDevice::new(66 * MIB, 512)?;
+        let vol = volume(None);
+        let directories: Vec<Vec<String>> =
+            names.iter().map(|name| vec![(*name).to_owned()]).collect();
+        let layout = tree::layout(&vol, 512, &[], &directories)?;
+        layout.write_structures(&mut dev)?;
+        layout.finish(&mut dev, &vol)?;
+        Ok((dev, vol))
+    }
+
+    #[test]
+    fn directory_listed_twice_is_refused() -> Result<(), Box<dyn std::error::Error>> {
+        let (mut dev, vol) = with_directories(&["loop"])?;
+        let (root, cluster) = {
+            let reader = Reader::open(&dev, vol.first_lba, vol.sectors)?;
+            assert!(reader.files()?.is_empty());
+            (reader.root, reader.cluster_bytes)
+        };
+        edit_root(&mut dev, vol.first_lba, vol.sectors, |bytes| {
+            place(bytes, "loop", root, cluster);
+        })?;
+        let files = Reader::open(&dev, vol.first_lba, vol.sectors)?.files();
+        assert!(matches!(files, Err(FormatError::Invalid(what)) if what.contains("listed twice")));
+        Ok(())
+    }
+
+    #[test]
+    fn directories_sharing_their_clusters_are_refused() -> Result<(), Box<dyn std::error::Error>> {
+        let names = ["a", "b", "c", "d"];
+        let (mut dev, vol) = with_directories(&names)?;
+        let root = Reader::open(&dev, vol.first_lba, vol.sectors)?.root;
+        edit_root(&mut dev, vol.first_lba, vol.sectors, |bytes| {
+            for (name, first) in names.iter().zip(root + 1..) {
+                place(bytes, name, first, 30 * MIB);
+            }
+        })?;
+        let files = Reader::open(&dev, vol.first_lba, vol.sectors)?.files();
+        assert!(
+            matches!(files, Err(FormatError::Invalid(what)) if what.contains("than the volume"))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn paths_repeated_by_a_deep_tree_are_bounded() -> Result<(), Box<dyn std::error::Error>> {
+        let folder = vec!["d".repeat(250); 15].join("/");
+        let files: Vec<NewFile> = (0..20_000)
+            .map(|index| NewFile::new(&format!("{folder}/{index}"), 0))
+            .collect();
+        for (count, accepted) in [(100, true), (20_000, false)] {
+            let mut dev = MemoryDevice::new(66 * MIB, 512)?;
+            let vol = volume(None);
+            let layout = tree::layout(&vol, 512, &files[..count], &[])?;
+            layout.write_structures(&mut dev)?;
+            layout.finish(&mut dev, &vol)?;
+            let found = Reader::open(&dev, vol.first_lba, vol.sectors)?.files();
+            assert_eq!(found.is_ok(), accepted, "{count}");
+        }
         Ok(())
     }
 }

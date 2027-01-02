@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use super::bytes::{Bytes, END, invalid};
+use super::bytes::{Bytes, END, invalid, once};
 use super::streams::{self, MAX_ITEMS, Streams};
 use crate::codec::CodecError;
 
@@ -46,8 +46,8 @@ fn names(bytes: &mut Bytes<'_>, count: usize) -> Result<Vec<String>, CodecError>
 
 fn files(bytes: &mut Bytes<'_>) -> Result<Vec<File>, CodecError> {
     let count = bytes.count(MAX_ITEMS)?;
-    let mut empty_stream = vec![false; count];
-    let mut empty_file = Vec::new();
+    let mut empty_stream: Option<Vec<bool>> = None;
+    let mut empty_file = None;
     let mut found = None;
     loop {
         let id = bytes.byte()?;
@@ -57,15 +57,18 @@ fn files(bytes: &mut Bytes<'_>) -> Result<Vec<File>, CodecError> {
         let len = bytes.number()?;
         let mut part = Bytes::new(bytes.take(len)?);
         match id {
-            EMPTY_STREAM => empty_stream = part.bits(count)?,
+            EMPTY_STREAM => once(&mut empty_stream, part.bits(count)?)?,
             EMPTY_FILE => {
-                empty_file = part.bits(empty_stream.iter().filter(|empty| **empty).count())?;
+                let empties = empty_stream.iter().flatten().filter(|empty| **empty);
+                once(&mut empty_file, part.bits(empties.count())?)?;
             }
-            NAME => found = Some(names(&mut part, count)?),
+            NAME => once(&mut found, names(&mut part, count)?)?,
             _ => {}
         }
     }
     let names = found.ok_or_else(|| invalid("files without names"))?;
+    let empty_stream = empty_stream.unwrap_or_else(|| vec![false; count]);
+    let empty_file = empty_file.unwrap_or_default();
     let mut empties = 0;
     Ok(names
         .into_iter()

@@ -51,6 +51,27 @@ fn directory_listed_twice_is_refused() {
 }
 
 #[test]
+fn names_repeated_by_a_deep_tree_are_bounded() {
+    let image = testing::deep(31, 4000);
+    let tree = Udf::open(image.as_slice()).unwrap().tree().unwrap();
+    assert_eq!((tree.files.len(), tree.directories.len()), (4000, 31));
+    let image = testing::deep(31, 8000);
+    assert!(matches!(
+        Udf::open(image.as_slice()).unwrap().tree(),
+        Err(UdfError::Malformed("file list too large"))
+    ));
+}
+
+#[test]
+fn attributes_longer_than_memory_are_refused() {
+    let image = testing::image_with_attributes(u32::MAX);
+    assert!(matches!(
+        Udf::open(image.as_slice()).unwrap().tree(),
+        Err(UdfError::Malformed("extents outside the entry"))
+    ));
+}
+
+#[test]
 fn without_an_anchor_it_is_not_udf() {
     let image = vec![0u8; 1 << 20];
     assert!(matches!(Udf::open(image.as_slice()), Err(UdfError::NotUdf)));

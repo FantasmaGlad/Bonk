@@ -3,7 +3,7 @@
 
 use std::io::Cursor;
 
-use super::testing::{gzip, xz_stored, xz_stored_with_dictionary};
+use super::testing::{gzip, xz_checked, xz_stored, xz_stored_with_dictionary};
 use super::*;
 
 fn sample(len: usize) -> Vec<u8> {
@@ -98,6 +98,49 @@ fn truncated_xz_gives_an_error() -> Result<(), Box<dyn std::error::Error>> {
     let mut out = Vec::new();
     assert!(source.reader.read_to_end(&mut out).is_err());
     assert!(data.starts_with(&out));
+    Ok(())
+}
+
+#[test]
+fn concatenated_xz_is_read_whole() -> Result<(), Box<dyn std::error::Error>> {
+    let (a, b) = (sample(1000), sample(2000));
+    let mut packed = xz_stored(&a);
+    packed.extend([0; 4]);
+    packed.extend(xz_stored(&b));
+    let mut source = open(Cursor::new(packed), None)?;
+    let mut expected = a;
+    expected.extend(b);
+    assert_eq!(read_all(&mut source)?, expected);
+    Ok(())
+}
+
+const XZ_FOOTER: usize = 12;
+const XZ_INDEX: usize = 12;
+
+#[test]
+fn xz_with_a_wrong_checksum_is_an_error() -> Result<(), Box<dyn std::error::Error>> {
+    let data = sample(1000);
+    let packed = xz_checked(&data);
+    assert_eq!(
+        read_all(&mut open(Cursor::new(packed.clone()), None)?)?,
+        data
+    );
+    let index = packed.len() - XZ_FOOTER - XZ_INDEX;
+    let footer = packed.len() - XZ_FOOTER;
+    for (what, at) in [
+        ("content", index - 100),
+        ("block checksum", index - 1),
+        ("index", index + 2),
+        ("index checksum", footer - 1),
+        ("footer checksum", footer),
+        ("footer", footer + 4),
+        ("closing magic", packed.len() - 1),
+    ] {
+        let mut wrong = packed.clone();
+        wrong[at] ^= 1;
+        let read = read_all(&mut open(Cursor::new(wrong), None)?);
+        assert!(read.is_err(), "{what}");
+    }
     Ok(())
 }
 

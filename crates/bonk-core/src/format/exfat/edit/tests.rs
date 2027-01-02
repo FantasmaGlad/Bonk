@@ -3,6 +3,7 @@
 
 use crate::block::MemoryDevice;
 use crate::format::exfat::edit::*;
+use crate::format::exfat::testing::{edit_root, place};
 use crate::format::exfat::{self, Volume as NewVolume};
 use crate::read_at::read_range;
 
@@ -175,4 +176,99 @@ fn a_copy_that_stops_leaves_the_volume_as_it_was() -> Result<(), FormatError> {
         }
     }
     Ok(())
+}
+
+#[test]
+fn file_said_to_begin_outside_the_volume_is_refused() -> Result<(), FormatError> {
+    let mut dev = empty()?;
+    add(&mut dev, "a.iso", b"abc")?;
+    let clusters = Volume::read(&dev, SPAN.first_lba, SPAN.sectors)?.clusters;
+    let last = FIRST_CLUSTER + clusters - 1;
+    for (first, length) in [
+        (0, 3),
+        (1, 3),
+        (last + 1, 3),
+        (last, 1 << 20),
+        (2, u64::MAX),
+    ] {
+        edit_root(&mut dev, SPAN.first_lba, SPAN.sectors, |root| {
+            place(root, "a.iso", first, length);
+        })?;
+        let before = dev.as_bytes().to_vec();
+        let verified = verify_file(&dev, SPAN, "a.iso", &"0".repeat(64), &mut |_| true);
+        assert!(
+            matches!(verified, Err(FormatError::Invalid(_))),
+            "{first} {length}: {verified:?}"
+        );
+        if first != 0 {
+            let removed = remove_file(&mut dev, SPAN, "a.iso");
+            assert!(
+                matches!(removed, Err(FormatError::Invalid(_))),
+                "{first} {length}: {removed:?}"
+            );
+        }
+        assert!(dev.as_bytes() == before, "{first} {length}");
+    }
+    Ok(())
+}
+
+#[test]
+fn file_may_end_at_the_last_cluster() -> Result<(), FormatError> {
+    let mut dev = empty()?;
+    add(&mut dev, "a.iso", b"abc")?;
+    let volume = Volume::read(&dev, SPAN.first_lba, SPAN.sectors)?;
+    let last = FIRST_CLUSTER + volume.clusters - 1;
+    let cluster = volume.cluster_bytes;
+    for (first, length, refused) in [
+        (last, cluster + 1, true),
+        (last - 1, 2 * cluster + 1, true),
+        (last - 1, 2 * cluster, false),
+    ] {
+        edit_root(&mut dev, SPAN.first_lba, SPAN.sectors, |root| {
+            place(root, "a.iso", first, length);
+        })?;
+        let removed = remove_file(&mut dev, SPAN, "a.iso");
+        if refused {
+            assert!(
+                matches!(removed, Err(FormatError::Invalid(_))),
+                "{removed:?}"
+            );
+        } else {
+            assert_eq!(removed?, length);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn looping_bitmap_chain_is_refused() -> Result<(), FormatError> {
+    let mut dev = empty()?;
+    let volume = Volume::read(&dev, SPAN.first_lba, SPAN.sectors)?;
+    let bitmap = bitmap_cluster(&volume.root_bytes)?;
+    let free = volume.free_run(1).ok_or_else(|| invalid("full"))?;
+    let fat = SPAN.first_lba * 512 + read_u32(&dev, 80)? * 512;
+    for links in [vec![(bitmap, bitmap)], vec![(bitmap, free), (free, bitmap)]] {
+        let writes: Vec<(u64, Vec<u8>)> = links
+            .iter()
+            .map(|(from, to)| (fat + u64::from(*from) * 4, to.to_le_bytes().to_vec()))
+            .collect();
+        patch(&mut dev, &writes)?;
+        let before = dev.as_bytes().to_vec();
+        for refused in [
+            add(&mut dev, "a.iso", b"abc").map(|_| ()),
+            Volume::read(&dev, SPAN.first_lba, SPAN.sectors).map(|_| ()),
+        ] {
+            assert!(
+                matches!(refused, Err(FormatError::Invalid(_))),
+                "{links:?}: {refused:?}"
+            );
+        }
+        assert!(dev.as_bytes() == before, "{links:?}");
+    }
+    Ok(())
+}
+
+fn read_u32(dev: &MemoryDevice, at: u64) -> Result<u64, FormatError> {
+    let bytes = read_range(dev, SPAN.first_lba * 512 + at, 4)?;
+    Ok(u64::from(crate::bytes::u32_le(&bytes, 0)))
 }
