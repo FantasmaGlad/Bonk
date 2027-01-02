@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use iced::widget::{button, checkbox, container, text_input};
+use iced::widget::{button, checkbox, container, pick_list, text_input};
 use iced::{Border, Color, Theme};
 
 use super::palette::{RADIUS, colors};
@@ -189,6 +189,21 @@ pub(crate) fn focus_ring(focused: bool) -> impl Fn(&Theme) -> container::Style {
             radius: (*RADIUS + 2.0).into(),
         },
         ..container::Style::default()
+    }
+}
+
+pub(crate) fn filter_style(
+    focused: bool,
+) -> impl Fn(&Theme, pick_list::Status) -> pick_list::Style {
+    move |theme, status| {
+        let plain = pick_list::default(theme, status);
+        if !focused {
+            return plain;
+        }
+        pick_list::Style {
+            border: plain.border.color(colors().accent).width(3.0),
+            ..plain
+        }
     }
 }
 

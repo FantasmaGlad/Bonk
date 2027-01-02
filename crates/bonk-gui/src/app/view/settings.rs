@@ -8,6 +8,7 @@ use bonk_ui::settings::{LangChoice, SettingsMessage, ThemeChoice, privacy_label}
 
 use crate::theme;
 
+use super::super::navigation::SCREEN;
 use super::super::{App, Focus, Message};
 use super::{beside_the_scrollbar, ring};
 
@@ -72,7 +73,7 @@ impl App {
         ]
         .spacing(28)
         .padding(beside_the_scrollbar(narrow, 0.0));
-        column![title, scrollable(sections).height(Fill)]
+        column![title, scrollable(sections).id(SCREEN).height(Fill)]
             .spacing(20)
             .into()
     }

@@ -5,18 +5,18 @@ use std::path::PathBuf;
 
 use bonk_hal::Lang;
 use iced::widget::{Column, button, column, container, image, row, scrollable, text};
-use iced::{Element, Length};
+use iced::{Element, Length, Padding};
 
 use bonk_ui::catalog::*;
-use bonk_ui::terms::Terms;
 
-use crate::app::Model;
 use crate::theme;
 
-use super::super::Message;
-use super::field;
+use super::super::reveal::MARKED;
+use super::super::{App, Focus, Message};
+use super::field::{field, filter};
+use super::ring;
 
-pub(crate) const MENU: &str = "menu-images";
+const MENU: &str = "menu-images";
 
 fn logo(icon: Option<&PathBuf>) -> Element<'_, Message> {
     sized_logo(icon, 24.0)
@@ -84,86 +84,6 @@ pub(crate) fn menu_button<'a>(
     .into()
 }
 
-fn with_all(mut values: Vec<String>, all: &str) -> Vec<String> {
-    values.insert(0, all.to_owned());
-    values
-}
-
-fn arch_filter<'a>(arches: Vec<String>, chosen: Option<&str>, lang: Lang) -> Element<'a, Message> {
-    let all = all_arches(lang);
-    let names = with_all(arches.iter().map(|a| arch_label(a, lang)).collect(), all);
-    let shown = chosen.map_or_else(|| all.to_owned(), |a| arch_label(a, lang));
-    field::filter(names, shown, move |value: String| {
-        Message::MenuArch(
-            arches
-                .iter()
-                .find(|id| arch_label(id, lang) == value)
-                .cloned(),
-        )
-    })
-    .into()
-}
-
-fn menu_filters<'a>(
-    systems: &[System],
-    filter: &MenuFilter,
-    terms: &Terms,
-    lang: Lang,
-) -> Element<'a, Message> {
-    let (all_cat, all_base, all_sys) = (all_categories(lang), all_bases(lang), all_systems(lang));
-    let lists = filter.lists(systems, terms);
-    let (uses, bases) = (terms.uses(), terms.bases());
-    let labels = |ids: &[String], list: bonk_ui::terms::List<'_>, all: &str| {
-        with_all(ids.iter().map(|id| list.label(id, lang)).collect(), all)
-    };
-    let shown = |id: Option<&str>, list: bonk_ui::terms::List<'_>, all: &str| {
-        id.map_or_else(|| all.to_owned(), |id| list.label(id, lang))
-    };
-    let categories = labels(&lists.categories, uses, all_cat);
-    let base_names = labels(&lists.bases, bases, all_base);
-    let category = shown(filter.category.as_deref(), uses, all_cat);
-    let base = shown(filter.base.as_deref(), bases, all_base);
-    let names = with_all(lists.systems, all_sys);
-    let system = filter.system.clone().unwrap_or_else(|| all_sys.to_owned());
-    let (for_uses, for_bases) = (terms.clone(), terms.clone());
-    row![
-        field::filter(categories, category, move |value: String| {
-            Message::MenuCategory(for_uses.uses().id_of(&value, lang))
-        }),
-        field::filter(base_names, base, move |value: String| {
-            Message::MenuBase(for_bases.bases().id_of(&value, lang))
-        }),
-        field::filter(names, system, move |value: String| {
-            Message::MenuSystem((value != all_sys).then_some(value))
-        }),
-        arch_filter(lists.arches, filter.arch.as_deref(), lang),
-    ]
-    .spacing(8)
-    .wrap()
-    .vertical_spacing(8)
-    .into()
-}
-
-fn menu_search<'a>(
-    filter: &MenuFilter,
-    highlighted: Option<&Choice>,
-    lang: Lang,
-) -> Element<'a, Message> {
-    let choose = highlighted.map(|choice| Message::MenuChose(Box::new(choice.clone())));
-    field::field(
-        lang.pick(
-            "Search by name: Ubuntu, Kubuntu, Windows…",
-            "Rechercher par nom : Ubuntu, Kubuntu, Windows…",
-        ),
-        &filter.search,
-    )
-    .on_input(Message::MenuSearch)
-    .on_submit(choose.unwrap_or(Message::FieldSubmitted))
-    .padding(6)
-    .size(13)
-    .into()
-}
-
 fn menu_row<'a>(
     system: &'a System,
     choice: &'a Choice,
@@ -183,12 +103,15 @@ fn menu_row<'a>(
         None => line.into(),
     };
     match note {
-        None => button(line)
-            .on_press(Message::MenuChose(Box::new(choice.clone())))
-            .width(Length::Fill)
-            .padding([4, 8])
-            .style(theme::card_button(highlighted))
-            .into(),
+        None => {
+            let line = button(line)
+                .on_press(Message::MenuChose(Box::new(choice.clone())))
+                .width(Length::Fill)
+                .padding([4, 8])
+                .style(theme::card_button(highlighted));
+            let line = container(line);
+            if highlighted { line.id(MARKED) } else { line }.into()
+        }
         Some(note) => {
             let note = text(note).size(12).color(theme::muted());
             container(column![line, note]).padding([4, 8]).into()
@@ -205,32 +128,52 @@ fn no_match<'a>(lang: Lang) -> Element<'a, Message> {
     .into()
 }
 
-pub(crate) fn menu_list<'a>(
-    model: &'a Model,
-    systems: &'a [System],
-    highlighted: usize,
-) -> Element<'a, Message> {
-    let (filter, lang) = (&model.menu_filter, model.lang);
-    let rows = model.menu_rows(systems);
-    let marked = rows
-        .iter()
-        .find(|(_, _, index)| *index == Some(highlighted))
-        .map(|(_, choice, _)| *choice);
-    let search = menu_search(filter, marked, lang);
-    let nothing = rows.is_empty().then(|| no_match(lang));
-    let lines = Column::with_children(rows.into_iter().map(|(system, choice, index)| {
-        let note = index.is_none().then(|| model.choice_note(choice)).flatten();
-        menu_row(system, choice, index == Some(highlighted), note, lang)
-    }))
-    .push(nothing)
-    .spacing(2);
-    column![
-        search,
-        menu_filters(systems, filter, &model.terms, lang),
-        scrollable(lines.padding(iced::Padding::ZERO.right(16)))
-            .id(MENU)
-            .height(Length::Fixed(260.0)),
-    ]
-    .spacing(6)
-    .into()
+impl App {
+    pub(super) fn menu_list<'a>(&'a self, systems: &'a [System]) -> Element<'a, Message> {
+        let (lang, highlighted) = (self.lang, self.menu_index);
+        let rows = self.menu_rows(systems);
+        let marked = rows
+            .iter()
+            .find(|(_, _, index)| *index == Some(highlighted))
+            .map(|(_, choice, _)| *choice);
+        let search = self.menu_search(marked);
+        let nothing = rows.is_empty().then(|| no_match(lang));
+        let lines = Column::with_children(rows.into_iter().map(|(system, choice, index)| {
+            let note = index.is_none().then(|| self.choice_note(choice)).flatten();
+            menu_row(system, choice, index == Some(highlighted), note, lang)
+        }))
+        .push(nothing)
+        .spacing(2);
+        column![
+            search,
+            self.menu_filters(systems),
+            scrollable(lines.padding(Padding::ZERO.right(16)))
+                .id(MENU)
+                .height(Length::Fixed(260.0)),
+        ]
+        .spacing(6)
+        .into()
+    }
+
+    fn menu_search<'a>(&'a self, highlighted: Option<&Choice>) -> Element<'a, Message> {
+        let choose = highlighted.map(|choice| Message::MenuChose(Box::new(choice.clone())));
+        let hint = self.lang.pick(
+            "Search by name: Ubuntu, Kubuntu, Windows…",
+            "Rechercher par nom : Ubuntu, Kubuntu, Windows…",
+        );
+        let input = field(&Focus::MenuSearch, hint, &self.menu_filter.search)
+            .on_input(Message::MenuSearch)
+            .on_submit(choose.unwrap_or(Message::FieldSubmitted))
+            .padding(6)
+            .size(13);
+        ring(input, self.has_focus(Focus::MenuSearch))
+    }
+
+    fn menu_filters<'a>(&'a self, systems: &[System]) -> Element<'a, Message> {
+        let filters = self.menu_lists(systems).map(|list| {
+            let focused = self.has_focus(Focus::MenuFilter(list.kind));
+            filter(list, focused, MenuKind::message)
+        });
+        row(filters).spacing(8).wrap().vertical_spacing(8).into()
+    }
 }

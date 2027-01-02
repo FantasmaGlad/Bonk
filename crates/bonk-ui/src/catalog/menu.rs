@@ -8,6 +8,9 @@ use bonk_catalog::search::Support;
 
 use super::{Choice, System};
 
+mod lists;
+pub use lists::MenuKind;
+
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct MenuFilter {
     pub category: Option<String>,

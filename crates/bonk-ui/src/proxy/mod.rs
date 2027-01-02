@@ -148,13 +148,13 @@ impl Model {
     pub fn apply_proxy(&mut self, message: ProxyMessage) -> Effects {
         match message {
             ProxyMessage::Address(text) if self.proxy_editable() => {
-                self.edited(|form| form.type_address(text))
+                self.edited(Focus::ProxyAddress, |form| form.type_address(text))
             }
             ProxyMessage::User(text) if self.proxy_editable() => {
-                self.edited(|form| form.user = text)
+                self.edited(Focus::ProxyUser, |form| form.user = text)
             }
             ProxyMessage::Password(secret) if self.proxy_editable() => {
-                self.edited(|form| form.password = secret)
+                self.edited(Focus::ProxyPassword, |form| form.password = secret)
             }
             ProxyMessage::Test => self.test_proxy(),
             ProxyMessage::Tested(Err(_)) if self.to_stop().is_some() => {
@@ -167,17 +167,23 @@ impl Model {
             ProxyMessage::Saved(result) => self.proxy_saved(result),
             ProxyMessage::TogglePause => self.toggle_pause(),
             ProxyMessage::Remove => {
-                self.focus = Some(Focus::ProxyRemove);
                 self.proxy.confirm_remove = self.proxy_removable();
+                self.focus = Some(if self.proxy.confirm_remove {
+                    Focus::ProxyKeep
+                } else {
+                    Focus::ProxyRemove
+                });
                 Vec::new()
             }
             ProxyMessage::ConfirmRemove if self.proxy.confirm_remove && self.proxy_removable() => {
+                self.focus = Some(Focus::ProxySave);
                 self.proxy.confirm_remove = false;
                 self.proxy.pending = Some(ProxySetting::None);
                 self.proxy.status = ProxyStatus::Saving;
                 vec![Effect::SaveProxy(None)]
             }
             ProxyMessage::CancelRemove => {
+                self.focus = Some(Focus::ProxyRemove);
                 self.proxy.confirm_remove = false;
                 Vec::new()
             }
@@ -197,7 +203,8 @@ impl Model {
         self.once_incognito(announced)
     }
 
-    fn edited(&mut self, edit: impl FnOnce(&mut ProxyForm)) -> Effects {
+    fn edited(&mut self, field: Focus, edit: impl FnOnce(&mut ProxyForm)) -> Effects {
+        self.focus = Some(field);
         edit(&mut self.proxy);
         self.proxy.status = ProxyStatus::Idle;
         self.proxy.confirm_remove = false;

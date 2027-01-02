@@ -9,6 +9,8 @@ use crate::theme;
 use super::super::{App, Focus, Message};
 use super::ring;
 
+const COPY_WIDTH: f32 = 80.0;
+
 impl App {
     pub(super) fn command_bar(&self) -> Element<'_, Message> {
         let lang = self.lang;
@@ -19,17 +21,20 @@ impl App {
                     .color(theme::muted()),
                 text(self.equivalents().join("\n"))
                     .size(13)
+                    .wrapping(text::Wrapping::WordOrGlyph)
                     .font(theme::MONO),
             ]
             .width(Fill),
             ring(
-                button(text(lang.pick("Copy", "Copier")).size(14))
+                button(text(self.copy_button()).size(14).width(Fill).center())
                     .on_press(Message::Copy)
+                    .width(COPY_WIDTH)
                     .padding([6, 14])
                     .style(theme::card_button(false)),
-                self.focus == Some(Focus::Copy),
+                self.has_focus(Focus::Copy),
             ),
         ]
+        .spacing(8)
         .align_y(iced::Center)
         .into()
     }

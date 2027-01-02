@@ -10,6 +10,8 @@ use crate::settings::Screen;
 use crate::text;
 use crate::vault::VaultState;
 
+pub const COPIED: Duration = Duration::from_secs(2);
+
 #[derive(PartialEq, Eq)]
 pub(crate) struct Layout {
     screen: Screen,
@@ -57,6 +59,20 @@ impl Model {
         matches!(self.write, WriteState::Draft { .. })
             || matches!(self.vault, VaultState::Confirming { .. })
             || self.just_removed()
+            || self.just_copied()
+    }
+
+    fn just_copied(&self) -> bool {
+        self.copied.is_some_and(|copied| copied.elapsed() < COPIED)
+    }
+
+    #[must_use]
+    pub fn copy_button(&self) -> &'static str {
+        if self.just_copied() {
+            self.lang.pick("Copied", "Copié")
+        } else {
+            self.lang.pick("Copy", "Copier")
+        }
     }
 
     pub(crate) fn just_removed(&self) -> bool {

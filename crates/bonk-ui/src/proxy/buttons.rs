@@ -9,15 +9,10 @@ pub struct ProxyButton {
     pub label: &'static str,
     pub message: ProxyMessage,
     pub enabled: bool,
-    pub focus: Option<Focus>,
+    pub focus: Focus,
 }
 
-fn button(
-    label: &'static str,
-    message: ProxyMessage,
-    enabled: bool,
-    focus: Option<Focus>,
-) -> ProxyButton {
+fn button(label: &'static str, message: ProxyMessage, enabled: bool, focus: Focus) -> ProxyButton {
     ProxyButton {
         label,
         message,
@@ -36,13 +31,13 @@ impl Model {
                 lang.pick("Test", "Tester"),
                 ProxyMessage::Test,
                 self.proxy_testable(),
-                Some(Focus::ProxyTest),
+                Focus::ProxyTest,
             ),
             button(
                 lang.pick("Save", "Enregistrer"),
                 ProxyMessage::Save,
                 self.proxy_editable() && draft,
-                Some(Focus::ProxySave),
+                Focus::ProxySave,
             ),
         ];
         if let Some(pause) = self.proxy_pause_switch() {
@@ -55,7 +50,7 @@ impl Model {
                 label,
                 ProxyMessage::TogglePause,
                 true,
-                Some(Focus::ProxyPause),
+                Focus::ProxyPause,
             ));
         }
         buttons.extend(self.removal_buttons());
@@ -70,13 +65,13 @@ impl Model {
                     lang.pick("Cancel", "Annuler"),
                     ProxyMessage::CancelRemove,
                     true,
-                    None,
+                    Focus::ProxyKeep,
                 ),
                 button(
                     lang.pick("Confirm removal", "Confirmer le retrait"),
                     ProxyMessage::ConfirmRemove,
                     true,
-                    Some(Focus::ProxyRemove),
+                    Focus::ProxyRemove,
                 ),
             ]
         } else if self.proxy_removable() {
@@ -84,7 +79,7 @@ impl Model {
                 lang.pick("Remove", "Retirer"),
                 ProxyMessage::Remove,
                 true,
-                Some(Focus::ProxyRemove),
+                Focus::ProxyRemove,
             )]
         } else {
             Vec::new()

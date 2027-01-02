@@ -10,6 +10,7 @@ use bonk_ui::library::{Kept, LibraryMessage, Listing, day};
 
 use crate::theme;
 
+use super::super::navigation::SCREEN;
 use super::super::{App, Focus, Message};
 use super::{beside_the_scrollbar, boxed, ring};
 
@@ -74,6 +75,7 @@ impl App {
                     .spacing(8)
                     .padding(beside_the_scrollbar(narrow, 4.0)),
             )
+            .id(SCREEN)
             .height(Fill)
             .into(),
         }

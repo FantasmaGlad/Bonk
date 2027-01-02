@@ -8,11 +8,12 @@ mod labels;
 mod lists;
 mod text;
 
+pub use crate::filter_list::FilterList;
 pub use anyway::anyway_button;
 pub use download::{DownloadState, Step, download_args};
 pub use filter::{BrowseFilter, Options, options};
 pub use labels::{desktop_label, media_label};
-pub use lists::{FilterKind, FilterList, filter_lists};
+pub use lists::{FilterKind, filter_lists};
 pub use text::{variant_facts, writable_count};
 
 use crate::catalog::{CatalogState, Choice, System};
@@ -73,7 +74,7 @@ impl Model {
     }
 
     #[must_use]
-    pub fn filter_lists(&self, systems: &[System]) -> Vec<FilterList> {
+    pub fn filter_lists(&self, systems: &[System]) -> Vec<FilterList<FilterKind>> {
         filter_lists(
             systems,
             &self.terms,
@@ -89,6 +90,9 @@ impl Model {
     }
 
     pub fn apply_browse(&mut self, message: BrowseMessage) -> Effects {
+        if let Some(focus) = focus_of(&message) {
+            self.focus = Some(focus);
+        }
         let filter = &mut self.browse.filter;
         match message {
             BrowseMessage::Open => return self.open_browse(),
@@ -171,7 +175,7 @@ impl Model {
         match self.opened_system() {
             Some(system) => {
                 order.push(Focus::CloseSystem);
-                if self.browse.download.is_some() {
+                if self.shows_download(system) {
                     order.push(Focus::DownloadAction);
                 }
                 order.extend(
@@ -183,7 +187,11 @@ impl Model {
                 );
             }
             None => {
-                order.push(Focus::CatalogSearch);
+                if let CatalogState::Ready(systems) = &self.catalog {
+                    order.push(Focus::CatalogSearch);
+                    let lists = self.filter_lists(systems).into_iter();
+                    order.extend(lists.map(|list| Focus::CatalogFilter(list.kind)));
+                }
                 order.extend(
                     self.browsed()
                         .iter()
@@ -192,6 +200,14 @@ impl Model {
             }
         }
         order
+    }
+
+    fn shows_download(&self, system: &System) -> bool {
+        let id = self.browse.download.as_ref().map(DownloadState::id);
+        system
+            .choices
+            .iter()
+            .any(|choice| Some(choice.id.as_str()) == id)
     }
 
     fn variant_focus(&self, choice: &Choice) -> Vec<Focus> {
@@ -206,6 +222,19 @@ impl Model {
             Vec::new()
         }
     }
+}
+
+fn focus_of(message: &BrowseMessage) -> Option<Focus> {
+    let filter = match message {
+        BrowseMessage::Search(_) => return Some(Focus::CatalogSearch),
+        BrowseMessage::Uses(_) => FilterKind::Uses,
+        BrowseMessage::Base(_) => FilterKind::Base,
+        BrowseMessage::Desktop(_) => FilterKind::Desktop,
+        BrowseMessage::Media(_) => FilterKind::Media,
+        BrowseMessage::Whole(_) => FilterKind::Support,
+        _ => return None,
+    };
+    Some(Focus::CatalogFilter(filter))
 }
 
 #[cfg(test)]

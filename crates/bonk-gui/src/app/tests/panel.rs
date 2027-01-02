@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use bonk_ui::vault::VaultButton;
+
 use super::*;
 
 pub(super) fn age_the_choice(app: &mut App) {
@@ -140,11 +142,14 @@ fn internal_disk_asks_for_confirmation_before_starting() {
     let _ = app.update(Message::StartWrite);
     assert!(app.confirming_internal);
     assert!(matches!(app.write, WriteState::Draft { .. }));
-    let _ = app.update(Message::Nav(Nav::Activate));
-    assert!(matches!(app.write, WriteState::Draft { .. }));
-    let _ = app.update(Message::Nav(Nav::Escape));
-    assert!(!app.confirming_internal);
-    assert!(matches!(app.write, WriteState::Draft { .. }));
+    for key in [Nav::Activate, Nav::Escape] {
+        age_the_choice(&mut app);
+        let _ = app.update(Message::StartWrite);
+        assert!(app.confirming_internal);
+        let _ = app.update(Message::Nav(key));
+        assert!(!app.confirming_internal, "{key:?} gives up");
+        assert!(matches!(app.write, WriteState::Draft { .. }));
+    }
     age_the_choice(&mut app);
     let _ = app.update(Message::StartWrite);
     let _ = app.update(Message::ConfirmInternal);
@@ -371,6 +376,8 @@ fn keyboard_walks_the_panel_and_the_action_honors_the_delay() {
     assert_eq!(app.focus, Some(Focus::Raw));
     nav(&mut app, Nav::Next);
     assert_eq!(app.focus, Some(Focus::Mbr));
+    nav(&mut app, Nav::Next);
+    assert_eq!(app.focus, Some(Focus::Vault(VaultButton::Open)));
     nav(&mut app, Nav::Next);
     assert_eq!(app.focus, Some(Focus::Action));
     let _ = app.update(Message::ImageInput("/tmp/x.img".to_owned()));

@@ -9,6 +9,7 @@ use bonk_hal::Lang;
 use super::tests::{asked, asks, download, ended, model, vault, writing};
 use super::*;
 use crate::event::Event;
+use crate::model::Nav;
 use crate::vault::VaultMessage;
 
 fn aged(model: &mut Model, age: Duration) {

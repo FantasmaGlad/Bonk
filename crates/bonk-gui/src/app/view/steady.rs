@@ -28,6 +28,11 @@ impl Place {
         }
     }
 
+    pub(crate) fn disturb(&self) {
+        let known = self.0.get();
+        self.0.set(known.map(|(at, _)| (at, Some(Instant::now()))));
+    }
+
     #[cfg(test)]
     pub(crate) fn age(&self) {
         let known = self.0.get();

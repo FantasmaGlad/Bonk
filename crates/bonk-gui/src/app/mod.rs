@@ -7,6 +7,7 @@ mod command;
 mod drives;
 mod navigation;
 mod proxy;
+mod reveal;
 mod settings;
 #[cfg(test)]
 mod tests;
@@ -21,8 +22,6 @@ use bonk_hal::{Lang, enumerate_disks};
 use bonk_net::Leaving;
 #[cfg(test)]
 use iced::Size;
-use iced::keyboard;
-use iced::widget::scrollable;
 use iced::{Subscription, Task, Theme};
 
 #[cfg(test)]
@@ -43,7 +42,8 @@ use blocking::{off_thread, off_thread_result};
 use bonk_ui::command::ViewOptions;
 use bonk_ui::settings::{LangChoice, ThemeChoice};
 
-use navigation::{LIST, NO_FIELD, PAGE, leaves_the_field, map_key};
+use navigation::{Before, heard};
+use reveal::MARKED;
 use view::Place;
 
 #[derive(Debug, Default, Clone)]
@@ -82,10 +82,6 @@ impl DerefMut for App {
     }
 }
 
-fn snap(id: &'static str, y: f32) -> Task<Message> {
-    iced::widget::operation::snap_to(id, scrollable::RelativeOffset { x: 0.0, y })
-}
-
 impl App {
     pub(crate) const ASKS_BEFORE_CLOSING: bool = true;
 
@@ -122,9 +118,7 @@ impl App {
     }
 
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
-        let submitted = matches!(message, Message::ImageSubmitted);
-        let focused = self.focus.clone();
-        let standing = self.standing();
+        let before = Before::of(self, &message);
         let mut effects = self.model.update(message);
         for id in crate::link_macos::take() {
             effects.extend(self.model.update(Message::RequestImage(id)));
@@ -133,27 +127,11 @@ impl App {
         effects.extend(self.model.set_leaving(leaving));
         self.session.keep(self.use_tor);
         self.notify();
-        let mut task = self.run(effects);
-        let arrived = (standing.iter().zip(self.standing())).any(|(before, now)| now && !before);
-        if arrived || self.reaches_the_active_panel(focused.as_ref()) {
-            task = Task::batch([task, snap(PAGE, 0.0)]);
-        }
+        let followed = self.follow(&before, &effects);
+        let task = Task::batch([self.run(effects), followed]);
         self.follow_exits();
         theme::set_incognito(self.incognito());
-        if submitted || leaves_the_field(focused.as_ref(), self.focus.as_ref()) {
-            Task::batch([task, iced::widget::operation::focus(NO_FIELD)])
-        } else {
-            task
-        }
-    }
-
-    fn reaches_the_active_panel(&self, before: Option<&Focus>) -> bool {
-        self.focus == Some(Focus::Action)
-            && before != Some(&Focus::Action)
-            && matches!(
-                self.write,
-                WriteState::Running { .. } | WriteState::Finished { .. }
-            )
+        task
     }
 
     fn follow_exits(&mut self) {
@@ -202,8 +180,7 @@ impl App {
                 .and_then(Task::done)
             }
             Effect::Exit => iced::exit(),
-            Effect::ScrollList(y) => Task::batch([snap(LIST, y), snap(PAGE, y)]),
-            Effect::ScrollMenu(y) => snap(view::menu::MENU, y),
+            Effect::ShowMarked => self.reveal(MARKED),
             Effect::RunVault(args) => Task::run(transfer::spawn(&self.program, &args), |event| {
                 Message::Vault(VaultMessage::Event(event))
             }),
@@ -330,18 +307,7 @@ impl App {
     pub(crate) fn subscription(&self) -> Subscription<Message> {
         let mut subscriptions = vec![
             iced::time::every(REFRESH_EVERY).map(|_| Message::Tick),
-            iced::event::listen_with(|event, status, _window| match event {
-                iced::Event::Keyboard(keyboard::Event::KeyPressed {
-                    key,
-                    modifiers,
-                    repeat,
-                    ..
-                }) if status == iced::event::Status::Ignored => map_key(&key, modifiers, repeat),
-                iced::Event::Window(iced::window::Event::FileDropped(path)) => {
-                    Some(Message::ImagePicked(Some(path)))
-                }
-                _ => None,
-            }),
+            iced::event::listen_with(|event, status, _window| heard(&event, status)),
         ];
         if Self::ASKS_BEFORE_CLOSING {
             subscriptions.push(iced::window::close_requests().map(|_| Message::CloseRequested));

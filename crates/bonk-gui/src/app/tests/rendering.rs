@@ -263,6 +263,7 @@ fn captures_window(dir: &std::path::Path) -> Capture {
         capture(&app, 640.0, dir, "window-settings-dark")
     })?;
     app.focus = Some(Focus::Virtual);
+    app.focus_shown = true;
     capture(&app, 640.0, dir, "window-focus-checkbox")?;
     let _ = app.update(Message::ToggleAll(true));
     let _ = app.update(Message::ToggleInternal(true));
@@ -292,6 +293,7 @@ fn captures_writing(dir: &std::path::Path) -> Capture {
     )?;
     age_the_choice(&mut writing);
     writing.focus = Some(Focus::Action);
+    writing.focus_shown = true;
     capture(&writing, 760.0, dir, "window-writing")?;
     writing.program = PathBuf::from("/does/not/exist");
     let _ = writing.update(Message::StartWrite);

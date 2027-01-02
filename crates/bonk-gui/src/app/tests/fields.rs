@@ -6,6 +6,7 @@ use std::path::Path;
 use bonk_ui::settings::SettingsMessage;
 use iced::event::Status;
 use iced::{Event, Point, Rectangle};
+use iced_test::core::widget::operation::Outcome;
 use iced_test::core::{clipboard, mouse, renderer::Headless};
 use iced_test::futures::futures::{StreamExt, executor::block_on};
 use iced_test::runtime::user_interface::Cache;
@@ -157,15 +158,31 @@ pub(super) fn headless() -> iced::Renderer {
     .unwrap_or_else(|| panic!("no renderer"))
 }
 
-pub(super) fn carry_out(task: Task<Message>, ui: &mut Window<'_>, renderer: &iced::Renderer) {
-    let actions: Vec<_> = into_stream(task)
-        .map(|stream| block_on(stream.collect()))
-        .unwrap_or_default();
-    for action in actions {
-        if let Action::Widget(mut operation) = action {
-            ui.operate(renderer, operation.as_mut());
+pub(super) fn carry_out(
+    task: Task<Message>,
+    ui: &mut Window<'_>,
+    renderer: &iced::Renderer,
+) -> Vec<Message> {
+    let mut messages = Vec::new();
+    let Some(mut actions) = into_stream(task) else {
+        return messages;
+    };
+    while let Some(action) = block_on(actions.next()) {
+        match action {
+            Action::Output(message) => messages.push(message),
+            Action::Widget(operation) => {
+                let mut next = Some(operation);
+                while let Some(mut operation) = next.take() {
+                    ui.operate(renderer, operation.as_mut());
+                    if let Outcome::Chain(chained) = operation.finish() {
+                        next = Some(chained);
+                    }
+                }
+            }
+            _ => {}
         }
     }
+    messages
 }
 
 fn key(ui: &mut Window<'_>, renderer: &mut iced::Renderer, key: Event) -> Status {

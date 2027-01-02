@@ -10,7 +10,7 @@ use bonk_ui::proxy::{ProxyLabels, ProxyMessage};
 
 use crate::theme;
 
-use super::super::{App, Message};
+use super::super::{App, Focus, Message};
 use super::field::field;
 use super::ring;
 use super::settings::section;
@@ -38,18 +38,24 @@ impl App {
 
     fn proxy_fields(&self, labels: &ProxyLabels) -> Element<'_, Message> {
         let editable = self.proxy_editable();
-        let address = field(labels.address, &self.proxy.address)
+        let address = field(&Focus::ProxyAddress, labels.address, &self.proxy.address)
             .on_input_maybe(editable.then_some(|text| proxy(ProxyMessage::Address(text))))
             .on_submit(proxy(ProxyMessage::Test));
-        let user = field(labels.user, &self.proxy.user)
+        let user = field(&Focus::ProxyUser, labels.user, &self.proxy.user)
             .on_input_maybe(editable.then_some(|text| proxy(ProxyMessage::User(text))));
-        let password = field(labels.password, self.proxy.password.expose())
-            .secure(true)
-            .on_input_maybe(
-                editable.then_some(|text: String| proxy(ProxyMessage::Password(Secret::new(text)))),
-            );
-        column![address, Row::new().push(user).push(password).spacing(8)]
-            .spacing(8)
+        let password = field(
+            &Focus::ProxyPassword,
+            labels.password,
+            self.proxy.password.expose(),
+        )
+        .secure(true)
+        .on_input_maybe(
+            editable.then_some(|text: String| proxy(ProxyMessage::Password(Secret::new(text)))),
+        );
+        let login = Row::new()
+            .push(ring(user, self.has_focus(Focus::ProxyUser)))
+            .push(ring(password, self.has_focus(Focus::ProxyPassword)));
+        column![ring(address, self.has_focus(Focus::ProxyAddress)), login]
             .width(Fill)
             .into()
     }
@@ -57,15 +63,16 @@ impl App {
     fn proxy_buttons(&self) -> Element<'_, Message> {
         Model::proxy_buttons(self)
             .into_iter()
-            .fold(Row::new().spacing(8), |row, button| {
+            .fold(Row::new(), |row, button| {
                 row.push(ring(
                     iced::widget::button(text(button.label).size(14))
                         .on_press_maybe(button.enabled.then(|| proxy(button.message)))
                         .padding([6, 14])
                         .style(theme::card_button(false)),
-                    button.focus.is_some_and(|focus| self.has_focus(focus)),
+                    self.has_focus(button.focus),
                 ))
             })
+            .wrap()
             .into()
     }
 }

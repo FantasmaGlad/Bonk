@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use bonk_core::write::Phase;
 
-use crate::model::{Effect, Effects, Focus, Message, Model, Nav, WriteState};
+use crate::model::{Effect, Effects, Focus, Message, Model, WriteState};
 use crate::stop::Job;
 use crate::vault::{VaultAction, VaultState};
 
@@ -334,29 +334,6 @@ impl Model {
                 "The stop has had no answer for two minutes. Close again to quit now: this drive will then have to be done again in full.",
                 "L'arrêt est sans réponse depuis deux minutes. Fermez de nouveau pour quitter maintenant : ce support sera alors à refaire en entier.",
             ),
-        }
-    }
-
-    pub(crate) fn navigate_closing(&mut self, nav: Nav) -> Option<Effects> {
-        match self.closing {
-            Closing::No => None,
-            Closing::Stopping { .. } => Some(Vec::new()),
-            Closing::Asked { .. } => {
-                let message = match (nav, &self.focus) {
-                    (Nav::Escape, _) => Message::KeepGoing,
-                    (Nav::Activate, Some(Focus::CancelAndClose)) => Message::CancelAndClose,
-                    (Nav::Activate, _) => Message::KeepGoing,
-                    (_, Some(Focus::KeepGoing)) => {
-                        self.focus = Some(Focus::CancelAndClose);
-                        return Some(Vec::new());
-                    }
-                    _ => {
-                        self.focus = Some(Focus::KeepGoing);
-                        return Some(Vec::new());
-                    }
-                };
-                Some(self.apply(message))
-            }
         }
     }
 }

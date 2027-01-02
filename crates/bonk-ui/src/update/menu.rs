@@ -2,20 +2,14 @@
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
 use crate::catalog;
-use crate::catalog::{CatalogState, ChoiceSource};
+use crate::catalog::{CatalogState, ChoiceSource, MenuKind};
 use crate::model::{Effects, Focus, Message, Model, WriteState};
 use crate::source::ImageSource;
 
 impl Model {
     pub(super) fn apply_menu(&mut self, message: Message) -> Effects {
-        if matches!(
-            message,
-            Message::MenuCategory(_)
-                | Message::MenuBase(_)
-                | Message::MenuSystem(_)
-                | Message::MenuArch(_)
-        ) {
-            self.focus = Some(Focus::Menu);
+        if let Some(focus) = focus_of(&message) {
+            self.focus = Some(focus);
         }
         match message {
             Message::RequestImage(id) => return self.request_image(id),
@@ -136,4 +130,16 @@ impl Model {
         }
         self.read_catalog()
     }
+}
+
+fn focus_of(message: &Message) -> Option<Focus> {
+    let filter = match message {
+        Message::MenuSearch(_) => return Some(Focus::MenuSearch),
+        Message::MenuCategory(_) => MenuKind::Category,
+        Message::MenuBase(_) => MenuKind::Base,
+        Message::MenuSystem(_) => MenuKind::System,
+        Message::MenuArch(_) => MenuKind::Arch,
+        _ => return None,
+    };
+    Some(Focus::MenuFilter(filter))
 }

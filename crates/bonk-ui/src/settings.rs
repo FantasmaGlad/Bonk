@@ -224,15 +224,11 @@ impl Model {
             Focus::All,
             Focus::Offline,
             Focus::IncognitoAtStart,
-            Focus::ProxyTest,
-            Focus::ProxySave,
         ]);
-        if self.proxy_pause_switch().is_some() {
-            order.push(Focus::ProxyPause);
+        if self.proxy_editable() {
+            order.extend([Focus::ProxyAddress, Focus::ProxyUser, Focus::ProxyPassword]);
         }
-        if self.proxy_removable() {
-            order.push(Focus::ProxyRemove);
-        }
+        order.extend(self.proxy_buttons().into_iter().map(|button| button.focus));
         order.extend([Focus::Notify, Focus::Privacy]);
         order
     }

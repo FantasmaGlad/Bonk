@@ -9,6 +9,7 @@ use bonk_ui::settings::{LangChoice, SettingsMessage};
 use crate::theme::{self, Glyph};
 
 use super::super::{App, Focus, Message};
+use super::stop;
 
 const WIDTH: f32 = 360.0;
 const GLYPH: f32 = 16.0;
@@ -51,12 +52,13 @@ impl App {
                 .width(GLYPH)
                 .height(GLYPH),
         ];
-        button(line.spacing(8).align_y(iced::Center))
+        let focused = self.has_focus(Focus::LanguageMenu);
+        let button = button(line.spacing(8).align_y(iced::Center))
             .on_press_maybe(usable.then_some(Message::Settings(SettingsMessage::ToggleLanguages)))
             .width(Fill)
             .padding([8, 12])
-            .style(theme::card(false, self.has_focus(Focus::LanguageMenu)))
-            .into()
+            .style(theme::card(false, focused));
+        stop(button, focused).into()
     }
 
     fn language(&self, choice: LangChoice) -> Element<'_, Message> {
@@ -69,7 +71,8 @@ impl App {
         } else {
             space().width(GLYPH).height(GLYPH).into()
         };
-        button(
+        let focused = self.has_focus(Focus::Language(choice));
+        let row = button(
             row![mark, text(self.language_label(choice)).size(14)]
                 .spacing(8)
                 .height(Fill)
@@ -79,10 +82,7 @@ impl App {
         .width(Fill)
         .height(ROW)
         .padding([0, 8])
-        .style(theme::menu_row(
-            chosen,
-            self.has_focus(Focus::Language(choice)),
-        ))
-        .into()
+        .style(theme::menu_row(chosen, focused));
+        stop(row, focused).into()
     }
 }
