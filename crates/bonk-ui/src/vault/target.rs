@@ -7,6 +7,7 @@ use super::{VaultAction, VaultState, VaultWords};
 use crate::hold::Hold;
 use crate::model::{Model, WriteState};
 use crate::recap;
+use crate::update::medium;
 
 impl Model {
     pub(super) fn remember_vault_disk(&mut self, id: &str) {
@@ -16,11 +17,21 @@ impl Model {
     }
 
     pub(crate) fn follow_selection(&mut self) {
-        let shown = |id: &str| self.selected.as_deref() == Some(id) && self.is_target(id);
+        let shown = |id: &str| {
+            self.selected.as_deref() == Some(id) && self.is_target(id) && !self.vault_swapped(id)
+        };
         let lost = !self.vault.stands() && self.vault.disk_id().is_some_and(|id| !shown(id));
         if lost {
             self.vault = VaultState::Closed;
+            self.vault_pick = None;
         }
+    }
+
+    fn vault_swapped(&self, id: &str) -> bool {
+        let of = |disk: &&Disk| disk.id == id;
+        let read = self.vault_disk.as_ref().filter(of);
+        let listed = self.disks.iter().find(of);
+        matches!((read, listed), (Some(read), Some(listed)) if medium(read) != medium(listed))
     }
 
     #[must_use]

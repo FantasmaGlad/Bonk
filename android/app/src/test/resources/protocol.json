@@ -94,6 +94,192 @@
       "size_bytes": null
     }
   ],
+  "held": [
+    {
+      "browse": null,
+      "burners": null,
+      "catalog_button": "Catalogue",
+      "disks": [
+        {
+          "badge": "PROPOSÉ",
+          "details": [],
+          "details_button": "Détails techniques",
+          "device": "/dev/bus/usb/001/002",
+          "facts": "32,0 Go   USB",
+          "id": "usb-S1-001-002",
+          "model": "UDisk",
+          "selected": true,
+          "state": "proposé"
+        }
+      ],
+      "empty": "Aucun disque proposé. Branchez une clé USB ou une carte SD avec un adaptateur.",
+      "incognito": {
+        "available": false,
+        "label": "Incognito : aucun Tor en marche. Lancez Orbot.",
+        "link": "orbot.app",
+        "note": null,
+        "on": false
+      },
+      "lang": "fr",
+      "notice": null,
+      "panel": {
+        "advanced": false,
+        "advanced_button": "Autre image ou options...",
+        "anyway": null,
+        "boot_line": null,
+        "button": "Écrire et effacer ce disque (dans 3 s)",
+        "enabled": false,
+        "hash": "",
+        "hash_hint": "Empreinte SHA-256 (exigée pour une adresse)",
+        "image": "/x.iso",
+        "image_hint": "Adresse https:// de l'image",
+        "image_line": "Image : x.iso",
+        "kind": "draft",
+        "mbr": true,
+        "mbr_label": "Clé Windows : table MBR, démarre en BIOS et en UEFI jusqu'à 2 Tio (décochée : GPT, UEFI seul)",
+        "menu": {
+          "line": "Lecture de la liste des systèmes...",
+          "ready": false
+        },
+        "pick": "Choisir l'image...",
+        "raw": false,
+        "raw_label": "Écrire les octets tels quels, sans refuser une image non amorçable",
+        "refusal": "Une image se télécharge : l'écriture attend sa fin.",
+        "summary": "Disque effacé : UDisk, 32,0 Go",
+        "title": "ÉCRIRE UNE IMAGE SUR CE DISQUE",
+        "vault_button": "Utiliser comme coffre (plusieurs images ISO)...",
+        "vault_enabled": false,
+        "warning": "Toutes les données de ce disque seront effacées. Cette action est irréversible."
+      },
+      "running": false,
+      "settings": null,
+      "settings_button": "Paramètres",
+      "status": "1 disque(s) affiché(s) sur 1 détecté(s). Actualisation automatique toutes les 2 s.",
+      "vault": null
+    },
+    {
+      "browse": null,
+      "burners": null,
+      "catalog_button": "Catalogue",
+      "disks": [
+        {
+          "badge": "PROPOSÉ",
+          "details": [],
+          "details_button": "Détails techniques",
+          "device": "/dev/bus/usb/001/002",
+          "facts": "32,0 Go   USB",
+          "id": "usb-S1-001-002",
+          "model": "UDisk",
+          "selected": true,
+          "state": "proposé"
+        }
+      ],
+      "empty": "Aucun disque proposé. Branchez une clé USB ou une carte SD avec un adaptateur.",
+      "incognito": {
+        "available": false,
+        "label": "Incognito : aucun Tor en marche. Lancez Orbot.",
+        "link": "orbot.app",
+        "note": null,
+        "on": false
+      },
+      "lang": "fr",
+      "notice": null,
+      "panel": null,
+      "running": false,
+      "settings": null,
+      "settings_button": "Paramètres",
+      "status": "1 disque(s) affiché(s) sur 1 détecté(s). Actualisation automatique toutes les 2 s.",
+      "vault": {
+        "busy": false,
+        "buttons": [
+          {
+            "action": "confirm",
+            "enabled": false,
+            "label": "Effacer et préparer (dans 3 s)",
+            "primary": true
+          },
+          {
+            "action": "back",
+            "enabled": true,
+            "label": "Annuler",
+            "primary": false
+          }
+        ],
+        "disk_id": "usb-S1-001-002",
+        "fraction": null,
+        "images": [],
+        "lines": [
+          "Disque : UDisk, 32,0 Go",
+          "UDisk  série S1  32,0 Go  0 partition(s)"
+        ],
+        "note": "Une image se télécharge : l'écriture attend sa fin.",
+        "stands": false,
+        "title": "COFFRE : PLUSIEURS IMAGES ISO SUR UNE CLÉ",
+        "warning": "Toutes les données de ce disque seront effacées. Cette action est irréversible."
+      }
+    },
+    {
+      "browse": null,
+      "burners": {
+        "cards": [
+          {
+            "badge": "GRAVEUR",
+            "details": [],
+            "details_button": "Détails techniques",
+            "device": "/dev/bus/usb/001/004",
+            "facts": "CD, DVD   USB",
+            "id": "usb-001-004",
+            "model": "HL-DT-ST DVDRAM GP65NB60",
+            "selected": true,
+            "state": "Disque : CD-R, vierge"
+          }
+        ],
+        "heading": "GRAVEURS"
+      },
+      "catalog_button": "Catalogue",
+      "disks": [],
+      "empty": "Aucun disque proposé. Branchez une clé USB ou une carte SD avec un adaptateur.",
+      "incognito": {
+        "available": false,
+        "label": "Incognito : aucun Tor en marche. Lancez Orbot.",
+        "link": "orbot.app",
+        "note": null,
+        "on": false
+      },
+      "lang": "fr",
+      "notice": null,
+      "panel": {
+        "advanced": false,
+        "advanced_button": "Autre image ou options...",
+        "button": "Graver ce disque",
+        "disc_line": "Disque : CD-R, vierge",
+        "drive_line": "Graveur : HL-DT-ST DVDRAM GP65NB60",
+        "enabled": false,
+        "erase": false,
+        "erase_label": "Effacer un disque réinscriptible qui contient des données, puis graver",
+        "hash": "",
+        "hash_hint": "Empreinte SHA-256 du fichier (facultative)",
+        "image_line": "Image : x.iso",
+        "kind": "burn_draft",
+        "menu": {
+          "line": "Lecture de la liste des systèmes...",
+          "ready": false
+        },
+        "options": null,
+        "pick": "Choisir l'image...",
+        "refusal": "La vitesse est un nombre entier, 4 pour 4x.",
+        "title": "GRAVER UNE IMAGE SUR LE DISQUE DE CE GRAVEUR",
+        "warnings": [
+          "Un disque inscriptible une seule fois ne se grave qu'une fois : une gravure interrompue le rend inutilisable."
+        ]
+      },
+      "running": false,
+      "settings": null,
+      "settings_button": "Paramètres",
+      "status": "0 disque(s) affiché(s) sur 0 détecté(s). Actualisation automatique toutes les 2 s.",
+      "vault": null
+    }
+  ],
   "messages": [
     {
       "disks": [

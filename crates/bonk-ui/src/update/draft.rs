@@ -20,7 +20,10 @@ impl Model {
                 let (path, name) = (path.clone(), name.clone());
                 return self.on_file_chosen(Some(ImageSource::Device { path, name }));
             }
-            Message::ImageSubmitted => Focus::Action,
+            Message::ImageSubmitted => {
+                self.restart_delay();
+                Focus::Action
+            }
             _ => return Vec::new(),
         };
         self.focus = Some(focus);

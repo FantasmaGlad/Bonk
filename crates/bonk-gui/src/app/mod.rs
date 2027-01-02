@@ -319,7 +319,7 @@ impl App {
                 _ => None,
             }),
         ];
-        if matches!(self.write, WriteState::Draft { .. }) {
+        if self.counts_down() {
             subscriptions
                 .push(iced::time::every(Duration::from_millis(500)).map(|_| Message::Clock));
         }

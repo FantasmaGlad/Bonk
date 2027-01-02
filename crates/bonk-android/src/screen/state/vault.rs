@@ -119,7 +119,7 @@ fn vault_confirming(model: &Model) -> VaultBody {
     let asked = model.vault_confirmation();
     let mut buttons = Vec::new();
     if let Some(asked) = &asked {
-        buttons.push(held_button(asked.button, "confirm", true, asked.allowed));
+        buttons.push(held_button(&asked.button, "confirm", true, asked.allowed));
     }
     let cancel = model.lang.pick("Cancel", "Annuler");
     buttons.push(vault_button(cancel, "back", false));

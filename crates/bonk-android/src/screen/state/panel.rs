@@ -52,16 +52,7 @@ pub(super) fn pick_label(lang: bonk_hal::Lang) -> &'static str {
 }
 
 pub(super) fn advanced_button(model: &Model) -> &'static str {
-    if model.advanced {
-        model.lang.pick(
-            "Hide the manual image and options",
-            "Masquer l'image manuelle et les options",
-        )
-    } else {
-        model
-            .lang
-            .pick("Other image or options...", "Autre image ou options...")
-    }
+    text::options_button(model.lang, model.advanced)
 }
 
 fn draft_state(model: &Model) -> Value {

@@ -140,6 +140,52 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    fn cut_by_a_change_of_route() -> std::io::Result<()> {
+        use std::io::Read;
+
+        let server = std::net::TcpListener::bind("127.0.0.1:0")?;
+        let logo = format!("http://{}/debian.png", server.local_addr()?);
+        let reading = std::thread::spawn(move || bonk_catalog::fetch_bytes(&logo).is_ok());
+        let (mut stream, _) = server.accept()?;
+        assert!(stream.read(&mut [0; 16])? > 0);
+        let mut model = bonk_ui::model::Model {
+            offline: true,
+            ..bonk_ui::model::Model::default()
+        };
+        crate::incognito::follow_route(&mut model);
+        assert_eq!(reading.join().ok(), Some(false));
+        Ok(())
+    }
+
+    #[test]
+    fn a_read_cut_by_a_change_of_route_is_not_a_failure() -> std::io::Result<()> {
+        let output = std::process::Command::new(std::env::current_exe()?)
+            .args(["--ignored", "--exact", "catalog::tests::cut_in_its_process"])
+            .output()?;
+        let told = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && told.contains("1 passed"),
+            "{told}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "closes every connection of its process: run alone by the test above"]
+    fn cut_in_its_process() {
+        let dir = std::env::temp_dir().join(format!("bonk-android-cut-{}", std::process::id()));
+        let before = crate::incognito::stops();
+        let cut = |_: &str, _: u64, _: Caches| {
+            if crate::incognito::stops() == before {
+                cut_by_a_change_of_route().map_err(|error| error.to_string())?;
+            }
+            Err("the connection was closed".to_owned())
+        };
+        assert_eq!(load(&dir.to_string_lossy(), &cut), Ok(()));
+        assert_eq!(crate::incognito::stops(), before + 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn the_app_learns_why_the_copy_is_shown() -> Result<(), serde_json::Error> {
         for reason in [

@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use bonk_hal::Disk;
 use iced::Element;
-use iced::widget::{button, checkbox, column, container, row, text, text_input};
+use iced::widget::{button, checkbox, column, container, row, text};
 
 use crate::theme;
 use bonk_ui::errors::technical;
@@ -14,6 +14,7 @@ use bonk_ui::text as phrases;
 
 use super::super::catalog::{CatalogState, find_url};
 use super::super::{App, Focus, Message, VaultMessage, WriteState};
+use super::field::field;
 use super::menu::{menu_button, menu_list};
 use super::{boxed, reason, ring, warning};
 
@@ -119,15 +120,7 @@ impl App {
     }
 
     fn advanced_button(&self) -> Element<'_, Message> {
-        let lang = self.lang;
-        let label = if self.advanced {
-            lang.pick(
-                "Hide the manual image and options",
-                "Masquer l'image manuelle et les options",
-            )
-        } else {
-            lang.pick("Other image or options...", "Autre image ou options...")
-        };
+        let label = phrases::options_button(self.lang, self.advanced);
         ring(
             button(text(label).size(13))
                 .on_press(Message::ToggleAdvanced)
@@ -215,12 +208,9 @@ impl App {
         let lang = self.lang;
         row![
             ring(
-                text_input(hint, image)
+                field(hint, image)
                     .on_input(Message::ImageInput)
-                    .on_submit(Message::ImageSubmitted)
-                    .padding(8)
-                    .size(14)
-                    .style(theme::input_style),
+                    .on_submit(Message::ImageSubmitted),
                 self.has_focus(Focus::Image),
             ),
             ring(
@@ -238,11 +228,7 @@ impl App {
 
     pub(super) fn hash_input<'a>(&'a self, hash: &'a str, hint: &'a str) -> Element<'a, Message> {
         ring(
-            text_input(hint, hash)
-                .on_input(Message::HashInput)
-                .padding(8)
-                .size(14)
-                .style(theme::input_style),
+            field(hint, hash).on_input(Message::HashInput),
             self.has_focus(Focus::Hash),
         )
     }

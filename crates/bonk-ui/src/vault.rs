@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
 use std::path::PathBuf;
+use std::time::Instant;
 
 use bonk_core::write::Phase;
 
@@ -61,6 +62,7 @@ pub enum VaultState {
         disk_id: String,
         action: VaultAction,
         iso: Option<String>,
+        asked: Instant,
     },
     Ready {
         disk_id: String,
@@ -93,6 +95,17 @@ impl VaultState {
     #[must_use]
     pub fn stands(&self) -> bool {
         matches!(self, Self::Busy { .. } | Self::Finished { .. })
+    }
+
+    #[must_use]
+    pub fn reads(&self) -> bool {
+        matches!(
+            self,
+            Self::Busy {
+                action: VaultAction::List,
+                ..
+            }
+        )
     }
 
     #[must_use]
@@ -206,6 +219,7 @@ impl Model {
                         disk_id: disk_id.clone(),
                         action: VaultAction::Prepare,
                         iso: None,
+                        asked: Instant::now(),
                     };
                 }
                 Vec::new()
@@ -215,22 +229,30 @@ impl Model {
                 if matches!(self.vault, VaultState::Ready { .. })
                     && self.vault_allows(VaultAction::Add) =>
             {
+                self.vault_pick = self.vault.disk_id().map(str::to_owned);
                 vec![Effect::PickVaultIso]
             }
-            VaultMessage::Picked(Some(path)) => {
-                self.on_ready_vault(VaultAction::Add, Some(&path.display().to_string()))
-            }
+            VaultMessage::Picked(path) => self.on_vault_image(path),
             VaultMessage::Update => self.on_ready_vault(VaultAction::Update, None),
             VaultMessage::Cancel => match &self.vault {
                 VaultState::Busy { pid: Some(pid), .. } => vec![Effect::CancelWrite(*pid)],
                 _ => Vec::new(),
             },
             VaultMessage::Event(event) => self.on_vault_event(event),
-            VaultMessage::Close
-            | VaultMessage::Prepare
-            | VaultMessage::Browse
-            | VaultMessage::Picked(None) => Vec::new(),
+            VaultMessage::Close | VaultMessage::Prepare | VaultMessage::Browse => Vec::new(),
         }
+    }
+
+    fn on_vault_image(&mut self, path: Option<PathBuf>) -> Effects {
+        let asked_by = self.vault_pick.take();
+        let Some(path) = path else {
+            return Vec::new();
+        };
+        if asked_by.is_none() || asked_by.as_deref() != self.vault.disk_id() {
+            log::info!(target: "bonk::gui", "image left aside: its vault is closed");
+            return Vec::new();
+        }
+        self.on_ready_vault(VaultAction::Add, Some(&path.display().to_string()))
     }
 
     fn back_to_the_vault(&mut self) -> Effects {
@@ -260,6 +282,7 @@ impl Model {
                 disk_id,
                 action,
                 iso: iso.map(str::to_owned),
+                asked: Instant::now(),
             };
             return Vec::new();
         }
@@ -289,6 +312,7 @@ impl Model {
                 ..
             } => (*phase, *done, *total, *rate) = (Some(p), d, t, r),
             Event::Finished(outcome) => {
+                let repartitioned = *action == VaultAction::Prepare;
                 let disk_id = disk_id.clone();
                 log::info!(target: "bonk::gui", outcome = format!("{outcome:?}").as_str(); "vault command finished");
                 self.vault = match (*action, outcome) {
@@ -303,6 +327,9 @@ impl Model {
                     (_, outcome) => VaultState::Finished { disk_id, outcome },
                 };
                 self.follow_selection();
+                if repartitioned {
+                    return self.reload();
+                }
             }
         }
         Vec::new()
@@ -315,6 +342,7 @@ impl Model {
                 disk_id,
                 action,
                 iso,
+                ..
             } => (*action, disk_id, iso.as_deref()),
             VaultState::Ready { disk_id, .. } => (VaultAction::Add, disk_id, Some("<image.iso>")),
             VaultState::Busy {

@@ -4,6 +4,7 @@
 use bonk_hal::Lang;
 
 use crate::model::{Model, WRITE_DELAY, WriteState};
+use crate::text::options_button;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Hold {
@@ -11,11 +12,12 @@ pub enum Hold {
     Vault,
     Download,
     Address(&'static str),
-    Hash,
+    Hash { shown: bool },
     Burn(String),
     Image,
     Delay,
     Writing,
+    Reading,
     OtherDownload,
 }
 
@@ -33,7 +35,8 @@ impl Hold {
                 "Une image se télécharge : l'écriture attend sa fin.",
             ),
             Self::Address(reason) => reason,
-            Self::Hash => lang.pick(
+            Self::Hash { shown: false } => return Some(hidden_hash(lang)),
+            Self::Hash { shown: true } => lang.pick(
                 "A web address needs its SHA-256 hash, in the field above.",
                 "Une adresse web demande son empreinte SHA-256, dans le champ au-dessus.",
             ),
@@ -42,12 +45,28 @@ impl Hold {
                 "A drive is being written: the download waits for it to end.",
                 "Une écriture est en cours : le téléchargement attend sa fin.",
             ),
+            Self::Reading => lang.pick(
+                "A vault is being read: the download waits for it to end.",
+                "Un coffre est en cours de lecture : le téléchargement attend sa fin.",
+            ),
             Self::OtherDownload => lang.pick(
-                "Another image is downloading.",
-                "Une autre image se télécharge.",
+                "An image is downloading: the next one waits for it to end.",
+                "Une image se télécharge : la suivante attend sa fin.",
             ),
         };
         Some(line.to_owned())
+    }
+}
+
+fn hidden_hash(lang: Lang) -> String {
+    let button = options_button(lang, false);
+    match lang {
+        Lang::En => {
+            format!("A web address needs its SHA-256 hash, in the field behind \"{button}\".")
+        }
+        Lang::Fr => format!(
+            "Une adresse web demande son empreinte SHA-256, dans le champ derrière « {button} »."
+        ),
     }
 }
 
@@ -93,7 +112,9 @@ impl Model {
         } else if self.refuses_draft() {
             Some(Hold::Address(self.address_refusal()))
         } else {
-            (is_web_address(image) && hash.trim().is_empty()).then_some(Hold::Hash)
+            (is_web_address(image) && hash.trim().is_empty()).then_some(Hold::Hash {
+                shown: self.advanced,
+            })
         }
     }
 
@@ -110,7 +131,9 @@ impl Model {
     #[must_use]
     pub fn download_hold(&self) -> Option<Hold> {
         let writing = matches!(self.write, WriteState::Running { .. }) || self.vault.is_busy();
-        if self.one_task && writing {
+        if self.one_task && self.vault.reads() {
+            Some(Hold::Reading)
+        } else if self.one_task && writing {
             Some(Hold::Writing)
         } else if self.downloading() {
             Some(Hold::OtherDownload)

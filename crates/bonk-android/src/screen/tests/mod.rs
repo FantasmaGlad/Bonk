@@ -39,6 +39,11 @@ fn android() -> Model {
     }
 }
 
+#[test]
+fn the_model_of_the_app_does_one_task_at_a_time() {
+    assert!(lock(&MODEL).one_task);
+}
+
 fn loaded() -> Model {
     let mut model = Model {
         auto_select: true,

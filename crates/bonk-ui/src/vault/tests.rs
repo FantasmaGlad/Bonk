@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::event::parse_line;
-use crate::model::WriteState;
+use crate::model::{WRITE_DELAY, WriteState};
 
 fn model_on(disk: &str) -> Model {
     Model {
@@ -57,12 +57,15 @@ fn disk_without_a_vault_is_prepared_in_two_steps() {
         model.vault_equivalent().as_deref(),
         Some("bonk vault init usb-a --yes")
     );
+    assert_eq!(model.apply_vault(VaultMessage::Confirm), [], "too early");
+    if let VaultState::Confirming { asked, .. } = &mut model.vault {
+        *asked -= WRITE_DELAY;
+    }
     let effects = model.apply_vault(VaultMessage::Confirm);
     assert!(matches!(&effects[..], [Effect::RunVault(args)] if args[1] == "init"));
-    finish(
-        &mut model,
-        r#"{"event":"result","vault_label":"BonkVault","verified":true}"#,
-    );
+    let ended = parse_line(r#"{"event":"result","vault_label":"BonkVault","verified":true}"#);
+    let effects = model.apply_vault(VaultMessage::Event(ended.expect("line parsed")));
+    assert!(effects.contains(&Effect::Enumerate), "{effects:?}");
     assert!(matches!(
         model.vault,
         VaultState::Finished {
@@ -87,6 +90,7 @@ fn offline_neither_prepares_nor_updates_grub() {
         disk_id: "usb-a".to_owned(),
         action: VaultAction::Prepare,
         iso: None,
+        asked: Instant::now() - WRITE_DELAY,
     };
     assert!(model.apply_vault(VaultMessage::Confirm).is_empty());
     model.vault = VaultState::Ready {
@@ -94,6 +98,7 @@ fn offline_neither_prepares_nor_updates_grub() {
         images: Vec::new(),
     };
     assert!(model.apply_vault(VaultMessage::Update).is_empty());
+    let _ = model.apply_vault(VaultMessage::Browse);
     let effects = model.apply_vault(VaultMessage::Picked(Some(PathBuf::from("/isos/arch.iso"))));
     assert!(matches!(&effects[..], [Effect::RunVault(args)] if args[1] == "add"));
 }

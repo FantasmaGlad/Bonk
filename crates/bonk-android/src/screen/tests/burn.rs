@@ -28,15 +28,19 @@ fn with_burner() -> Model {
     model
 }
 
-pub(super) fn chosen() -> Model {
-    let mut model = with_burner();
-    let _ = model.update(Message::Select(BURNER.to_owned()));
-    let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
+fn age(model: &mut Model) {
     if let WriteState::Draft { chosen, .. } = &mut model.write {
         *chosen = Instant::now()
             .checked_sub(Duration::from_secs(4))
             .unwrap_or(*chosen);
     }
+}
+
+pub(super) fn chosen() -> Model {
+    let mut model = with_burner();
+    let _ = model.update(Message::Select(BURNER.to_owned()));
+    let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
+    age(&mut model);
     model
 }
 
@@ -214,6 +218,8 @@ fn a_test_burn_is_refused_until_the_disc_takes_one() {
         &[json!({"type": "burners", "burners": [probe()]})],
     );
     assert_eq!(state(&model)["panel"]["refusal"], Value::Null);
+    assert_eq!(state(&model)["panel"]["enabled"], false, "another disc");
+    age(&mut model);
     assert_eq!(state(&model)["panel"]["enabled"], true);
 }
 

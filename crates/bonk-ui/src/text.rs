@@ -15,6 +15,26 @@ pub fn seconds_left(elapsed: Duration) -> u64 {
 }
 
 #[must_use]
+pub fn after_delay(lang: Lang, label: &str, elapsed: Duration) -> String {
+    match seconds_left(elapsed) {
+        0 => label.to_owned(),
+        left => format!("{label} ({} {left} s)", lang.pick("in", "dans")),
+    }
+}
+
+#[must_use]
+pub fn options_button(lang: Lang, open: bool) -> &'static str {
+    if open {
+        lang.pick(
+            "Hide the manual image and options",
+            "Masquer l'image manuelle et les options",
+        )
+    } else {
+        lang.pick("Other image or options...", "Autre image ou options...")
+    }
+}
+
+#[must_use]
 pub fn write_button(lang: Lang, elapsed: Duration, image_empty: bool) -> String {
     if image_empty {
         lang.pick(
@@ -22,15 +42,9 @@ pub fn write_button(lang: Lang, elapsed: Duration, image_empty: bool) -> String 
             "Écrire et effacer ce disque (choisir une image)",
         )
         .to_owned()
-    } else if elapsed < WRITE_DELAY {
-        let remaining = seconds_left(elapsed);
-        match lang {
-            Lang::En => format!("Write and erase this disk (in {remaining} s)"),
-            Lang::Fr => format!("Écrire et effacer ce disque (dans {remaining} s)"),
-        }
     } else {
-        lang.pick("Write and erase this disk", "Écrire et effacer ce disque")
-            .to_owned()
+        let label = lang.pick("Write and erase this disk", "Écrire et effacer ce disque");
+        after_delay(lang, label, elapsed)
     }
 }
 

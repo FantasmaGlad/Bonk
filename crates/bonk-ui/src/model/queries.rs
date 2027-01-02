@@ -145,7 +145,13 @@ impl Model {
             !self.disks.iter().any(|disk| disk.id == id) && self.drive(id).is_none()
         });
         if lost {
-            self.selected = None;
+            self.lose_selection();
+        }
+    }
+
+    pub(crate) fn lose_selection(&mut self) {
+        if self.selected.take().is_some() {
+            self.auto_select = false;
         }
     }
 

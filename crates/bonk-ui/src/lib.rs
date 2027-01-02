@@ -5,6 +5,7 @@ pub mod browse;
 pub mod burn;
 pub mod catalog;
 pub mod command;
+mod delay;
 pub mod disk;
 pub mod errors;
 pub mod event;

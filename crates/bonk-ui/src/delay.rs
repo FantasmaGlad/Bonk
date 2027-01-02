@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 FantasmaGlad
+
+use std::time::{Duration, Instant};
+
+use crate::model::{Model, WRITE_DELAY, WriteState};
+use crate::settings::Screen;
+use crate::text;
+use crate::vault::VaultState;
+
+#[derive(PartialEq, Eq)]
+pub(crate) struct Layout {
+    screen: Screen,
+    draft: bool,
+    active_vault: bool,
+    details: bool,
+    menu: bool,
+}
+
+impl Model {
+    pub(crate) fn layout(&self) -> Layout {
+        Layout {
+            screen: self.screen,
+            draft: self.draft_shown(),
+            active_vault: self.vault.stands(),
+            details: self.details,
+            menu: self.menu_open,
+        }
+    }
+
+    pub(crate) fn restart_delay(&mut self) {
+        let now = Instant::now();
+        if let WriteState::Draft { chosen, .. } = &mut self.write {
+            *chosen = now;
+        }
+        if let VaultState::Confirming { asked, .. } = &mut self.vault {
+            *asked = now;
+        }
+    }
+
+    #[must_use]
+    pub fn counts_down(&self) -> bool {
+        matches!(self.write, WriteState::Draft { .. })
+            || matches!(self.vault, VaultState::Confirming { .. })
+            || self.just_removed()
+    }
+
+    pub(crate) fn just_removed(&self) -> bool {
+        self.library
+            .removed
+            .is_some_and(|removed| removed.elapsed() < WRITE_DELAY)
+    }
+
+    #[must_use]
+    pub fn internal_button(&self) -> String {
+        let elapsed = match &self.write {
+            WriteState::Draft { chosen, .. } => chosen.elapsed(),
+            _ => Duration::ZERO,
+        };
+        let label = self
+            .lang
+            .pick("Erase this internal disk", "Effacer ce disque interne");
+        text::after_delay(self.lang, label, elapsed)
+    }
+}
+
+#[cfg(test)]
+mod tests;

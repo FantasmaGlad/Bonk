@@ -10,6 +10,8 @@ mod menu;
 mod tests;
 mod write;
 
+pub(crate) use disks::medium;
+
 impl Model {
     pub fn apply(&mut self, message: Message) -> Effects {
         match message {
@@ -20,6 +22,11 @@ impl Model {
             Message::Loaded(Ok(disks)) => self.on_disks_loaded(disks),
             Message::Loaded(Err(error)) => self.on_detection_failed(error),
             Message::Nav(nav) => self.navigate(nav),
+            Message::FieldSubmitted => Vec::new(),
+            Message::FilterOpened => {
+                self.focus = None;
+                Vec::new()
+            }
             Message::Copy => {
                 self.focus = Some(Focus::Copy);
                 vec![Effect::Copy(self.equivalents().join("\n"))]

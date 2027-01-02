@@ -139,6 +139,28 @@ fn a_drive_that_left_loses_the_selection_and_a_disk_refresh_keeps_it() {
 }
 
 #[test]
+fn another_disc_in_the_same_drive_starts_the_delay_again() {
+    let detected = |disc: Option<InsertedDisc>| {
+        let mut burner = drive(BURNER, &["CD-R", "CD-RW"]);
+        burner.disc = disc;
+        Message::Burn(BurnMessage::Drives(Ok(vec![burner, drive(READER, &[])])))
+    };
+    let first = drive(BURNER, &[]).disc;
+    let named = first.clone().map(|disc| InsertedDisc {
+        volume: Some("PHOTOS".to_owned()),
+        ..disc
+    });
+    let mut model = chosen("/x.iso", "");
+    let _ = model.update(detected(first));
+    assert!(model.write_ready(), "the same disc");
+    for swapped in [named, None] {
+        let mut model = chosen("/x.iso", "");
+        let _ = model.update(detected(swapped.clone()));
+        assert_eq!(model.update(Message::StartWrite), [], "{swapped:?}");
+    }
+}
+
+#[test]
 fn a_file_is_burned_with_its_hash_and_the_erase_option() {
     let hash = "cd".repeat(32);
     let mut model = chosen("/home/u/My images/x.iso", &hash);

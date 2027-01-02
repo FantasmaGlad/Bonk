@@ -16,7 +16,7 @@ use super::super::{App, Message, VaultMessage, VaultState};
 use super::{boxed, reason, warning};
 
 fn action_button<'a>(
-    label: &'a str,
+    label: impl text::IntoFragment<'a>,
     message: Option<VaultMessage>,
     primary: bool,
 ) -> Element<'a, Message> {
