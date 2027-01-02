@@ -14,9 +14,10 @@ use bonk_ui::catalog::{CatalogState, System};
 use crate::app::view::menu::sized_logo;
 use crate::theme;
 
+use super::super::navigation::SCREEN;
 use super::super::{App, Focus, Message};
 use super::field::field;
-use super::{beside_the_scrollbar, ring};
+use super::{beside_the_scrollbar, ring, stop};
 
 const CARD_WIDTH: f32 = 168.0;
 const CARD_LOGO: f32 = 48.0;
@@ -55,6 +56,7 @@ impl App {
         let lang = self.lang;
         let search = ring(
             field(
+                &Focus::CatalogSearch,
                 lang.pick(
                     "Search: Ubuntu, Fedora, Windows…",
                     "Rechercher : Ubuntu, Fedora, Windows…",
@@ -79,6 +81,7 @@ impl App {
                     .wrap()
                     .vertical_spacing(12),
             )
+            .id(SCREEN)
             .height(Fill)
             .into()
         };
@@ -96,14 +99,14 @@ impl App {
         ]
         .spacing(6);
         let focused = self.has_focus(Focus::System(system.name.clone()));
-        button(content)
+        let card = button(content)
             .on_press(Message::Browse(BrowseMessage::OpenSystem(
                 system.name.clone(),
             )))
             .width(Length::Fixed(CARD_WIDTH))
             .padding(12)
-            .style(theme::card(false, focused))
-            .into()
+            .style(theme::card(false, focused));
+        stop(card, focused).into()
     }
 }
 

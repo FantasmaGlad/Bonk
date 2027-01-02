@@ -11,11 +11,12 @@ use crate::theme;
 use bonk_ui::errors::technical;
 use bonk_ui::recap;
 use bonk_ui::text as phrases;
+use bonk_ui::vault::VaultButton;
 
 use super::super::catalog::{CatalogState, find_url};
-use super::super::{App, Focus, Message, VaultMessage, WriteState};
+use super::super::{App, Focus, Message, WriteState};
 use super::field::field;
-use super::menu::{menu_button, menu_list};
+use super::menu::menu_button;
 use super::steady::steady;
 use super::{boxed, reason, ring, warning};
 
@@ -54,8 +55,10 @@ impl App {
         if self.advanced {
             panel = panel.push(self.manual_options(image, hash, raw, mbr));
         }
-        panel = panel.extend(self.vault_button(disk));
-        panel.push(self.recap(disk, image, chosen)).into()
+        panel
+            .push(self.vault_button(VaultButton::Open))
+            .push(self.recap(disk, image, chosen))
+            .into()
     }
 
     pub(super) fn image_choice<'a>(&'a self, image: &'a str) -> Vec<Element<'a, Message>> {
@@ -78,7 +81,7 @@ impl App {
             ));
         }
         if let (CatalogState::Ready(systems), true) = (&self.catalog, self.menu_open) {
-            parts.push(menu_list(&self.model, systems, self.menu_index));
+            parts.push(self.menu_list(systems));
         }
         parts.extend(self.catalog_note(image));
         parts.push(self.advanced_button());
@@ -129,18 +132,6 @@ impl App {
                 .style(theme::card_button(false)),
             self.has_focus(Focus::Advanced),
         )
-    }
-
-    fn vault_button(&self, disk: &Disk) -> Option<Element<'_, Message>> {
-        let open = self.vault.disk_id().is_some_and(|id| id == disk.id);
-        let free = self.vault_hold().is_none();
-        (!open).then(|| {
-            button(text(bonk_ui::vault::VaultWords::new(self.lang).open).size(13))
-                .on_press_maybe(free.then_some(Message::Vault(VaultMessage::Open)))
-                .padding([4, 10])
-                .style(theme::card_button(false))
-                .into()
-        })
     }
 
     fn recap<'a>(
@@ -212,7 +203,7 @@ impl App {
         let lang = self.lang;
         row![
             ring(
-                field(hint, image)
+                field(&Focus::Image, hint, image)
                     .on_input(Message::ImageInput)
                     .on_submit(Message::ImageSubmitted),
                 self.has_focus(Focus::Image),
@@ -232,7 +223,7 @@ impl App {
 
     pub(super) fn hash_input<'a>(&'a self, hash: &'a str, hint: &'a str) -> Element<'a, Message> {
         ring(
-            field(hint, hash).on_input(Message::HashInput),
+            field(&Focus::Hash, hint, hash).on_input(Message::HashInput),
             self.has_focus(Focus::Hash),
         )
     }

@@ -5,6 +5,7 @@ use bonk_catalog::search::Support;
 use bonk_hal::Lang;
 
 use crate::catalog::System;
+use crate::filter_list::FilterList;
 use crate::terms::Terms;
 
 use super::{BrowseFilter, BrowseMessage, desktop_label, media_label, options};
@@ -56,32 +57,6 @@ impl FilterKind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FilterList {
-    pub kind: FilterKind,
-    pub all: &'static str,
-    pub entries: Vec<(String, String)>,
-    pub chosen: Option<String>,
-}
-
-impl FilterList {
-    #[must_use]
-    pub fn label_of(&self, id: &str) -> Option<&str> {
-        self.entries
-            .iter()
-            .find(|(known, _)| known == id)
-            .map(|(_, label)| label.as_str())
-    }
-
-    #[must_use]
-    pub fn id_of(&self, label: &str) -> Option<String> {
-        self.entries
-            .iter()
-            .find(|(_, known)| known == label)
-            .map(|(id, _)| id.clone())
-    }
-}
-
 #[must_use]
 pub fn filter_lists(
     systems: &[System],
@@ -89,7 +64,7 @@ pub fn filter_lists(
     filter: &BrowseFilter,
     support: Option<Support>,
     lang: Lang,
-) -> Vec<FilterList> {
+) -> Vec<FilterList<FilterKind>> {
     let mut lists = Vec::from(kind_lists(systems, terms, filter, lang));
     lists.extend(support.map(|support| FilterList {
         kind: FilterKind::Support,
@@ -112,7 +87,7 @@ fn kind_lists(
     terms: &Terms,
     filter: &BrowseFilter,
     lang: Lang,
-) -> [FilterList; 4] {
+) -> [FilterList<FilterKind>; 4] {
     let offered = options(systems, terms);
     let (uses, bases) = (terms.uses(), terms.bases());
     FilterKind::ALL.map(|kind| {

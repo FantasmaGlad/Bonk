@@ -52,7 +52,7 @@ pub(super) fn effects_out(
                 )));
                 out.extend(crate::browse::download::effect(model, &args));
             }
-            Effect::Copy(_) | Effect::ScrollList(_) | Effect::ScrollMenu(_) | Effect::Exit => {}
+            Effect::Copy(_) | Effect::ShowMarked | Effect::Exit => {}
             Effect::TestProxy(_) | Effect::SaveProxy(_) | Effect::PauseProxy(_) => {
                 out.extend(proxy_out(model, effect));
             }

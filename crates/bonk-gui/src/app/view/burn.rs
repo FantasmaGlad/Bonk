@@ -13,7 +13,7 @@ use crate::theme;
 use super::super::{App, BurnMessage, Focus, Message, WriteState};
 use super::field::field;
 use super::steady::steady;
-use super::{boxed, reason, ring};
+use super::{boxed, reason, ring, stop};
 
 impl App {
     pub(super) fn drive_cards(&self, panels: bool) -> Vec<Element<'_, Message>> {
@@ -61,12 +61,12 @@ impl App {
             }
         }
         let focused = self.has_focus(Focus::Disk(drive.id.clone()));
-        button(content)
+        let card = button(content)
             .on_press(Message::Select(drive.id.clone()))
             .padding(12)
             .width(Fill)
-            .style(theme::card(selected, focused))
-            .into()
+            .style(theme::card(selected, focused));
+        stop(card, focused).into()
     }
 
     pub(super) fn burn_panel<'a>(&'a self, drive: &'a DriveInfo) -> Option<Element<'a, Message>> {
@@ -153,7 +153,7 @@ impl App {
     ) -> Element<'a, Message> {
         row![
             ring(
-                field(hint, typed).on_input(input).width(180),
+                field(&focus, hint, typed).on_input(input).width(180),
                 self.has_focus(focus),
             ),
             text(label).size(13),

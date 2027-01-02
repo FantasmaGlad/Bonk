@@ -66,7 +66,7 @@ fn narrow_a_panel_that_arrives_is_brought_into_view() {
     }
 }
 
-fn among_many_drives() -> App {
+pub(super) fn among_many_drives() -> App {
     let many = (0..12).map(|i| disk(&format!("usb-{i}"), "/dev/sdb", "Key", Bus::Usb, vec![]));
     let mut app = loaded(many.collect());
     app.program = PathBuf::from("/does/not/exist");
@@ -189,7 +189,7 @@ fn a_header_that_loses_a_line_turns_no_click_into_an_erasure() {
 }
 
 #[test]
-fn the_button_of_a_draft_does_not_bring_back_the_panel_of_a_vault() {
+fn the_button_of_a_draft_is_shown_and_not_the_panel_of_a_vault() {
     let mut app = among_many_drives();
     app.vault = VaultState::Finished {
         disk_id: "usb-9".to_owned(),
@@ -203,5 +203,5 @@ fn the_button_of_a_draft_does_not_bring_back_the_panel_of_a_vault() {
     let before = button.and_then(|button| button.checked_sub(1));
     app.focus = before.map(|before| order[before].clone());
     let (before, after) = scrolled_then(app, SMALLEST, Message::Nav(Nav::Next));
-    assert!(before > 0.0 && after == before, "{before} {after}");
+    assert!(before > 0.0 && after > before, "{before} {after}");
 }

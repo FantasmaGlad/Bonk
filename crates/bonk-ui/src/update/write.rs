@@ -135,6 +135,7 @@ impl Model {
         } else {
             if self.is_internal(disk_id) && !internal_confirmed {
                 self.confirming_internal = true;
+                self.focus = Some(Focus::GiveUp);
                 self.restart_delay();
                 return Vec::new();
             }

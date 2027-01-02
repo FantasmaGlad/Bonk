@@ -11,9 +11,11 @@ use crate::command::ViewOptions;
 use crate::event::{Event, Outcome};
 
 mod events;
+mod focus;
 mod queries;
 
 pub use events::*;
+pub use focus::{Focus, Nav};
 
 pub const REFRESH_EVERY: Duration = Duration::from_secs(2);
 
@@ -37,8 +39,7 @@ pub enum Effect {
     StartWrite(Vec<String>),
     CancelWrite(u32),
     Exit,
-    ScrollList(f32),
-    ScrollMenu(f32),
+    ShowMarked,
     RunVault(Vec<String>),
     RunDownload(Vec<String>),
     PickVaultIso,
@@ -86,6 +87,8 @@ pub enum Message {
     ImageSubmitted,
     FieldSubmitted,
     FilterOpened,
+    FieldEntered(Focus),
+    Pointer,
     ImagePicked(Option<PathBuf>),
     DeviceFile { path: PathBuf, name: Option<String> },
     Inspected(String, Option<serde_json::Value>),
@@ -116,78 +119,6 @@ pub enum Message {
     Library(crate::library::LibraryMessage),
     Proxy(crate::proxy::ProxyMessage),
     RequestImage(String),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Nav {
-    Next,
-    Previous,
-    Activate,
-    Up,
-    Down,
-    Escape,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Focus {
-    Settings,
-    CloseSettings,
-    Library,
-    CloseLibrary,
-    Catalog,
-    CloseCatalog,
-    CatalogSearch,
-    System(String),
-    CloseSystem,
-    Variant(String),
-    Anyway(String),
-    Download(String),
-    DownloadAction,
-    KeptWrite(String),
-    KeptRemove(String),
-    LanguageMenu,
-    Language(crate::settings::LangChoice),
-    Theme(crate::settings::ThemeChoice),
-    Internal,
-    Virtual,
-    All,
-    Offline,
-    IncognitoAtStart,
-    ProxyTest,
-    ProxySave,
-    ProxyPause,
-    ProxyRemove,
-    Notify,
-    Privacy,
-    Disk(String),
-    Details,
-    Image,
-    Browse,
-    Hash,
-    Menu,
-    Advanced,
-    Tor,
-    Raw,
-    Mbr,
-    Erase,
-    Test,
-    Speed,
-    Copies,
-    Verify,
-    Action,
-    Copy,
-    KeepGoing,
-    CancelAndClose,
-}
-
-impl Focus {
-    #[must_use]
-    pub fn is_field(&self) -> bool {
-        matches!(
-            self,
-            Self::CatalogSearch | Self::Image | Self::Hash | Self::Speed | Self::Copies
-        )
-    }
 }
 
 pub const WRITE_DELAY: Duration = Duration::from_secs(3);
@@ -231,6 +162,8 @@ pub struct Model {
     pub selected: Option<String>,
     pub details: bool,
     pub focus: Option<Focus>,
+    pub focus_shown: bool,
+    pub copied: Option<Instant>,
     pub write: WriteState,
     pub write_fetches: bool,
     pub writing: crate::writing::Writing,

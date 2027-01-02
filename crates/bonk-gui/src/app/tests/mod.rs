@@ -3,7 +3,7 @@
 
 use super::view::seconds_left;
 use bonk_hal::{Bus, DiskKind, Partition};
-use iced::keyboard::{Key, key::Named};
+use iced::keyboard::{self, Key, key::Named};
 use iced_test::Simulator;
 
 use super::navigation::*;
@@ -19,6 +19,7 @@ mod burn;
 mod burning;
 mod closing;
 mod commands;
+mod desk;
 mod dialogs;
 mod fields;
 mod keys;
@@ -33,7 +34,9 @@ mod presses;
 mod rendering;
 mod result;
 mod session;
+mod stops;
 mod target;
+mod walks;
 
 use keys::*;
 use library::*;

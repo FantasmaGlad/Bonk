@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use std::time::Instant;
+
 use crate::model::{Effect, Effects, Focus, Message, Model};
 
 mod disks;
@@ -22,15 +24,11 @@ impl Model {
             Message::Loaded(Ok(disks)) => self.on_disks_loaded(disks),
             Message::Loaded(Err(error)) => self.on_detection_failed(error),
             Message::Nav(nav) => self.navigate(nav),
-            Message::FieldSubmitted => Vec::new(),
-            Message::FilterOpened => {
-                self.focus = None;
-                Vec::new()
-            }
-            Message::Copy => {
-                self.focus = Some(Focus::Copy);
-                vec![Effect::Copy(self.equivalents().join("\n"))]
-            }
+            Message::Copy => self.copy(),
+            message @ (Message::FieldSubmitted
+            | Message::FilterOpened
+            | Message::Pointer
+            | Message::FieldEntered(_)) => self.apply_pointed(message),
             Message::Settings(message) => self.apply_settings(message),
             Message::Vault(message) => self.apply_vault(message),
             Message::Burn(message) => self.apply_burn(message),
@@ -77,6 +75,25 @@ impl Model {
             | Message::DismissWrite
             | Message::Write(_)) => self.apply_write(message),
         }
+    }
+
+    fn copy(&mut self) -> Effects {
+        self.focus = Some(Focus::Copy);
+        self.copied = Some(Instant::now());
+        vec![Effect::Copy(self.equivalents().join("\n"))]
+    }
+
+    fn apply_pointed(&mut self, message: Message) -> Effects {
+        match message {
+            Message::FilterOpened => self.focus = None,
+            Message::Pointer => self.focus_shown = false,
+            Message::FieldEntered(field) => {
+                self.focus = Some(field);
+                self.fix_focus();
+            }
+            _ => {}
+        }
+        Vec::new()
     }
 
     pub(super) fn apply_view(&mut self, message: Message) -> Effects {

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
 use iced::widget::{
-    Column, center, column, container, opaque, responsive, row, scrollable, stack, text,
+    Column, Container, center, column, container, opaque, responsive, row, scrollable, stack, text,
 };
 use iced::{Element, Fill, Padding};
 
@@ -10,7 +10,8 @@ use crate::theme;
 
 use bonk_ui::settings::{LangChoice, Screen};
 
-use super::navigation::PAGE;
+use super::navigation::{PAGE, SIDE};
+use super::reveal::FOCUSED;
 use super::{App, Focus, Message};
 
 mod active;
@@ -25,7 +26,7 @@ mod incognito;
 mod languages;
 mod library;
 mod list;
-pub(super) mod menu;
+mod menu;
 mod panel;
 mod proxy;
 mod report;
@@ -48,10 +49,18 @@ pub(super) fn ring<'a>(
     content: impl Into<Element<'a, Message>>,
     focused: bool,
 ) -> Element<'a, Message> {
-    container(content)
+    stop(content, focused)
         .padding(6)
         .style(theme::focus_ring(focused))
         .into()
+}
+
+pub(super) fn stop<'a>(
+    content: impl Into<Element<'a, Message>>,
+    focused: bool,
+) -> Container<'a, Message> {
+    let stop = container(content);
+    if focused { stop.id(FOCUSED) } else { stop }
 }
 
 pub(super) fn boxed<'a>(body: Element<'a, Message>) -> Element<'a, Message> {
@@ -140,6 +149,7 @@ impl App {
         row![
             container(self.disk_list()).width(DISKS_WIDTH),
             scrollable(container(side).padding([0, 4]))
+                .id(SIDE)
                 .height(Fill)
                 .width(Fill),
         ]
@@ -180,6 +190,6 @@ impl App {
     }
 
     pub(super) fn has_focus(&self, target: Focus) -> bool {
-        self.focus.as_ref() == Some(&target)
+        self.shows_focus(&target)
     }
 }

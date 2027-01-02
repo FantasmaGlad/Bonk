@@ -11,11 +11,13 @@ use crate::event::{Event, Outcome};
 use crate::model::{Effect, Effects, Model};
 use crate::stop::Job;
 
+mod buttons;
 mod confirm;
 mod left;
 mod target;
 mod words;
 
+pub use buttons::VaultButton;
 pub use confirm::VaultConfirmation;
 pub use left::Left;
 pub use words::VaultWords;
@@ -199,8 +201,12 @@ impl Model {
     }
 
     pub fn apply_vault(&mut self, message: VaultMessage) -> Effects {
+        let before = self.vault.buttons();
         let effects = self.vault_step(message);
         self.fix_focus();
+        if self.vault.buttons() != before {
+            self.focus_follows_the_vault();
+        }
         effects
     }
 

@@ -9,7 +9,7 @@ use iced::{Element, Fill};
 use crate::theme;
 
 use super::super::{App, Focus, Message};
-use super::ring;
+use super::{ring, stop};
 
 impl App {
     pub(super) fn internal_dialog<'a>(&self, disk: &Disk) -> Element<'a, Message> {
@@ -29,14 +29,20 @@ impl App {
                 ))
                 .size(14),
                 row![
-                    button(text(lang.pick("Give up", "Renoncer")).size(14))
-                        .on_press(Message::CloseInternal)
-                        .padding([6, 14])
-                        .style(theme::primary_button),
-                    button(text(self.internal_button()).size(14))
-                        .on_press_maybe(self.write_ready().then_some(Message::ConfirmInternal))
-                        .padding([6, 14])
-                        .style(theme::warn_button),
+                    ring(
+                        button(text(lang.pick("Give up", "Renoncer")).size(14))
+                            .on_press(Message::CloseInternal)
+                            .padding([6, 14])
+                            .style(theme::primary_button),
+                        self.has_focus(Focus::GiveUp),
+                    ),
+                    ring(
+                        button(text(self.internal_button()).size(14))
+                            .on_press_maybe(self.write_ready().then_some(Message::ConfirmInternal))
+                            .padding([6, 14])
+                            .style(theme::warn_button),
+                        self.has_focus(Focus::EraseInternal),
+                    ),
                 ]
                 .spacing(12)
                 .wrap(),
@@ -74,13 +80,13 @@ impl App {
                 content = content.push(text(line).size(12).font(theme::MONO).color(theme::muted()));
             }
         }
-        let focused = self.focus == Some(Focus::Disk(disk.id.clone()));
-        button(content)
+        let focused = self.has_focus(Focus::Disk(disk.id.clone()));
+        let card = button(content)
             .on_press(Message::Select(disk.id.clone()))
             .padding(12)
             .width(Fill)
-            .style(theme::card(selected, focused))
-            .into()
+            .style(theme::card(selected, focused));
+        stop(card, focused).into()
     }
 
     pub(super) fn details_toggle(&self) -> Element<'_, Message> {
@@ -89,7 +95,7 @@ impl App {
                 .on_press(Message::ToggleDetails)
                 .padding([2, 8])
                 .style(theme::link_button),
-            self.focus == Some(Focus::Details),
+            self.has_focus(Focus::Details),
         )
     }
 }

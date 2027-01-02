@@ -13,7 +13,7 @@ use super::*;
 
 pub(super) const LANGS: [Lang; 2] = [Lang::En, Lang::Fr];
 const LARGER: [f32; 3] = [640.0, 900.0, 1280.0];
-const KEY: &str = "usb-Kingston_DataTraveler_Ultimate_3.0_E0D55EA573DCF450E9A20AB1-0:0";
+pub(super) const KEY: &str = "usb-Kingston_DataTraveler_Ultimate_3.0_E0D55EA573DCF450E9A20AB1-0:0";
 const IMAGE: &str = "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.1.0-amd64-standard.iso";
 
 pub(super) fn window(app: &App, size: Size) -> Simulator<'_, Message> {
@@ -113,7 +113,7 @@ pub(super) fn failed() -> transfer::Event {
     })
 }
 
-fn finished(lang: Lang) -> App {
+pub(super) fn finished(lang: Lang) -> App {
     let mut app = running(lang);
     let _ = app.update(Message::Write(failed()));
     app
@@ -137,7 +137,7 @@ pub(super) fn vault_busy(lang: Lang) -> App {
     app
 }
 
-fn vault_finished(lang: Lang) -> App {
+pub(super) fn vault_finished(lang: Lang) -> App {
     let mut app = vault_busy(lang);
     let _ = app.update(Message::Vault(VaultMessage::Event(failed())));
     app
@@ -149,7 +149,7 @@ fn without_detection(lang: Lang) -> App {
     app
 }
 
-type Opened = fn(Lang) -> App;
+pub(super) type Opened = fn(Lang) -> App;
 
 const MAIN: [Opened; 7] = [
     draft,
@@ -225,14 +225,14 @@ fn the_smallest_window_reaches_each_button_of_the_active_panel() {
     }
 }
 
-fn catalog(lang: Lang) -> App {
+pub(super) fn catalog(lang: Lang) -> App {
     let mut app = draft(lang);
     let _ = app.update(Message::CatalogLoaded(Ok(menu::shelf())));
     let _ = app.update(Message::Browse(BrowseMessage::Open));
     app
 }
 
-fn system(lang: Lang) -> App {
+pub(super) fn system(lang: Lang) -> App {
     let mut app = catalog(lang);
     let _ = app.update(Message::Browse(BrowseMessage::OpenSystem(
         "Ubuntu".to_owned(),
@@ -240,7 +240,7 @@ fn system(lang: Lang) -> App {
     app
 }
 
-fn images(lang: Lang) -> App {
+pub(super) fn images(lang: Lang) -> App {
     let mut app = with_one_image();
     app.model.lang = lang;
     app

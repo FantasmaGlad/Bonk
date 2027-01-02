@@ -10,6 +10,7 @@ use bonk_ui::catalog::{Choice, System, affiliation_note};
 use crate::app::view::menu::sized_logo;
 use crate::theme;
 
+use super::super::super::navigation::SCREEN;
 use super::super::super::{App, Focus, Message};
 use super::super::{beside_the_scrollbar, reason, ring};
 
@@ -41,7 +42,9 @@ impl App {
             .filter(|choice| self.keeps_choice(system, choice))
             .map(|choice| self.variant_row(choice));
         let list = Column::with_children(variants).spacing(8);
-        let list = scrollable(list.padding(beside_the_scrollbar(narrow, 4.0))).height(Fill);
+        let list = scrollable(list.padding(beside_the_scrollbar(narrow, 4.0)))
+            .id(SCREEN)
+            .height(Fill);
         let mut page = column![back, head].spacing(12);
         if let Some(owner) = &system.not_affiliated_with {
             page = page.push(

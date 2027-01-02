@@ -2,32 +2,31 @@
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
 use bonk_core::write::Phase;
-use bonk_hal::{Disk, Lang, format_size};
+use bonk_hal::{Disk, format_size};
 use iced::Element;
-use iced::widget::{button, column, progress_bar, row, text};
+use iced::widget::{Row, button, column, progress_bar, row, text};
 
 use bonk_ui::stop::Job;
 use bonk_ui::text as phrases;
-use bonk_ui::vault::{VaultAction, VaultConfirmation, VaultWords};
+use bonk_ui::vault::{VaultAction, VaultButton, VaultConfirmation, VaultWords};
 
 use crate::theme;
 
-use super::super::{App, Message, VaultMessage, VaultState};
-use super::steady::{Place, steady};
-use super::{boxed, reason, report, warning};
+use super::super::{App, Focus, Message, VaultState};
+use super::steady::steady;
+use super::{boxed, reason, report, ring, warning};
 
-fn action_button<'a>(
-    label: impl text::IntoFragment<'a>,
-    message: Option<VaultMessage>,
+struct Look {
+    label: String,
+    free: bool,
     primary: bool,
-) -> Element<'a, Message> {
-    let button = button(text(label).size(14))
-        .on_press_maybe(message.map(Message::Vault))
-        .padding([6, 14]);
-    if primary {
-        button.style(theme::primary_button).into()
-    } else {
-        button.style(theme::card_button(false)).into()
+}
+
+fn look(label: &str, free: bool, primary: bool) -> Look {
+    Look {
+        label: label.to_owned(),
+        free,
+        primary,
     }
 }
 
@@ -53,13 +52,11 @@ impl App {
                 ..
             } => self.busy(*action, phase.map(|phase| (phase, *done, *total, *rate))),
             VaultState::NotVault { .. } => self.not_a_vault(&words),
-            VaultState::Confirming { .. } => {
-                confirming(lang, self.vault_confirmation()?, &self.erase_vault)
-            }
+            VaultState::Confirming { .. } => self.confirming(self.vault_confirmation()?),
             VaultState::Ready { images, .. } => self.ready(&words, images),
             VaultState::Finished { outcome, .. } => column![
                 report(self.vault_report()?.explained(lang, outcome)),
-                action_button("OK", Some(VaultMessage::Back), true),
+                self.vault_row(),
             ]
             .spacing(8)
             .into(),
@@ -75,22 +72,66 @@ impl App {
         Some(boxed(panel.into()))
     }
 
-    fn held_button<'a>(
-        &self,
-        label: &'a str,
-        action: VaultAction,
-        message: VaultMessage,
-        primary: bool,
-    ) -> Element<'a, Message> {
-        let allowed = self.vault_allows(action);
-        action_button(label, allowed.then_some(message), primary)
+    fn vault_row(&self) -> Element<'_, Message> {
+        let buttons = self.vault.buttons().iter();
+        Row::with_children(buttons.map(|button| self.vault_button(*button)))
+            .wrap()
+            .into()
     }
 
-    fn busy<'a>(
+    pub(super) fn vault_button(&self, which: VaultButton) -> Element<'_, Message> {
+        let look = self.vault_look(which);
+        let (size, padding) = match which {
+            VaultButton::Open => (13, [4, 10]),
+            _ => (14, [6, 14]),
+        };
+        let drawn = button(text(look.label).size(size))
+            .on_press_maybe(look.free.then(|| Message::Vault(which.message())))
+            .padding(padding);
+        let drawn = if look.primary {
+            drawn.style(theme::primary_button)
+        } else {
+            drawn.style(theme::card_button(false))
+        };
+        let drawn = ring(drawn, self.has_focus(Focus::Vault(which)));
+        if which == VaultButton::Confirm {
+            steady(&self.erase_vault, drawn)
+        } else {
+            drawn
+        }
+    }
+
+    fn vault_look(&self, which: VaultButton) -> Look {
+        let lang = self.lang;
+        let words = VaultWords::new(lang);
+        let asked = self.vault_confirmation();
+        match (which, asked) {
+            (VaultButton::Open, _) => look(words.open, self.vault_hold().is_none(), false),
+            (VaultButton::Prepare, _) => {
+                look(words.prepare, self.vault_allows(VaultAction::Prepare), true)
+            }
+            (VaultButton::Add, _) => look(words.add, self.vault_allows(VaultAction::Add), true),
+            (VaultButton::Update, _) => {
+                look(words.update, self.vault_allows(VaultAction::Update), false)
+            }
+            (VaultButton::Close, _) => look(lang.pick("Close", "Fermer"), true, false),
+            (VaultButton::Confirm, Some(asked)) => look(&asked.button, asked.allowed, true),
+            (VaultButton::Confirm, None) => look(words.erase, false, true),
+            (VaultButton::Back, Some(_)) => look(lang.pick("Cancel", "Annuler"), true, false),
+            (VaultButton::Back, None) => look("OK", true, true),
+            (VaultButton::Cancel, _) => look(
+                self.cancel_label(Job::Vault),
+                !self.stopping(Job::Vault),
+                true,
+            ),
+        }
+    }
+
+    fn busy(
         &self,
         action: VaultAction,
         progress: Option<(Phase, u64, Option<u64>, f64)>,
-    ) -> Element<'a, Message> {
+    ) -> Element<'_, Message> {
         let lang = self.lang;
         let mut panel = column![text(VaultWords::busy(lang, action)).size(13)].spacing(8);
         if let Some((phase, done, total, rate)) = progress {
@@ -102,37 +143,27 @@ impl App {
         if action == VaultAction::List {
             return panel.into();
         }
-        let free = !self.stopping(Job::Vault);
         panel
             .push(text(self.plugged_note(Job::Vault)).size(13))
-            .push(action_button(
-                self.cancel_label(Job::Vault),
-                free.then_some(VaultMessage::Cancel),
-                true,
-            ))
+            .push(self.vault_row())
             .into()
     }
 
-    fn not_a_vault<'a>(&self, words: &VaultWords) -> Element<'a, Message> {
+    fn not_a_vault(&self, words: &VaultWords) -> Element<'_, Message> {
         column![
             text(words.not_vault).size(13),
             text(words.secure_boot).size(13).color(theme::muted()),
-            row![
-                self.held_button(
-                    words.prepare,
-                    VaultAction::Prepare,
-                    VaultMessage::Prepare,
-                    true
-                ),
-                close(self.lang),
-            ]
-            .spacing(8),
+            self.vault_row(),
         ]
         .spacing(8)
         .into()
     }
 
-    fn ready<'a>(&self, words: &VaultWords, images: &'a [(String, u64)]) -> Element<'a, Message> {
+    fn ready<'a>(
+        &'a self,
+        words: &VaultWords,
+        images: &'a [(String, u64)],
+    ) -> Element<'a, Message> {
         let mut list = column![].spacing(2);
         if images.is_empty() {
             list = list.push(text(words.empty).size(13).color(theme::muted()));
@@ -146,58 +177,18 @@ impl App {
                 .spacing(8),
             );
         }
-        column![
-            list,
-            row![
-                self.held_button(words.add, VaultAction::Add, VaultMessage::Browse, true),
-                self.held_button(
-                    words.update,
-                    VaultAction::Update,
-                    VaultMessage::Update,
-                    false
-                ),
-                close(self.lang),
-            ]
-            .spacing(8),
-        ]
-        .spacing(8)
-        .into()
+        column![list, self.vault_row()].spacing(8).into()
     }
-}
 
-fn close<'a>(lang: Lang) -> Element<'a, Message> {
-    action_button(
-        lang.pick("Close", "Fermer"),
-        Some(VaultMessage::Close),
-        false,
-    )
-}
-
-fn confirming<'a>(lang: Lang, asked: VaultConfirmation, place: &'a Place) -> Element<'a, Message> {
-    let mut panel = column![].spacing(8);
-    for line in asked.lines {
-        panel = panel.push(text(line).size(13));
+    fn confirming(&self, asked: VaultConfirmation) -> Element<'_, Message> {
+        let lines = asked
+            .lines
+            .into_iter()
+            .map(|line| text(line).size(13).into());
+        iced::widget::column(lines)
+            .extend(asked.warning.map(warning))
+            .push(self.vault_row())
+            .spacing(8)
+            .into()
     }
-    let warning = asked.warning.map(warning);
-    panel
-        .extend(warning)
-        .push(
-            row![
-                steady(
-                    place,
-                    action_button(
-                        asked.button,
-                        asked.allowed.then_some(VaultMessage::Confirm),
-                        true
-                    )
-                ),
-                action_button(
-                    lang.pick("Cancel", "Annuler"),
-                    Some(VaultMessage::Back),
-                    false
-                ),
-            ]
-            .spacing(8),
-        )
-        .into()
 }

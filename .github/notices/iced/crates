@@ -5,6 +5,7 @@ iced_graphics 0.14.0
 iced_program 0.14.0
 iced_renderer 0.14.0
 iced_runtime 0.14.0
+iced_selector 0.14.0
 iced_tiny_skia 0.14.1
 iced_wgpu 0.14.0
 iced_widget 0.14.2

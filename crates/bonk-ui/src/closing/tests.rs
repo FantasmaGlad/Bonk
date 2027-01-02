@@ -7,6 +7,7 @@ use bonk_hal::Lang;
 use super::*;
 use crate::browse::{BrowseMessage, DownloadState};
 use crate::event::{Event, Outcome};
+use crate::model::Nav;
 use crate::vault::VaultMessage;
 use crate::writing::Writing;
 
