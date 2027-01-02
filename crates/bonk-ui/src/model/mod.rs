@@ -84,6 +84,8 @@ pub enum Message {
     ToggleMbr(bool),
     BrowseImage,
     ImageSubmitted,
+    FieldSubmitted,
+    FilterOpened,
     ImagePicked(Option<PathBuf>),
     DeviceFile { path: PathBuf, name: Option<String> },
     Inspected(String, Option<serde_json::Value>),
@@ -262,6 +264,7 @@ pub struct Model {
     pub vault: crate::vault::VaultState,
     pub vault_disk: Option<Disk>,
     pub vault_left: Option<crate::vault::Left>,
+    pub vault_pick: Option<String>,
     pub burn: crate::burn::BurnState,
     pub library: crate::library::LibraryState,
     pub browse: crate::browse::BrowseState,
@@ -326,7 +329,11 @@ impl Model {
 
     pub fn update(&mut self, message: Message) -> Effects {
         let event = ui_event(&message);
+        let layout = self.layout();
         let mut effects = self.apply(message);
+        if self.layout() != layout {
+            self.restart_delay();
+        }
         self.close_stale_languages();
         effects.extend(self.settle_closing());
         if let Some((name, detail)) = event {

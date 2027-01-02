@@ -327,7 +327,7 @@ impl App {
         if Self::ASKS_BEFORE_CLOSING {
             subscriptions.push(iced::window::close_requests().map(|_| Message::CloseRequested));
         }
-        if matches!(self.write, WriteState::Draft { .. }) {
+        if self.counts_down() {
             subscriptions
                 .push(iced::time::every(Duration::from_millis(500)).map(|_| Message::Clock));
         }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use super::bytes::{Bytes, END, invalid};
+use super::bytes::{Bytes, END, invalid, once};
 use crate::codec::CodecError;
 
 const PACK_INFO: u8 = 0x06;
@@ -17,29 +17,26 @@ const MAX_CODERS: u64 = 32;
 const COMPLEX: u8 = 0x10;
 const PROPERTIES: u8 = 0x20;
 const ALTERNATIVES: u8 = 0x80;
+const AES: &[u8] = &[0x06, 0xF1, 0x07, 0x01];
 
 pub(super) struct Coder {
     pub(super) id: Vec<u8>,
     pub(super) properties: Vec<u8>,
 }
 
-pub(super) struct Folder {
-    pub(super) coders: Vec<Coder>,
-    pub(super) packed: usize,
-    outputs: usize,
-    bound: Vec<u64>,
-    unpack_sizes: Vec<u64>,
-    pub(super) crc: Option<u32>,
+pub(super) enum Method {
+    One(Coder),
+    Chain,
+    Encrypted,
 }
 
-impl Folder {
-    pub(super) fn size(&self) -> Result<u64, CodecError> {
-        (0..self.outputs as u64)
-            .find(|output| !self.bound.contains(output))
-            .and_then(|output| self.unpack_sizes.get(usize::try_from(output).ok()?))
-            .copied()
-            .ok_or_else(|| invalid("folder without an unbound output"))
-    }
+pub(super) struct Folder {
+    pub(super) method: Method,
+    pub(super) packed: usize,
+    outputs: usize,
+    main: usize,
+    pub(super) size: u64,
+    pub(super) crc: Option<u32>,
 }
 
 pub(super) struct Item {
@@ -79,13 +76,18 @@ fn coder(bytes: &mut Bytes<'_>) -> Result<(Coder, u64, u64), CodecError> {
 
 fn folder(bytes: &mut Bytes<'_>) -> Result<Folder, CodecError> {
     let count = bytes.count(MAX_CODERS)?;
-    let mut coders = Vec::with_capacity(count);
+    let mut method = Method::Chain;
     let (mut inputs, mut outputs) = (0u64, 0u64);
     for _ in 0..count {
         let (coder, coder_inputs, coder_outputs) = coder(bytes)?;
         inputs = inputs.saturating_add(coder_inputs);
         outputs = outputs.saturating_add(coder_outputs);
-        coders.push(coder);
+        method = match method {
+            _ if coder.id == AES => Method::Encrypted,
+            Method::Encrypted => Method::Encrypted,
+            _ if count == 1 => Method::One(coder),
+            _ => Method::Chain,
+        };
     }
     if outputs == 0 || inputs > MAX_CODERS || outputs > MAX_CODERS {
         return Err(invalid("folder with a wrong number of streams"));
@@ -95,6 +97,9 @@ fn folder(bytes: &mut Bytes<'_>) -> Result<Folder, CodecError> {
         bytes.number()?;
         bound.push(bytes.number()?);
     }
+    let main = (0..outputs)
+        .find(|output| !bound.contains(output))
+        .ok_or_else(|| invalid("folder without an unbound output"))?;
     let packed = (inputs + 1)
         .checked_sub(outputs)
         .filter(|packed| *packed > 0)
@@ -105,11 +110,11 @@ fn folder(bytes: &mut Bytes<'_>) -> Result<Folder, CodecError> {
         }
     }
     Ok(Folder {
-        coders,
+        method,
         packed: packed as usize,
         outputs: outputs as usize,
-        bound,
-        unpack_sizes: Vec::new(),
+        main: main as usize,
+        size: 0,
         crc: None,
     })
 }
@@ -153,9 +158,12 @@ fn folders(bytes: &mut Bytes<'_>) -> Result<Vec<Folder>, CodecError> {
         return Err(invalid("folder sizes missing"));
     }
     for folder in &mut folders {
-        folder.unpack_sizes = (0..folder.outputs)
-            .map(|_| bytes.number())
-            .collect::<Result<_, _>>()?;
+        for output in 0..folder.outputs {
+            let size = bytes.number()?;
+            if output == folder.main {
+                folder.size = size;
+            }
+        }
     }
     loop {
         match bytes.byte()? {
@@ -177,7 +185,7 @@ fn folder_items(
     count: u64,
     sized: bool,
 ) -> Result<Vec<Item>, CodecError> {
-    let size = folder.size()?;
+    let size = folder.size;
     let mut offset = 0u64;
     let mut items = Vec::new();
     for item in 0..count {
@@ -228,10 +236,12 @@ fn substreams(bytes: &mut Bytes<'_>, folders: &[Folder]) -> Result<Vec<Item>, Co
     if id == SIZE {
         id = bytes.byte()?;
     }
+    let mut checksums = None;
     loop {
         match id {
             END => return Ok(items),
             CRC => {
+                once(&mut checksums, ())?;
                 let unknown: Vec<&mut Item> =
                     items.iter_mut().filter(|item| item.crc.is_none()).collect();
                 let digests = bytes.digests(unknown.len())?;
@@ -264,15 +274,13 @@ pub(super) fn streams(bytes: &mut Bytes<'_>) -> Result<Streams, CodecError> {
             .folders
             .iter()
             .enumerate()
-            .map(|(index, folder)| {
-                Ok(Item {
-                    folder: index,
-                    offset: 0,
-                    size: folder.size()?,
-                    crc: folder.crc,
-                })
+            .map(|(index, folder)| Item {
+                folder: index,
+                offset: 0,
+                size: folder.size,
+                crc: folder.crc,
             })
-            .collect::<Result<_, CodecError>>()?;
+            .collect();
     }
     if id == END {
         Ok(streams)

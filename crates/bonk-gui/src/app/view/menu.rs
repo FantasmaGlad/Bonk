@@ -4,9 +4,7 @@
 use std::path::PathBuf;
 
 use bonk_hal::Lang;
-use iced::widget::{
-    Column, button, column, container, image, pick_list, row, scrollable, text, text_input,
-};
+use iced::widget::{Column, button, column, container, image, row, scrollable, text};
 use iced::{Element, Length};
 
 use bonk_ui::catalog::*;
@@ -16,6 +14,7 @@ use crate::app::Model;
 use crate::theme;
 
 use super::super::Message;
+use super::field;
 
 pub(crate) const MENU: &str = "menu-images";
 
@@ -94,7 +93,7 @@ fn arch_filter<'a>(arches: Vec<String>, chosen: Option<&str>, lang: Lang) -> Ele
     let all = all_arches(lang);
     let names = with_all(arches.iter().map(|a| arch_label(a, lang)).collect(), all);
     let shown = chosen.map_or_else(|| all.to_owned(), |a| arch_label(a, lang));
-    pick_list(names, Some(shown), move |value: String| {
+    field::filter(names, shown, move |value: String| {
         Message::MenuArch(
             arches
                 .iter()
@@ -102,7 +101,6 @@ fn arch_filter<'a>(arches: Vec<String>, chosen: Option<&str>, lang: Lang) -> Ele
                 .cloned(),
         )
     })
-    .text_size(13)
     .into()
 }
 
@@ -129,18 +127,15 @@ fn menu_filters<'a>(
     let system = filter.system.clone().unwrap_or_else(|| all_sys.to_owned());
     let (for_uses, for_bases) = (terms.clone(), terms.clone());
     row![
-        pick_list(categories, Some(category), move |value: String| {
+        field::filter(categories, category, move |value: String| {
             Message::MenuCategory(for_uses.uses().id_of(&value, lang))
-        })
-        .text_size(13),
-        pick_list(base_names, Some(base), move |value: String| {
+        }),
+        field::filter(base_names, base, move |value: String| {
             Message::MenuBase(for_bases.bases().id_of(&value, lang))
-        })
-        .text_size(13),
-        pick_list(names, Some(system), move |value: String| {
+        }),
+        field::filter(names, system, move |value: String| {
             Message::MenuSystem((value != all_sys).then_some(value))
-        })
-        .text_size(13),
+        }),
         arch_filter(lists.arches, filter.arch.as_deref(), lang),
     ]
     .spacing(8)
@@ -149,8 +144,13 @@ fn menu_filters<'a>(
     .into()
 }
 
-fn menu_search<'a>(filter: &MenuFilter, lang: Lang) -> Element<'a, Message> {
-    text_input(
+fn menu_search<'a>(
+    filter: &MenuFilter,
+    highlighted: Option<&Choice>,
+    lang: Lang,
+) -> Element<'a, Message> {
+    let choose = highlighted.map(|choice| Message::MenuChose(Box::new(choice.clone())));
+    field::field(
         lang.pick(
             "Search by name: Ubuntu, Kubuntu, Windows…",
             "Rechercher par nom : Ubuntu, Kubuntu, Windows…",
@@ -158,6 +158,7 @@ fn menu_search<'a>(filter: &MenuFilter, lang: Lang) -> Element<'a, Message> {
         &filter.search,
     )
     .on_input(Message::MenuSearch)
+    .on_submit(choose.unwrap_or(Message::FieldSubmitted))
     .padding(6)
     .size(13)
     .into()
@@ -211,6 +212,11 @@ pub(crate) fn menu_list<'a>(
 ) -> Element<'a, Message> {
     let (filter, lang) = (&model.menu_filter, model.lang);
     let rows = model.menu_rows(systems);
+    let marked = rows
+        .iter()
+        .find(|(_, _, index)| *index == Some(highlighted))
+        .map(|(_, choice, _)| *choice);
+    let search = menu_search(filter, marked, lang);
     let nothing = rows.is_empty().then(|| no_match(lang));
     let lines = Column::with_children(rows.into_iter().map(|(system, choice, index)| {
         let note = index.is_none().then(|| model.choice_note(choice)).flatten();
@@ -219,7 +225,7 @@ pub(crate) fn menu_list<'a>(
     .push(nothing)
     .spacing(2);
     column![
-        menu_search(filter, lang),
+        search,
         menu_filters(systems, filter, &model.terms, lang),
         scrollable(lines.padding(iced::Padding::ZERO.right(16)))
             .id(MENU)

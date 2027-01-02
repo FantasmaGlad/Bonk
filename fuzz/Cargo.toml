@@ -10,7 +10,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-bonk-core = { path = "../crates/bonk-core" }
+bonk-core = { path = "../crates/bonk-core", features = ["testing"] }
 
 [workspace]
 
@@ -122,6 +122,34 @@ bench = false
 [[bin]]
 name = "usb_drive"
 path = "fuzz_targets/usb_drive.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gpt_repair"
+path = "fuzz_targets/gpt_repair.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "exfat_edit"
+path = "fuzz_targets/exfat_edit.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vault_detect"
+path = "fuzz_targets/vault_detect.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vault_families"
+path = "fuzz_targets/vault_families.rs"
 test = false
 doc = false
 bench = false

@@ -96,11 +96,23 @@ impl Model {
     }
 
     fn on_drives_loaded(&mut self, drives: Vec<DriveInfo>) -> Effects {
+        let swapped = self.selected_disc_differs(&drives);
         self.burn.drives = drives;
         self.drop_lost_selection();
+        if swapped {
+            self.restart_choice();
+        }
         self.sync_write();
         self.fix_focus();
         self.load_menu()
+    }
+
+    fn selected_disc_differs(&self, drives: &[DriveInfo]) -> bool {
+        let before = self.selected.as_deref().and_then(|id| self.drive(id));
+        before.is_some_and(|before| {
+            let after = drives.iter().find(|drive| drive.id == before.id);
+            after.is_some_and(|after| after.disc != before.disc)
+        })
     }
 
     #[must_use]

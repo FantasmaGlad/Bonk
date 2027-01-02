@@ -83,9 +83,15 @@ fn a_held_write_says_why_and_starts_nothing() {
         model,
         "An image is downloading: writing waits for it to end.",
     );
+    let mut model = ready("https://d/x.iso", " ");
+    model.advanced = true;
+    held(
+        model,
+        "A web address needs its SHA-256 hash, in the field above.",
+    );
     held(
         ready("https://d/x.iso", " "),
-        "A web address needs its SHA-256 hash, in the field above.",
+        "A web address needs its SHA-256 hash, in the field behind \"Other image or options...\".",
     );
     let mut model = ready("https://d/x.iso", "ab");
     model.offline = true;
@@ -133,7 +139,10 @@ fn a_held_download_says_why_and_starts_nothing() {
             writing,
             "A drive is being written: the download waits for it to end.",
         ),
-        (other, "Another image is downloading."),
+        (
+            other,
+            "An image is downloading: the next one waits for it to end.",
+        ),
         (
             waiting,
             "Waiting for Tor: incognito keeps everything off the network until it answers.",
@@ -146,6 +155,30 @@ fn a_held_download_says_why_and_starts_nothing() {
 }
 
 #[test]
+fn a_download_held_by_a_vault_says_whether_it_is_read_or_written() {
+    for (action, why) in [
+        (
+            VaultAction::List,
+            "A vault is being read: the download waits for it to end.",
+        ),
+        (
+            VaultAction::Add,
+            "A drive is being written: the download waits for it to end.",
+        ),
+    ] {
+        let mut model = ready("", "");
+        model.one_task = true;
+        model.vault = busy_vault();
+        if let VaultState::Busy { action: busy, .. } = &mut model.vault {
+            *busy = action;
+        }
+        assert_eq!(model.download_refusal().as_deref(), Some(why));
+        model.lang = Lang::Fr;
+        assert!(model.download_refusal().is_some_and(|line| line != why));
+    }
+}
+
+#[test]
 fn a_vault_waiting_for_the_network_says_why() {
     let mut model = ready("", "");
     model.use_tor = true;
@@ -154,6 +187,7 @@ fn a_vault_waiting_for_the_network_says_why() {
             disk_id: DISK.to_owned(),
             action,
             iso: None,
+            asked: std::time::Instant::now() - WRITE_DELAY,
         };
         let allowed = model
             .vault_confirmation()

@@ -34,7 +34,7 @@ pub struct ImageInspection {
     pub hybrid_possible: bool,
     /// Windows drive the image would give, with the default MBR table.
     pub extraction: Option<Extraction>,
-    /// Removable-media UEFI loaders of the image and who signed them.
+    /// Removable-media UEFI loaders of the image and the authority the certificate of each names.
     pub efi_loaders: Vec<Loader>,
     /// The vault family that starts this ISO; null when no family does, or for a compressed image.
     pub vault: Option<VaultMatch>,

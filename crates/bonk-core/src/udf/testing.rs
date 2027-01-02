@@ -165,6 +165,45 @@ pub fn build_declared(files: &[(&str, &[u8], u64)]) -> Vec<u8> {
     img
 }
 
+const LONGEST_NAME: usize = 254;
+
+#[must_use]
+pub fn deep(depth: usize, files: usize) -> Vec<u8> {
+    let long = "d".repeat(LONGEST_NAME);
+    let file = 1 + 2 * (depth + 1);
+    let mut names = Vec::with_capacity(files * 44);
+    for _ in 0..files {
+        names.extend(fid(0, "f", (file - 1) as u32));
+    }
+    let mut img = vec![0u8; block(file + 1) + names.len()];
+    volume_descriptors(&mut img);
+    file_set(&mut img, 1);
+    for level in 0..depth {
+        let next = fid(FID_DIRECTORY, &long, (2 * level + 3) as u32);
+        extent_entry(&mut img, 2 * level + 1, 2 * level + 2, &next, true);
+    }
+    inline_entry(&mut img, file - 1, b"");
+    extent_entry(&mut img, 2 * depth + 1, file, &names, true);
+    img
+}
+
+fn inline_entry(img: &mut [u8], entry: usize, bytes: &[u8]) {
+    let s = block(entry);
+    img[s + 34] = 3;
+    img[s + 56..s + 64].copy_from_slice(&(bytes.len() as u64).to_le_bytes());
+    img[s + 172..s + 176].copy_from_slice(&(bytes.len() as u32).to_le_bytes());
+    img[s + 176..s + 176 + bytes.len()].copy_from_slice(bytes);
+    tag(&mut img[s..s + BLOCK], TAG_FILE_ENTRY);
+}
+
+#[must_use]
+pub fn image_with_attributes(len: u32) -> Vec<u8> {
+    let mut img = image();
+    let s = block(1);
+    img[s + 168..s + 172].copy_from_slice(&len.to_le_bytes());
+    img
+}
+
 #[must_use]
 pub fn image() -> Vec<u8> {
     let mut img = vec![0u8; 700 * BLOCK];
@@ -183,12 +222,7 @@ pub fn image() -> Vec<u8> {
         fid(0, "boot.wim", 8),
     ];
     extent_entry(&mut img, 3, 4, &sources.concat(), true);
-    let s = block(5);
-    img[s + 34] = 3;
-    img[s + 56..s + 64].copy_from_slice(&5u64.to_le_bytes());
-    img[s + 172..s + 176].copy_from_slice(&5u32.to_le_bytes());
-    img[s + 176..s + 181].copy_from_slice(b"hello");
-    tag(&mut img[s..s + BLOCK], TAG_FILE_ENTRY);
+    inline_entry(&mut img, 5, b"hello");
     extent_entry(
         &mut img,
         6,

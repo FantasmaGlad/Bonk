@@ -5,12 +5,13 @@ use std::time::Instant;
 
 use bonk_ops::job::DriveInfo;
 use bonk_ui::burn::text as words;
-use iced::widget::{Column, button, column, container, row, text, text_input};
+use iced::widget::{Column, button, column, container, row, text};
 use iced::{Element, Fill};
 
 use crate::theme;
 
 use super::super::{App, BurnMessage, Focus, Message, WriteState};
+use super::field::field;
 use super::{boxed, reason, ring};
 
 impl App {
@@ -151,12 +152,7 @@ impl App {
     ) -> Element<'a, Message> {
         row![
             ring(
-                text_input(hint, typed)
-                    .on_input(input)
-                    .padding(8)
-                    .size(14)
-                    .width(180)
-                    .style(theme::input_style),
+                field(hint, typed).on_input(input).width(180),
                 self.has_focus(focus),
             ),
             text(label).size(13),

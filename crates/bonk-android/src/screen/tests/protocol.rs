@@ -156,6 +156,7 @@ fn vault_samples(model: &mut Model) -> Vec<Value> {
         )])),
     ))));
     let mut samples = vec![state(model)];
+    let _ = model.update(Message::Vault(VaultMessage::Browse));
     let _ = model.update(Message::Vault(VaultMessage::Picked(Some(
         "/proc/self/fd/43".into(),
     ))));
@@ -167,6 +168,28 @@ fn vault_samples(model: &mut Model) -> Vec<Value> {
         copy: None,
     })));
     samples.push(state(model));
+    samples
+}
+
+fn held_samples() -> Vec<Value> {
+    let mut model = loaded();
+    let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
+    model.browse.download = Some(bonk_ui::browse::DownloadState::Running {
+        id: "debian-13-netinst-x86_64".to_owned(),
+        pid: Some(0),
+        step: None,
+    });
+    let mut samples = vec![state(&model)];
+    model.vault = VaultState::Confirming {
+        disk_id: "usb-S1-001-002".to_owned(),
+        action: VaultAction::Prepare,
+        iso: None,
+        asked: Instant::now() + Duration::from_secs(60),
+    };
+    samples.push(state(&model));
+    let mut burner = super::burn::chosen();
+    burner.burn.speed = "fast".to_owned();
+    samples.push(state(&burner));
     samples
 }
 
@@ -196,8 +219,9 @@ fn kotlin_protocol_follows_its_samples() -> Result<(), Box<dyn std::error::Error
         );
     }
     let states = state_samples();
+    let held = held_samples();
     let text = serde_json::to_string_pretty(
-        &json!({"effects": effects, "messages": messages, "states": states}),
+        &json!({"effects": effects, "messages": messages, "states": states, "held": held}),
     )? + "\n";
     check_contract(&text)
 }

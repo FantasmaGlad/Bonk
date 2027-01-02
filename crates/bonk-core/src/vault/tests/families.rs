@@ -199,3 +199,10 @@ fn unreadable_or_refused_served_family_is_left_out() {
     assert_eq!(kept, ["debian_copy"]);
     assert_eq!(families_from(&served[..2]), default_families());
 }
+
+#[test]
+fn list_longer_than_any_menu_gives_the_default_families() {
+    let family = serde_json::to_value(&default_families()[0]).unwrap_or_default();
+    assert_eq!(families_from(&vec![family.clone(); 256]).len(), 256);
+    assert_eq!(families_from(&vec![family; 257]), default_families());
+}

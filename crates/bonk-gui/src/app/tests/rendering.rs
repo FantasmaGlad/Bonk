@@ -334,6 +334,7 @@ fn captures_vault(dir: &std::path::Path) -> Capture {
                 disk_id: disk_id(),
                 action: bonk_ui::vault::VaultAction::Prepare,
                 iso: None,
+                asked: Instant::now() - Duration::from_secs(5),
             },
         ),
     ] {
@@ -356,6 +357,7 @@ fn vault_shows_under_its_disk() {
         disk_id: "usb-key".to_owned(),
         action: bonk_ui::vault::VaultAction::Prepare,
         iso: None,
+        asked: Instant::now() - Duration::from_secs(5),
     };
     assert!(shows(&app, "Effacer et préparer") || shows(&app, "Erase and prepare"));
     app.vault = VaultState::NotVault {

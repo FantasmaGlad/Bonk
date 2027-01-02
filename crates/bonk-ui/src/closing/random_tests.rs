@@ -420,8 +420,10 @@ impl World {
                 disk_id,
                 action: VaultAction::Prepare,
                 iso: None,
+                asked: Instant::now() - WRITE_DELAY,
             }
         } else {
+            self.model.vault_pick = Some(disk_id.clone());
             VaultState::Ready {
                 disk_id,
                 images: Vec::new(),

@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use crate::efi::volume_loaders;
+use crate::efi::{MAX_EFI_VOLUMES, loader_bytes, volume_loaders};
 use crate::eltorito::{BootImage, PLATFORM_EFI, boot_images};
 use crate::partition::{MBR_ESP, mbr_sector};
 use crate::read_at::ReadAt;
@@ -66,12 +66,16 @@ fn efi_images(source: &(impl ReadAt + ?Sized)) -> Result<Vec<BootImage>, NotHybr
         .collect();
     images.sort_by_key(|image| image.first_sector);
     images.dedup();
+    if images.len() > MAX_EFI_VOLUMES {
+        return Err(NotHybrid::TooManyEfiImages);
+    }
     if images.len() > 1 {
+        let mut bytes = loader_bytes();
         images.retain(|image| {
             image
                 .first_sector
                 .checked_mul(512)
-                .is_some_and(|start| !volume_loaders(source, start).is_empty())
+                .is_some_and(|start| !volume_loaders(source, start, &mut bytes).is_empty())
         });
         if images.is_empty() {
             return Err(NotHybrid::SeveralEfiImages);

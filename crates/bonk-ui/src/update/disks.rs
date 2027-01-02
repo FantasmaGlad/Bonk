@@ -1,20 +1,17 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use std::time::Instant;
-
 use bonk_hal::Disk;
 
-use crate::model::{Effects, Model, WriteState};
-use crate::vault::VaultState;
+use crate::model::{Effects, Model};
 
-type Medium = (
+pub(crate) type Medium = (
     String,
     u64,
     Vec<(String, Option<String>, Option<String>, u64)>,
 );
 
-fn medium(disk: &Disk) -> Medium {
+pub(crate) fn medium(disk: &Disk) -> Medium {
     let partitions = disk.partitions.iter().map(|partition| {
         (
             partition.path.clone(),
@@ -70,21 +67,16 @@ impl Model {
         matches!((find(&self.disks), find(disks)), (Some(before), Some(after)) if before != after)
     }
 
-    fn restart_choice(&mut self) {
+    pub(crate) fn restart_choice(&mut self) {
         self.confirming_internal = false;
-        if let WriteState::Draft { chosen, .. } = &mut self.write {
-            *chosen = Instant::now();
-        }
-        if matches!(self.vault, VaultState::Confirming { .. }) {
-            self.vault = VaultState::Closed;
-        }
+        self.restart_delay();
     }
 
     pub(super) fn on_detection_failed(&mut self, error: String) -> Effects {
         log::warn!(target: "bonk::gui", reason = error.as_str(); "enumeration failed");
         self.loading = false;
         self.disks.clear();
-        self.selected = None;
+        self.lose_selection();
         self.error = Some(error);
         self.sync_write();
         self.fix_focus();

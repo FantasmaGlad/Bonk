@@ -4,10 +4,11 @@
 use bonk_core::write::Phase;
 use bonk_hal::Lang;
 
-use super::{VaultAction, VaultState};
-use crate::event::Outcome;
-use crate::model::Model;
+use super::{NOT_A_VAULT, VaultAction, VaultState};
+use crate::event::{Outcome, VaultDone};
+use crate::model::{Effects, Model};
 use crate::report::Report;
+use crate::stop::Job;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Left {
@@ -19,7 +20,7 @@ pub enum Left {
 }
 
 impl Left {
-    pub(super) fn by(
+    fn by(
         action: VaultAction,
         process: Option<u32>,
         phase: Option<Phase>,
@@ -67,6 +68,50 @@ impl Left {
 }
 
 impl Model {
+    pub(super) fn vault_ended(&mut self, outcome: Outcome) -> Effects {
+        let VaultState::Busy {
+            disk_id,
+            action,
+            pid,
+            phase,
+            ..
+        } = &self.vault
+        else {
+            return Vec::new();
+        };
+        let left = Left::by(*action, *pid, *phase, &outcome);
+        let unheard = phase.is_none() && outcome.killed();
+        let (disk_id, action) = (disk_id.clone(), *action);
+        log::info!(target: "bonk::gui", outcome = format!("{outcome:?}").as_str(); "vault command finished");
+        let (outcome, left) = if unheard && self.stopping(Job::Vault) {
+            (outcome.stopped(), Some(Left::Unchanged))
+        } else {
+            (outcome, left)
+        };
+        self.vault_left = left;
+        self.vault = match (action, outcome) {
+            (VaultAction::List, Outcome::Vault(VaultDone::Listed(images))) => {
+                VaultState::Ready { disk_id, images }
+            }
+            (VaultAction::List, Outcome::Failed { code, .. })
+                if code.as_deref() == Some(NOT_A_VAULT) =>
+            {
+                VaultState::NotVault { disk_id }
+            }
+            (_, outcome) => VaultState::Finished { disk_id, outcome },
+        };
+        self.ended(Job::Vault);
+        if action != VaultAction::List {
+            self.last_job = Some(Job::Vault);
+        }
+        self.follow_selection();
+        if action == VaultAction::Prepare {
+            self.reload()
+        } else {
+            Vec::new()
+        }
+    }
+
     #[must_use]
     pub fn vault_report(&self) -> Option<Report> {
         let VaultState::Finished { outcome, .. } = &self.vault else {

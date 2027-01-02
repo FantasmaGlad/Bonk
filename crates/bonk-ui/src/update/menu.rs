@@ -8,6 +8,15 @@ use crate::source::ImageSource;
 
 impl Model {
     pub(super) fn apply_menu(&mut self, message: Message) -> Effects {
+        if matches!(
+            message,
+            Message::MenuCategory(_)
+                | Message::MenuBase(_)
+                | Message::MenuSystem(_)
+                | Message::MenuArch(_)
+        ) {
+            self.focus = Some(Focus::Menu);
+        }
         match message {
             Message::RequestImage(id) => return self.request_image(id),
             Message::CatalogLoaded(result) => return self.on_catalog_loaded(result),

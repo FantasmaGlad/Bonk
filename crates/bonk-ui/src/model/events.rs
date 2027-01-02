@@ -28,6 +28,8 @@ pub fn ui_event(message: &Message) -> Option<(&'static str, String)> {
             if path.is_some() { "chosen" } else { "none" }.to_owned(),
         ),
         Message::ImageSubmitted => ("submit_image_path", String::new()),
+        Message::FieldSubmitted => ("submit_field", String::new()),
+        Message::FilterOpened => ("open_filter", String::new()),
         Message::DeviceFile { .. } => ("image_picked", "chosen".to_owned()),
         Message::ToggleMenu => ("click_menu", String::new()),
         Message::RequestImage(id) => ("open_link", id.clone()),

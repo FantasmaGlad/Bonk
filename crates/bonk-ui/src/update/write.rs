@@ -16,7 +16,7 @@ impl Model {
     pub(super) fn apply_write(&mut self, message: Message) -> Effects {
         match message {
             Message::StartWrite => return self.start_write(false),
-            Message::ConfirmInternal if self.confirming_internal => {
+            Message::ConfirmInternal if self.confirming_internal && self.write_ready() => {
                 self.confirming_internal = false;
                 return self.start_write(true);
             }
@@ -135,6 +135,7 @@ impl Model {
         } else {
             if self.is_internal(disk_id) && !internal_confirmed {
                 self.confirming_internal = true;
+                self.restart_delay();
                 return Vec::new();
             }
             write_args(

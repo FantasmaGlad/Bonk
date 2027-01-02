@@ -9,6 +9,12 @@ pub(super) fn age_the_choice(app: &mut App) {
     }
 }
 
+pub(super) fn age_the_question(app: &mut App) {
+    if let VaultState::Confirming { asked, .. } = &mut app.vault {
+        *asked = Instant::now() - Duration::from_secs(5);
+    }
+}
+
 pub(super) fn freeze_the_countdown(app: &mut App) {
     if let WriteState::Draft { chosen, .. } = &mut app.write {
         *chosen = Instant::now() + Duration::from_secs(60);
@@ -137,7 +143,11 @@ fn internal_disk_asks_for_confirmation_before_starting() {
     let _ = app.update(Message::Nav(Nav::Escape));
     assert!(!app.confirming_internal);
     assert!(matches!(app.write, WriteState::Draft { .. }));
+    age_the_choice(&mut app);
     let _ = app.update(Message::StartWrite);
+    let _ = app.update(Message::ConfirmInternal);
+    assert!(app.confirming_internal, "the delay starts with the warning");
+    age_the_choice(&mut app);
     let _ = app.update(Message::ConfirmInternal);
     assert!(!app.confirming_internal);
     assert!(matches!(app.write, WriteState::Running { .. }));
@@ -155,7 +165,11 @@ fn confirmation_request_warns_and_offers_both_choices() {
     let mut simulator = Simulator::new(app.view());
     assert!(simulator.find("ATTENTION : DISQUE INTERNE").is_ok());
     assert!(simulator.find("Renoncer").is_ok());
-    assert!(simulator.find("Effacer ce disque interne").is_ok());
+    assert!(
+        simulator
+            .find("Effacer ce disque interne (dans 3 s)")
+            .is_ok()
+    );
 }
 
 #[test]

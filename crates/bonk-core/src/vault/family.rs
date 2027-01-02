@@ -34,6 +34,8 @@ pub struct VaultFamily {
     pub initrd_extra: Option<String>,
 }
 
+const MAX_FAMILIES: usize = 256;
+
 const PLACEHOLDERS: [&str; 6] = [
     "{path}", "{label}", "{offset}", "{vault}", "{bonk}", "{cpu}",
 ];
@@ -45,6 +47,10 @@ pub fn default_families() -> Vec<VaultFamily> {
 
 #[must_use]
 pub fn families_from(served: &[serde_json::Value]) -> Vec<VaultFamily> {
+    if served.len() > MAX_FAMILIES {
+        log::warn!(target: "bonk::vault", families = served.len(); "more vault families than any menu holds");
+        return default_families();
+    }
     let families: Vec<VaultFamily> = served
         .iter()
         .filter_map(|value| match serde_json::from_value::<VaultFamily>(value.clone()) {
@@ -73,10 +79,15 @@ pub fn vault_families(dev: &dyn BlockDevice, plan: &VaultPlan) -> Vec<VaultFamil
         .efi
         .first_lba
         .saturating_mul(u64::from(dev.block_size()));
-    let served = Fat::open(&reader, start)
+    Fat::open(&reader, start)
         .and_then(|fat| fat.read(FAMILIES_PATH, 1 << 20))
-        .and_then(|bytes| serde_json::from_slice::<Vec<serde_json::Value>>(&bytes).ok());
-    served.map_or_else(default_families, |served| families_from(&served))
+        .map_or_else(default_families, |file| families_in(&file))
+}
+
+#[must_use]
+pub fn families_in(file: &[u8]) -> Vec<VaultFamily> {
+    serde_json::from_slice::<Vec<serde_json::Value>>(file)
+        .map_or_else(|_| default_families(), |served| families_from(&served))
 }
 
 #[must_use]

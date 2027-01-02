@@ -2,11 +2,12 @@
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
 use std::path::PathBuf;
+use std::time::Instant;
 
 use bonk_core::write::Phase;
 
 use crate::command::tor_args;
-use crate::event::{Event, Outcome, VaultDone};
+use crate::event::{Event, Outcome};
 use crate::model::{Effect, Effects, Model};
 use crate::stop::Job;
 
@@ -64,6 +65,7 @@ pub enum VaultState {
         disk_id: String,
         action: VaultAction,
         iso: Option<String>,
+        asked: Instant,
     },
     Ready {
         disk_id: String,
@@ -96,6 +98,17 @@ impl VaultState {
     #[must_use]
     pub fn stands(&self) -> bool {
         matches!(self, Self::Busy { .. } | Self::Finished { .. })
+    }
+
+    #[must_use]
+    pub fn reads(&self) -> bool {
+        matches!(
+            self,
+            Self::Busy {
+                action: VaultAction::List,
+                ..
+            }
+        )
     }
 
     #[must_use]
@@ -212,6 +225,7 @@ impl Model {
                         disk_id: disk_id.clone(),
                         action: VaultAction::Prepare,
                         iso: None,
+                        asked: Instant::now(),
                     };
                 }
                 Vec::new()
@@ -221,19 +235,27 @@ impl Model {
                 if matches!(self.vault, VaultState::Ready { .. })
                     && self.vault_allows(VaultAction::Add) =>
             {
+                self.vault_pick = self.vault.disk_id().map(str::to_owned);
                 vec![Effect::PickVaultIso]
             }
-            VaultMessage::Picked(Some(path)) => {
-                self.on_ready_vault(VaultAction::Add, Some(&path.display().to_string()))
-            }
+            VaultMessage::Picked(path) => self.on_vault_image(path),
             VaultMessage::Update => self.on_ready_vault(VaultAction::Update, None),
             VaultMessage::Cancel => self.stop(Job::Vault),
             VaultMessage::Event(event) => self.on_vault_event(event),
-            VaultMessage::Close
-            | VaultMessage::Prepare
-            | VaultMessage::Browse
-            | VaultMessage::Picked(None) => Vec::new(),
+            VaultMessage::Close | VaultMessage::Prepare | VaultMessage::Browse => Vec::new(),
         }
+    }
+
+    fn on_vault_image(&mut self, path: Option<PathBuf>) -> Effects {
+        let asked_by = self.vault_pick.take();
+        let Some(path) = path else {
+            return Vec::new();
+        };
+        if asked_by.is_none() || asked_by.as_deref() != self.vault.disk_id() {
+            log::info!(target: "bonk::gui", "image left aside: its vault is closed");
+            return Vec::new();
+        }
+        self.on_ready_vault(VaultAction::Add, Some(&path.display().to_string()))
     }
 
     fn back_to_the_vault(&mut self) -> Effects {
@@ -263,6 +285,7 @@ impl Model {
                 disk_id,
                 action,
                 iso: iso.map(str::to_owned),
+                asked: Instant::now(),
             };
             return Vec::new();
         }
@@ -271,7 +294,6 @@ impl Model {
 
     fn on_vault_event(&mut self, event: Event) -> Effects {
         let VaultState::Busy {
-            action,
             pid,
             phase,
             done,
@@ -294,46 +316,9 @@ impl Model {
                 rate: r,
                 ..
             } => (*phase, *done, *total, *rate) = (Some(p), d, t, r),
-            Event::Finished(outcome) => {
-                let left = Left::by(*action, *pid, *phase, &outcome);
-                let unheard = phase.is_none() && outcome.killed();
-                self.vault_ended(outcome, left, unheard);
-            }
+            Event::Finished(outcome) => return self.vault_ended(outcome),
         }
         Vec::new()
-    }
-
-    fn vault_ended(&mut self, outcome: Outcome, left: Option<Left>, unheard: bool) {
-        let VaultState::Busy {
-            disk_id, action, ..
-        } = &self.vault
-        else {
-            return;
-        };
-        let (disk_id, action) = (disk_id.clone(), *action);
-        log::info!(target: "bonk::gui", outcome = format!("{outcome:?}").as_str(); "vault command finished");
-        let (outcome, left) = if unheard && self.stopping(Job::Vault) {
-            (outcome.stopped(), Some(Left::Unchanged))
-        } else {
-            (outcome, left)
-        };
-        self.vault_left = left;
-        self.vault = match (action, outcome) {
-            (VaultAction::List, Outcome::Vault(VaultDone::Listed(images))) => {
-                VaultState::Ready { disk_id, images }
-            }
-            (VaultAction::List, Outcome::Failed { code, .. })
-                if code.as_deref() == Some(NOT_A_VAULT) =>
-            {
-                VaultState::NotVault { disk_id }
-            }
-            (_, outcome) => VaultState::Finished { disk_id, outcome },
-        };
-        self.ended(Job::Vault);
-        if action != VaultAction::List {
-            self.last_job = Some(Job::Vault);
-        }
-        self.follow_selection();
     }
 
     #[must_use]
@@ -343,6 +328,7 @@ impl Model {
                 disk_id,
                 action,
                 iso,
+                ..
             } => (*action, disk_id, iso.as_deref()),
             VaultState::Ready { disk_id, .. } => (VaultAction::Add, disk_id, Some("<image.iso>")),
             VaultState::Busy {

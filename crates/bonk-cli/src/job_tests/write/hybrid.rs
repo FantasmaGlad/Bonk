@@ -49,7 +49,7 @@ fn efi_loader_and_secure_boot_are_reported_before_and_after_the_write() {
     let source = TempSource::from_bytes("dvd-shim", &iso);
     let scenario = Scenario::new();
     let expected = format!(
-        "Secure Boot (x86_64): loader signed by {}",
+        "Secure Boot (x86_64): loader whose certificate names {}",
         THIRD_PARTY_CAS[0]
     );
     let path = source.arg();

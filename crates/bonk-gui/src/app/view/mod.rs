@@ -18,6 +18,7 @@ mod burn;
 mod closing;
 mod command_bar;
 mod disk;
+mod field;
 mod header;
 mod incognito;
 mod languages;
@@ -36,7 +37,6 @@ pub(super) use bonk_ui::text::seconds_left;
 pub(super) const WIDE: f32 = 900.0;
 const DISKS_WIDTH: f32 = 360.0;
 
-pub(super) use disk::internal_dialog;
 use report::report;
 
 pub(super) fn ring<'a>(
@@ -80,7 +80,7 @@ impl App {
         let window = container(page).padding(20).width(Fill).height(Fill);
         let dialog = match (self.close_dialog(), self.internal_to_confirm()) {
             (Some(dialog), _) => self.closing_dialog(dialog),
-            (None, Some(disk)) => internal_dialog(disk, self.lang),
+            (None, Some(disk)) => self.internal_dialog(disk),
             (None, None) => return window.into(),
         };
         stack![window, opaque(center(dialog))].into()

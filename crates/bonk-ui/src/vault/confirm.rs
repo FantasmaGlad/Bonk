@@ -2,12 +2,13 @@
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
 use super::{VaultAction, VaultState, VaultWords};
-use crate::model::{Effects, Model};
+use crate::model::{Effects, Model, WRITE_DELAY};
+use crate::text::after_delay;
 
 pub struct VaultConfirmation {
     pub lines: Vec<String>,
     pub warning: Option<&'static str>,
-    pub button: &'static str,
+    pub button: String,
     pub allowed: bool,
 }
 
@@ -18,7 +19,11 @@ impl Model {
                 disk_id,
                 action,
                 iso,
-            } if self.vault_allows(*action) && self.selected.as_ref() == Some(disk_id) => {
+                asked,
+            } if self.vault_allows(*action)
+                && asked.elapsed() >= WRITE_DELAY
+                && self.selected.as_ref() == Some(disk_id) =>
+            {
                 let (disk_id, action, iso) = (disk_id.clone(), *action, iso.clone());
                 self.run_vault(disk_id, action, iso.as_deref())
             }
@@ -29,13 +34,17 @@ impl Model {
     #[must_use]
     pub fn vault_confirmation(&self) -> Option<VaultConfirmation> {
         let VaultState::Confirming {
-            disk_id, action, ..
+            disk_id,
+            action,
+            asked,
+            ..
         } = &self.vault
         else {
             return None;
         };
         let words = VaultWords::new(self.lang);
         let disk = self.disks.iter().find(|disk| disk.id == *disk_id)?;
+        let elapsed = asked.elapsed();
         let erases = *action == VaultAction::Prepare;
         let lines = [
             Some(crate::disk::summary(self.lang, disk)),
@@ -44,12 +53,16 @@ impl Model {
         Some(VaultConfirmation {
             lines: lines.into_iter().flatten().collect(),
             warning: erases.then(|| crate::recap::warning(self.lang)),
-            allowed: self.vault_allows(*action),
-            button: if erases {
-                words.erase
-            } else {
-                words.write_internal
-            },
+            allowed: self.vault_allows(*action) && elapsed >= WRITE_DELAY,
+            button: after_delay(
+                self.lang,
+                if erases {
+                    words.erase
+                } else {
+                    words.write_internal
+                },
+                elapsed,
+            ),
         })
     }
 }
@@ -91,6 +104,12 @@ mod tests {
         }
     }
 
+    fn age(model: &mut Model) {
+        if let VaultState::Confirming { asked, .. } = &mut model.vault {
+            *asked -= WRITE_DELAY;
+        }
+    }
+
     #[test]
     fn a_vault_on_an_internal_disk_is_changed_only_once_confirmed() {
         let iso = PathBuf::from("/isos/arch.iso");
@@ -103,7 +122,11 @@ mod tests {
                 disk_id: "ata-x".to_owned(),
                 images: Vec::new(),
             };
+            if matches!(message, VaultMessage::Picked(_)) {
+                let _ = model.apply_vault(VaultMessage::Browse);
+            }
             assert_eq!(model.apply_vault(message), []);
+            age(&mut model);
             let asked = model.vault_confirmation().expect("a confirmation");
             assert_eq!(asked.button, "Write to this internal disk");
             assert_eq!(asked.lines.len(), 2);
@@ -132,6 +155,7 @@ mod tests {
             disk_id: "ata-x".to_owned(),
         };
         let _ = model.apply_vault(VaultMessage::Prepare);
+        age(&mut model);
         let asked = model.vault_confirmation().expect("a confirmation");
         assert_eq!(asked.button, "Erase and prepare");
         assert!(

@@ -30,6 +30,12 @@ fn press(model: &mut Model, action: &str) -> Vec<Value> {
     tell(model, &json!({"type": "vault", "action": action}))
 }
 
+fn age_the_question(model: &mut Model) {
+    if let VaultState::Confirming { asked, .. } = &mut model.vault {
+        *asked -= Duration::from_secs(4);
+    }
+}
+
 fn refuse(model: &mut Model, code: &str) {
     let _ = tell(
         model,
@@ -43,6 +49,7 @@ fn the_vault_of_a_key_never_shows_nor_acts_under_another() {
     let _ = press(&mut model, "open");
     refuse(&mut model, "E7003");
     let _ = press(&mut model, "prepare");
+    age_the_question(&mut model);
     let _ = tell(&mut model, &json!({"type": "select", "id": SECOND}));
     assert_eq!(state(&model)["vault"], Value::Null);
     assert_eq!(press(&mut model, "confirm"), [] as [Value; 0]);
@@ -63,6 +70,8 @@ fn a_vault_at_work_stays_on_screen_without_its_key() {
     let _ = press(&mut model, "open");
     refuse(&mut model, "E7003");
     let _ = press(&mut model, "prepare");
+    assert!(press(&mut model, "confirm").is_empty(), "too early");
+    age_the_question(&mut model);
     assert_eq!(press(&mut model, "confirm")[0]["action"], "init");
     let _ = tell(&mut model, &json!({"type": "disks", "disks": []}));
     for stage in ["at work", "ended"] {
@@ -123,6 +132,7 @@ fn during_a_download_nothing_starts_on_a_key_and_the_screen_says_why() {
     let _ = press(&mut model, "open");
     refuse(&mut model, "E7003");
     let _ = press(&mut model, "prepare");
+    age_the_question(&mut model);
     downloading(&mut model);
     let vault = state(&model)["vault"].clone();
     assert_eq!(vault["buttons"][0]["enabled"], false);
@@ -136,6 +146,7 @@ fn a_vault_action_asked_to_stop_says_it_and_asks_once() {
     let _ = press(&mut model, "open");
     refuse(&mut model, "E7003");
     let _ = press(&mut model, "prepare");
+    age_the_question(&mut model);
     let _ = press(&mut model, "confirm");
     let cancel = Message::Vault(VaultMessage::Cancel);
     assert_eq!(model.update(cancel.clone()), [Effect::CancelWrite(0)]);

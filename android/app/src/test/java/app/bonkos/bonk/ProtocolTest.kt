@@ -238,6 +238,26 @@ class ProtocolTest {
     }
 
     @Test
+    fun whatIsHeldSaysWhyAndItsButtonIsInactive() {
+        val (draft, vault, burn) =
+            samples.getValue("held").jsonArray.map {
+                Protocol.answer(JsonObject(mapOf("state" to it)).toString()).state
+            }
+        val reason = "Une image se télécharge : l'écriture attend sa fin."
+        val panel = assertIs<DraftPanel>(draft.panel)
+        assertEquals(reason, panel.refusal)
+        assertTrue(!panel.enabled && !panel.vaultEnabled)
+        val asked = checkNotNull(vault.vault)
+        assertTrue(checkNotNull(asked.warning).startsWith("Toutes les données de ce disque"))
+        assertEquals(reason, asked.note)
+        assertEquals(listOf(false, true), asked.buttons.map { it.enabled })
+        assertEquals("Effacer et préparer (dans 3 s)", asked.buttons.first().label)
+        val burning = assertIs<BurnDraftPanel>(burn.panel)
+        assertEquals("La vitesse est un nombre entier, 4 pour 4x.", burning.refusal)
+        assertTrue(!burning.enabled)
+    }
+
+    @Test
     fun theOptionsOfABurnAndTheDiscAwaitedParseIntoTypes() {
         val (options, awaiting) =
             samples.getValue("states").jsonArray.takeLast(2).map {

@@ -97,6 +97,7 @@ fn confirming_the_first() -> App {
         disk_id: "usb-key".to_owned(),
     };
     let _ = app.update(Message::Vault(VaultMessage::Prepare));
+    age_the_question(&mut app);
     app
 }
 
@@ -111,9 +112,10 @@ fn another_disk_closes_the_vault_of_the_first() {
         }
         let _ = app.update(Message::Select(OTHER.to_owned()));
         let _ = app.update(Message::Vault(VaultMessage::Prepare));
+        age_the_question(&mut app);
         let _ = app.update(Message::Vault(VaultMessage::Confirm));
         assert!(!app.vault.is_busy(), "{:?}", app.vault);
-        assert!(!shows(&app, "Effacer et préparer"));
+        assert!(app.vault_confirmation().is_none());
     }
 }
 
@@ -129,7 +131,12 @@ fn enter_never_reaches_a_draft_hidden_by_the_vault() {
         }),
     )));
     assert!(!shows(&app, "Écrire et effacer ce disque"));
+    assert_eq!(app.focus, None);
+    age_the_choice(&mut app);
+    app.focus = Some(Focus::Action);
     press(&mut app, Named::Enter);
+    assert!(nothing_written(&app), "{:?}", app.write);
+    let _ = app.update(Message::StartWrite);
     assert!(nothing_written(&app), "{:?}", app.write);
 }
 
@@ -138,6 +145,7 @@ fn busy(app: &mut App) {
         disk_id: "usb-key".to_owned(),
     };
     let _ = app.update(Message::Vault(VaultMessage::Prepare));
+    age_the_question(app);
     let _ = app.update(Message::Vault(VaultMessage::Confirm));
     let _ = app.update(Message::Vault(VaultMessage::Event(
         transfer::Event::Started(7),
