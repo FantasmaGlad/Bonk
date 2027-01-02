@@ -12,6 +12,7 @@ use crate::theme;
 
 use super::super::{App, BurnMessage, Focus, Message, WriteState};
 use super::field::field;
+use super::steady::steady;
 use super::{boxed, reason, ring};
 
 impl App {
@@ -176,12 +177,15 @@ impl App {
             text(words::drive_line(lang, drive)).size(14),
             text(words::disc_line(lang, drive)).size(14),
             self.burn_warnings(),
-            ring(
-                button(text(words::button(lang, elapsed, empty)).size(14))
-                    .on_press_maybe(self.write_ready().then_some(Message::StartWrite))
-                    .padding([6, 14])
-                    .style(theme::primary_button),
-                self.has_focus(Focus::Action),
+            steady(
+                &self.erase,
+                ring(
+                    button(text(words::button(lang, elapsed, empty)).size(14))
+                        .on_press_maybe(self.write_ready().then_some(Message::StartWrite))
+                        .padding([6, 14])
+                        .style(theme::primary_button),
+                    self.has_focus(Focus::Action),
+                )
             ),
         ]
         .extend(self.write_refusal().map(reason))

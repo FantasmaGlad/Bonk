@@ -382,6 +382,30 @@ fn what_comes_or_goes_above_the_button_starts_the_delay_again() {
 }
 
 #[test]
+fn a_catalog_out_of_reach_lets_a_local_image_be_written() {
+    let mut model = ready(vec![key("/dev/sdb")], "/x.iso");
+    let _ = model.update(Message::CatalogLoaded(Err("offline".to_owned())));
+    assert!(model.advanced, "the field of the image is shown once");
+    model.advanced = false;
+    let _ = model.update(Message::RequestImage("debian-13".to_owned()));
+    let _ = model.update(Message::CatalogLoaded(Err("offline".to_owned())));
+    assert!(!model.advanced, "closed by the person, it stays closed");
+    age(&mut model);
+    let mut reads = 0;
+    for _ in 0..20 {
+        reads += model
+            .update(Message::Loaded(Ok(vec![key("/dev/sdb")])))
+            .len();
+        assert_eq!(model.write_hold(), None);
+    }
+    assert_eq!(reads, 0, "each failure is followed by a wait");
+    let _ = model.update(Message::Settings(SettingsMessage::Offline(true)));
+    let back = model.update(Message::Settings(SettingsMessage::Offline(false)));
+    let read = |effect: &Effect| matches!(effect, Effect::LoadCatalog { .. });
+    assert!(back.iter().any(read), "online again, it is read at once");
+}
+
+#[test]
 fn a_swapped_internal_disk_closes_its_warning() {
     let mut model = ready(vec![internal("ata-a")], "/x.iso");
     assert_eq!(start(&mut model), []);

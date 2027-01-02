@@ -16,6 +16,7 @@ use super::super::catalog::{CatalogState, find_url};
 use super::super::{App, Focus, Message, VaultMessage, WriteState};
 use super::field::field;
 use super::menu::{menu_button, menu_list};
+use super::steady::steady;
 use super::{boxed, reason, ring, warning};
 
 impl App {
@@ -158,12 +159,15 @@ impl App {
             .extend(boot)
             .push(text(recap::disk_line(lang, disk)).size(14))
             .push(warning(recap::warning(lang)))
-            .push(ring(
-                button(text(phrases::write_button(lang, elapsed, empty)).size(14))
-                    .on_press_maybe(self.write_ready().then_some(Message::StartWrite))
-                    .padding([6, 14])
-                    .style(theme::primary_button),
-                self.has_focus(Focus::Action),
+            .push(steady(
+                &self.erase,
+                ring(
+                    button(text(phrases::write_button(lang, elapsed, empty)).size(14))
+                        .on_press_maybe(self.write_ready().then_some(Message::StartWrite))
+                        .padding([6, 14])
+                        .style(theme::primary_button),
+                    self.has_focus(Focus::Action),
+                ),
             ))
             .extend(self.write_refusal().map(reason))
             .spacing(8)

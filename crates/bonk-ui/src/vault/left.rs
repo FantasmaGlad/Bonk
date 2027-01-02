@@ -9,6 +9,7 @@ use crate::event::{Outcome, VaultDone};
 use crate::model::{Effects, Model};
 use crate::report::Report;
 use crate::stop::Job;
+use crate::writing::WRITE_FAILED;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Left {
@@ -26,8 +27,10 @@ impl Left {
         phase: Option<Phase>,
         outcome: &Outcome,
     ) -> Option<Self> {
-        let silent = outcome.killed() || matches!(outcome, Outcome::Failed { code: None, .. });
-        if !silent {
+        let Outcome::Failed { code, .. } = outcome else {
+            return None;
+        };
+        if code.as_deref().is_some_and(|code| code != WRITE_FAILED) {
             return None;
         }
         let untouched = process.is_none() || phase == Some(Phase::Download);

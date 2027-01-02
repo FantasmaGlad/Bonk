@@ -168,8 +168,10 @@ fn route(app: &App) -> String {
 
 #[test]
 fn the_smallest_window_shows_the_whole_header() {
-    for (screen, lang) in MAIN.into_iter().flat_map(|s| LANGS.map(|l| (s, l))) {
-        let app = screen(lang);
+    let screens = MAIN.into_iter().flat_map(|s| LANGS.map(|l| (s, l)));
+    for ((screen, lang), tor) in screens.flat_map(|s| [(s, true), (s, false)]) {
+        let mut app = screen(lang);
+        app.model.tor = app.model.tor.take().filter(|_| tor);
         let mut shown = window(&app, SMALLEST);
         let lines = ["BONK", &app.status_line(app.entries().len()), &route(&app)];
         let mut bottom = 0.0;

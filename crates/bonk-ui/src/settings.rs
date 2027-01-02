@@ -196,6 +196,7 @@ impl Model {
     fn set_offline(&mut self, on: bool) -> Effects {
         self.focus = Some(Focus::Offline);
         self.offline = on;
+        self.catalog_retry = crate::catalog::Retry::default();
         let mut effects = vec![Effect::save_flag("network.offline", on)];
         if on {
             if self.screen == Screen::Catalog {

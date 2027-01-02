@@ -44,6 +44,7 @@ use bonk_ui::command::ViewOptions;
 use bonk_ui::settings::{LangChoice, ThemeChoice};
 
 use navigation::{LIST, NO_FIELD, PAGE, leaves_the_field, map_key};
+use view::Place;
 
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Start {
@@ -63,6 +64,8 @@ pub(crate) struct App {
     program: PathBuf,
     notifications: Option<Notifications>,
     session: Session,
+    erase: Place,
+    erase_vault: Place,
 }
 
 impl Deref for App {
@@ -112,6 +115,8 @@ impl App {
             program,
             notifications: None,
             session: start.session,
+            erase: Place::default(),
+            erase_vault: Place::default(),
         };
         (app, effects)
     }
@@ -129,7 +134,8 @@ impl App {
         self.session.keep(self.use_tor);
         self.notify();
         let mut task = self.run(effects);
-        if (standing.iter().zip(self.standing())).any(|(before, now)| now && !before) {
+        let arrived = (standing.iter().zip(self.standing())).any(|(before, now)| now && !before);
+        if arrived || self.reaches_the_active_panel(focused.as_ref()) {
             task = Task::batch([task, snap(PAGE, 0.0)]);
         }
         self.follow_exits();
@@ -139,6 +145,12 @@ impl App {
         } else {
             task
         }
+    }
+
+    fn reaches_the_active_panel(&self, before: Option<&Focus>) -> bool {
+        self.focus == Some(Focus::Action)
+            && before != Some(&Focus::Action)
+            && self.standing().contains(&true)
     }
 
     fn follow_exits(&mut self) {

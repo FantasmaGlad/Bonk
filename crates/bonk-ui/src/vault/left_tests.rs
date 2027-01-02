@@ -118,6 +118,24 @@ fn a_killed_process_says_the_state_of_the_vault() {
 }
 
 #[test]
+fn a_drive_unplugged_during_an_action_says_what_to_do_again() {
+    for (action, line) in [
+        (VaultAction::Prepare, "Prepare it again before using it."),
+        (VaultAction::Add, "add it again."),
+        (VaultAction::Update, "update it again before starting"),
+    ] {
+        let mut model = running(Lang::En, action);
+        let _ = tell(&mut model, Event::Started(7));
+        let _ = tell(&mut model, seen(Phase::Write));
+        let _ = tell(&mut model, failed(Some("E4001"), "the drive disappeared"));
+        let report = report(&model);
+        let state = report.state.unwrap_or_default();
+        assert!(state.contains(line), "{state}");
+        assert_eq!(report.details, ["The drive disappeared [E4001]"]);
+    }
+}
+
+#[test]
 fn a_vault_whose_process_never_started_was_not_changed() {
     let mut model = running(Lang::En, VaultAction::Prepare);
     let _ = tell(&mut model, failed(None, "bonk: cannot start"));
