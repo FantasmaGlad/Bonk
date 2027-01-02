@@ -317,16 +317,23 @@ impl Model {
     }
 
     fn given_up(&self, job: Job) -> &'static str {
-        if job == Job::Download {
-            self.lang.pick(
+        match (job, self.vault_at_stake()) {
+            (Job::Download, _) => self.lang.pick(
                 "The stop has had no answer for two minutes. Close again to quit now.",
                 "L'arrêt est sans réponse depuis deux minutes. Fermez de nouveau pour quitter maintenant.",
-            )
-        } else {
-            self.lang.pick(
+            ),
+            (Job::Vault, Some(VaultAction::Update)) => self.lang.pick(
+                "The stop has had no answer for two minutes. Close again to quit now: GRUB will then have to be updated again.",
+                "L'arrêt est sans réponse depuis deux minutes. Fermez de nouveau pour quitter maintenant : GRUB sera alors à mettre à jour de nouveau.",
+            ),
+            (Job::Vault, Some(VaultAction::Add)) => self.lang.pick(
+                "The stop has had no answer for two minutes. Close again to quit now: the image will then have to be added again.",
+                "L'arrêt est sans réponse depuis deux minutes. Fermez de nouveau pour quitter maintenant : l'image sera alors à ajouter de nouveau.",
+            ),
+            _ => self.lang.pick(
                 "The stop has had no answer for two minutes. Close again to quit now: this drive will then have to be done again in full.",
                 "L'arrêt est sans réponse depuis deux minutes. Fermez de nouveau pour quitter maintenant : ce support sera alors à refaire en entier.",
-            )
+            ),
         }
     }
 

@@ -93,8 +93,9 @@ pub(in crate::job) fn write_raw(
         source_info.format,
         deps,
         progress,
-    )?;
+    );
     let gpt_repair = gpt_repair.transpose()?.flatten();
+    let verify = verify?;
     drop(device);
     if matches!(job.target, Target::Disk(_)) {
         reread_table(Path::new(&info.path), job.elevation, deps);

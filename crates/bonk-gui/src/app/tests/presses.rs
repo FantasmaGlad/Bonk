@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use bonk_ui::browse::DownloadState;
+use bonk_ui::event::{Event, Outcome};
 use bonk_ui::library::{LibraryMessage, Listing, parse};
 use bonk_ui::settings::SettingsMessage;
 use iced::Point;
-use iced_test::selector::Candidate;
+use iced_test::selector::{Bounded, Candidate};
 use iced_test::simulator::click;
 
 use super::*;
@@ -19,8 +21,8 @@ fn window(app: &App, width: f32) -> Simulator<'_, Message> {
     Simulator::with_size(iced::Settings::default(), size, app.view())
 }
 
-fn click_at(app: &mut App, width: f32, point: Point) -> Option<Vec<Effect>> {
-    let mut simulator = window(app, width);
+fn click_in(app: &mut App, size: Size, point: Point) -> Option<Vec<Effect>> {
+    let mut simulator = Simulator::with_size(iced::Settings::default(), size, app.view());
     simulator.point_at(point);
     let _ = simulator.simulate(click());
     let messages: Vec<Message> = simulator.into_messages().collect();
@@ -32,9 +34,13 @@ fn click_at(app: &mut App, width: f32, point: Point) -> Option<Vec<Effect>> {
     pressed.then_some(effects)
 }
 
+fn click_at(app: &mut App, width: f32, point: Point) -> Option<Vec<Effect>> {
+    click_in(app, Size::new(width, 1400.0), point)
+}
+
 fn centre_of(app: &App, width: f32, label: &str) -> Option<Point> {
     let found = window(app, width).find(label).ok()?;
-    iced_test::selector::Bounded::visible_bounds(&found).map(|bounds| bounds.center())
+    Bounded::visible_bounds(&found).map(|bounds| bounds.center())
 }
 
 fn texts(app: &App, width: f32) -> Vec<Point> {
@@ -243,4 +249,92 @@ fn no_second_click_at_the_same_point_erases_removes_or_burns() {
         }
     }
     assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+#[test]
+fn a_drive_plugged_in_just_before_a_click_writes_no_other() {
+    let key = |id: &str| disk(id, &format!("/dev/{id}"), "Test key", Bus::Usb, Vec::new());
+    let listed = |ids: &[&str]| Message::Loaded(Ok(ids.iter().map(|id| key(id)).collect()));
+    for (lang, width) in LANGS
+        .into_iter()
+        .flat_map(|l| [500.0, 700.0].map(|w| (l, w)))
+    {
+        let opened = || {
+            let mut app = with_an_old_choice(lang);
+            let _ = app.update(listed(&["b", "c"]));
+            let _ = app.update(Message::Select("b".to_owned()));
+            let _ = app.update(Message::ImageInput("/cache/a.iso".to_owned()));
+            age_the_choice(&mut app);
+            app
+        };
+        let arrived = || {
+            let mut app = opened();
+            let _ = app.update(listed(&["a", "b", "c"]));
+            app
+        };
+        for point in texts(&arrived(), width) {
+            let mut app = arrived();
+            let effects = click_at(&mut app, width, point).unwrap_or_default();
+            assert!(!effects.iter().any(destroys), "{lang:?} {width} {point:?}");
+        }
+        let written = texts(&opened(), width).into_iter().any(|point| {
+            let effects = click_at(&mut opened(), width, point);
+            effects.unwrap_or_default().iter().any(destroys)
+        });
+        assert!(written, "the button answers once the list is still");
+    }
+}
+
+fn closing_over(screen: Opened, lang: Lang) -> App {
+    let mut app = screen(lang);
+    app.browse.download = Some(DownloadState::Running {
+        id: "debian-13".to_owned(),
+        pid: Some(9),
+        step: None,
+    });
+    let _ = app.update(Message::CloseRequested);
+    app
+}
+
+#[test]
+fn the_question_of_a_closing_window_hides_no_erasure() {
+    let screens: [Opened; 5] = [
+        with_an_old_choice,
+        details_open,
+        with_an_image_of_the_catalog,
+        confirming,
+        burning,
+    ];
+    let ended = || {
+        let outcome = Outcome::Failed {
+            code: None,
+            message: "the server closed the connection".to_owned(),
+        };
+        Message::Browse(BrowseMessage::DownloadEvent(Event::Finished(outcome)))
+    };
+    let heights = (600u16..=1100).step_by(20).map(f32::from);
+    let sizes: Vec<Size> = [640.0, 1280.0]
+        .into_iter()
+        .flat_map(|width| heights.clone().map(move |height| Size::new(width, height)))
+        .collect();
+    for (screen, lang) in screens.into_iter().flat_map(|s| LANGS.map(|l| (s, l))) {
+        for size in &sizes {
+            let mut app = closing_over(screen, lang);
+            let label = lang.pick("Keep going", "Continuer");
+            let mut shown = Simulator::with_size(iced::Settings::default(), *size, app.view());
+            let found = shown.find(label).ok();
+            let bounds = found.and_then(|found| Bounded::visible_bounds(&found));
+            let point = bounds.map(|bounds| bounds.center()).unwrap_or_default();
+            drop(shown);
+            let first = click_in(&mut app, *size, point);
+            assert!(first.is_some(), "{label} at {size:?}");
+            let second = click_in(&mut app, *size, point).unwrap_or_default();
+            assert!(!second.iter().any(destroys), "{lang:?} {size:?}");
+
+            let mut app = closing_over(screen, lang);
+            let _ = app.update(ended());
+            let only = click_in(&mut app, *size, point).unwrap_or_default();
+            assert!(!only.iter().any(destroys), "{lang:?} {size:?}, ended");
+        }
+    }
 }

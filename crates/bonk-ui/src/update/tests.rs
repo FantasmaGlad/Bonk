@@ -9,6 +9,7 @@ use bonk_hal::{Bus, Disk, DiskKind, Lang, Partition};
 use crate::browse::{BrowseMessage, DownloadState};
 use crate::burn::BurnMessage;
 use crate::event::{Event, Outcome};
+use crate::hold::Hold;
 use crate::model::{Effect, Effects, Message, Model, WRITE_DELAY, WriteState};
 use crate::report::Report;
 use crate::settings::SettingsMessage;
@@ -362,6 +363,21 @@ fn a_swapped_disk_closes_the_vault_read_on_the_other() {
         assert!(model.vault.is_busy(), "the read goes to its end");
         vault_answer(&mut model, answer);
         assert_eq!(model.vault.disk_id(), None, "{answer}");
+    }
+}
+
+#[test]
+fn what_comes_or_goes_above_the_button_starts_the_delay_again() {
+    let mine = || vec![key("/dev/sdb")];
+    let with_another = || vec![key("/dev/sdb"), other("/dev/sdc")];
+    for (before, after) in [(mine(), with_another()), (with_another(), mine())] {
+        let mut model = ready(before, "/x.iso");
+        assert_eq!(model.write_hold(), None);
+        let _ = model.update(Message::Loaded(Ok(after.clone())));
+        assert_eq!(model.write_hold(), Some(Hold::Delay));
+        age(&mut model);
+        let _ = model.update(Message::Loaded(Ok(after)));
+        assert_eq!(model.write_hold(), None, "the same disks");
     }
 }
 

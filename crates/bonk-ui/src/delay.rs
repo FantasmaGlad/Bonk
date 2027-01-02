@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use std::mem::{Discriminant, discriminant};
 use std::time::{Duration, Instant};
 
+use crate::closing::Closing;
 use crate::model::{Model, WRITE_DELAY, WriteState};
 use crate::settings::Screen;
 use crate::text;
@@ -12,9 +14,15 @@ use crate::vault::VaultState;
 pub(crate) struct Layout {
     screen: Screen,
     draft: bool,
-    active_vault: bool,
+    vault: Discriminant<VaultState>,
     details: bool,
     menu: bool,
+    closing: bool,
+    disks: Vec<(String, usize)>,
+    drives: Vec<String>,
+    undetected: bool,
+    notice: Option<String>,
+    route: String,
 }
 
 impl Model {
@@ -22,9 +30,19 @@ impl Model {
         Layout {
             screen: self.screen,
             draft: self.draft_shown(),
-            active_vault: self.vault.stands(),
+            vault: discriminant(&self.vault),
             details: self.details,
             menu: self.menu_open,
+            closing: !matches!(self.closing, Closing::No),
+            disks: self
+                .entries()
+                .into_iter()
+                .map(|(disk, _)| (disk.id.clone(), disk.partitions.len()))
+                .collect(),
+            drives: self.drives().iter().map(|drive| drive.id.clone()).collect(),
+            undetected: self.error.is_some(),
+            notice: self.chosen_image_line(),
+            route: self.route_line(),
         }
     }
 

@@ -160,30 +160,51 @@ fn closing_stops_the_vault() {
 
 #[test]
 fn after_two_minutes_without_an_answer_a_second_request_quits() {
-    const REDO: [&str; 2] = [
-        "The stop has had no answer for two minutes. Close again to quit now: this drive will then have to be done again in full.",
-        "L'arrêt est sans réponse depuis deux minutes. Fermez de nouveau pour quitter maintenant : ce support sera alors à refaire en entier.",
-    ];
-    for (lang, line) in [Lang::En, Lang::Fr].into_iter().zip(REDO) {
+    use VaultAction::{Add, Prepare, Update};
+    for (lang, action, left) in [
+        (Lang::En, Update, "GRUB will then have to be updated again."),
+        (
+            Lang::Fr,
+            Update,
+            "GRUB sera alors à mettre à jour de nouveau.",
+        ),
+        (Lang::En, Add, "the image will then have to be added again."),
+        (Lang::Fr, Add, "l'image sera alors à ajouter de nouveau."),
+        (
+            Lang::En,
+            Prepare,
+            "this drive will then have to be done again in full.",
+        ),
+        (
+            Lang::Fr,
+            Prepare,
+            "ce support sera alors à refaire en entier.",
+        ),
+    ] {
         for told in [true, false] {
             let mut stuck = model(lang);
-            vault(&mut stuck, VaultAction::Update);
+            vault(&mut stuck, action);
             let _ = stuck.update(Message::CloseRequested);
             let _ = stuck.update(Message::CancelAndClose);
             if told {
                 let _ = stuck.update(Message::StopSent(8));
             }
-            aged(&mut stuck, SILENCE - Duration::from_secs(5));
-            assert_eq!(stuck.update(Message::CloseRequested), []);
+            if action == Update {
+                aged(&mut stuck, SILENCE - Duration::from_secs(5));
+                assert_eq!(stuck.update(Message::CloseRequested), []);
+            }
+            if told && action != Update {
+                continue;
+            }
             aged(&mut stuck, SILENCE);
-            assert_eq!(says(&stuck), line);
+            assert!(says(&stuck).ends_with(left), "{}", says(&stuck));
             assert_eq!(stuck.update(Message::CloseRequested), [Effect::Exit]);
         }
     }
     let mut untold = asked(|model| writing(model, Some(7), &[Phase::Write], false));
     let _ = untold.update(Message::CancelAndClose);
     aged(&mut untold, SILENCE);
-    assert_eq!(says(&untold), REDO[0]);
+    assert!(says(&untold).ends_with("this drive will then have to be done again in full."));
     assert_eq!(untold.update(Message::CloseRequested), [Effect::Exit]);
 }
 

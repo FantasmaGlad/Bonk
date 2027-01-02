@@ -155,8 +155,11 @@ mod tests {
             disk_id: "ata-x".to_owned(),
         };
         let _ = model.apply_vault(VaultMessage::Prepare);
+        let early = model.vault_confirmation().expect("a confirmation");
+        assert!(!early.allowed, "{}", early.button);
         age(&mut model);
         let asked = model.vault_confirmation().expect("a confirmation");
+        assert!(asked.allowed);
         assert_eq!(asked.button, "Erase and prepare");
         assert!(
             asked.lines[1].contains("internal disk"),

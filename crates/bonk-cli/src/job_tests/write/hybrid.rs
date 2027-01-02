@@ -220,3 +220,30 @@ fn a_repaired_table_passes_the_read_back() {
     let layout = bonk_core::partition::inspect(&scenario.device).expect("table");
     assert!(!bonk_core::repair::needs_repair(&layout), "{layout:?}");
 }
+
+#[test]
+fn a_failed_repair_is_told_even_when_the_read_back_is_stopped() {
+    use bonk_core::write::{Control, Phase};
+    use bonk_ops::errors::Code;
+    use bonk_ops::job::{Deps, WriteMode};
+    let image = gpt_image();
+    let source = TempSource::from_bytes("failed-repair", &image);
+    for at in [None, Some(Phase::Verify)] {
+        let mut scenario = Scenario::new();
+        scenario.faults.unplugged_after = Some(image.len() as u64);
+        let (enumerate, io) = (scenario.enumerate(), scenario.io());
+        let deps = Deps {
+            enumerate: &enumerate,
+            io: &io,
+        };
+        let job = super::stopped::disk_job(&source, WriteMode::Auto);
+        let failed = bonk_ops::job::write(&job, &deps, &mut |p| {
+            if Some(p.phase) == at {
+                Control::Cancel
+            } else {
+                Control::Continue
+            }
+        });
+        assert_eq!(failed.err().map(|e| e.code), Some(Code::GptRepairFailed));
+    }
+}

@@ -4,7 +4,7 @@
 use bonk_hal::Lang;
 
 use super::*;
-use crate::event::{Outcome, VaultDone};
+use crate::event::{Event, Outcome, VaultDone};
 use crate::hold::Hold;
 use crate::library::{Kept, LibraryMessage, Listing};
 use crate::model::{Effect, Message};
@@ -62,6 +62,27 @@ fn what_brings_the_button_under_the_pointer_starts_the_delay_again() {
     let mut model = drafted();
     let _ = model.update(Message::Copy);
     assert_eq!(model.write_hold(), None);
+}
+
+#[test]
+fn a_vault_action_that_ends_above_the_button_starts_the_delay_again() {
+    let mut model = drafted();
+    model.vault = VaultState::Busy {
+        disk_id: "usb-other".to_owned(),
+        action: VaultAction::Add,
+        pid: Some(8),
+        phase: None,
+        done: 0,
+        total: None,
+        rate: 0.0,
+    };
+    let ended = Event::Finished(Outcome::Failed {
+        code: None,
+        message: "the drive is full".to_owned(),
+    });
+    let _ = model.update(Message::Vault(VaultMessage::Event(ended)));
+    assert!(matches!(model.vault, VaultState::Finished { .. }));
+    assert_eq!(model.write_hold(), Some(Hold::Delay));
 }
 
 #[test]

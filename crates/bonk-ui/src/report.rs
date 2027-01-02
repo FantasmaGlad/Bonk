@@ -23,7 +23,7 @@ impl Report {
     pub fn of_write(lang: Lang, outcome: &Outcome, writing: &Writing) -> Self {
         match outcome {
             Outcome::Failed { code, .. } => {
-                let support = writing.support(code.as_deref());
+                let support = writing.support(code.as_deref(), outcome.killed());
                 let state = support.map(|support| state(lang, support, writing.burn).to_owned());
                 Self {
                     state,
@@ -163,6 +163,10 @@ fn state(lang: Lang, support: Support, burn: bool) -> &'static str {
         (Support::Incomplete, true) => lang.pick(
             "The disc is incomplete: do not use it. A write-once disc is lost; a rewritable one can be erased and burned again.",
             "Le disque est incomplet : ne l'utilisez pas. Inscriptible une seule fois, il est perdu ; réinscriptible, il peut être effacé et gravé de nouveau.",
+        ),
+        (Support::Unreadable, _) => lang.pick(
+            "The disc is burned but the drive cannot read it back: do not use it. Burn another one.",
+            "Le disque est gravé, mais le graveur ne peut pas le relire : ne l'utilisez pas. Gravez-en un autre.",
         ),
         (Support::Unchecked, true) => lang.pick(
             "The image is burned but was not checked.",
