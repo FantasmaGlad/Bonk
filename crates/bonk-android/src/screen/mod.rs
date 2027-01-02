@@ -33,6 +33,7 @@ pub(crate) static EVENTS: Mutex<VecDeque<Event>> = Mutex::new(VecDeque::new());
 pub(crate) static MODEL: LazyLock<Mutex<Model>> = LazyLock::new(|| {
     let mut model = Model::new(ViewOptions::default(), Lang::En).0;
     model.tor_source = TorSource::ANDROID;
+    model.one_task = true;
     Mutex::new(model)
 });
 

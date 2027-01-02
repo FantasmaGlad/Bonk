@@ -5,7 +5,7 @@ use bonk_hal::{Lang, format_size};
 use bonk_ui::browse::{BrowseMessage, DownloadState};
 use bonk_ui::catalog::{ChoiceSource, System};
 use bonk_ui::event::{Event, Outcome};
-use bonk_ui::model::{Message, Model, WriteState};
+use bonk_ui::model::{Message, Model};
 use bonk_ui::outcome;
 use bonk_ui::text;
 use serde_json::{Value, json};
@@ -88,9 +88,8 @@ pub(crate) fn effect(model: &Model, args: &[String]) -> Option<Value> {
     }))
 }
 
-pub(super) fn message_of(input: &Value, model: &Model) -> Option<BrowseMessage> {
+pub(super) fn message_of(input: &Value) -> Option<BrowseMessage> {
     Some(match input["action"].as_str()? {
-        "start" if drive_busy(model) => return None,
         "start" => BrowseMessage::Download(input["id"].as_str()?.to_owned()),
         "cancel" => BrowseMessage::CancelDownload,
         "dismiss" => BrowseMessage::DismissDownload,
@@ -100,10 +99,6 @@ pub(super) fn message_of(input: &Value, model: &Model) -> Option<BrowseMessage> 
 
 pub(crate) fn running(model: &Model) -> bool {
     model.downloading()
-}
-
-fn drive_busy(model: &Model) -> bool {
-    matches!(model.write, WriteState::Running { .. }) || model.vault.is_busy()
 }
 
 pub(crate) fn saved(input: &Value) -> Option<Message> {

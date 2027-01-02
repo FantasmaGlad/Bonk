@@ -5,7 +5,7 @@ mod download;
 mod filter;
 mod system;
 
-use iced::widget::{Row, button, column, row, scrollable, text, text_input};
+use iced::widget::{Row, button, column, row, scrollable, text};
 use iced::{Element, Fill, Length};
 
 use bonk_ui::browse::BrowseMessage;
@@ -15,6 +15,7 @@ use crate::app::view::menu::sized_logo;
 use crate::theme;
 
 use super::super::{App, Focus, Message};
+use super::field::field;
 use super::ring;
 
 const CARD_WIDTH: f32 = 168.0;
@@ -53,17 +54,14 @@ impl App {
     fn catalog_grid<'a>(&'a self, systems: &'a [System]) -> Element<'a, Message> {
         let lang = self.lang;
         let search = ring(
-            text_input(
+            field(
                 lang.pick(
                     "Search: Ubuntu, Fedora, Windows…",
                     "Rechercher : Ubuntu, Fedora, Windows…",
                 ),
                 &self.browse.filter.search,
             )
-            .on_input(|value| Message::Browse(BrowseMessage::Search(value)))
-            .padding(8)
-            .size(14)
-            .style(theme::input_style),
+            .on_input(|value| Message::Browse(BrowseMessage::Search(value))),
             self.has_focus(Focus::CatalogSearch),
         );
         let shown = self.browsed();

@@ -2,21 +2,28 @@
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
 use super::{VaultAction, VaultState, VaultWords};
-use crate::model::{Effects, Model};
+use crate::model::{Effects, Model, WRITE_DELAY};
+use crate::text::after_delay;
 
 pub struct VaultConfirmation {
     pub lines: Vec<String>,
-    pub button: &'static str,
+    pub warning: Option<&'static str>,
+    pub button: String,
+    pub allowed: bool,
 }
 
 impl Model {
-    pub(super) fn confirmed_vault(&mut self, writing: bool) -> Effects {
+    pub(super) fn confirmed_vault(&mut self) -> Effects {
         match &self.vault {
             VaultState::Confirming {
                 disk_id,
                 action,
                 iso,
-            } if !writing => {
+                asked,
+            } if self.vault_allows(*action)
+                && asked.elapsed() >= WRITE_DELAY
+                && self.selected.as_ref() == Some(disk_id) =>
+            {
                 let (disk_id, action, iso) = (disk_id.clone(), *action, iso.clone());
                 self.run_vault(disk_id, action, iso.as_deref())
             }
@@ -27,26 +34,35 @@ impl Model {
     #[must_use]
     pub fn vault_confirmation(&self) -> Option<VaultConfirmation> {
         let VaultState::Confirming {
-            disk_id, action, ..
+            disk_id,
+            action,
+            asked,
+            ..
         } = &self.vault
         else {
             return None;
         };
         let words = VaultWords::new(self.lang);
         let disk = self.disks.iter().find(|disk| disk.id == *disk_id)?;
+        let elapsed = asked.elapsed();
         let erases = *action == VaultAction::Prepare;
         let lines = [
             Some(crate::disk::summary(self.lang, disk)),
             self.is_internal(disk_id).then(|| words.internal.to_owned()),
-            erases.then(|| crate::recap::warning(self.lang).to_owned()),
         ];
         Some(VaultConfirmation {
             lines: lines.into_iter().flatten().collect(),
-            button: if erases {
-                words.erase
-            } else {
-                words.write_internal
-            },
+            warning: erases.then(|| crate::recap::warning(self.lang)),
+            allowed: self.vault_allows(*action) && elapsed >= WRITE_DELAY,
+            button: after_delay(
+                self.lang,
+                if erases {
+                    words.erase
+                } else {
+                    words.write_internal
+                },
+                elapsed,
+            ),
         })
     }
 }
@@ -88,6 +104,12 @@ mod tests {
         }
     }
 
+    fn age(model: &mut Model) {
+        if let VaultState::Confirming { asked, .. } = &mut model.vault {
+            *asked -= WRITE_DELAY;
+        }
+    }
+
     #[test]
     fn a_vault_on_an_internal_disk_is_changed_only_once_confirmed() {
         let iso = PathBuf::from("/isos/arch.iso");
@@ -100,7 +122,11 @@ mod tests {
                 disk_id: "ata-x".to_owned(),
                 images: Vec::new(),
             };
+            if matches!(message, VaultMessage::Picked(_)) {
+                let _ = model.apply_vault(VaultMessage::Browse);
+            }
             assert_eq!(model.apply_vault(message), []);
+            age(&mut model);
             let asked = model.vault_confirmation().expect("a confirmation");
             assert_eq!(asked.button, "Write to this internal disk");
             assert_eq!(asked.lines.len(), 2);
@@ -129,14 +155,22 @@ mod tests {
             disk_id: "ata-x".to_owned(),
         };
         let _ = model.apply_vault(VaultMessage::Prepare);
+        let early = model.vault_confirmation().expect("a confirmation");
+        assert!(!early.allowed, "{}", early.button);
+        age(&mut model);
         let asked = model.vault_confirmation().expect("a confirmation");
+        assert!(asked.allowed);
         assert_eq!(asked.button, "Erase and prepare");
         assert!(
             asked.lines[1].contains("internal disk"),
             "{:?}",
             asked.lines
         );
-        assert!(asked.lines[2].contains("erased"), "{:?}", asked.lines);
+        assert!(
+            asked
+                .warning
+                .is_some_and(|warning| warning.contains("erased"))
+        );
         let effects = model.apply_vault(VaultMessage::Confirm);
         assert!(
             matches!(&effects[..], [Effect::RunVault(args)] if args.contains(&"--force".to_owned()))

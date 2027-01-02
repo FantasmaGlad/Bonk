@@ -93,7 +93,8 @@ fn system_page(model: &Model, system: &System) -> Value {
         "write": lang.pick("Write this image", "Écrire cette image"),
         "download": lang.pick("Download", "Télécharger"),
         "anyway": anyway_button(model.support(), lang),
-        "busy": download::running(model),
+        "busy": model.download_hold().is_some(),
+        "refusal": model.download_refusal(),
         "downloading": download::panel(model, system),
         "variants": variants,
     })
@@ -125,7 +126,7 @@ pub(crate) fn message_of(input: &Value, model: &Model) -> Option<Message> {
         "catalog_system" => BrowseMessage::OpenSystem(text("name")?),
         "catalog_write" if input["anyway"] == true => BrowseMessage::WriteAnyway(text("id")?),
         "catalog_write" => BrowseMessage::Write(text("id")?),
-        "catalog_download" => download::message_of(input, model)?,
+        "catalog_download" => download::message_of(input)?,
         "catalog_filter" => filter_message(model, input["kind"].as_str()?, text("value"))?,
         _ => return None,
     };

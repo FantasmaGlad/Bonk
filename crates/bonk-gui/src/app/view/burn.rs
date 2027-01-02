@@ -5,14 +5,15 @@ use std::time::Instant;
 
 use bonk_ops::job::DriveInfo;
 use bonk_ui::burn::text as words;
-use bonk_ui::recap;
-use iced::widget::{Column, button, column, container, row, text, text_input};
+use iced::widget::{Column, button, column, container, row, text};
 use iced::{Element, Fill};
 
 use crate::theme;
 
 use super::super::{App, BurnMessage, Focus, Message, WriteState};
-use super::{boxed, ring};
+use super::field::field;
+use super::steady::steady;
+use super::{boxed, reason, ring};
 
 impl App {
     pub(super) fn drive_cards(&self, panels: bool) -> Vec<Element<'_, Message>> {
@@ -107,9 +108,7 @@ impl App {
         if self.advanced {
             panel = panel.extend(self.burn_options());
         }
-        panel
-            .push(self.burn_recap(drive, image, hash, chosen))
-            .into()
+        panel.push(self.burn_recap(drive, image, chosen)).into()
     }
 
     fn burn_options(&self) -> [Element<'_, Message>; 4] {
@@ -154,12 +153,7 @@ impl App {
     ) -> Element<'a, Message> {
         row![
             ring(
-                text_input(hint, typed)
-                    .on_input(input)
-                    .padding(8)
-                    .size(14)
-                    .width(180)
-                    .style(theme::input_style),
+                field(hint, typed).on_input(input).width(180),
                 self.has_focus(focus),
             ),
             text(label).size(13),
@@ -173,31 +167,28 @@ impl App {
         &'a self,
         drive: &'a DriveInfo,
         image: &'a str,
-        hash: &'a str,
         chosen: Instant,
     ) -> Element<'a, Message> {
         let lang = self.lang;
         let elapsed = chosen.elapsed();
         let empty = image.trim().is_empty();
-        let refusal = self.burn_refusal(image, hash);
-        let ready = self.write_ready(image, elapsed) && refusal.is_none();
-        let refused = refusal.map(|reason| -> Element<'a, Message> {
-            text(reason).size(13).color(theme::muted()).into()
-        });
         column![
-            text(recap::image_line(lang, &self.catalog, image)).size(14),
+            text(self.image_line(image)).size(14),
             text(words::drive_line(lang, drive)).size(14),
             text(words::disc_line(lang, drive)).size(14),
             self.burn_warnings(),
-            ring(
-                button(text(words::button(lang, elapsed, empty)).size(14))
-                    .on_press_maybe(ready.then_some(Message::StartWrite))
-                    .padding([6, 14])
-                    .style(theme::primary_button),
-                self.has_focus(Focus::Action),
+            steady(
+                &self.erase,
+                ring(
+                    button(text(words::button(lang, elapsed, empty)).size(14))
+                        .on_press_maybe(self.write_ready().then_some(Message::StartWrite))
+                        .padding([6, 14])
+                        .style(theme::primary_button),
+                    self.has_focus(Focus::Action),
+                )
             ),
         ]
-        .extend(refused)
+        .extend(self.write_refusal().map(reason))
         .spacing(8)
         .into()
     }

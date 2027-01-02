@@ -97,11 +97,6 @@ fn share_url_takes_the_name_given_by_the_catalog() {
 fn a_failure_goes_to_the_running_download() {
     let mut model = on_debian_page();
     let _ = start(&mut model);
-    let start_write = json!({"type": "start"});
-    assert!(
-        message_of(&start_write, &model).is_none(),
-        "the drive waits"
-    );
     let failed = json!({"type": "failed", "message": "cut", "code": "E3009"});
     let message = message_of(&failed, &model).expect("parsed");
     let _ = model.update(message);
@@ -142,6 +137,12 @@ fn download_waits_for_a_write_to_finish() {
         rate: 0.0,
         copy: None,
     };
-    let input = json!({"type": "catalog_download", "action": "start", "id": "debian-live"});
-    assert!(message_of(&input, &model).is_none());
+    assert!(start(&mut model).is_empty());
+    assert!(!model.downloading());
+    let page = crate::browse::state(&model)["system"].clone();
+    assert_eq!(page["busy"], true);
+    assert_eq!(
+        page["refusal"],
+        "Une écriture est en cours : le téléchargement attend sa fin."
+    );
 }

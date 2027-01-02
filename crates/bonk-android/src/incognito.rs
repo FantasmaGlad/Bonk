@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use bonk_net::{ProxyAddress, ProxySetting};
 use bonk_ui::model::{Message, Model};
 use serde_json::{Value, json};
@@ -45,10 +47,17 @@ pub(crate) fn route(model: &Model) -> Route<'_> {
     }
 }
 
+static STOPS: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn stops() -> u64 {
+    STOPS.load(Ordering::SeqCst)
+}
+
 pub(crate) fn follow_route(model: &mut Model) {
     install_route(model);
     model.leaving = bonk_net::leaving();
     if let Some(from) = model.to_stop().filter(|_| !model.transfer_running()) {
+        STOPS.fetch_add(1, Ordering::SeqCst);
         bonk_net::stop(from);
     }
 }

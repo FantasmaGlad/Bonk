@@ -15,6 +15,7 @@ use super::drives::disk_of;
 fn vault_message(action: &str) -> Option<VaultMessage> {
     Some(match action {
         "open" => VaultMessage::Open,
+        "back" => VaultMessage::Back,
         "close" => VaultMessage::Close,
         "prepare" => VaultMessage::Prepare,
         "confirm" => VaultMessage::Confirm,
@@ -78,8 +79,10 @@ pub(super) fn message_of(input: &Value, model: &Model) -> Option<Message> {
         "raw" => Message::ToggleRaw(flag()),
         "mbr" => Message::ToggleMbr(flag()),
         "browse" => Message::BrowseImage,
-        "picked" => Message::ImagePicked(text_of("value").map(Into::into)),
-        "start" if crate::browse::download::running(model) => return None,
+        "picked" => Message::DeviceFile {
+            path: text_of("value")?.into(),
+            name: text_of("name"),
+        },
         "start" => Message::StartWrite,
         "confirm" => Message::ConfirmInternal,
         "close_confirm" => Message::CloseInternal,
@@ -87,20 +90,10 @@ pub(super) fn message_of(input: &Value, model: &Model) -> Option<Message> {
         "dismiss" => Message::DismissWrite,
         "failed" => drive_event(model, failure(input)?),
         "downloaded" => crate::browse::download::saved(input)?,
-        "vault" if starts_vault_work(input) && crate::browse::download::running(model) => {
-            return None;
-        }
         "vault" => Message::Vault(vault_message(input["action"].as_str()?)?),
         "vault_picked" => Message::Vault(VaultMessage::Picked(text_of("value").map(Into::into))),
         _ => return None,
     })
-}
-
-fn starts_vault_work(input: &Value) -> bool {
-    matches!(
-        input["action"].as_str(),
-        Some("confirm" | "browse" | "update")
-    )
 }
 
 fn arch_of(model: &Model, shown: &str) -> Option<String> {

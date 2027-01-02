@@ -9,8 +9,7 @@ use bonk_ops::job::{BurnRefusal, DriveInfo, InsertedDisc, OptionRefusal, test_di
 
 use super::{BurnState, Choice, Entry, Fault, Refusal};
 use crate::errors::technical;
-use crate::model::WRITE_DELAY;
-use crate::text::seconds_left;
+use crate::text::after_delay;
 
 #[must_use]
 pub fn heading(lang: Lang) -> &'static str {
@@ -301,14 +300,9 @@ pub fn button(lang: Lang, elapsed: Duration, image_empty: bool) -> String {
             "Graver ce disque (choisir une image)",
         )
         .to_owned()
-    } else if elapsed < WRITE_DELAY {
-        let remaining = seconds_left(elapsed);
-        match lang {
-            Lang::En => format!("Burn this disc (in {remaining} s)"),
-            Lang::Fr => format!("Graver ce disque (dans {remaining} s)"),
-        }
     } else {
-        lang.pick("Burn this disc", "Graver ce disque").to_owned()
+        let label = lang.pick("Burn this disc", "Graver ce disque");
+        after_delay(lang, label, elapsed)
     }
 }
 

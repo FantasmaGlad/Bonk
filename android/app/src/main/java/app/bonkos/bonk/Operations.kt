@@ -56,7 +56,6 @@ internal class Operations(private val context: Context, private val send: (ToRus
     private fun onDrive(
         deviceName: String?,
         image: String,
-        hash: String,
         sizeBytes: Long?,
         act: (device: UsbDevice, fd: Int, raw: ByteArray, source: String) -> Unit,
     ) {
@@ -65,7 +64,6 @@ internal class Operations(private val context: Context, private val send: (ToRus
             val device =
                 usb.drives().firstOrNull { it.deviceName == deviceName }
                     ?: throw BonkFailure("E1003", "the drive is no longer connected")
-            if (image.startsWith("http") && hash.isEmpty()) throw BonkFailure("E0001", "an address needs a SHA-256 hash")
             val source =
                 if (image.startsWith("http")) {
                     download(image, sizeBytes).also { downloaded = it }.path
@@ -84,7 +82,7 @@ internal class Operations(private val context: Context, private val send: (ToRus
     }
 
     fun runWrite(request: Write) =
-        onDrive(request.device, request.image, request.hash, request.sizeBytes) { device, fd, raw, source ->
+        onDrive(request.device, request.image, request.sizeBytes) { device, fd, raw, source ->
             Native.write(
                 fd,
                 raw,
@@ -100,7 +98,7 @@ internal class Operations(private val context: Context, private val send: (ToRus
         }
 
     fun runBurn(request: Burn) =
-        onDrive(request.device, request.image, request.hash, request.sizeBytes) { device, fd, raw, source ->
+        onDrive(request.device, request.image, request.sizeBytes) { device, fd, raw, source ->
             Native.burn(
                 fd,
                 raw,

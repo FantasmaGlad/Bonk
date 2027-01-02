@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use iced::widget::{Column, Row, column, text, text_input};
+use iced::widget::{Column, Row, column, text};
 use iced::{Element, Fill};
 
 use bonk_net::Secret;
@@ -11,6 +11,7 @@ use bonk_ui::proxy::{ProxyLabels, ProxyMessage};
 use crate::theme;
 
 use super::super::{App, Message};
+use super::field::field;
 use super::ring;
 use super::settings::section;
 
@@ -37,12 +38,6 @@ impl App {
 
     fn proxy_fields(&self, labels: &ProxyLabels) -> Element<'_, Message> {
         let editable = self.proxy_editable();
-        let field = |placeholder: &str, value: &str| {
-            text_input(placeholder, value)
-                .padding(8)
-                .size(14)
-                .style(theme::input_style)
-        };
         let address = field(labels.address, &self.proxy.address)
             .on_input_maybe(editable.then_some(|text| proxy(ProxyMessage::Address(text))))
             .on_submit(proxy(ProxyMessage::Test));

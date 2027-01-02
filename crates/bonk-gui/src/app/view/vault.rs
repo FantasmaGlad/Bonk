@@ -13,9 +13,11 @@ use bonk_ui::vault::{VaultAction, VaultConfirmation, VaultWords};
 use crate::theme;
 
 use super::super::{App, Message, VaultMessage, VaultState};
+use super::steady::{Place, steady};
+use super::{boxed, reason, warning};
 
 fn action_button<'a>(
-    label: &'a str,
+    label: impl text::IntoFragment<'a>,
     message: Option<VaultMessage>,
     primary: bool,
 ) -> Element<'a, Message> {
@@ -30,13 +32,17 @@ fn action_button<'a>(
 }
 
 impl App {
-    pub(super) fn vault_panel<'a>(&'a self, disk: &'a Disk) -> Option<Element<'a, Message>> {
-        if self.vault.disk_id() != Some(disk.id.as_str()) {
+    pub(super) fn vault_choice(&self, disk: &Disk) -> Option<Element<'_, Message>> {
+        if self.vault.stands() || self.vault.disk_id() != Some(disk.id.as_str()) {
             return None;
         }
+        self.vault_panel()
+    }
+
+    pub(super) fn vault_panel(&self) -> Option<Element<'_, Message>> {
         let lang = self.lang;
         let words = VaultWords::new(lang);
-        let body: Element<'a, Message> = match &self.vault {
+        let body: Element<'_, Message> = match &self.vault {
             VaultState::Closed => return None,
             VaultState::Busy {
                 action,
@@ -50,33 +56,89 @@ impl App {
                 *action,
                 phase.map(|phase| (phase, *done, *total, *rate)),
             ),
-            VaultState::NotVault { .. } => column![
-                text(words.not_vault).size(13),
-                text(words.secure_boot).size(13).color(theme::muted()),
-                offline_note(&words, self.offline),
-                row![
-                    action_button(
-                        words.prepare,
-                        (!self.network_closed()).then_some(VaultMessage::Prepare),
-                        true
-                    ),
-                    close(lang),
-                ]
-                .spacing(8),
-            ]
-            .spacing(8)
-            .into(),
-            VaultState::Confirming { .. } => confirming(lang, self.vault_confirmation()?),
-            VaultState::Ready { images, .. } => ready(lang, &words, images, self.network_closed()),
+            VaultState::NotVault { .. } => self.not_a_vault(&words),
+            VaultState::Confirming { .. } => {
+                confirming(lang, self.vault_confirmation()?, &self.erase_vault)
+            }
+            VaultState::Ready { images, .. } => self.ready(&words, images),
             VaultState::Finished { outcome, .. } => column![
                 text(outcome::message_with_explain(lang, outcome)).size(13),
-                action_button(lang.pick("OK", "OK"), Some(VaultMessage::Open), true),
+                action_button("OK", Some(VaultMessage::Back), true),
             ]
             .spacing(8)
             .into(),
         };
-        let title = text(words.title).size(14);
-        Some(super::boxed(column![title, body].spacing(8).into()))
+        let panel = column![text(words.title).size(14)]
+            .extend(
+                self.vault_line()
+                    .map(|line| Element::from(text(line).size(14))),
+            )
+            .push(body)
+            .extend(self.vault_note().map(reason))
+            .spacing(8);
+        Some(boxed(panel.into()))
+    }
+
+    fn held_button<'a>(
+        &self,
+        label: &'a str,
+        action: VaultAction,
+        message: VaultMessage,
+        primary: bool,
+    ) -> Element<'a, Message> {
+        let allowed = self.vault_allows(action);
+        action_button(label, allowed.then_some(message), primary)
+    }
+
+    fn not_a_vault<'a>(&self, words: &VaultWords) -> Element<'a, Message> {
+        column![
+            text(words.not_vault).size(13),
+            text(words.secure_boot).size(13).color(theme::muted()),
+            row![
+                self.held_button(
+                    words.prepare,
+                    VaultAction::Prepare,
+                    VaultMessage::Prepare,
+                    true
+                ),
+                close(self.lang),
+            ]
+            .spacing(8),
+        ]
+        .spacing(8)
+        .into()
+    }
+
+    fn ready<'a>(&self, words: &VaultWords, images: &'a [(String, u64)]) -> Element<'a, Message> {
+        let mut list = column![].spacing(2);
+        if images.is_empty() {
+            list = list.push(text(words.empty).size(13).color(theme::muted()));
+        }
+        for (name, size) in images {
+            list = list.push(
+                row![
+                    text(format_size(*size, self.lang)).size(13).width(80),
+                    text(name.as_str()).size(13).font(theme::MONO),
+                ]
+                .spacing(8),
+            );
+        }
+        column![
+            list,
+            row![
+                self.held_button(words.add, VaultAction::Add, VaultMessage::Browse, true),
+                self.held_button(
+                    words.update,
+                    VaultAction::Update,
+                    VaultMessage::Update,
+                    false
+                ),
+                close(self.lang),
+            ]
+            .spacing(8),
+        ]
+        .spacing(8)
+        .into()
     }
 }
 
@@ -110,63 +172,31 @@ fn busy<'a>(
     panel.into()
 }
 
-fn confirming<'a>(lang: Lang, asked: VaultConfirmation) -> Element<'a, Message> {
+fn confirming<'a>(lang: Lang, asked: VaultConfirmation, place: &'a Place) -> Element<'a, Message> {
     let mut panel = column![].spacing(8);
     for line in asked.lines {
         panel = panel.push(text(line).size(13));
     }
+    let warning = asked.warning.map(warning);
     panel
+        .extend(warning)
         .push(
             row![
-                action_button(asked.button, Some(VaultMessage::Confirm), true),
+                steady(
+                    place,
+                    action_button(
+                        asked.button,
+                        asked.allowed.then_some(VaultMessage::Confirm),
+                        true
+                    )
+                ),
                 action_button(
                     lang.pick("Cancel", "Annuler"),
-                    Some(VaultMessage::Open),
+                    Some(VaultMessage::Back),
                     false
                 ),
             ]
             .spacing(8),
         )
         .into()
-}
-
-fn offline_note<'a>(words: &VaultWords, offline: bool) -> Option<Element<'a, Message>> {
-    offline.then(|| text(words.offline).size(13).color(theme::muted()).into())
-}
-
-fn ready<'a>(
-    lang: Lang,
-    words: &VaultWords,
-    images: &'a [(String, u64)],
-    offline: bool,
-) -> Element<'a, Message> {
-    let mut list = column![].spacing(2);
-    if images.is_empty() {
-        list = list.push(text(words.empty).size(13).color(theme::muted()));
-    }
-    for (name, size) in images {
-        list = list.push(
-            row![
-                text(format_size(*size, lang)).size(13).width(80),
-                text(name.as_str()).size(13).font(theme::MONO),
-            ]
-            .spacing(8),
-        );
-    }
-    column![
-        list,
-        offline_note(words, offline),
-        row![
-            action_button(words.add, Some(VaultMessage::Browse), true),
-            action_button(
-                words.update,
-                (!offline).then_some(VaultMessage::Update),
-                false
-            ),
-            close(lang),
-        ]
-        .spacing(8),
-    ]
-    .spacing(8)
-    .into()
 }

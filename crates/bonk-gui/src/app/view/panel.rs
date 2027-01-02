@@ -5,21 +5,19 @@ use std::time::Instant;
 
 use bonk_hal::Disk;
 use iced::Element;
-use iced::widget::{button, checkbox, column, container, progress_bar, row, text, text_input};
-
-use bonk_core::write::{CopyNumber, Phase};
+use iced::widget::{button, checkbox, column, container, row, text};
 
 use crate::theme;
-use crate::transfer::Outcome;
 use bonk_ui::errors::technical;
-use bonk_ui::outcome;
 use bonk_ui::recap;
 use bonk_ui::text as phrases;
 
 use super::super::catalog::{CatalogState, find_url};
 use super::super::{App, Focus, Message, VaultMessage, WriteState};
+use super::field::field;
 use super::menu::{menu_button, menu_list};
-use super::{boxed, ring};
+use super::steady::steady;
+use super::{boxed, reason, ring, warning};
 
 impl App {
     pub(super) fn write_panel<'a>(&'a self, disk: &'a Disk) -> Option<Element<'a, Message>> {
@@ -34,25 +32,8 @@ impl App {
         else {
             return None;
         };
-        (disk_id == &disk.id && self.vault.disk_id() != Some(disk.id.as_str()))
+        (disk_id == &disk.id && self.draft_shown())
             .then(|| boxed(self.draft_panel(disk, image, hash, (*raw, *mbr), *chosen)))
-    }
-
-    pub(super) fn active_panel(&self) -> Option<Element<'_, Message>> {
-        match &self.write {
-            WriteState::Running {
-                phase,
-                done,
-                total,
-                rate,
-                copy,
-                ..
-            } => Some(boxed(
-                self.running_panel(*phase, *done, *total, *rate, *copy),
-            )),
-            WriteState::Finished { outcome, .. } => Some(boxed(self.finished_panel(outcome))),
-            WriteState::Idle | WriteState::Draft { .. } => None,
-        }
     }
 
     fn draft_panel<'a>(
@@ -140,15 +121,7 @@ impl App {
     }
 
     fn advanced_button(&self) -> Element<'_, Message> {
-        let lang = self.lang;
-        let label = if self.advanced {
-            lang.pick(
-                "Hide the manual image and options",
-                "Masquer l'image manuelle et les options",
-            )
-        } else {
-            lang.pick("Other image or options...", "Autre image ou options...")
-        };
+        let label = phrases::options_button(self.lang, self.advanced);
         ring(
             button(text(label).size(13))
                 .on_press(Message::ToggleAdvanced)
@@ -160,9 +133,10 @@ impl App {
 
     fn vault_button(&self, disk: &Disk) -> Option<Element<'_, Message>> {
         let open = self.vault.disk_id().is_some_and(|id| id == disk.id);
+        let free = self.vault_hold().is_none();
         (!open).then(|| {
             button(text(bonk_ui::vault::VaultWords::new(self.lang).open).size(13))
-                .on_press(Message::Vault(VaultMessage::Open))
+                .on_press_maybe(free.then_some(Message::Vault(VaultMessage::Open)))
                 .padding([4, 10])
                 .style(theme::card_button(false))
                 .into()
@@ -178,34 +152,24 @@ impl App {
         let lang = self.lang;
         let elapsed = chosen.elapsed();
         let empty = image.trim().is_empty();
-        let refused = self.refuses_draft();
-        let ready = self.write_ready(image, elapsed);
-        let refusal = refused.then(|| -> Element<'a, Message> {
-            text(self.address_refusal())
-                .size(13)
-                .color(theme::muted())
-                .into()
-        });
         let boot = self
             .boot_line()
             .map(|line| -> Element<'a, Message> { text(line).size(13).into() });
-        column![text(recap::image_line(lang, &self.catalog, image)).size(14)]
+        column![text(self.image_line(image)).size(14)]
             .extend(boot)
             .push(text(recap::disk_line(lang, disk)).size(14))
-            .push(
-                container(text(recap::warning(lang)).size(13))
-                    .padding([8, 12])
-                    .width(iced::Fill)
-                    .style(theme::warning_banner),
-            )
-            .push(ring(
-                button(text(phrases::write_button(lang, elapsed, empty)).size(14))
-                    .on_press_maybe(ready.then_some(Message::StartWrite))
-                    .padding([6, 14])
-                    .style(theme::primary_button),
-                self.has_focus(Focus::Action),
+            .push(warning(recap::warning(lang)))
+            .push(steady(
+                &self.erase,
+                ring(
+                    button(text(phrases::write_button(lang, elapsed, empty)).size(14))
+                        .on_press_maybe(self.write_ready().then_some(Message::StartWrite))
+                        .padding([6, 14])
+                        .style(theme::primary_button),
+                    self.has_focus(Focus::Action),
+                ),
             ))
-            .extend(refusal)
+            .extend(self.write_refusal().map(reason))
             .spacing(8)
             .into()
     }
@@ -248,12 +212,9 @@ impl App {
         let lang = self.lang;
         row![
             ring(
-                text_input(hint, image)
+                field(hint, image)
                     .on_input(Message::ImageInput)
-                    .on_submit(Message::StartWrite)
-                    .padding(8)
-                    .size(14)
-                    .style(theme::input_style),
+                    .on_submit(Message::ImageSubmitted),
                 self.has_focus(Focus::Image),
             ),
             ring(
@@ -271,11 +232,7 @@ impl App {
 
     pub(super) fn hash_input<'a>(&'a self, hash: &'a str, hint: &'a str) -> Element<'a, Message> {
         ring(
-            text_input(hint, hash)
-                .on_input(Message::HashInput)
-                .padding(8)
-                .size(14)
-                .style(theme::input_style),
+            field(hint, hash).on_input(Message::HashInput),
             self.has_focus(Focus::Hash),
         )
     }
@@ -295,48 +252,5 @@ impl App {
                 .text_size(13),
             self.has_focus(focus),
         )
-    }
-
-    fn running_panel(
-        &self,
-        phase: Phase,
-        done: u64,
-        total: Option<u64>,
-        rate: f64,
-        copy: Option<CopyNumber>,
-    ) -> Element<'_, Message> {
-        let lang = self.lang;
-        let (line, fraction) = phrases::progress(lang, phase, done, total, rate);
-        let disc = copy.map(|copy| text(bonk_ui::burn::text::copy_line(lang, copy)).size(14));
-        column![]
-            .extend(disc.map(Element::from))
-            .push(text(line).size(14))
-            .push(progress_bar(0.0..=1.0, fraction).girth(14))
-            .push(ring(
-                button(text(lang.pick("Cancel", "Annuler")).size(14))
-                    .on_press(Message::CancelWrite)
-                    .padding([6, 14])
-                    .style(theme::primary_button),
-                self.has_focus(Focus::Action),
-            ))
-            .spacing(8)
-            .into()
-    }
-
-    fn finished_panel<'a>(&'a self, outcome: &Outcome) -> Element<'a, Message> {
-        let lang = self.lang;
-        let message = outcome::message_with_explain(lang, outcome);
-        column![
-            text(message).size(14),
-            ring(
-                button(text(lang.pick("Close", "Fermer")).size(14))
-                    .on_press(Message::DismissWrite)
-                    .padding([6, 14])
-                    .style(theme::primary_button),
-                self.has_focus(Focus::Action),
-            ),
-        ]
-        .spacing(8)
-        .into()
     }
 }

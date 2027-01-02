@@ -8,9 +8,19 @@ use crate::source::ImageSource;
 
 impl Model {
     pub(super) fn apply_menu(&mut self, message: Message) -> Effects {
+        if matches!(
+            message,
+            Message::MenuCategory(_)
+                | Message::MenuBase(_)
+                | Message::MenuSystem(_)
+                | Message::MenuArch(_)
+        ) {
+            self.focus = Some(Focus::Menu);
+        }
         match message {
             Message::RequestImage(id) => return self.request_image(id),
             Message::CatalogLoaded(result) => return self.on_catalog_loaded(result),
+            Message::CatalogStopped => return self.on_catalog_stopped(),
             Message::MenuChose(choice) => return self.on_menu_chosen(*choice),
             Message::ToggleMenu => {
                 self.focus = Some(Focus::Menu);
@@ -52,18 +62,26 @@ impl Model {
         }
         self.catalog = match result {
             Ok(shelf) => {
+                self.catalog_retry.succeeded();
                 self.terms = shelf.terms;
                 self.catalog_saved = shelf.saved_copy;
                 CatalogState::Ready(shelf.systems)
             }
             Err(error) => {
                 log::warn!(target: "bonk::gui", reason = error.as_str(); "catalog unavailable");
-                self.advanced = true;
+                self.advanced |= self.catalog_retry.failed();
                 CatalogState::Failed(error)
             }
         };
         self.fill_requested();
         Vec::new()
+    }
+
+    fn on_catalog_stopped(&mut self) -> Effects {
+        if self.offline || !self.network_closed() {
+            return Vec::new();
+        }
+        self.read_catalog()
     }
 
     pub fn request_image(&mut self, id: String) -> Effects {
@@ -112,7 +130,8 @@ impl Model {
             self.catalog,
             CatalogState::NotLoaded | CatalogState::Failed(_)
         );
-        if self.offline || !needed || !matches!(self.write, WriteState::Draft { .. }) {
+        let waits = !self.catalog_retry.is_due();
+        if self.offline || !needed || waits || !matches!(self.write, WriteState::Draft { .. }) {
             return Vec::new();
         }
         self.read_catalog()

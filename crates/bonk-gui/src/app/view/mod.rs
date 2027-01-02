@@ -12,10 +12,12 @@ use bonk_ui::settings::{LangChoice, Screen};
 
 use super::{App, Focus, Message};
 
+mod active;
 mod browse;
 mod burn;
 mod command_bar;
 mod disk;
+mod field;
 mod header;
 mod incognito;
 mod languages;
@@ -25,6 +27,8 @@ pub(super) mod menu;
 mod panel;
 mod proxy;
 mod settings;
+mod steady;
+pub(crate) use steady::Place;
 mod vault;
 
 #[cfg(test)]
@@ -32,8 +36,6 @@ pub(super) use bonk_ui::text::seconds_left;
 
 pub(super) const WIDE: f32 = 900.0;
 const DISKS_WIDTH: f32 = 360.0;
-
-pub(super) use disk::internal_dialog;
 
 pub(super) fn ring<'a>(
     content: impl Into<Element<'a, Message>>,
@@ -53,6 +55,18 @@ pub(super) fn boxed<'a>(body: Element<'a, Message>) -> Element<'a, Message> {
         .into()
 }
 
+pub(super) fn reason<'a>(line: String) -> Element<'a, Message> {
+    text(line).size(13).color(theme::muted()).into()
+}
+
+pub(super) fn warning<'a>(line: &'a str) -> Element<'a, Message> {
+    container(text(line).size(13))
+        .padding([8, 12])
+        .width(Fill)
+        .style(theme::warning_banner)
+        .into()
+}
+
 impl App {
     pub(crate) fn view(&self) -> Element<'_, Message> {
         let page = match self.screen {
@@ -63,7 +77,7 @@ impl App {
         };
         let window = container(page).padding(20).width(Fill).height(Fill);
         match self.internal_to_confirm() {
-            Some(disk) => stack![window, opaque(center(internal_dialog(disk, self.lang)))].into(),
+            Some(disk) => stack![window, opaque(center(self.internal_dialog(disk)))].into(),
             None => window.into(),
         }
     }
@@ -85,7 +99,7 @@ impl App {
 
     fn narrow_body(&self) -> Element<'_, Message> {
         let list = self.disk_list(self.entries(), true);
-        match self.active_panel() {
+        match self.active_panels() {
             Some(panel) => column![panel, list].spacing(8).into(),
             None => list,
         }
@@ -108,9 +122,6 @@ impl App {
     }
 
     fn side_panels(&self) -> Option<Element<'_, Message>> {
-        if let Some(panel) = self.active_panel() {
-            return Some(panel);
-        }
         let entries = self.entries();
         let find = |id: &str| {
             entries
@@ -119,11 +130,11 @@ impl App {
                 .map(|(disk, _)| *disk)
         };
         let write = self.selected.as_deref().and_then(find);
-        let vault = self.vault.disk_id().and_then(find);
         let burner = self.selected.as_deref().and_then(|id| self.drive(id));
         let panels: Vec<_> = [
+            self.active_panels(),
             write.and_then(|disk| self.write_panel(disk)),
-            vault.and_then(|disk| self.vault_panel(disk)),
+            write.and_then(|disk| self.vault_choice(disk)),
             burner.and_then(|drive| self.burn_panel(drive)),
         ]
         .into_iter()

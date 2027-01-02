@@ -22,6 +22,7 @@ mod disks;
 mod download;
 mod protocol;
 mod running;
+mod target;
 mod tor;
 mod vault;
 mod write;
@@ -33,8 +34,14 @@ fn usb() -> Value {
 fn android() -> Model {
     Model {
         tor_source: bonk_ui::incognito::TorSource::ANDROID,
+        one_task: true,
         ..Model::default()
     }
+}
+
+#[test]
+fn the_model_of_the_app_does_one_task_at_a_time() {
+    assert!(lock(&MODEL).one_task);
 }
 
 fn loaded() -> Model {

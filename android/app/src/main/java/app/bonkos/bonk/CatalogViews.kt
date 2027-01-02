@@ -41,6 +41,7 @@ data class SystemView(
     val download: String,
     val anyway: String,
     val busy: Boolean = false,
+    val refusal: String? = null,
     val downloading: DownloadPanel? = null,
     val variants: List<VariantView>,
 )

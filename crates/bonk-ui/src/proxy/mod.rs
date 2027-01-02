@@ -55,6 +55,7 @@ pub enum ProxyMessage {
     Password(Secret),
     Test,
     Tested(Result<Duration, String>),
+    Stopped,
     Save,
     Saved(Result<(), String>),
     TogglePause,
@@ -156,14 +157,12 @@ impl Model {
                 self.edited(|form| form.password = secret)
             }
             ProxyMessage::Test => self.test_proxy(),
-            ProxyMessage::Tested(result) => {
-                let announced = self.incognito();
-                self.proxy.status = match result {
-                    Ok(elapsed) => ProxyStatus::Reached(elapsed),
-                    Err(error) => ProxyStatus::Failed(error),
-                };
-                self.once_incognito(announced)
+            ProxyMessage::Tested(Err(_)) if self.to_stop().is_some() => {
+                self.test_ended(ProxyStatus::Idle)
             }
+            ProxyMessage::Stopped => self.test_ended(ProxyStatus::Idle),
+            ProxyMessage::Tested(Ok(elapsed)) => self.test_ended(ProxyStatus::Reached(elapsed)),
+            ProxyMessage::Tested(Err(error)) => self.test_ended(ProxyStatus::Failed(error)),
             ProxyMessage::Save => self.save_proxy(),
             ProxyMessage::Saved(result) => self.proxy_saved(result),
             ProxyMessage::TogglePause => self.toggle_pause(),
@@ -187,6 +186,15 @@ impl Model {
             | ProxyMessage::Password(_)
             | ProxyMessage::ConfirmRemove => Vec::new(),
         }
+    }
+
+    fn test_ended(&mut self, status: ProxyStatus) -> Effects {
+        if !self.proxy.testing() {
+            return Vec::new();
+        }
+        let announced = self.incognito();
+        self.proxy.status = status;
+        self.once_incognito(announced)
     }
 
     fn edited(&mut self, edit: impl FnOnce(&mut ProxyForm)) -> Effects {

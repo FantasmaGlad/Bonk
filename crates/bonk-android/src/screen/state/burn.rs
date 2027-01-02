@@ -22,11 +22,10 @@ pub(super) fn burn_draft_state(model: &Model, drive: &DriveInfo) -> Value {
     };
     let lang = model.lang;
     let elapsed = chosen.elapsed();
-    let refusal = model.burn_refusal(image, hash);
     json!({
         "kind": "burn_draft",
         "title": words::title(lang),
-        "image_line": bonk_ui::recap::image_line(lang, &model.catalog, image),
+        "image_line": model.image_line(image),
         "drive_line": words::drive_line(lang, drive),
         "disc_line": words::disc_line(lang, drive),
         "warnings": words::warnings(lang, &model.burn),
@@ -40,8 +39,8 @@ pub(super) fn burn_draft_state(model: &Model, drive: &DriveInfo) -> Value {
         "erase_label": words::erase_label(lang),
         "options": model.advanced.then(|| options_state(lang, &model.burn)),
         "button": words::button(lang, elapsed, image.trim().is_empty()),
-        "enabled": model.write_ready(image, elapsed) && refusal.is_none(),
-        "refusal": refusal,
+        "enabled": model.write_ready(),
+        "refusal": model.write_refusal(),
     })
 }
 

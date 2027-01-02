@@ -35,7 +35,7 @@ fn with_a_burner(disks: Vec<Disk>) -> App {
     app
 }
 
-fn burner_chosen() -> App {
+pub(super) fn burner_chosen() -> App {
     let mut app = with_a_burner(sample());
     let _ = app.update(Message::Select(BURNER.to_owned()));
     app

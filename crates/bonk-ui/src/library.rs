@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
 use std::path::PathBuf;
+use std::time::Instant;
 
 use crate::catalog::{CatalogState, find_sha256};
 use crate::model::{Effect, Effects, Focus, Model, WriteState};
@@ -30,6 +31,7 @@ pub enum Listing {
 pub struct LibraryState {
     pub listing: Listing,
     pub removing: Option<String>,
+    pub removed: Option<Instant>,
     pub error: Option<String>,
     pub chosen: Option<ImageSource>,
 }
@@ -98,7 +100,9 @@ impl Model {
 
     #[must_use]
     pub fn can_remove_kept(&self) -> bool {
-        self.library.removing.is_none() && !matches!(self.write, WriteState::Running { .. })
+        self.library.removing.is_none()
+            && !self.just_removed()
+            && !matches!(self.write, WriteState::Running { .. })
     }
 
     pub fn apply_library(&mut self, message: LibraryMessage) -> Effects {
@@ -127,6 +131,7 @@ impl Model {
             }
             LibraryMessage::Removed(result) => {
                 self.library.removing = None;
+                self.library.removed = result.is_ok().then(Instant::now);
                 self.library.error = result.err();
                 vec![Effect::ListKept]
             }

@@ -16,6 +16,7 @@ use super::*;
 
 mod burn;
 mod commands;
+mod fields;
 mod keys;
 mod languages;
 mod layout;
@@ -23,9 +24,11 @@ mod library;
 mod link;
 mod menu;
 mod panel;
+mod presses;
 mod rendering;
 mod result;
 mod session;
+mod target;
 
 use keys::*;
 use library::*;

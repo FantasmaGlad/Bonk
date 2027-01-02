@@ -6,7 +6,11 @@ use crate::model::{Effect, Effects, Focus, Message, Model};
 mod disks;
 mod draft;
 mod menu;
+#[cfg(test)]
+mod tests;
 mod write;
+
+pub(crate) use disks::medium;
 
 impl Model {
     pub fn apply(&mut self, message: Message) -> Effects {
@@ -18,6 +22,11 @@ impl Model {
             Message::Loaded(Ok(disks)) => self.on_disks_loaded(disks),
             Message::Loaded(Err(error)) => self.on_detection_failed(error),
             Message::Nav(nav) => self.navigate(nav),
+            Message::FieldSubmitted => Vec::new(),
+            Message::FilterOpened => {
+                self.focus = None;
+                Vec::new()
+            }
             Message::Copy => {
                 self.focus = Some(Focus::Copy);
                 vec![Effect::Copy(self.equivalents().join("\n"))]
@@ -38,7 +47,9 @@ impl Model {
             | Message::ToggleRaw(_)
             | Message::ToggleMbr(_)
             | Message::BrowseImage
+            | Message::ImageSubmitted
             | Message::ImagePicked(_)
+            | Message::DeviceFile { .. }
             | Message::ToggleAdvanced) => self.apply_draft(message),
             message @ (Message::TorDetected(_)
             | Message::ToggleTor(_)
@@ -51,6 +62,7 @@ impl Model {
             | Message::MenuSearch(_)
             | Message::MenuArch(_)
             | Message::CatalogLoaded(_)
+            | Message::CatalogStopped
             | Message::MenuChose(_)) => self.apply_menu(message),
             message @ (Message::Clock
             | Message::Inspected(..)

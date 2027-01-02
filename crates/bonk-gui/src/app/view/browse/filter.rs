@@ -2,12 +2,13 @@
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
 use iced::Element;
-use iced::widget::{Row, pick_list};
+use iced::widget::Row;
 
 use bonk_ui::browse::FilterList;
 use bonk_ui::catalog::System;
 
 use super::super::super::{App, Message};
+use super::super::field;
 
 impl App {
     pub(super) fn catalog_filters<'a>(&'a self, systems: &'a [System]) -> Element<'a, Message> {
@@ -27,9 +28,8 @@ fn list<'a>(filter: FilterList) -> Element<'a, Message> {
         .to_owned();
     let mut labels: Vec<String> = vec![filter.all.to_owned()];
     labels.extend(filter.entries.iter().map(|(_, label)| label.clone()));
-    pick_list(labels, Some(shown), move |picked: String| {
+    field::filter(labels, shown, move |picked: String| {
         Message::Browse(filter.kind.message(filter.id_of(&picked)))
     })
-    .text_size(13)
     .into()
 }

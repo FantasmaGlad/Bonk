@@ -49,7 +49,7 @@ impl Model {
         if self.selected.as_deref() == Some(id) {
             order.push(Focus::Details);
         }
-        if self.write.disk_id() != Some(id) || !matches!(self.write, WriteState::Draft { .. }) {
+        if self.write.disk_id() != Some(id) || !self.draft_shown() {
             return;
         }
         order.extend([Focus::Menu, Focus::Advanced]);
@@ -88,13 +88,13 @@ impl Model {
             .as_ref()
             .and_then(|focus| order.iter().position(|item| item == focus));
         let target = match nav {
-            Nav::Activate => return self.activate(),
+            Nav::Activate if current.is_some() => return self.activate(),
+            Nav::Activate => None,
             Nav::Escape => {
-                if self.selected.is_some() {
-                    self.selected = None;
-                } else {
-                    self.focus = None;
+                if let Some(id) = self.selected.clone() {
+                    return self.apply(Message::Select(id));
                 }
+                self.focus = None;
                 None
             }
             Nav::Next | Nav::Previous | Nav::Down | Nav::Up => target(&order, current, nav),

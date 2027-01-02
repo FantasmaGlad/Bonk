@@ -121,6 +121,7 @@ class ProtocolTest {
                 Raw(true),
                 Mbr(false),
                 Browse,
+                Picked("/proc/self/fd/42", "debian.iso"),
                 Picked("/proc/self/fd/42"),
                 Start,
                 Cancel,
@@ -130,6 +131,7 @@ class ProtocolTest {
                 CatalogFailed("404"),
                 Open("bonk://install/debian-13-netinst-x86_64"),
                 VaultButton("open"),
+                VaultButton("back"),
                 VaultButton("close"),
                 VaultButton("prepare"),
                 VaultButton("confirm"),
@@ -200,8 +202,11 @@ class ProtocolTest {
         assertEquals(listOf("debian-live.iso"), ready.images.map { it.name })
         assertEquals(listOf("browse", "update", "close"), ready.buttons.map { it.action })
         assertTrue(!ready.busy && !vaultReady.running)
+        assertEquals(vaultReady.disks.single().id, ready.diskId)
+        assertEquals(null, vaultReady.panel)
+        assertTrue(!ready.stands && ready.buttons.all { it.enabled })
         val busy = checkNotNull(vaultBusy.vault)
-        assertTrue(busy.busy && vaultBusy.running)
+        assertTrue(busy.busy && busy.stands && vaultBusy.running)
         assertEquals(0.25f, busy.fraction)
         assertEquals(listOf("cancel"), busy.buttons.map { it.action })
 
@@ -225,6 +230,26 @@ class ProtocolTest {
         assertEquals(null, idle.burners)
         assertEquals(1, burn.warnings.size)
         assertEquals(null, burn.options)
+    }
+
+    @Test
+    fun whatIsHeldSaysWhyAndItsButtonIsInactive() {
+        val (draft, vault, burn) =
+            samples.getValue("held").jsonArray.map {
+                Protocol.answer(JsonObject(mapOf("state" to it)).toString()).state
+            }
+        val reason = "Une image se télécharge : l'écriture attend sa fin."
+        val panel = assertIs<DraftPanel>(draft.panel)
+        assertEquals(reason, panel.refusal)
+        assertTrue(!panel.enabled && !panel.vaultEnabled)
+        val asked = checkNotNull(vault.vault)
+        assertTrue(checkNotNull(asked.warning).startsWith("Toutes les données de ce disque"))
+        assertEquals(reason, asked.note)
+        assertEquals(listOf(false, true), asked.buttons.map { it.enabled })
+        assertEquals("Effacer et préparer (dans 3 s)", asked.buttons.first().label)
+        val burning = assertIs<BurnDraftPanel>(burn.panel)
+        assertEquals("La vitesse est un nombre entier, 4 pour 4x.", burning.refusal)
+        assertTrue(!burning.enabled)
     }
 
     @Test

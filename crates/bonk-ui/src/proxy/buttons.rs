@@ -67,16 +67,16 @@ impl Model {
         if self.proxy.confirm_remove {
             vec![
                 button(
-                    lang.pick("Confirm removal", "Confirmer le retrait"),
-                    ProxyMessage::ConfirmRemove,
-                    true,
-                    Some(Focus::ProxyRemove),
-                ),
-                button(
                     lang.pick("Cancel", "Annuler"),
                     ProxyMessage::CancelRemove,
                     true,
                     None,
+                ),
+                button(
+                    lang.pick("Confirm removal", "Confirmer le retrait"),
+                    ProxyMessage::ConfirmRemove,
+                    true,
+                    Some(Focus::ProxyRemove),
                 ),
             ]
         } else if self.proxy_removable() {
