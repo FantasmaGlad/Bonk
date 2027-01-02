@@ -150,7 +150,10 @@ impl App {
     fn reaches_the_active_panel(&self, before: Option<&Focus>) -> bool {
         self.focus == Some(Focus::Action)
             && before != Some(&Focus::Action)
-            && self.standing().contains(&true)
+            && matches!(
+                self.write,
+                WriteState::Running { .. } | WriteState::Finished { .. }
+            )
     }
 
     fn follow_exits(&mut self) {

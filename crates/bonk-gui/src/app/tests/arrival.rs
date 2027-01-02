@@ -187,3 +187,21 @@ fn a_header_that_loses_a_line_turns_no_click_into_an_erasure() {
         }
     }
 }
+
+#[test]
+fn the_button_of_a_draft_does_not_bring_back_the_panel_of_a_vault() {
+    let mut app = among_many_drives();
+    app.vault = VaultState::Finished {
+        disk_id: "usb-9".to_owned(),
+        outcome: Outcome::Failed {
+            code: None,
+            message: "the drive is full".to_owned(),
+        },
+    };
+    let order = app.focus_order();
+    let button = order.iter().position(|focus| *focus == Focus::Action);
+    let before = button.and_then(|button| button.checked_sub(1));
+    app.focus = before.map(|before| order[before].clone());
+    let (before, after) = scrolled_then(app, SMALLEST, Message::Nav(Nav::Next));
+    assert!(before > 0.0 && after == before, "{before} {after}");
+}
