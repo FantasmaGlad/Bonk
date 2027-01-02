@@ -12,9 +12,15 @@ use bonk_ui::command::{
     proxy_unpause_args,
 };
 
+use crate::exits::Exit;
+
 const KEY: &str = "proxy";
 
-pub(super) fn test(program: &Path, route: Option<&Secret>) -> Result<Duration, String> {
+pub(super) fn test(
+    program: &Path,
+    route: Option<&Secret>,
+    exit: &Exit,
+) -> Result<Duration, String> {
     let mut command = Command::new(program);
     bonk_hal::console::hide_child_console(&mut command);
     command.args(network_check_args()).stdin(Stdio::null());
@@ -22,8 +28,8 @@ pub(super) fn test(program: &Path, route: Option<&Secret>) -> Result<Duration, S
         command.env("BONK_PROXY", route.expose());
     }
     let started = Instant::now();
-    let output = command
-        .output()
+    let output = exit
+        .output(&mut command)
         .map_err(|e| format!("{}: cannot start: {e}", program.display()))?;
     let elapsed = started.elapsed();
     let report: serde_json::Value =

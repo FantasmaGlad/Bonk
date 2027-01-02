@@ -47,6 +47,9 @@ impl Model {
         if self.offline {
             return Vec::new();
         }
+        if result.is_err() && self.network_closed() {
+            return self.read_catalog();
+        }
         self.catalog = match result {
             Ok(shelf) => {
                 self.terms = shelf.terms;

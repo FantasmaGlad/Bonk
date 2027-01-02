@@ -213,6 +213,7 @@ pub struct Model {
     pub confirming_internal: bool,
     pub catalog: crate::catalog::CatalogState,
     pub catalog_saved: bool,
+    pub leaving: bonk_net::Leaving,
     pub offline: bool,
     pub terms: crate::terms::Terms,
     pub menu_filter: crate::catalog::MenuFilter,
@@ -286,7 +287,7 @@ impl Model {
             advanced: initial.offline,
             incognito_at_start: initial.incognito,
             notify: initial.notify,
-            use_tor: initial.incognito && !initial.offline,
+            use_tor: initial.incognito,
             ..Self::default()
         };
         let mut effects = vec![Effect::Enumerate];

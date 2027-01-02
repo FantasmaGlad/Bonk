@@ -213,3 +213,19 @@ fn command_result_reads_as_a_kept_image() {
         }))
     );
 }
+
+#[test]
+fn in_incognito_a_download_goes_through_tor() {
+    let tor = "socks5h://127.0.0.1:9050";
+    let mut model = on_debian_page();
+    let _ = model.update(Message::TorDetected(Some(tor.to_owned())));
+    let _ = model.update(Message::ToggleTor(true));
+    let download = BrowseMessage::Download("debian-live".to_owned());
+    let effects = browse(download, &mut model);
+    assert!(
+        matches!(&effects[..], [Effect::RunDownload(args)] if args.ends_with(
+            &["--proxy-is-tor", "--proxy", tor].map(str::to_owned)
+        )),
+        "{effects:?}"
+    );
+}

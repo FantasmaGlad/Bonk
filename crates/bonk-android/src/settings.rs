@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use bonk_hal::Lang;
 use bonk_ui::model::{Message, Model};
 use bonk_ui::settings::{LangChoice, Screen, SettingsMessage, ThemeChoice};
@@ -61,6 +63,17 @@ fn choices(model: &Model) -> (Vec<Value>, Vec<Value>) {
     (languages, themes)
 }
 
+fn offline_note(model: &Model) -> String {
+    if model.going_offline() {
+        return model.route_line();
+    }
+    let note = model.lang.pick(
+        "Never connect to the Internet: the catalog is hidden and only image files on this device can be written.",
+        "Ne jamais se connecter à Internet : le catalogue est masqué, seules les images présentes sur cet appareil s'écrivent.",
+    );
+    note.to_owned()
+}
+
 pub(crate) fn state(model: &Model) -> Value {
     if model.screen != Screen::Settings {
         return Value::Null;
@@ -82,10 +95,7 @@ pub(crate) fn state(model: &Model) -> Value {
         "network_title": lang.pick("Network", "Réseau"),
         "offline": model.offline,
         "offline_label": lang.pick("Offline mode", "Mode hors ligne"),
-        "offline_note": lang.pick(
-            "Never connect to the Internet: the catalog is hidden and only image files on this device can be written.",
-            "Ne jamais se connecter à Internet : le catalogue est masqué, seules les images présentes sur cet appareil s'écrivent.",
-        ),
+        "offline_note": offline_note(model),
         "incognito_at_start": model.incognito_at_start,
         "incognito_available": model.can_start_incognito(),
         "incognito_label": lang.pick("Start in incognito", "Démarrer en mode incognito"),
@@ -110,6 +120,8 @@ pub(crate) fn state(model: &Model) -> Value {
     })
 }
 
+static SESSION_STARTED: AtomicBool = AtomicBool::new(false);
+
 pub fn start(
     lang: &str,
     theme: &str,
@@ -126,7 +138,9 @@ pub fn start(
     model.offline = offline;
     model.advanced |= offline;
     model.incognito_at_start = incognito;
-    model.use_tor = incognito && !offline;
+    if !SESSION_STARTED.swap(true, Ordering::SeqCst) {
+        model.use_tor = incognito;
+    }
     model.notify = notify;
 }
 
@@ -253,6 +267,22 @@ mod tests {
             let effects = message.map(|message| model.update(message));
             assert_eq!(effects, Some(vec![Effect::OpenLink(address)]));
         }
+    }
+
+    #[test]
+    fn a_recreated_screen_keeps_the_incognito_of_the_session() {
+        let created = |lang: &str| start(lang, "auto", false, false, false, false, true);
+        created("en");
+        assert!(!lock(&MODEL).use_tor);
+        let orbot = Some("socks5h://127.0.0.1:9050".to_owned());
+        for message in [Message::TorDetected(orbot), Message::ToggleTor(true)] {
+            let _ = lock(&MODEL).update(message);
+        }
+        created("fr");
+        let model = lock(&MODEL);
+        assert!(model.incognito(), "a new language recreates the screen");
+        assert_eq!(model.lang, Lang::Fr);
+        assert!(!model.incognito_at_start);
     }
 
     #[test]

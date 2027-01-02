@@ -120,6 +120,7 @@ impl ViewDefaults {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WindowRequest {
     pub view: ViewDefaults,
+    pub session_incognito: Option<bool>,
     pub image: Option<String>,
     pub proxy: bonk_net::ProxySetting,
 }

@@ -18,6 +18,7 @@ use std::time::Duration;
 
 use bonk_hal::notify::Notifications;
 use bonk_hal::{Lang, enumerate_disks};
+use bonk_net::Leaving;
 #[cfg(test)]
 use iced::Size;
 use iced::keyboard;
@@ -33,6 +34,7 @@ pub(crate) use bonk_ui::model::{Effect, Focus, Message, Model, Nav, REFRESH_EVER
 use bonk_ui::proxy::ProxyMessage;
 pub(crate) use bonk_ui::vault::{VaultMessage, VaultState};
 
+use crate::session::Session;
 use crate::theme;
 use crate::transfer;
 #[cfg(test)]
@@ -51,6 +53,7 @@ pub(crate) struct Start {
     pub(crate) dark: bool,
     pub(crate) image: Option<String>,
     pub(crate) proxy: bonk_net::ProxySetting,
+    pub(crate) session: Session,
 }
 
 #[derive(Debug)]
@@ -59,6 +62,7 @@ pub(crate) struct App {
     model: Model,
     program: PathBuf,
     notifications: Option<Notifications>,
+    session: Session,
 }
 
 impl Deref for App {
@@ -82,9 +86,10 @@ fn snap(id: &'static str, y: f32) -> Task<Message> {
 impl App {
     pub(crate) fn new(start: Start) -> (Self, Task<Message>) {
         let program = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("bonk"));
-        let (app, effects) = Self::started(start, crate::locale::detect(), program);
-        theme::set_incognito(app.incognito());
+        let (mut app, effects) = Self::started(start, crate::locale::detect(), program);
         let task = app.run(effects);
+        app.follow_exits();
+        theme::set_incognito(app.incognito());
         (app, task)
     }
 
@@ -96,6 +101,7 @@ impl App {
         model.theme_choice = start.theme;
         model.dark = start.dark;
         model.proxy.saved = start.proxy;
+        model.use_tor = start.session.incognito();
         if let Some(id) = start.image {
             effects.extend(model.request_image(id));
         }
@@ -103,6 +109,7 @@ impl App {
             model,
             program,
             notifications: None,
+            session: start.session,
         };
         (app, effects)
     }
@@ -112,9 +119,21 @@ impl App {
         for id in crate::link_macos::take() {
             effects.extend(self.model.update(Message::RequestImage(id)));
         }
-        theme::set_incognito(self.incognito());
+        let leaving = self.session.exits.leaving();
+        effects.extend(self.model.set_leaving(leaving));
+        self.session.keep(self.use_tor);
         self.notify();
-        self.run(effects)
+        let task = self.run(effects);
+        self.follow_exits();
+        theme::set_incognito(self.incognito());
+        task
+    }
+
+    fn follow_exits(&mut self) {
+        self.model.leaving = self.session.exits.leaving();
+        if let Some(from) = self.model.to_stop() {
+            self.session.exits.stop(from);
+        }
     }
 
     fn notify(&mut self) {
@@ -135,13 +154,7 @@ impl App {
     fn accomplish(&self, effect: Effect) -> Task<Message> {
         match effect {
             Effect::Enumerate => enumerate(),
-            Effect::LoadCatalog { proxy } => {
-                let program = self.program.clone();
-                Task::perform(
-                    off_thread_result(move || catalog::read(program, proxy.as_deref())),
-                    Message::CatalogLoaded,
-                )
-            }
+            Effect::LoadCatalog { proxy } => self.read_catalog(proxy),
             Effect::DetectTor => {
                 let detected = off_thread(bonk_net::tor::detect);
                 Task::perform(async { detected.await.flatten() }, Message::TorDetected)
@@ -180,13 +193,28 @@ impl App {
         }
     }
 
+    fn read_catalog(&self, tor: Option<String>) -> Task<Message> {
+        let program = self.program.clone();
+        let exit = self.session.exits.open(match tor {
+            Some(_) => Leaving::ThroughTor,
+            None => Leaving::OutsideTor,
+        });
+        Task::perform(
+            off_thread_result(move || catalog::read(&program, tor.as_deref(), &exit)),
+            Message::CatalogLoaded,
+        )
+    }
+
     fn proxy_task(&self, effect: Effect) -> Task<Message> {
         let program = self.program.clone();
         match effect {
-            Effect::TestProxy(route) => Task::perform(
-                off_thread_result(move || proxy::test(&program, route.as_ref())),
-                |tested| Message::Proxy(ProxyMessage::Tested(tested)),
-            ),
+            Effect::TestProxy(route) => {
+                let exit = self.session.exits.open(Leaving::OutsideTor);
+                Task::perform(
+                    off_thread_result(move || proxy::test(&program, route.as_ref(), &exit)),
+                    |tested| Message::Proxy(ProxyMessage::Tested(tested)),
+                )
+            }
             Effect::SaveProxy(route) => Task::perform(
                 off_thread_result(move || proxy::save(&program, route.as_ref())),
                 |saved| Message::Proxy(ProxyMessage::Saved(saved)),
@@ -223,10 +251,11 @@ impl App {
                 .discard()
             }
             Effect::Relaunch { key, value } => {
-                let program = self.program.clone();
+                let (program, session) = (self.program.clone(), self.session.clone());
                 Task::perform(
                     off_thread(move || {
-                        settings::save(&program, key, value) && settings::relaunch(&program)
+                        settings::save(&program, key, value)
+                            && settings::relaunch(&program, &session)
                     }),
                     |started| started == Some(true),
                 )

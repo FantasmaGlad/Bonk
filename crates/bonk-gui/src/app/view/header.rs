@@ -19,7 +19,7 @@ impl App {
         let title = column![
             text("BONK").size(28),
             text(self.status_line(shown)).size(13).color(theme::muted()),
-            text(self.route_line()).size(13).color(theme::muted()),
+            text(self.route_status()).size(13).color(theme::muted()),
         ]
         .spacing(2)
         .width(Fill);
@@ -44,6 +44,13 @@ impl App {
             .spacing(8)
             .align_y(iced::Center)
             .into()
+    }
+
+    fn route_status(&self) -> String {
+        match self.incognito_lock() {
+            Some(lock) => format!("{}. {lock}", self.route_line()),
+            None => self.route_line(),
+        }
     }
 
     fn catalog_button(&self) -> Option<Element<'_, Message>> {

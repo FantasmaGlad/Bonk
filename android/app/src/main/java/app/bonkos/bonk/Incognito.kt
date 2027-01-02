@@ -59,7 +59,7 @@ internal fun IncognitoButton(view: IncognitoView, send: (ToRust) -> Unit) {
                 modifier = Modifier.size(GLYPH_DP.dp),
             )
         }
-        if (!view.available) {
+        if (!view.available && view.note == null) {
             TextButton(onClick = { send(OpenTorProject) }) {
                 Small(view.link, palette.accent)
             }

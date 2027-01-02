@@ -3,7 +3,7 @@
 
 use bonk_hal::Lang;
 
-use crate::model::{Effect, Effects, Focus, Model, WriteState};
+use crate::model::{Effect, Effects, Focus, Model};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Screen {
@@ -122,7 +122,7 @@ pub fn privacy_label(lang: Lang) -> &'static str {
 impl Model {
     #[must_use]
     pub fn can_relaunch(&self) -> bool {
-        !matches!(self.write, WriteState::Running { .. }) && !self.vault.is_busy()
+        !self.transfer_running()
     }
 
     #[must_use]
@@ -134,8 +134,8 @@ impl Model {
             )
         } else {
             self.lang.pick(
-                "Unavailable while a drive is being written.",
-                "Indisponible pendant l'écriture d'une clé.",
+                "Unavailable until the current transfer ends.",
+                "Indisponible jusqu'à la fin du transfert en cours.",
             )
         }
     }
@@ -198,7 +198,6 @@ impl Model {
         self.offline = on;
         let mut effects = vec![Effect::save_flag("network.offline", on)];
         if on {
-            self.use_tor = false;
             if self.screen == Screen::Catalog {
                 self.screen = Screen::Main;
             }
@@ -242,7 +241,7 @@ impl Model {
 mod tests {
     use super::*;
     use crate::command::ViewOptions;
-    use crate::model::Message;
+    use crate::model::{Message, WriteState};
 
     fn model() -> Model {
         Model::new(ViewOptions::default(), Lang::En).0
@@ -287,6 +286,17 @@ mod tests {
                 .is_empty()
         );
         assert_eq!(model.theme_choice, ThemeChoice::System);
+    }
+
+    #[test]
+    fn no_restart_leaves_a_download_behind() {
+        let mut model = model();
+        model.browse.download = Some(crate::browse::DownloadState::Running {
+            id: "debian-13".to_owned(),
+            pid: None,
+            step: None,
+        });
+        assert!(!model.can_relaunch());
     }
 
     #[test]

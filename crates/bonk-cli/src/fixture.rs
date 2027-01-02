@@ -8,6 +8,8 @@ use bonk_hal::SourceRead;
 use clap::Args;
 use serde::Deserialize;
 
+use crate::network::Asked;
+
 #[derive(Debug, Args)]
 pub(crate) struct GlobalArgs {
     /// Replay a captured enumeration (`bonk diagnose --capture`) instead of reading this system:
@@ -21,11 +23,30 @@ pub(crate) struct GlobalArgs {
     /// Refused when opening the window, whose commands read the setting
     #[arg(long, value_name = "URL", global = true)]
     proxy: Option<String>,
+
+    #[arg(long, global = true, hide = true)]
+    proxy_is_tor: bool,
+
+    #[arg(
+        long,
+        value_name = "BOOL",
+        global = true,
+        hide = true,
+        require_equals = true
+    )]
+    session_incognito: Option<bool>,
 }
 
 impl GlobalArgs {
-    pub(crate) fn proxy(&self) -> Option<&str> {
-        self.proxy.as_deref()
+    pub(crate) fn proxy(&self) -> Asked<'_> {
+        Asked {
+            address: self.proxy.as_deref(),
+            is_tor: self.proxy_is_tor,
+        }
+    }
+
+    pub(crate) fn session_incognito(&self) -> Option<bool> {
+        self.session_incognito
     }
 
     pub(crate) fn path(&self) -> Option<&Path> {

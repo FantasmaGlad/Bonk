@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
-use crate::command::shell_quote;
+use crate::command::{shell_quote, tor_args};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BurnView<'a> {
@@ -61,13 +61,11 @@ impl BurnView<'_> {
 }
 
 #[must_use]
-pub fn burn_args(drive_id: &str, view: BurnView<'_>, proxy: Option<&str>) -> Vec<String> {
+pub fn burn_args(drive_id: &str, view: BurnView<'_>, tor: Option<&str>) -> Vec<String> {
     let mut args = vec!["burn".to_owned(), drive_id.to_owned()];
     args.extend(view.arguments());
     args.extend(["--yes", "--progress", "json"].map(str::to_owned));
-    if let Some(proxy) = proxy {
-        args.extend(["--proxy".to_owned(), proxy.to_owned()]);
-    }
+    args.extend(tor_args(tor));
     args
 }
 

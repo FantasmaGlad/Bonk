@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use clap::CommandFactory;
+
 use super::*;
 
 #[test]
@@ -197,4 +199,58 @@ fn without_window_or_command_help_shows() {
     );
     assert_eq!(code, EXIT_RUNTIME_ERROR);
     assert!(String::from_utf8_lossy(&err).contains("[E5003]"));
+}
+
+#[test]
+fn only_the_argument_of_a_relaunch_carries_the_incognito_of_the_session() {
+    for (args, handed_over) in [
+        (&["gui"][..], None),
+        (&["--session-incognito=true"], Some(true)),
+        (&["-v", "gui", "--session-incognito=false"], Some(false)),
+    ] {
+        let received = RefCell::new(None);
+        let env = Env {
+            vars: vec![("BONK_SESSION_INCOGNITO".to_owned(), "false".to_owned())],
+            ..Env::default()
+        };
+        let code = execute(
+            std::iter::once("bonk").chain(args.iter().copied()),
+            &env,
+            &mut Vec::new(),
+            &mut Vec::new(),
+            |_| Ok(()),
+            || Ok(vec![]),
+            |request| {
+                *received.borrow_mut() = Some(request.session_incognito);
+                Ok(())
+            },
+        );
+        assert_eq!((code, received.into_inner()), (0, Some(handed_over)));
+    }
+    let help = crate::grammar::Cli::command()
+        .render_long_help()
+        .to_string();
+    assert!(!help.contains("session-incognito") && !help.contains("proxy-is-tor"));
+}
+
+#[test]
+fn every_command_the_window_sends_through_tor_accepts_the_proof() {
+    for command in [
+        "bonk catalog list --json",
+        "bonk catalog download debian-13 --progress json",
+        "bonk write usb-a --image debian-13 --yes --progress json",
+        "bonk burn sr0 --image debian-13 --yes --progress json",
+        "bonk vault init usb-a --yes --progress json",
+    ] {
+        let proof = ["--proxy-is-tor", "--proxy", "socks5h://127.0.0.1:9050"];
+        let parsed = crate::startup::parse(command.split(' ').chain(proof));
+        let asked = parsed.map(|cli| cli.global.proxy().is_tor);
+        assert!(matches!(asked, Ok(true)), "{command}: {asked:?}");
+    }
+}
+
+#[test]
+fn the_incognito_of_the_session_has_one_written_form() {
+    let (code, received, _) = requested_window(&["--session-incognito", "false"]);
+    assert_eq!((code, received), (EXIT_USAGE, None));
 }

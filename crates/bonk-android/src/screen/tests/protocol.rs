@@ -110,13 +110,15 @@ fn debian_catalog() -> CatalogState {
 }
 
 fn write_samples(model: &mut Model) -> Vec<Value> {
+    let _ = model.update(Message::CatalogLoaded(Ok(
+        bonk_ui::catalog::Shelf::default(),
+    )));
+    let orbot = Some("socks5h://127.0.0.1:9050".to_owned());
+    let _ = model.update(Message::TorDetected(orbot));
+    let _ = model.update(Message::ToggleTor(true));
     model.catalog = debian_catalog();
     let _ = model.update(Message::ToggleMenu);
     let _ = model.update(Message::ImageInput("/x.iso".to_owned()));
-    let _ = model.update(Message::TorDetected(Some(
-        "socks5h://127.0.0.1:9050".to_owned(),
-    )));
-    let _ = model.update(Message::ToggleTor(true));
     if let WriteState::Draft { chosen, .. } = &mut model.write {
         *chosen = Instant::now()
             .checked_sub(Duration::from_secs(4))

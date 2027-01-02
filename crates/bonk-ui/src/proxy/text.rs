@@ -38,10 +38,18 @@ impl Model {
     pub fn route_line(&self) -> String {
         let lang = self.lang;
         if self.offline {
-            return lang.pick("Route: offline", "Route : hors ligne").to_owned();
+            return self.offline_line().to_owned();
         }
         if self.incognito() {
             return lang.pick("Route: Tor", "Route : Tor").to_owned();
+        }
+        if self.closing_outside_tor() {
+            return lang
+                .pick(
+                    "Route: closing what was opened outside Tor, nothing new leaves",
+                    "Route : fermeture de ce qui passait hors de Tor, rien de nouveau ne part",
+                )
+                .to_owned();
         }
         if self.tor_awaited() {
             return lang
@@ -72,6 +80,17 @@ impl Model {
                     "Route : réseau fermé, réglage du proxy à réparer",
                 )
                 .to_owned(),
+        }
+    }
+
+    fn offline_line(&self) -> &'static str {
+        if self.going_offline() {
+            self.lang.pick(
+                "Route: going offline, what was under way is ending, nothing new leaves",
+                "Route : passage hors ligne, ce qui était en cours se termine, rien de nouveau ne part",
+            )
+        } else {
+            self.lang.pick("Route: offline", "Route : hors ligne")
         }
     }
 
@@ -112,11 +131,20 @@ impl Model {
     #[must_use]
     pub fn proxy_status(&self) -> Option<String> {
         let lang = self.lang;
-        if self.use_tor && !self.offline {
+        if self.incognito() {
             return Some(
                 lang.pick(
                     "Incognito is on: Tor carries everything, the proxy waits.",
                     "Incognito actif : Tor transporte tout, le proxy attend.",
+                )
+                .to_owned(),
+            );
+        }
+        if self.use_tor && !self.offline {
+            return Some(
+                lang.pick(
+                    "Incognito asked: nothing new leaves until Tor carries everything, the proxy waits.",
+                    "Incognito demandé : rien de nouveau ne part avant que Tor ne transporte tout, le proxy attend.",
                 )
                 .to_owned(),
             );

@@ -251,3 +251,29 @@ fn only_a_saved_setting_can_pause() {
     model.proxy.saved = ProxySetting::Unusable("unknown proxy scheme".to_owned());
     assert_eq!(model.proxy_pause_switch(), None);
 }
+
+const LOCAL_TOR: &str = "socks5h://127.0.0.1:9050";
+
+#[test]
+fn a_running_test_ends_before_incognito_is_announced() {
+    let mut model = model();
+    let _ = model.update(Message::TorDetected(Some(LOCAL_TOR.to_owned())));
+    model.proxy.saved = saved("http://h:1");
+    let _ = send(&mut model, ProxyMessage::Test);
+    let _ = model.update(Message::ToggleTor(true));
+    assert!(!model.incognito(), "the test still goes through the proxy");
+    assert!(model.closing_outside_tor() && !model.proxy_testable());
+    let _ = send(&mut model, ProxyMessage::Tested(Err("cut".to_owned())));
+    assert!(model.incognito());
+}
+
+#[test]
+fn a_proxy_change_while_tor_is_awaited_reads_nothing_directly() {
+    let mut model = model();
+    model.use_tor = true;
+    model.proxy.saved = saved("http://h:1");
+    model.catalog = crate::catalog::CatalogState::Ready(Vec::new());
+    let _ = send(&mut model, ProxyMessage::TogglePause);
+    let effects = send(&mut model, ProxyMessage::Saved(Ok(())));
+    assert!(effects.is_empty(), "{effects:?}");
+}

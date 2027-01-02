@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 FantasmaGlad
 
+use std::path::Path;
+use std::process::Command;
+
+use crate::session::Session;
+
 pub(crate) fn run_with_fallback(
     open: impl FnOnce() -> Result<(), String> + std::panic::UnwindSafe,
     can_fall_back: bool,
@@ -46,12 +51,17 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
         .unwrap_or_else(|| "panic without a message".to_owned())
 }
 
-pub(crate) fn relaunch_with_software_renderer() -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| format!("fallback impossible: {e}"))?;
-    let status = std::process::Command::new(exe)
-        .args(std::env::args_os().skip(1))
+fn software_command(exe: &Path, session: &Session) -> Command {
+    let mut command = session.restart(exe);
+    command
         .env("ICED_BACKEND", "tiny-skia")
-        .env(FALLBACK_MARKER, "1")
+        .env(FALLBACK_MARKER, "1");
+    command
+}
+
+pub(crate) fn relaunch_with_software_renderer(session: &Session) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| format!("fallback impossible: {e}"))?;
+    let status = software_command(&exe, session)
         .status()
         .map_err(|e| format!("fallback impossible: {e}"))?;
     if status.success() {
@@ -67,6 +77,14 @@ mod tests {
     use std::ffi::OsString;
 
     use super::*;
+
+    #[test]
+    fn the_software_renderer_receives_the_incognito_of_the_session() {
+        let session = Session::default();
+        session.keep(true);
+        let command = software_command(Path::new("bonk"), &session);
+        assert!(crate::session::tests::hands_over(&command, true));
+    }
 
     #[test]
     fn opening_window_restarts_nothing() {
