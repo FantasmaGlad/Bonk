@@ -4,7 +4,9 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use bonk_catalog::manifest::{self, Catalog, Image, ImageSource, Loaded, TRUSTED_KEYS};
+use bonk_catalog::manifest::{
+    self, Catalog, Image, ImageSource, Loaded, SavedReason, TRUSTED_KEYS,
+};
 use bonk_catalog::search::{Routes, Support};
 use bonk_core::vault::{VaultFamily, default_families, families_from, family_errors};
 use bonk_hal::{Disk, EnumerateError};
@@ -31,7 +33,7 @@ pub(crate) fn refused(message: impl std::fmt::Display) -> JobError {
     }
 }
 
-pub(crate) type FetchFn = Box<dyn Fn(&str) -> Result<Vec<u8>, String>>;
+pub(crate) type FetchFn = Box<manifest::Fetch<'static>>;
 pub(crate) type FetchFileFn = Box<dyn Fn(&str, u64) -> Result<Vec<u8>, String>>;
 pub(crate) type SavedFn = Box<dyn Fn(Option<&Path>) -> Option<Catalog>>;
 
@@ -46,8 +48,8 @@ impl Default for Access {
     fn default() -> Self {
         Self {
             keys: TRUSTED_KEYS.to_vec(),
-            fetch: Box::new(|address| {
-                bonk_catalog::fetch_bytes(address).map_err(|e| e.to_string())
+            fetch: Box::new(|address, limit, caches| {
+                bonk_catalog::fetch_through(address, limit, caches).map_err(|e| e.to_string())
             }),
             fetch_file: Box::new(|address, size| {
                 bonk_catalog::fetch_limited(address, size).map_err(|e| e.to_string())
@@ -70,8 +72,8 @@ pub(crate) fn load_from(
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs());
     let loaded = manifest::load(&base, &dir, now, &access.keys, &*access.fetch).map_err(refused)?;
-    if loaded.saved_copy {
-        log::warn!(target: "bonk::catalog", "catalog not reachable: using the saved copy");
+    if loaded.saved == Some(SavedReason::NotReceived) {
+        log::warn!(target: "bonk::catalog", "catalog not received: using the saved copy");
     }
     Ok((loaded, dir, base))
 }

@@ -12,8 +12,8 @@ pub mod search;
 mod sums;
 
 pub use download::{
-    Advance, DownloadError, Hooks, RemoteFile, SILENCE_LIMIT, download, download_into, fetch_bytes,
-    fetch_limited, fetch_text, is_url, is_validator_file,
+    Advance, Caches, DownloadError, Hooks, RemoteFile, SILENCE_LIMIT, download, download_into,
+    fetch_bytes, fetch_limited, fetch_text, fetch_through, is_url, is_validator_file,
 };
 pub use file_name::{download_name, file_name, is_plain_file_name};
 pub use sums::{find_sha256, is_sha256};

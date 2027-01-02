@@ -3,8 +3,8 @@
 
 use bonk_core::vault::{VaultFamily, family_errors};
 
-use super::CatalogError;
 use super::verify::{check_entries, check_grub, parse};
+use super::{CatalogError, MANIFEST_LIMIT};
 
 #[must_use]
 pub fn check_unsigned(manifest: &[u8]) -> Vec<String> {
@@ -13,6 +13,12 @@ pub fn check_unsigned(manifest: &[u8]) -> Vec<String> {
         Err(error) => return vec![error.to_string()],
     };
     let mut problems = Vec::new();
+    if manifest.len() as u64 > MANIFEST_LIMIT {
+        problems.push(format!(
+            "{} bytes, readers stop at {MANIFEST_LIMIT}",
+            manifest.len()
+        ));
+    }
     if let Err(error) = check_entries(&catalog) {
         problems.push(error.to_string());
     }
@@ -51,6 +57,17 @@ mod tests {
         format!(
             r#"{{"id":"q4os","name":"Q4OS","detect":[["{kernel}"]],"kernel":"{kernel}","initrd":"live/initrd.img","options":"boot=live findiso={{path}}"}}"#
         )
+    }
+
+    #[test]
+    fn a_manifest_no_reader_would_download_is_a_problem() {
+        let mut manifest = catalog(&image("debian-13"), "");
+        let limit = usize::try_from(crate::manifest::MANIFEST_LIMIT).unwrap_or(usize::MAX);
+        manifest.resize(limit, b' ');
+        assert!(check_unsigned(&manifest).is_empty());
+        manifest.push(b' ');
+        let problems = check_unsigned(&manifest);
+        assert!(problems[0].contains("4194304"), "{problems:?}");
     }
 
     #[test]

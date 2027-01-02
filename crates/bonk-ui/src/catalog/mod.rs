@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use bonk_catalog::manifest::{Boot, CatalogReport, Channel, Image, ImageSource};
+use bonk_catalog::manifest::{Boot, CatalogReport, Channel, Image, ImageSource, SavedReason};
 use bonk_catalog::search::{self, FamilyFacts, ImageFacts, Routes, Support};
 use bonk_hal::Lang;
 
@@ -162,7 +162,7 @@ impl System {
 pub struct Shelf {
     pub systems: Vec<System>,
     pub terms: crate::terms::Terms,
-    pub saved_copy: bool,
+    pub saved_copy: Option<SavedReason>,
 }
 
 #[must_use]
@@ -363,7 +363,7 @@ pub fn shelf(report: &CatalogReport) -> Shelf {
     Shelf {
         systems: systems(report),
         terms: crate::terms::Terms::from_catalog(report.taxonomy.as_ref()),
-        saved_copy: report.saved_copy,
+        saved_copy: report.saved_reason,
     }
 }
 
